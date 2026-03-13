@@ -69,3 +69,22 @@ variable "ssh_keys" {
   type        = list(string)
   default     = []
 }
+
+
+variable "ssh_allowed_cidrs" {
+  description = "CIDRs allowed to reach SSH"
+  type        = list(string)
+  default     = ["0.0.0.0/0", "::/0"]
+}
+
+variable "http_allowed_cidrs" {
+  description = "CIDRs allowed to reach HTTP ingress"
+  type        = list(string)
+  default     = ["0.0.0.0/0", "::/0"]
+}
+
+variable "k8s_api_allowed_cidrs" {
+  description = "CIDRs allowed to reach Kubernetes API on control-plane"
+  type        = list(string)
+  default     = ["0.0.0.0/0", "::/0"]
+}

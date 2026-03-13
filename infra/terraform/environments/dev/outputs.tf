@@ -37,3 +37,8 @@ output "worker_ipv4s" {
 output "location" {
   value = data.hcloud_location.selected.name
 }
+
+
+output "firewall_name" {
+  value = hcloud_firewall.platform.name
+}
