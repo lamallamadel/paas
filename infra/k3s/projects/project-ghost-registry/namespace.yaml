@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: project-ghost-registry
+  labels:
+    platform.scope: project
+    project.name: ghost-registry

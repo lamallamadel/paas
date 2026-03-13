@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ghost-registry-packages
+  namespace: project-ghost-registry
+  labels:
+    app.kubernetes.io/name: ghost-registry
+    app.kubernetes.io/part-of: ghost-registry
+    platform.scope: project
+    project.name: ghost-registry
+    environment: dev
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi

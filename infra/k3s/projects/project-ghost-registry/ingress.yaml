@@ -1,0 +1,26 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ghost-registry
+  namespace: project-ghost-registry
+  labels:
+    app.kubernetes.io/name: ghost-registry
+    app.kubernetes.io/part-of: ghost-registry
+    app.kubernetes.io/component: backend
+    app.kubernetes.io/managed-by: kustomize
+    platform.scope: project
+    project.name: ghost-registry
+    environment: dev
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: ghost-registry.dev.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ghost-registry
+                port:
+                  number: 3000

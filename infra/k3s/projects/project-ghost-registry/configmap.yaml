@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ghost-registry-config
+  namespace: project-ghost-registry
+  labels:
+    app.kubernetes.io/name: ghost-registry
+    app.kubernetes.io/part-of: ghost-registry
+    app.kubernetes.io/component: backend
+    app.kubernetes.io/managed-by: kustomize
+    platform.scope: project
+    project.name: ghost-registry
+    environment: dev
+data:
+  NODE_ENV: "production"
+  PORT: "3000"
+  DB_PATH: "/data/registry.db"
