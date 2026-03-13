@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: project-pilot
+  labels:
+    platform.scope: project
+    project.name: pilot

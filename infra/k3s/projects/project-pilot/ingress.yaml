@@ -1,0 +1,26 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: pilot-app
+  namespace: project-pilot
+  labels:
+    app.kubernetes.io/name: pilot-app
+    app.kubernetes.io/part-of: pilot
+    app.kubernetes.io/component: backend
+    app.kubernetes.io/managed-by: kustomize
+    platform.scope: project
+    project.name: pilot
+    environment: dev
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: pilot.dev.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: pilot-app
+                port:
+                  number: 80

@@ -1,0 +1,58 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pilot-app
+  namespace: project-pilot
+  labels:
+    app.kubernetes.io/name: pilot-app
+    app.kubernetes.io/part-of: pilot
+    app.kubernetes.io/component: backend
+    app.kubernetes.io/managed-by: kustomize
+    platform.scope: project
+    project.name: pilot
+    environment: dev
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: pilot-app
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: pilot-app
+        app.kubernetes.io/part-of: pilot
+        app.kubernetes.io/component: backend
+        app.kubernetes.io/managed-by: kustomize
+        platform.scope: project
+        project.name: pilot
+        environment: dev
+    spec:
+      containers:
+        - name: pilot-app
+          image: nginxdemos/hello:plain-text
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 80
+              name: http
+          envFrom:
+            - configMapRef:
+                name: pilot-app-config
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "300m"
+              memory: "256Mi"
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 20
