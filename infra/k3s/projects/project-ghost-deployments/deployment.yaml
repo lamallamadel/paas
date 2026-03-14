@@ -32,7 +32,7 @@ spec:
       containers:
         - name: ghost-deployments
           image: ghcr.io/lamallamadel/ghost-marketplace:dev
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           command: ["node", "cli.js", "--port", "3000", "--db", "/data/marketplace.db"]
           ports:
             - containerPort: 3000
