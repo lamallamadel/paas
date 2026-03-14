@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ghost-deployments-uploads
+  namespace: project-ghost-deployments
+  labels:
+    app.kubernetes.io/name: ghost-deployments
+    app.kubernetes.io/part-of: ghost-deployments
+    platform.scope: project
+    project.name: ghost-deployments
+    environment: dev
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi

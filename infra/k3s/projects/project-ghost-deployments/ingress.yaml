@@ -1,0 +1,26 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ghost-deployments
+  namespace: project-ghost-deployments
+  labels:
+    app.kubernetes.io/name: ghost-deployments
+    app.kubernetes.io/part-of: ghost-deployments
+    app.kubernetes.io/component: backend
+    app.kubernetes.io/managed-by: kustomize
+    platform.scope: project
+    project.name: ghost-deployments
+    environment: dev
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: ghost-deployments.dev.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: ghost-deployments
+                port:
+                  number: 3000

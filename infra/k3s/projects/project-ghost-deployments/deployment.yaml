@@ -1,0 +1,73 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ghost-deployments
+  namespace: project-ghost-deployments
+  labels:
+    app.kubernetes.io/name: ghost-deployments
+    app.kubernetes.io/part-of: ghost-deployments
+    app.kubernetes.io/component: backend
+    app.kubernetes.io/managed-by: kustomize
+    platform.scope: project
+    project.name: ghost-deployments
+    environment: dev
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ghost-deployments
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ghost-deployments
+        app.kubernetes.io/part-of: ghost-deployments
+        app.kubernetes.io/component: backend
+        app.kubernetes.io/managed-by: kustomize
+        platform.scope: project
+        project.name: ghost-deployments
+        environment: dev
+    spec:
+      containers:
+        - name: ghost-deployments
+          image: ghcr.io/lamallamadel/ghost-marketplace:dev
+          imagePullPolicy: IfNotPresent
+          command: ["node", "cli.js", "--port", "3000", "--db", "/data/marketplace.db"]
+          ports:
+            - containerPort: 3000
+              name: http
+          envFrom:
+            - configMapRef:
+                name: ghost-deployments-config
+          volumeMounts:
+            - name: marketplace-data
+              mountPath: /data
+            - name: marketplace-uploads
+              mountPath: /app/uploads
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 20
+      volumes:
+        - name: marketplace-data
+          persistentVolumeClaim:
+            claimName: ghost-deployments-data
+        - name: marketplace-uploads
+          persistentVolumeClaim:
+            claimName: ghost-deployments-uploads

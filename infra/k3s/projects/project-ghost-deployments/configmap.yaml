@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ghost-deployments-config
+  namespace: project-ghost-deployments
+  labels:
+    app.kubernetes.io/name: ghost-deployments
+    app.kubernetes.io/part-of: ghost-deployments
+    app.kubernetes.io/component: backend
+    app.kubernetes.io/managed-by: kustomize
+    platform.scope: project
+    project.name: ghost-deployments
+    environment: dev
+data:
+  NODE_ENV: "staging"
