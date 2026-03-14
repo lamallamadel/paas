@@ -31,6 +31,7 @@ spec:
     spec:
       imagePullSecrets:
         - name: ghcr-pull-secret
+      serviceAccountName: ghost-registry
       containers:
         - name: ghost-registry
           image: ghcr.io/lamallamadel/ghost-registry:dev
@@ -41,6 +42,8 @@ spec:
           envFrom:
             - configMapRef:
                 name: ghost-registry-config
+            - secretRef:
+                name: ghost-registry-secret
           volumeMounts:
             - name: registry-data
               mountPath: /data

@@ -29,6 +29,13 @@ spec:
         project.name: ghost-deployments
         environment: dev
     spec:
+      serviceAccountName: ghost-deployments
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        fsGroup: 1001
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: ghost-deployments
           image: ghcr.io/lamallamadel/ghost-marketplace:dev
@@ -40,6 +47,12 @@ spec:
           envFrom:
             - configMapRef:
                 name: ghost-deployments-config
+            - secretRef:
+                name: ghost-deployments-secret
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
           volumeMounts:
             - name: marketplace-data
               mountPath: /data

@@ -8,6 +8,8 @@ resources:
   - pvc-data.yaml
   - pvc-packages.yaml
   - configmap.yaml
+  - serviceaccount.yaml
+  - secret.yaml
   - deployment.yaml
   - service.yaml
   - ingress.yaml
