@@ -96,11 +96,19 @@ def try_http(url, host_header=None):
         req.add_header("Host", host_header)
     try:
         with urllib.request.urlopen(req, timeout=10) as resp:
-            return f"HTTP {resp.status}"
+            return resp.status, f"HTTP {resp.status}"
     except urllib.error.HTTPError as e:
-        return f"HTTP {e.code}"
+        return e.code, f"HTTP {e.code}"
     except Exception as e:
-        return f"ERROR {e}"
+        return None, f"ERROR {e}"
+
+def expected_statuses(project_name):
+    if project_name == "project-ghost-registry":
+        return {404}
+    return {200}
+
+project_name = r"$PROJECT_NAME"
+expected = expected_statuses(project_name)
 
 try:
     ingress_data = fetch_json(["kubectl", "-n", namespace, "get", "ingress", "-o", "json"])
@@ -138,14 +146,16 @@ for item in items:
             continue
 
         # direct hostname test
-        direct = try_http(f"http://{host}")
-        print(f"{name}: direct {host} -> {direct}")
+        direct_code, direct_text = try_http(f"http://{host}")
+        direct_ok = direct_code in expected
+        print(f"{name}: direct {host} -> {direct_text} (expected {sorted(expected)}) [{'OK' if direct_ok else 'UNEXPECTED'}]")
 
         # fallback via Traefik IP + Host header
         if traefik_ips:
             for ip in traefik_ips:
-                via_ip = try_http(f"http://{ip}", host_header=host)
-                print(f"{name}: via {ip} Host={host} -> {via_ip}")
+                via_code, via_text = try_http(f"http://{ip}", host_header=host)
+                via_ok = via_code in expected
+                print(f"{name}: via {ip} Host={host} -> {via_text} (expected {sorted(expected)}) [{'OK' if via_ok else 'UNEXPECTED'}]")
         else:
             print(f"{name}: no traefik load balancer IP found for fallback test")
 PY2
