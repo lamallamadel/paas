@@ -149,3 +149,14 @@ for item in items:
         else:
             print(f"{name}: no traefik load balancer IP found for fallback test")
 PY2
+
+echo
+echo "===== PROJECT-SPECIFIC SMOKE ====="
+case "$PROJECT_NAME" in
+  project-ghost-registry)
+    bash infra/scripts/ci/check-ghost-registry-api.sh
+    ;;
+  *)
+    echo "No project-specific smoke for $PROJECT_NAME"
+    ;;
+esac
