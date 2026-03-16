@@ -1,0 +1,24 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ghost-registry-seed
+  namespace: project-ghost-registry
+  labels:
+    app.kubernetes.io/name: ghost-registry-seed
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      serviceAccountName: ghost-registry
+      containers:
+        - name: seed
+          image: ghcr.io/lamallamadel/ghost-registry:dev
+          command: ["node","/app/db/seed.js"]
+          volumeMounts:
+            - name: registry-data
+              mountPath: /data
+      volumes:
+        - name: registry-data
+          persistentVolumeClaim:
+            claimName: ghost-registry-data

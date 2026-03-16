@@ -31,4 +31,11 @@ kubectl logs deploy/ghost-registry -n project-ghost-registry
 - le déploiement actuel ne seed pas automatiquement la base
 - seed manuel possible dans le pod :
   `kubectl exec -n project-ghost-registry deploy/ghost-registry -- node /app/db/seed.js`
+- seed piloté recommandé via :
+  `infra/scripts/deploy/run-ghost-registry-seed.sh`
 - le seed manuel a été validé en dev et persiste après redémarrage du deployment
+- ne pas intégrer le Job de seed au kustomize de base tant que le seed n'est pas rendu explicitement idempotent
+
+## Exploitation dev
+- Job de seed ad hoc : `infra/k3s/projects/project-ghost-registry/jobs/seed-job.yaml`
+- wrapper d'exécution : `infra/scripts/deploy/run-ghost-registry-seed.sh`
