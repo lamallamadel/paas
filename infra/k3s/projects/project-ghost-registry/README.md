@@ -39,3 +39,4 @@ kubectl logs deploy/ghost-registry -n project-ghost-registry
 ## Exploitation dev
 - Job de seed ad hoc : `infra/k3s/projects/project-ghost-registry/jobs/seed-job.yaml`
 - wrapper d'exécution : `infra/scripts/deploy/run-ghost-registry-seed.sh`
+- garde-fou : le wrapper refuse de reseeder si la table `extensions` n'est pas vide, sauf avec `FORCE=1`
