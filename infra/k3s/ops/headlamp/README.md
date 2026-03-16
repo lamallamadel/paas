@@ -1,12 +1,12 @@
 # Headlamp — ops admin UI
 
-Target:
-- in-cluster admin UI for the paas K3s cluster
-- managed as an ops component, not a business workload
+Statut:
+- composant ops du projet `paas`
+- source de vérité repo: `infra/k3s/ops/headlamp/manifests`
+- cluster actuellement en service
+- ne pas relancer `helm upgrade` sur ce composant
 
-Install model:
-- Helm chart: headlamp/headlamp
-- Namespace: ops-headlamp
-
-References:
-- https://headlamp.dev/docs/latest/installation/in-cluster/
+Notes d'exploitation:
+- Headlamp a été stabilisé via manifests contrôlés
+- le chart Helm amont a rendu un arg `-session-ttl` incompatible avec le binaire utilisé
+- une migration Helm -> manifests propre sera traitée dans une opération dédiée
