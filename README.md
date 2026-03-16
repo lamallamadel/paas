@@ -77,6 +77,10 @@ Le repo ne doit pas contenir :
 ## Prochaine lecture recommandée
 1. `docs/operations/REPO-STATUS.md`
 2. `docs/operations/DEPLOYMENT-RUNBOOK-DEV.md`
-3. `docs/architecture/PLATFORM-BLUEPRINT.md`
-4. `infra/k3s/README.md`
-5. `infra/terraform/README.md`
+3. `docs/operations/CLUSTER-BOOTSTRAP-DEV.md`
+4. `docs/operations/POST-BOOTSTRAP-DEV.md`
+5. `docs/operations/SMOKE-TESTS-DEV.md`
+6. `docs/operations/DNS-AND-INGRESS-DEV.md`
+7. `docs/architecture/PLATFORM-BLUEPRINT.md`
+8. `infra/k3s/README.md`
+9. `infra/terraform/README.md`

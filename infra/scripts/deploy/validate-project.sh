@@ -58,3 +58,94 @@ KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$NAMESPACE" get pvc || true
 echo
 echo "===== EVENTS (last 30) ====="
 KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$NAMESPACE" get events --sort-by=.lastTimestamp | tail -n 30 || true
+
+echo
+echo "===== ROLLOUT STATUS ====="
+if KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$NAMESPACE" get deploy >/dev/null 2>&1; then
+  while read -r deploy_name; do
+    [[ -z "$deploy_name" ]] && continue
+    echo "--- deployment/$deploy_name"
+    KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$NAMESPACE" rollout status "deployment/$deploy_name" --timeout=120s || true
+  done < <(KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$NAMESPACE" get deploy -o jsonpath='{range .items[*]}{.metadata.name}{"\n"}{end}')
+fi
+
+echo
+echo "===== INGRESS HOST SMOKE ====="
+python3 - <<PY2
+import json
+import os
+import socket
+import subprocess
+import sys
+import urllib.request
+import urllib.error
+
+kubeconfig = r"$KUBECONFIG_PATH"
+namespace = r"$NAMESPACE"
+
+env = dict(os.environ)
+env["KUBECONFIG"] = kubeconfig
+
+def fetch_json(args):
+    raw = subprocess.check_output(args, env=env, text=True)
+    return json.loads(raw)
+
+def try_http(url, host_header=None):
+    req = urllib.request.Request(url, method="GET")
+    if host_header:
+        req.add_header("Host", host_header)
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            return f"HTTP {resp.status}"
+    except urllib.error.HTTPError as e:
+        return f"HTTP {e.code}"
+    except Exception as e:
+        return f"ERROR {e}"
+
+try:
+    ingress_data = fetch_json(["kubectl", "-n", namespace, "get", "ingress", "-o", "json"])
+except subprocess.CalledProcessError:
+    print("No ingress data available.")
+    sys.exit(0)
+
+items = ingress_data.get("items", [])
+if not items:
+    print("No ingress resources found.")
+    sys.exit(0)
+
+traefik_ips = []
+try:
+    svc = fetch_json(["kubectl", "-n", "kube-system", "get", "svc", "traefik", "-o", "json"])
+    ingress_list = svc.get("status", {}).get("loadBalancer", {}).get("ingress", [])
+    for entry in ingress_list:
+        ip = entry.get("ip")
+        if ip:
+            traefik_ips.append(ip)
+except Exception:
+    pass
+
+for item in items:
+    name = item["metadata"]["name"]
+    rules = item.get("spec", {}).get("rules", [])
+    if not rules:
+        print(f"{name}: no host rules")
+        continue
+
+    for rule in rules:
+        host = rule.get("host")
+        if not host:
+            print(f"{name}: rule without host")
+            continue
+
+        # direct hostname test
+        direct = try_http(f"http://{host}")
+        print(f"{name}: direct {host} -> {direct}")
+
+        # fallback via Traefik IP + Host header
+        if traefik_ips:
+            for ip in traefik_ips:
+                via_ip = try_http(f"http://{ip}", host_header=host)
+                print(f"{name}: via {ip} Host={host} -> {via_ip}")
+        else:
+            print(f"{name}: no traefik load balancer IP found for fallback test")
+PY2
