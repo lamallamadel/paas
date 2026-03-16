@@ -47,9 +47,18 @@ jobs:
 
       - name: Check deploy scripts syntax
         run: |
+          bash -n infra/scripts/deploy/apply-project.sh
+          bash -n infra/scripts/deploy/apply-all-projects.sh
           bash -n infra/scripts/deploy/validate-project.sh
           bash -n infra/scripts/deploy/validate-all-projects.sh
           bash -n infra/scripts/deploy/run-ghost-registry-seed.sh
+
+      - name: Check bootstrap scripts syntax
+        run: |
+          bash -n infra/scripts/bootstrap/load-dev-inventory.sh
+          bash -n infra/scripts/bootstrap/check-dev-connectivity.sh
+          bash -n infra/scripts/bootstrap/install-k3s-dev.sh
+          bash -n infra/scripts/bootstrap/fetch-kubeconfig-dev.sh
 
       - name: Check CI scripts syntax
         run: |
