@@ -9,6 +9,7 @@ Le repo reflète actuellement une fondation de plateforme / cluster / onboarding
 - layout K3s
 - Headlamp
 - manifests projet pour :
+  - `platform-shared`
   - `project-pilot`
   - `project-ghost-registry`
   - `project-ghost-deployments`

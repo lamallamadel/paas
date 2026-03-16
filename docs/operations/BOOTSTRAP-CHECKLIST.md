@@ -38,6 +38,7 @@ Elle doit distinguer :
 - [x] ghost-registry présent
 - [x] ghost-deployments présent
 - [ ] validation explicite des prérequis externes par projet
+- [x] socle namespace partagé `platform-shared` matérialisé
 - [ ] matrice implemented vs planned par composant partagé
 
 ## Shared services plateforme

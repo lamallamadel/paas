@@ -21,6 +21,17 @@ Usage :
 - base de création pour un nouveau projet applicatif
 - contrat minimal de structure
 
+### `platform-shared`
+Statut : foundation
+Profil : shared
+Rôle :
+- namespace mutualisé pour les services communs de plateforme
+- cible pour `redis`, `postgres`, `object-storage`, `auth service`, `event bus`
+
+Observation :
+- fondation namespace/quota/limits/networkpolicy créée
+- aucun workload partagé matérialisé à ce stade
+
 ### `project-pilot`
 Statut : implémenté
 Profil : app
