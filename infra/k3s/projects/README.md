@@ -2,6 +2,10 @@
 
 Chaque projet onboardé possède un dossier dédié.
 
+Références:
+- `infra/k3s/ARCHITECTURE.md`
+- `infra/k3s/ROADMAP.md`
+
 ## Règles minimales
 - namespace dédié
 - quota dédié
@@ -9,5 +13,7 @@ Chaque projet onboardé possède un dossier dédié.
 - deny-all réseau par défaut
 - ouvertures réseau explicites seulement
 
-## Projet pilote
-- project-pilot
+## Projets présents
+- `project-ghost-registry`
+- `project-ghost-deployments`
+- `project-pilot`
