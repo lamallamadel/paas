@@ -18,10 +18,17 @@ if [[ ${#PROJECTS[@]} -eq 0 ]]; then
   exit 1
 fi
 
+FAILED=0
+
 for project in "${PROJECTS[@]}"; do
   echo
   echo "##################################################"
   echo "VALIDATE $project"
   echo "##################################################"
-  bash infra/scripts/deploy/validate-project.sh "$project" "$KUBECONFIG_PATH" || true
+  if ! bash infra/scripts/deploy/validate-project.sh "$project" "$KUBECONFIG_PATH"; then
+    echo "VALIDATION FAILED: $project" >&2
+    FAILED=1
+  fi
 done
+
+exit "$FAILED"
