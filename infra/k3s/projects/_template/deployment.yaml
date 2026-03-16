@@ -1,0 +1,20 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: project-template
+  namespace: project-template
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: project-template
+  template:
+    metadata:
+      labels:
+        app: project-template
+    spec:
+      containers:
+      - name: app
+        image: nginx
+        ports:
+        - containerPort: 80

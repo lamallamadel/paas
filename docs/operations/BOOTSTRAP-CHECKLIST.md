@@ -1,19 +1,56 @@
 # Bootstrap Checklist
 
+## Règle de lecture
+Cette checklist suit la fondation réellement visible dans le repo.
+Elle doit distinguer :
+- ce qui est déjà en place
+- ce qui est partiellement en place
+- ce qui reste à construire
+
 ## Architecture
-- [ ] ADR-0001 validé
-- [ ] blueprint validé
-- [ ] invariants validés
-- [ ] roadmap validée
+- [x] ADR-0001 rédigé
+- [x] blueprint présent
+- [x] invariants présents
+- [x] roadmap présente
+- [ ] statuts documentaires harmonisés partout
 
-## Infra
-- [ ] arborescence terraform créée
-- [ ] arborescence k3s créée
-- [ ] namespaces plateforme définis
-- [ ] script de vérification créé
+## Infra repo
+- [x] arborescence terraform créée
+- [x] arborescence k3s créée
+- [x] scripts utilitaires présents
+- [x] premiers manifests projets présents
+- [ ] root runbook détaillé par environnement
+- [ ] CI de validation Terraform / YAML / K8s
 
-## Prochaine étape
-- [ ] figer topologie cible dev
-- [ ] choisir convention de nommage serveurs
-- [ ] choisir stratégie secrets
-- [ ] brancher premier projet pilote
+## Fondation dev
+- [x] point d’entrée Terraform dev présent
+- [x] réseau Hetzner dev défini
+- [x] serveurs dev définis
+- [x] conventions d’exposition documentées
+- [x] onboarding projet documenté
+- [ ] bootstrap cluster bout en bout reproductible depuis repo
+- [ ] secrets industrialisés hors repo
+- [x] inventaire des dépendances externes documenté proprement
+
+## Workloads
+- [x] projet pilote d’onboarding présent
+- [x] ghost-registry présent
+- [x] ghost-deployments présent
+- [ ] validation explicite des prérequis externes par projet
+- [ ] matrice implemented vs planned par composant partagé
+
+## Shared services plateforme
+- [ ] PostgreSQL
+- [ ] Redis
+- [ ] MinIO
+- [ ] Prometheus / Grafana
+- [ ] Loki
+- [ ] backup / restore opérés
+- [ ] stratégie secrets outillée
+- [ ] politiques de restauration testées
+
+## Prochaine étape recommandée
+- [ ] figer la matrice “implemented / partial / planned”
+- [ ] documenter les prérequis externes manuels encore nécessaires
+- [ ] choisir la première brique shared service à matérialiser
+- [ ] brancher la validation repo minimale en CI

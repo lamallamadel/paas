@@ -1,0 +1,104 @@
+# PLATFORM STATE MATRIX
+
+Ce document décrit l’état réel de la plateforme tel qu’il apparaît dans le repo.
+
+Il permet de distinguer clairement :
+
+- implémenté
+- partiellement implémenté
+- planifié
+
+## Legend
+
+| Status | Meaning |
+|------|------|
+| implemented | présent dans le repo et exploitable |
+| partial | présent mais incomplet |
+| planned | décidé mais pas encore matérialisé |
+
+---
+
+# Infrastructure
+
+| Component | Status | Location | Notes |
+|----------|--------|---------|------|
+| Hetzner network | implemented | terraform/environments/dev | réseau privé défini |
+| Hetzner servers | implemented | terraform/environments/dev | control + workers |
+| Terraform env | implemented | infra/terraform | dev env uniquement |
+| Terraform modules | planned | n/a | non modularisé encore |
+
+---
+
+# Kubernetes Platform
+
+| Component | Status | Location | Notes |
+|----------|--------|---------|------|
+| K3s cluster | partial | infra/k3s | cluster supposé existant |
+| Traefik ingress | implemented | infra/k3s | exposition workloads |
+| namespace isolation | implemented | project manifests | un namespace par projet |
+| network policies | implemented | project manifests | deny-all + exceptions |
+| resource quotas | implemented | project manifests | quotas par projet |
+
+---
+
+# Operations
+
+| Component | Status | Location | Notes |
+|----------|--------|---------|------|
+| Headlamp | implemented | infra/k3s/ops/headlamp | UI cluster |
+| runbooks | partial | docs/operations | encore incomplet |
+| validation tooling | planned | n/a | CI non présent |
+
+---
+
+# Workloads
+
+| Component | Status | Location | Notes |
+|----------|--------|---------|------|
+| project-pilot | implemented | infra/k3s/projects/project-pilot | workload test |
+| ghost-registry | implemented | infra/k3s/projects/project-ghost-registry | registry workload |
+| ghost-deployments | implemented | infra/k3s/projects/project-ghost-deployments | workload matérialisé avec ConfigMap/Secret/PVC/Ingress versionnés |
+
+---
+
+# Shared Services (target)
+
+| Component | Status | Notes |
+|----------|--------|------|
+| PostgreSQL | planned | data plane |
+| Redis | planned | cache |
+| MinIO | planned | object storage |
+| Prometheus | planned | metrics |
+| Grafana | planned | dashboards |
+| Loki | planned | logs |
+| backup system | planned | backups |
+| restore testing | planned | DR |
+
+---
+
+# Security / Secrets
+
+| Component | Status | Notes |
+|----------|--------|------|
+| secrets governance | partial | secrets présents dans le repo, stratégie industrialisée non encore fixée |
+
+---
+
+# Platform Extensions (target)
+
+| Component | Status | Notes |
+|----------|--------|------|
+| custom PaaS layer | planned | orchestration layer |
+| custom runner | planned | job execution |
+| Zero-Trust layer | planned | network / identity |
+
+---
+
+# Reading rule
+
+Ce document doit rester synchronisé avec :
+
+- PLATFORM-ROADMAP.md
+- BOOTSTRAP-CHECKLIST.md
+
+Si un composant change d’état, ce fichier doit être mis à jour.

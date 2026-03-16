@@ -1,3 +1,19 @@
-
 # local terraform values
 infra/terraform/environments/dev/terraform.tfvars
+
+# local kube access
+.kube/
+*.kubeconfig
+kubeconfig
+**/kubeconfig*
+
+# terraform local state / cache / plans
+**/.terraform/
+**/*.tfstate
+**/*.tfstate.backup
+**/*.tfplan
+crash.log
+
+# generic local/env noise
+*.log
+.DS_Store
