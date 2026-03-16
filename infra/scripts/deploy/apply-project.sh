@@ -28,6 +28,10 @@ if [[ ! -f "$KUBECONFIG_PATH" ]]; then
   exit 1
 fi
 
+echo "==> Preflight render $PROJECT_NAME"
+KUBECONFIG="$KUBECONFIG_PATH" kubectl kustomize "$PROJECT_DIR" >/dev/null
+
+echo
 echo "==> Applying $PROJECT_NAME with kubeconfig $KUBECONFIG_PATH"
 KUBECONFIG="$KUBECONFIG_PATH" kubectl apply -k "$PROJECT_DIR"
 

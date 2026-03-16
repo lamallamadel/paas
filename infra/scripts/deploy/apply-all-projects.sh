@@ -21,13 +21,23 @@ fi
 echo "Projects to apply:"
 printf ' - %s\n' "${PROJECTS[@]}"
 
+FAILED=0
+
 for project in "${PROJECTS[@]}"; do
   echo
   echo "##################################################"
   echo "APPLY $project"
   echo "##################################################"
-  bash infra/scripts/deploy/apply-project.sh "$project" "$KUBECONFIG_PATH"
+  if ! bash infra/scripts/deploy/apply-project.sh "$project" "$KUBECONFIG_PATH"; then
+    echo "APPLY FAILED: $project" >&2
+    FAILED=1
+  fi
 done
 
 echo
+if [[ "$FAILED" -ne 0 ]]; then
+  echo "ERROR: one or more project applies failed." >&2
+  exit 1
+fi
+
 echo "OK: all tracked projects applied."

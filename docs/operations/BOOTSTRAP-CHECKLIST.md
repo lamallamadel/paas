@@ -29,6 +29,7 @@ Elle doit distinguer :
 - [x] conventions d’exposition documentées
 - [x] onboarding projet documenté
 - [ ] bootstrap cluster bout en bout reproductible depuis repo
+- [x] apply/validate post-bootstrap durcis avec préflight render, échec agrégé et smoke projet ciblé
 - [ ] secrets industrialisés hors repo
 - [x] inventaire des dépendances externes documenté proprement
 
@@ -54,3 +55,4 @@ Elle doit distinguer :
 - [ ] documenter les prérequis externes manuels encore nécessaires
 - [ ] choisir la première brique shared service à matérialiser
 - [ ] brancher la validation repo minimale en CI
+- [x] fiabiliser les scripts d'apply multi-projets pour remonter les échecs
