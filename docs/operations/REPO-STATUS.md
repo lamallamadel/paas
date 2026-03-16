@@ -49,3 +49,5 @@ Toujours distinguer :
   `infra/scripts/ci/check-ghost-registry-api.sh`
 - `project-ghost-registry` dispose d’un seed dev ad hoc hors kustomize de base :
   `infra/scripts/deploy/run-ghost-registry-seed.sh`
+- flux opératoire unifié dev disponible :
+  `infra/scripts/deploy/reconcile-dev.sh`

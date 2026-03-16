@@ -52,6 +52,7 @@ jobs:
           bash -n infra/scripts/deploy/validate-project.sh
           bash -n infra/scripts/deploy/validate-all-projects.sh
           bash -n infra/scripts/deploy/run-ghost-registry-seed.sh
+          bash -n infra/scripts/deploy/reconcile-dev.sh
 
       - name: Check bootstrap scripts syntax
         run: |
