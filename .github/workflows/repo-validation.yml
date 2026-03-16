@@ -22,6 +22,11 @@ jobs:
         with:
           terraform_wrapper: false
 
+      - name: Setup kubectl
+        uses: azure/setup-kubectl@v4
+        with:
+          version: latest
+
       - name: Install YAML dependency
         run: python -m pip install --upgrade pip pyyaml
 
@@ -30,6 +35,12 @@ jobs:
 
       - name: Check YAML syntax
         run: python infra/scripts/ci/check-yaml.py
+
+      - name: Check projects structure
+        run: python infra/scripts/ci/check-projects-structure.py
+
+      - name: Check kustomize builds
+        run: bash infra/scripts/ci/check-kustomize-builds.sh
 
       - name: Terraform fmt
         run: terraform -chdir=infra/terraform/environments/dev fmt -check -recursive

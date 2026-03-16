@@ -10,62 +10,78 @@ Il faut distinguer :
 
 - template officiel
 - projet réellement matérialisé dans le repo
-- artefact local non versionné
+- profil applicatif
+- profil edge / gateway
 
 ## Inventaire versionné de référence
 
 ### `_template`
 Statut : template
 Usage :
-- base de création pour un nouveau projet
+- base de création pour un nouveau projet applicatif
 - contrat minimal de structure
 
 ### `project-pilot`
 Statut : implémenté
+Profil : app
 Rôle :
 - projet pilote de validation du pattern d’onboarding
 
 ### `project-ghost-registry`
 Statut : implémenté
+Profil : app
 Rôle :
 - workload registry du domaine ghost
 
 ### `project-ghost-deployments`
 Statut : implémenté
+Profil : app
 Rôle :
 - workload deployments du domaine ghost
 
-## Cas à ne pas surinterpréter
-
 ### `ghost-gateway`
-Statut repo : non matérialisé dans ce repo
+Statut : implémenté
+Profil : gateway
+Rôle :
+- bundle edge / routage / middlewares Traefik du domaine ghost
+
 Observation :
-- un dossier local vide peut exister dans certains environnements de travail
-- aucun manifest versionné de référence n’est présent ici à ce stade
+- ne suit pas le profil d’un projet applicatif complet
+- n’a pas vocation à embarquer Deployment + Service si sa responsabilité est seulement middleware / edge routing
 
-Conséquence :
-- ne pas le considérer comme workload onboardé
-- ne pas l’ajouter aux matrices d’état tant qu’il n’existe pas réellement dans le repo versionné
-
-## Contrat cible pour tout nouveau projet
-Chaque projet doit converger vers :
+## Contrat cible pour un projet applicatif
+Chaque projet applicatif doit converger vers :
 
 - namespace.yaml
 - quotas.yaml
 - limits.yaml
-- networkpolicy.yaml
+- networkpolicy*.yaml
 - deployment.yaml
 - service.yaml
 - ingress.yaml si exposition externe
 
+## Contrat cible pour un projet gateway
+Un projet gateway doit au minimum matérialiser :
+
+- namespace.yaml
+- kustomization.yaml
+- middlewares.yaml
+- EXTERNAL-PREREQUISITES.md
+
 ## Gouvernance
 Avant de considérer un projet comme "implemented", il faut au minimum :
 
+### Profil app
 - manifests principaux présents
 - namespace dédié
-- policies réseau présentes
 - service/deployment présents
 - conventions d’exposition respectées
+
+### Profil gateway
+- namespace présent
+- kustomization présent
+- manifests Traefik présents
+- dépendances Traefik / CRD documentées
 
 ## Prérequis externes par projet
 Si un projet dépend de ressources non créées dans son propre dossier, il doit exposer un fichier :

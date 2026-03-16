@@ -56,8 +56,9 @@ Il permet de distinguer clairement :
 | Component | Status | Location | Notes |
 |----------|--------|---------|------|
 | project-pilot | implemented | infra/k3s/projects/project-pilot | workload test |
-| ghost-registry | implemented | infra/k3s/projects/project-ghost-registry | registry workload |
+| ghost-registry | implemented | infra/k3s/projects/project-ghost-registry | registry workload avec imagePullSecret externe confirmé |
 | ghost-deployments | implemented | infra/k3s/projects/project-ghost-deployments | workload matérialisé avec ConfigMap/Secret/PVC/Ingress versionnés |
+| ghost-gateway | implemented | infra/k3s/projects/ghost-gateway | bundle gateway / middlewares Traefik versionné |
 
 ---
 
