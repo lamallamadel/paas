@@ -8,6 +8,7 @@ Ce flux couvre :
 - application des projets K3s versionnés
 - validation rapide par namespace
 - lecture basique des ressources, ingress, pvc et événements
+- contrôle explicite de santé des pods (Running/Ready ou Job Succeeded)
 - smoke applicatif ciblé quand un projet dispose d'un contrôle dédié
 
 ## Preconditions

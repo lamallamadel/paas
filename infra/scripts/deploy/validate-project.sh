@@ -60,6 +60,61 @@ echo "===== EVENTS (last 30) ====="
 KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$NAMESPACE" get events --sort-by=.lastTimestamp | tail -n 30 || true
 
 echo
+echo "===== POD HEALTH ====="
+python3 - <<PYH
+import json
+import os
+import subprocess
+import sys
+
+namespace = r"$NAMESPACE"
+env = dict(os.environ)
+env["KUBECONFIG"] = r"$KUBECONFIG_PATH"
+
+raw = subprocess.check_output(
+    ["kubectl", "-n", namespace, "get", "pods", "-o", "json"],
+    env=env,
+    text=True,
+)
+doc = json.loads(raw)
+items = doc.get("items", [])
+
+if not items:
+    print("No pods found.")
+    sys.exit(0)
+
+bad = []
+
+for item in items:
+    name = item["metadata"]["name"]
+    phase = item.get("status", {}).get("phase")
+    owner_refs = item.get("metadata", {}).get("ownerReferences", [])
+    owner_kinds = {r.get("kind") for r in owner_refs}
+
+    if "Job" in owner_kinds and phase == "Succeeded":
+        print(f"{name}: Succeeded [OK]")
+        continue
+
+    statuses = item.get("status", {}).get("containerStatuses", [])
+    ready = all(s.get("ready", False) for s in statuses) if statuses else False
+
+    if phase == "Running" and ready:
+        print(f"{name}: Running/Ready [OK]")
+        continue
+
+    if phase == "Succeeded":
+        print(f"{name}: Succeeded [OK]")
+        continue
+
+    print(f"{name}: phase={phase} ready={ready} [UNHEALTHY]")
+    bad.append(name)
+
+if bad:
+    print("Unhealthy pods detected:", ", ".join(bad), file=sys.stderr)
+    sys.exit(1)
+PYH
+
+echo
 echo "===== ROLLOUT STATUS ====="
 if KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$NAMESPACE" get deploy >/dev/null 2>&1; then
   while read -r deploy_name; do
