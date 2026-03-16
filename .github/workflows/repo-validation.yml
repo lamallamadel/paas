@@ -45,6 +45,18 @@ jobs:
       - name: Check kustomize builds
         run: bash infra/scripts/ci/check-kustomize-builds.sh
 
+      - name: Check deploy scripts syntax
+        run: |
+          bash -n infra/scripts/deploy/validate-project.sh
+          bash -n infra/scripts/deploy/validate-all-projects.sh
+          bash -n infra/scripts/deploy/run-ghost-registry-seed.sh
+
+      - name: Check CI scripts syntax
+        run: |
+          bash -n infra/scripts/ci/check-forbidden-tracked-files.sh
+          bash -n infra/scripts/ci/check-kustomize-builds.sh
+          bash -n infra/scripts/ci/check-ghost-registry-api.sh
+
       - name: Terraform fmt
         run: terraform -chdir=infra/terraform/environments/dev fmt -check -recursive
 
