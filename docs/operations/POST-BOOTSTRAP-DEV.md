@@ -45,10 +45,15 @@ Un autre chemin peut être fourni comme second argument pour les scripts mono-pr
 
 ## Typical dev flow
 
-### 1. Apply all
+### 1. Reconcile all
+    bash infra/scripts/deploy/reconcile-dev.sh
+
+### 2. Or run step by step
+
+#### Apply all
     bash infra/scripts/deploy/apply-all-projects.sh
 
-### 2. Validate all
+#### Validate all
     bash infra/scripts/deploy/validate-all-projects.sh
 
 ### 3. Focus on one project if needed
