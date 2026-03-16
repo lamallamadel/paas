@@ -99,3 +99,15 @@ Exemples :
 - CRDs ou controllers supposés déjà présents
 
 En l’absence de ce fichier, le projet ne doit pas être considéré comme entièrement autonome.
+
+
+## Validation et exploitation dev
+- la validation standard passe par :
+  `bash infra/scripts/deploy/validate-project.sh <project-name>`
+- la validation globale passe par :
+  `bash infra/scripts/deploy/validate-all-projects.sh`
+- certains projets peuvent ajouter un smoke dédié post-validation
+- `project-ghost-registry` ajoute :
+  - `infra/scripts/ci/check-ghost-registry-api.sh`
+  - `infra/scripts/deploy/run-ghost-registry-seed.sh`
+- le seed dev ghost-registry reste ad hoc et hors kustomize de base tant qu’il n’est pas explicitement idempotent

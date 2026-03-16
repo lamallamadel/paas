@@ -40,3 +40,12 @@ Toujours distinguer :
 - vision cible
 - base réellement implémentée
 - éléments encore planifiés
+
+
+## Validation récente
+- `infra/scripts/deploy/validate-all-projects.sh` échoue désormais si une validation projet échoue
+- `infra/scripts/deploy/validate-project.sh` supporte des attentes HTTP par projet
+- `project-ghost-registry` ajoute un smoke API dédié :
+  `infra/scripts/ci/check-ghost-registry-api.sh`
+- `project-ghost-registry` dispose d’un seed dev ad hoc hors kustomize de base :
+  `infra/scripts/deploy/run-ghost-registry-seed.sh`

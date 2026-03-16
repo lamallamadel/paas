@@ -24,7 +24,15 @@ Ces smoke tests ne remplacent pas :
 ### Valider tous les projets
     bash infra/scripts/deploy/validate-all-projects.sh
 
+### Smoke dédié Ghost Registry
+    bash infra/scripts/ci/check-ghost-registry-api.sh
+
+### Seed dev Ghost Registry
+    infra/scripts/deploy/run-ghost-registry-seed.sh
+
 ## Reading rule
 - un rollout OK confirme qu’un Deployment Kubernetes a convergé
 - un HTTP 200/3xx/4xx peut déjà prouver qu’un ingress répond
+- l’attendu HTTP peut dépendre du projet
+- `project-ghost-registry` attend `404` sur `/` au niveau ingress, mais `200` sur `/health`, `/api/extensions` et `/api/categories`
 - une erreur DNS ou timeout signale un problème de résolution, d’exposition ou de routage

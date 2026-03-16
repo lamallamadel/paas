@@ -84,3 +84,11 @@ Le repo ne doit pas contenir :
 7. `docs/architecture/PLATFORM-BLUEPRINT.md`
 8. `infra/k3s/README.md`
 9. `infra/terraform/README.md`
+
+## Exploitation dev récente
+- `infra/scripts/deploy/validate-all-projects.sh` échoue maintenant si une validation projet échoue
+- `project-ghost-registry` dispose d’un smoke API dédié :
+  `infra/scripts/ci/check-ghost-registry-api.sh`
+- `project-ghost-registry` dispose d’un seed dev ad hoc :
+  `infra/scripts/deploy/run-ghost-registry-seed.sh`
+
