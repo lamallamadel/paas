@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ops-headlamp
+  labels:
+    platform.scope: ops
+    app.kubernetes.io/name: headlamp
