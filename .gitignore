@@ -17,3 +17,5 @@ crash.log
 # generic local/env noise
 *.log
 .DS_Store
+
+infra/bootstrap/dev-inventory.env
