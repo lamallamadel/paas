@@ -27,6 +27,10 @@ Profil : app
 Rôle :
 - projet pilote de validation du pattern d’onboarding
 
+Observation :
+- pas de prérequis externe manuel spécifique confirmé à ce stade
+- reste soumis aux prérequis généraux du cluster
+
 ### `project-ghost-registry`
 Statut : implémenté
 Profil : app

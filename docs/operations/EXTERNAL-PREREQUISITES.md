@@ -31,6 +31,7 @@ Statut :
 
 ### Non confirmé dans les manifests actuels
 - `project-ghost-deployments` ne montre pas de `imagePullSecret` externe dans les manifests versionnés actuellement
+- `project-pilot` ne montre pas de prérequis externe manuel spécifique confirmé dans les manifests versionnés actuellement
 
 
 ### Confirmé comme dépendance edge / controller
