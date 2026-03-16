@@ -39,6 +39,9 @@ jobs:
       - name: Check projects structure
         run: python infra/scripts/ci/check-projects-structure.py
 
+      - name: Check secret governance
+        run: python infra/scripts/ci/check-secret-governance.py
+
       - name: Check kustomize builds
         run: bash infra/scripts/ci/check-kustomize-builds.sh
 
