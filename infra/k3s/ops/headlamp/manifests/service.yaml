@@ -4,12 +4,14 @@ metadata:
   name: headlamp
   namespace: ops-headlamp
   labels:
+    app.kubernetes.io/instance: headlamp
     app.kubernetes.io/name: headlamp
     app.kubernetes.io/part-of: paas
     platform.scope: ops
 spec:
   type: ClusterIP
   selector:
+    app.kubernetes.io/instance: headlamp
     app.kubernetes.io/name: headlamp
   ports:
     - name: http

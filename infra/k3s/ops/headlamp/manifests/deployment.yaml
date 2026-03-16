@@ -4,6 +4,7 @@ metadata:
   name: headlamp
   namespace: ops-headlamp
   labels:
+    app.kubernetes.io/instance: headlamp
     app.kubernetes.io/name: headlamp
     app.kubernetes.io/part-of: paas
     platform.scope: ops
@@ -11,6 +12,7 @@ spec:
   replicas: 1
   selector:
     matchLabels:
+      app.kubernetes.io/instance: headlamp
       app.kubernetes.io/name: headlamp
   strategy:
     type: RollingUpdate
@@ -20,6 +22,7 @@ spec:
   template:
     metadata:
       labels:
+        app.kubernetes.io/instance: headlamp
         app.kubernetes.io/name: headlamp
         app.kubernetes.io/part-of: paas
         platform.scope: ops
