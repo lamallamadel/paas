@@ -14,6 +14,7 @@ Le repo reflète actuellement une fondation de plateforme / cluster / onboarding
   - `project-pilot`
   - `project-ghost-registry`
   - `project-ghost-deployments`
+  - `ghost-gateway`
 
 ## Ce qui semble déjà fait
 - structure dev Hetzner amorcée
