@@ -11,3 +11,7 @@ resources:
   - redis/service.yaml
   - redis/pvc.yaml
   - redis/deployment.yaml
+  - postgres/secret.yaml
+  - postgres/service.yaml
+  - postgres/pvc.yaml
+  - postgres/deployment.yaml
