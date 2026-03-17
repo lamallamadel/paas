@@ -58,7 +58,7 @@ Il permet de distinguer clairement :
 | project-pilot | implemented | infra/k3s/projects/project-pilot | workload test |
 | ghost-registry | implemented | infra/k3s/projects/project-ghost-registry | registry workload avec imagePullSecret externe confirmé |
 | ghost-deployments | implemented | infra/k3s/projects/project-ghost-deployments | workload matérialisé avec ConfigMap/Secret/PVC/Ingress versionnés |
-| ghost-gateway | partial | infra/k3s/projects/ghost-gateway | bundle gateway / middlewares Traefik versionné dans le repo, runtime non prouvé dans le cluster |
+| ghost-gateway | implemented | infra/k3s/projects/ghost-gateway | middlewares Traefik versionnés et présents dans le cluster |
 
 ---
 
