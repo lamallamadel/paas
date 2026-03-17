@@ -7,3 +7,7 @@ resources:
   - limitrange.yaml
   - networkpolicy-deny-all.yaml
   - networkpolicy-allow-dns.yaml
+  - prometheus/configmap.yaml
+  - prometheus/pvc.yaml
+  - prometheus/service.yaml
+  - prometheus/deployment.yaml

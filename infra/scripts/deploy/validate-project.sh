@@ -227,6 +227,9 @@ case "$PROJECT_NAME" in
   platform-shared)
     bash infra/scripts/smoke/platform-shared.sh
     ;;
+  platform-observability)
+    bash infra/scripts/ci/check-platform-observability-prometheus.sh
+    ;;
   *)
     echo "No project-specific smoke for $PROJECT_NAME"
     ;;
