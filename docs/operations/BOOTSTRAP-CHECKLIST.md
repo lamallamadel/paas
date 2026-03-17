@@ -3,9 +3,9 @@
 ## Règle de lecture
 Cette checklist suit la fondation réellement visible dans le repo.
 Elle doit distinguer :
-- ce qui est déjà en place
-- ce qui est partiellement en place
-- ce qui reste à construire
+- [x] ce qui est déjà en place
+- [~] ce qui est partiellement en place
+- [ ] ce qui reste à construire
 
 ## Architecture
 - [x] ADR-0001 rédigé
@@ -19,8 +19,8 @@ Elle doit distinguer :
 - [x] arborescence k3s créée
 - [x] scripts utilitaires présents
 - [x] premiers manifests projets présents
-- [ ] root runbook détaillé par environnement
-- [ ] CI de validation Terraform / YAML / K8s
+- [x] root runbook détaillé par environnement
+- [~] CI de validation Terraform / YAML / K8s
 
 ## Fondation dev
 - [x] point d’entrée Terraform dev présent
@@ -37,23 +37,23 @@ Elle doit distinguer :
 - [x] projet pilote d’onboarding présent
 - [x] ghost-registry présent
 - [x] ghost-deployments présent
-- [ ] validation explicite des prérequis externes par projet
+- [~] validation explicite des prérequis externes par projet
 - [x] socle namespace partagé `platform-shared` matérialisé
-- [ ] matrice implemented vs planned par composant partagé
+- [~] matrice implemented vs planned par composant partagé
 
 ## Shared services plateforme
-- [ ] PostgreSQL
-- [ ] Redis
-- [ ] MinIO
-- [ ] Prometheus / Grafana
-- [ ] Loki
+- [x] PostgreSQL
+- [x] Redis
+- [x] MinIO
+- [x] Prometheus / Grafana
+- [x] Loki
 - [ ] backup / restore opérés
 - [ ] stratégie secrets outillée
 - [ ] politiques de restauration testées
 
 ## Prochaine étape recommandée
-- [ ] figer la matrice “implemented / partial / planned”
-- [ ] documenter les prérequis externes manuels encore nécessaires
-- [ ] choisir la première brique shared service à matérialiser
-- [ ] brancher la validation repo minimale en CI
+- [~] figer la matrice “implemented / partial / planned”
+- [~] documenter les prérequis externes manuels encore nécessaires
+- [x] choisir la première brique shared service à matérialiser
+- [~] brancher la validation repo minimale en CI
 - [x] fiabiliser les scripts d'apply multi-projets pour remonter les échecs
