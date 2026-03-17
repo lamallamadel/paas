@@ -62,13 +62,16 @@ Il permet de distinguer clairement :
 
 ---
 
-# Shared Services (target)
+# Shared Services
 
 | Component | Status | Notes |
 |----------|--------|------|
-| PostgreSQL | planned | data plane |
-| Redis | planned | cache |
-| MinIO | planned | object storage |
+| PostgreSQL | implemented | matérialisé dans `platform-shared` |
+| Redis | implemented | matérialisé dans `platform-shared` |
+| MinIO | implemented | matérialisé dans `platform-shared` |
+| auth service | implemented | Keycloak matérialisé dans `platform-shared` |
+| event bus | implemented | NATS matérialisé dans `platform-shared` |
+| platform-observability foundation | implemented | namespace/quota/limits/networkpolicy matérialisés |
 | Prometheus | planned | metrics |
 | Grafana | planned | dashboards |
 | Loki | planned | logs |

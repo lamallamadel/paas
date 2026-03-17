@@ -10,6 +10,7 @@ Le repo reflète actuellement une fondation de plateforme / cluster / onboarding
 - Headlamp
 - manifests projet pour :
   - `platform-shared`
+  - `platform-observability`
   - `project-pilot`
   - `project-ghost-registry`
   - `project-ghost-deployments`
@@ -21,6 +22,8 @@ Le repo reflète actuellement une fondation de plateforme / cluster / onboarding
 - quotas / limit ranges
 - policies réseau explicites
 - premiers workloads onboardés
+- shared services `platform-shared` matérialisés
+- foundation `platform-observability` matérialisée
 
 ## Ce qui reste à faire
 - observabilité complète

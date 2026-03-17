@@ -34,6 +34,18 @@ Observation :
 - smoke dédié disponible :
   `infra/scripts/smoke/platform-shared.sh`
 
+
+### `platform-observability`
+Statut : foundation
+Profil : shared
+Rôle :
+- namespace mutualisé pour la couche d'observabilité
+- cible pour `Prometheus`, `Grafana`, `Loki`
+
+Observation :
+- foundation namespace/quota/limits/networkpolicy matérialisée
+- aucun workload observability matérialisé à ce stade
+
 ### `project-pilot`
 Statut : implémenté
 Profil : app
