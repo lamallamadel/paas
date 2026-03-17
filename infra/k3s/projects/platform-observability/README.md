@@ -12,11 +12,13 @@ Namespace partagé pour la couche d'observabilité native de plateforme.
 - Prometheus
 - Grafana
 - Loki
+- Promtail
 
 ## Cible day 1
 - Prometheus
 - Grafana
 - Loki
+- Promtail
 
 ## Doctrine
 - services internes uniquement à ce stade
@@ -43,3 +45,16 @@ Namespace partagé pour la couche d'observabilité native de plateforme.
 ## Intégrations validées
 - Grafana datasource `Prometheus`
 - Grafana datasource `Loki`
+- Promtail -> Loki
+- Promtail en `kubernetes_sd_configs`
+- labels Loki disponibles : `namespace`, `pod`, `container`, `node`, `job`, `stream`, `filename`
+
+## Notes d'implémentation Promtail
+- `Promtail` tourne en `DaemonSet`
+- découverte Kubernetes via `kubernetes_sd_configs`
+- filtrage node-local via variable d'environnement `HOSTNAME=spec.nodeName`
+- `-config.expand-env=true` est requis pour que `regex: ${HOSTNAME}` fonctionne
+- policies réseau requises :
+  - `Promtail -> kube-api` (`10.43.0.1:443` et `10.20.1.1:6443`)
+  - `Promtail -> Loki` (`3100/TCP`)
+  - `Loki <- Promtail` (`3100/TCP`)

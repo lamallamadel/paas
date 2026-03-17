@@ -74,7 +74,8 @@ Il permet de distinguer clairement :
 | platform-observability foundation | implemented | namespace/quota/limits/networkpolicy matérialisés |
 | Prometheus | implemented | Prometheus déployé dans `platform-observability` |
 | Grafana | implemented | Grafana déployé dans `platform-observability` avec datasources Prometheus et Loki |
-| Loki | implemented | Loki déployé dans `platform-observability` |
+| Loki | implemented | Loki déployé dans `platform-observability` avec ingestion logs via Promtail |
+| Promtail | implemented | Promtail DaemonSet avec `kubernetes_sd_configs`, labels namespace/pod/container/node et envoi vers Loki |
 | backup system | planned | backups |
 | restore testing | planned | DR |
 

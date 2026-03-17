@@ -58,3 +58,11 @@ Toujours distinguer :
   `infra/scripts/deploy/run-ghost-registry-seed.sh`
 - flux opératoire unifié dev disponible :
   `infra/scripts/deploy/reconcile-dev.sh`
+
+## platform-observability
+- status: implemented
+- components: Prometheus, Grafana, Loki, Promtail
+- validation: `bash infra/scripts/deploy/validate-project.sh platform-observability`
+- grafana datasources: `prometheus`, `loki`
+- log shipping: `Promtail` via `kubernetes_sd_configs`
+- labels available in Loki: `namespace`, `pod`, `container`, `node`, `job`, `stream`, `filename`
