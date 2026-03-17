@@ -162,8 +162,8 @@ def try_http(url, host_header=None):
         return None, f"ERROR {e}"
 
 def expected_statuses(project_name):
-    if project_name == "project-ghost-registry":
-        return {404}
+    if project_name in {"project-ghost-registry", "project-ghost-deployments"}:
+        return {401}
     return {200}
 
 project_name = r"$PROJECT_NAME"

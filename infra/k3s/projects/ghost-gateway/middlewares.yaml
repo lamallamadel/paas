@@ -44,3 +44,27 @@ spec:
     frameDeny: true
     contentTypeNosniff: true
     browserXssFilter: true
+
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: ghost-auth
+  namespace: ghost-gateway
+spec:
+  basicAuth:
+    secret: ghost-gateway-auth-secret
+    removeHeader: true
+
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: ghost-zerotrust-chain
+  namespace: ghost-gateway
+spec:
+  chain:
+    middlewares:
+      - name: ghost-auth
+      - name: ghost-ratelimit
+      - name: ghost-secure-headers
