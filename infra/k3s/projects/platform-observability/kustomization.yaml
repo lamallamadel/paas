@@ -19,3 +19,11 @@ resources:
   - loki/pvc.yaml
   - loki/service.yaml
   - loki/deployment.yaml
+  - loki/networkpolicy-allow-promtail.yaml
+  - promtail/configmap.yaml
+  - promtail/serviceaccount.yaml
+  - promtail/clusterrole.yaml
+  - promtail/clusterrolebinding.yaml
+  - promtail/networkpolicy-allow-kube-api.yaml
+  - promtail/networkpolicy-allow-loki.yaml
+  - promtail/daemonset.yaml
