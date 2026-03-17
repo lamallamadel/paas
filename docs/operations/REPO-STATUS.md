@@ -25,9 +25,10 @@ Le repo reflète actuellement une fondation de plateforme / cluster / onboarding
 - shared services `platform-shared` matérialisés
 - foundation `platform-observability` matérialisée
 - observability matérialisée avec `Prometheus`, `Grafana`, `Loki` et `Promtail`
+- secrets applicatifs sortis du repo et des base kustomize
+- provisioning dev des secrets documenté et outillé avec Infisical
 
 ## Ce qui reste à faire
-- stratégie de secrets industrialisée
 - backups/restores réellement opérés
 
 ## Ce qui doit être corrigé immédiatement
@@ -44,6 +45,12 @@ Toujours distinguer :
 
 
 ## Validation récente
+- catalogue central des secrets dev disponible :
+  `infra/secrets/catalog.dev.yaml`
+- sync générique Infisical -> Kubernetes disponible :
+  `infra/scripts/secrets/sync-infisical-secret.sh`
+- sync bulk depuis catalogue disponible :
+  `infra/scripts/secrets/sync-all-from-catalog.sh`
 - `infra/scripts/deploy/validate-all-projects.sh` échoue désormais si une validation projet échoue
 - `infra/scripts/deploy/validate-project.sh` supporte des attentes HTTP par projet et des smokes dédiés par projet
 - `platform-shared` dispose d’un smoke shared-services dédié :

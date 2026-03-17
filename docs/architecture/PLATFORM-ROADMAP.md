@@ -17,15 +17,8 @@ Un élément listé dans une phase ne signifie pas automatiquement qu’il est d
   - `project-ghost-deployments`
 
 ### Encore non matérialisé complètement dans le repo
-- PostgreSQL
-- Redis
-- MinIO
-- Prometheus / Grafana
-- Loki
 - WireGuard
-- stratégie de secrets industrialisée
 - backup / restore opérés
-- bootstrap cluster bout en bout
 - composants custom PaaS / Runner / Zero-Trust
 
 ## Phase A — Fondation exploitable
@@ -81,7 +74,7 @@ Livrer :
 - HA sélective
 - pooling DB
 - isolation renforcée
-- gouvernance des secrets
+- rotation et industrialisation avancée des secrets
 - registry privé ou CI auto-hébergée si justifié
 - backup / restore réellement testés
 
