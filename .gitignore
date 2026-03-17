@@ -19,3 +19,6 @@ crash.log
 .DS_Store
 
 infra/bootstrap/dev-inventory.env
+
+# local Infisical context
+.infisical.json
