@@ -13,5 +13,16 @@ Observation :
 Conséquence :
 - le déploiement dépend d’une préparation externe du namespace ou du cluster
 
+### `ghost-registry-secret`
+Usage :
+- injection de `REGISTRY_API_KEY` consommée par le deployment
+
+Observation :
+- le deployment référence `ghost-registry-secret`
+- ce secret ne doit plus être versionné dans le kustomize de base
+
+Conséquence :
+- le namespace doit être préparé avec ce `Secret` avant application du workload
+
 ## Status
-Projet fonctionnel côté manifests, mais non totalement autonome tant que ce prérequis reste externe.
+Projet fonctionnel côté manifests, mais non totalement autonome tant que ces prérequis restent externes.

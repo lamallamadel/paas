@@ -9,7 +9,6 @@ resources:
   - pvc-uploads.yaml
   - configmap.yaml
   - serviceaccount.yaml
-  - secret.yaml
   - deployment.yaml
   - service.yaml
   - ingress.yaml
