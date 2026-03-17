@@ -22,3 +22,7 @@ infra/bootstrap/dev-inventory.env
 
 # local Infisical context
 .infisical.json
+
+# local backup artifacts
+backup-postgres-*.sql
+backup-object-storage-*/
