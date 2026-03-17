@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $# -lt 3 ]]; then
+  echo "Usage: $0 <namespace> <k8s-secret-name> <KEY=INFISICAL_SECRET_NAME> [KEY=INFISICAL_SECRET_NAME ...]" >&2
+  exit 1
+fi
+
+NAMESPACE="$1"
+SECRET_NAME="$2"
+shift 2
+
+TMP_ENV="$(mktemp)"
+trap 'rm -f "$TMP_ENV"' EXIT
+
+for mapping in "$@"; do
+  K8S_KEY="${mapping%%=*}"
+  INFISICAL_KEY="${mapping#*=}"
+
+  if [[ -z "$K8S_KEY" || -z "$INFISICAL_KEY" || "$K8S_KEY" == "$INFISICAL_KEY" && "$mapping" != *=* ]]; then
+    echo "Invalid mapping: $mapping" >&2
+    exit 1
+  fi
+
+  VALUE="$(infisical secrets get "$INFISICAL_KEY" --plain | tail -n 1)"
+  printf '%s=%s\n' "$K8S_KEY" "$VALUE" >> "$TMP_ENV"
+done
+
+kubectl -n "$NAMESPACE" create secret generic "$SECRET_NAME" \
+  $(while IFS='=' read -r k v; do printf -- "--from-literal=%s=%q " "$k" "$v"; done < "$TMP_ENV") \
+  --dry-run=client -o yaml | kubectl apply -f -
