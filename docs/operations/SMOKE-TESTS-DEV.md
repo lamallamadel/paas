@@ -8,6 +8,8 @@ Les smoke tests actuels couvrent :
 - rollout status des Deployments
 - lecture des Ingress
 - tentative HTTP simple sur les hosts ingress
+- smoke projet dédié pour `project-ghost-registry`
+- smoke shared-services dédié pour `platform-shared`
 
 ## Limitations
 Ces smoke tests ne remplacent pas :
@@ -27,6 +29,9 @@ Ces smoke tests ne remplacent pas :
 ### Smoke dédié Ghost Registry
     bash infra/scripts/ci/check-ghost-registry-api.sh
 
+### Smoke dédié platform-shared
+    bash infra/scripts/smoke/platform-shared.sh
+
 ### Seed dev Ghost Registry
     infra/scripts/deploy/run-ghost-registry-seed.sh
 
@@ -35,4 +40,5 @@ Ces smoke tests ne remplacent pas :
 - un HTTP 200/3xx/4xx peut déjà prouver qu’un ingress répond
 - l’attendu HTTP peut dépendre du projet
 - `project-ghost-registry` attend `404` sur `/` au niveau ingress, mais `200` sur `/health`, `/api/extensions` et `/api/categories`
+- `platform-shared` vérifie la connectivité minimale des services shared (redis, postgres, object-storage, auth, event-bus)
 - une erreur DNS ou timeout signale un problème de résolution, d’exposition ou de routage

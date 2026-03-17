@@ -221,6 +221,9 @@ case "$PROJECT_NAME" in
   project-ghost-registry)
     bash infra/scripts/ci/check-ghost-registry-api.sh
     ;;
+  platform-shared)
+    bash infra/scripts/smoke/platform-shared.sh
+    ;;
   *)
     echo "No project-specific smoke for $PROJECT_NAME"
     ;;
