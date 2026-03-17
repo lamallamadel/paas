@@ -74,7 +74,7 @@ Il permet de distinguer clairement :
 | platform-observability foundation | implemented | namespace/quota/limits/networkpolicy matérialisés |
 | Prometheus | implemented | Prometheus déployé dans `platform-observability` |
 | Grafana | implemented | Grafana déployé dans `platform-observability` avec datasource Prometheus |
-| Loki | planned | logs |
+| Loki | implemented | Loki déployé dans `platform-observability` |
 | backup system | planned | backups |
 | restore testing | planned | DR |
 

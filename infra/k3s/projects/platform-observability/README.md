@@ -11,6 +11,7 @@ Namespace partagé pour la couche d'observabilité native de plateforme.
 ## Briques matérialisées
 - Prometheus
 - Grafana
+- Loki
 
 ## Cible day 1
 - Prometheus
@@ -27,6 +28,7 @@ Namespace partagé pour la couche d'observabilité native de plateforme.
 ## Endpoints internes validés
 - `prometheus.platform-observability.svc.cluster.local:9090`
 - `grafana.platform-observability.svc.cluster.local:3000`
+- `loki.platform-observability.svc.cluster.local:3100`
 
 
 ## Contrôles opératoires
@@ -36,3 +38,4 @@ Namespace partagé pour la couche d'observabilité native de plateforme.
 ## Smokes dédiés
 - `infra/scripts/ci/check-platform-observability-prometheus.sh`
 - `infra/scripts/ci/check-platform-observability-grafana.sh`
+- `infra/scripts/ci/check-platform-observability-loki.sh`

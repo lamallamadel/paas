@@ -230,6 +230,7 @@ case "$PROJECT_NAME" in
   platform-observability)
     bash infra/scripts/ci/check-platform-observability-prometheus.sh
     bash infra/scripts/ci/check-platform-observability-grafana.sh
+    bash infra/scripts/ci/check-platform-observability-loki.sh
     ;;
   *)
     echo "No project-specific smoke for $PROJECT_NAME"

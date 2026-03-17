@@ -15,3 +15,7 @@ resources:
   - grafana/pvc.yaml
   - grafana/service.yaml
   - grafana/deployment.yaml
+  - loki/configmap.yaml
+  - loki/pvc.yaml
+  - loki/service.yaml
+  - loki/deployment.yaml
