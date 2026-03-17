@@ -12,7 +12,7 @@ Elle doit distinguer :
 - [x] blueprint présent
 - [x] invariants présents
 - [x] roadmap présente
-- [ ] statuts documentaires harmonisés partout
+- [x] statuts documentaires harmonisés partout
 
 ## Infra repo
 - [x] arborescence terraform créée
@@ -28,7 +28,7 @@ Elle doit distinguer :
 - [x] serveurs dev définis
 - [x] conventions d’exposition documentées
 - [x] onboarding projet documenté
-- [ ] bootstrap cluster bout en bout reproductible depuis repo
+- [~] bootstrap cluster bout en bout reproductible depuis repo
 - [x] apply/validate post-bootstrap durcis avec préflight render, échec agrégé et smoke projet ciblé
 - [ ] secrets industrialisés hors repo
 - [x] inventaire des dépendances externes documenté proprement
@@ -52,7 +52,7 @@ Elle doit distinguer :
 - [ ] politiques de restauration testées
 
 ## Prochaine étape recommandée
-- [~] figer la matrice “implemented / partial / planned”
+- [x] figer la matrice “implemented / partial / planned”
 - [x] documenter les prérequis externes manuels encore nécessaires
 - [x] choisir la première brique shared service à matérialiser
 - [x] brancher la validation repo minimale en CI
