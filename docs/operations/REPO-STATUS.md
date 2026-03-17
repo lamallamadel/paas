@@ -24,6 +24,7 @@ Le repo reflète actuellement une fondation de plateforme / cluster / onboarding
 - premiers workloads onboardés
 - shared services `platform-shared` matérialisés
 - foundation `platform-observability` matérialisée
+- observability minimale matérialisée avec `Prometheus` et `Grafana`
 
 ## Ce qui reste à faire
 - observabilité complète

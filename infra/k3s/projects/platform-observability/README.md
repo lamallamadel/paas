@@ -27,3 +27,12 @@ Namespace partagé pour la couche d'observabilité native de plateforme.
 ## Endpoints internes validés
 - `prometheus.platform-observability.svc.cluster.local:9090`
 - `grafana.platform-observability.svc.cluster.local:3000`
+
+
+## Contrôles opératoires
+- validation standard :
+  `bash infra/scripts/deploy/validate-project.sh platform-observability`
+
+## Smokes dédiés
+- `infra/scripts/ci/check-platform-observability-prometheus.sh`
+- `infra/scripts/ci/check-platform-observability-grafana.sh`
