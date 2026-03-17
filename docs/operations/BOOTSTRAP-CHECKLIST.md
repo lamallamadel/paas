@@ -47,9 +47,9 @@ Elle doit distinguer :
 - [x] MinIO
 - [x] Prometheus / Grafana
 - [x] Loki
-- [ ] backup / restore opérés
+- [x] backup / restore opérés
 - [x] stratégie secrets outillée
-- [ ] politiques de restauration testées
+- [x] politiques de restauration testées
 
 ## Prochaine étape recommandée
 - [x] figer la matrice “implemented / partial / planned”

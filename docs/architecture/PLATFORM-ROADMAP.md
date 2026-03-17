@@ -18,7 +18,6 @@ Un élément listé dans une phase ne signifie pas automatiquement qu’il est d
 
 ### Encore non matérialisé complètement dans le repo
 - WireGuard
-- backup / restore opérés
 - composants custom PaaS / Runner / Zero-Trust
 
 ## Phase A — Fondation exploitable

@@ -76,8 +76,8 @@ Il permet de distinguer clairement :
 | Grafana | implemented | Grafana déployé dans `platform-observability` avec datasources Prometheus et Loki |
 | Loki | implemented | Loki déployé dans `platform-observability` avec ingestion logs via Promtail |
 | Promtail | implemented | Promtail DaemonSet avec `kubernetes_sd_configs`, labels namespace/pod/container/node et envoi vers Loki |
-| backup system | planned | backups |
-| restore testing | planned | DR |
+| backup system | implemented | scripts PostgreSQL et object-storage présents et exécutés en dev |
+| restore testing | implemented | restore PostgreSQL vérifié en base temporaire, restore object-storage vérifié sur bucket/fichier test |
 
 ---
 

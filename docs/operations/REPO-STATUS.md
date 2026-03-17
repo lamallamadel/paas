@@ -29,7 +29,7 @@ Le repo reflète actuellement une fondation de plateforme / cluster / onboarding
 - provisioning dev des secrets documenté et outillé avec Infisical
 
 ## Ce qui reste à faire
-- backups/restores réellement opérés
+- rotation / industrialisation avancée des secrets
 
 ## Ce qui doit être corrigé immédiatement
 - retirer du suivi git les fichiers locaux / sensibles / state
@@ -47,6 +47,13 @@ Toujours distinguer :
 ## Validation récente
 - catalogue central des secrets dev disponible :
   `infra/secrets/catalog.dev.yaml`
+- scripts backup / restore disponibles :
+  `infra/scripts/backup/postgres-backup.sh`
+  `infra/scripts/backup/postgres-restore.sh`
+  `infra/scripts/backup/object-storage-backup.sh`
+  `infra/scripts/backup/object-storage-restore.sh`
+- restore PostgreSQL vérifié sur base temporaire de contrôle
+- restore object-storage vérifié via bucket/fichier de test
 - sync générique Infisical -> Kubernetes disponible :
   `infra/scripts/secrets/sync-infisical-secret.sh`
 - sync bulk depuis catalogue disponible :
