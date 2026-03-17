@@ -85,7 +85,7 @@ Il permet de distinguer clairement :
 
 | Component | Status | Notes |
 |----------|--------|------|
-| secrets governance | partial | secrets applicatifs sortis du repo et du base kustomize, provisioning dev documenté, stratégie outillée non encore fixée |
+| secrets governance | partial | secrets applicatifs sortis du repo et du base kustomize, provisioning dev documenté, outillage Infisical + script de sync présents, rotation/industrialisation avancée non encore fixées |
 
 ---
 

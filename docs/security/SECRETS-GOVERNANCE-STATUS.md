@@ -24,10 +24,9 @@ Il faut distinguer :
 
 ### Not yet solved globally
 - rotation des secrets
-- injection sécurisée des vraies valeurs
 - séparation dev / prod
-- provisioning automatisé
-- stratégie outillée de secret management
+- provisioning automatisé plus avancé
+- standardisation complète du modèle opératoire par environnement
 
 ## Interpretation rule
 

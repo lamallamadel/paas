@@ -48,7 +48,7 @@ Elle doit distinguer :
 - [x] Prometheus / Grafana
 - [x] Loki
 - [ ] backup / restore opérés
-- [ ] stratégie secrets outillée
+- [x] stratégie secrets outillée
 - [ ] politiques de restauration testées
 
 ## Prochaine étape recommandée
