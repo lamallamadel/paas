@@ -22,7 +22,7 @@ kubectl --kubeconfig "$KUBECONFIG" -n "$NS" exec "$AUTH_POD" -- sh -lc '
 
 echo "--- postgres"
 kubectl --kubeconfig "$KUBECONFIG" -n "$NS" exec "$POSTGRES_POD" -- sh -lc '
-  PGPASSWORD=CHANGE_ME psql -h postgres.platform-shared.svc.cluster.local -U app -d app -tAc "select 1"
+  PGPASSWORD=dev-postgres-app-2026 psql -h postgres.platform-shared.svc.cluster.local -U app -d app -tAc "select 1"
 ' | tr -d "[:space:]" | grep -q '^1$'
 
 echo "--- object-storage api tcp"

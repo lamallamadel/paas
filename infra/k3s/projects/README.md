@@ -22,15 +22,17 @@ Usage :
 - contrat minimal de structure
 
 ### `platform-shared`
-Statut : foundation
+Statut : implémenté
 Profil : shared
 Rôle :
 - namespace mutualisé pour les services communs de plateforme
-- cible pour `redis`, `postgres`, `object-storage`, `auth service`, `event bus`
+- héberge `redis`, `postgres`, `object-storage`, `auth service`, `event bus`
 
 Observation :
-- fondation namespace/quota/limits/networkpolicy créée
-- aucun workload partagé matérialisé à ce stade
+- foundation namespace/quota/limits/networkpolicy matérialisée
+- workloads shared matérialisés et validés sur le cluster dev
+- smoke dédié disponible :
+  `infra/scripts/smoke/platform-shared.sh`
 
 ### `project-pilot`
 Statut : implémenté

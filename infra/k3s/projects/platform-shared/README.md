@@ -1,33 +1,46 @@
 # Platform Shared
 
 ## Rôle
-Namespace partagé pour les briques mutualisées de plateforme.
+Namespace partagé pour les briques mutualisées internes de plateforme.
 
-## Briques visées
+## Statut
+Implémenté et validé sur le cluster dev.
+
+## Briques matérialisées
 - redis
 - postgres
 - object-storage
 - auth service
 - event bus
 
-## FQDN cibles
-- redis.platform-shared.svc.cluster.local
-- postgres.platform-shared.svc.cluster.local
-- object-storage.platform-shared.svc.cluster.local
-- auth.platform-shared.svc.cluster.local
-- event-bus.platform-shared.svc.cluster.local
+## Endpoints internes validés
+- `redis.platform-shared.svc.cluster.local:6379`
+- `postgres.platform-shared.svc.cluster.local:5432`
+- `object-storage.platform-shared.svc.cluster.local:9000`
+- `object-storage.platform-shared.svc.cluster.local:9001`
+- `auth.platform-shared.svc.cluster.local:8080`
+- `event-bus.platform-shared.svc.cluster.local:4222`
+- `event-bus.platform-shared.svc.cluster.local:6222`
+- `event-bus.platform-shared.svc.cluster.local:8222`
 
-## Doctrine
+## Contrôles opératoires
+- validation standard :
+  `bash infra/scripts/deploy/validate-project.sh platform-shared`
+- smoke dédié :
+  `bash infra/scripts/smoke/platform-shared.sh`
+
+## Notes d'exploitation dev
 - services internes uniquement à ce stade
 - pas d'ingress public par défaut
-- persistance explicite par PVC
-- secrets hors repo ou injectés explicitement
-- chaque brique aura son sous-dossier/manifests dédiés dans ce projet
+- persistance explicite pour `redis`, `postgres`, `object-storage`
+- `auth` repose sur Keycloak + Postgres shared
+- `event-bus` repose sur NATS avec monitor HTTP exposé en interne
+- une network policy interne autorise explicitement les flux east-west dans le namespace
+- secrets dev matérialisés dans les manifests versionnés du périmètre `platform-shared`
 
-## Prochaine étape
-Matérialiser les 5 briques avec choix techniques explicites :
-- redis
-- postgres
-- minio ou équivalent
-- keycloak ou équivalent
-- nats ou équivalent
+## Sous-dossiers
+- `redis/`
+- `postgres/`
+- `object-storage/`
+- `auth/`
+- `event-bus/`
