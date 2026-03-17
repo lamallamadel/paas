@@ -30,6 +30,9 @@ Référence :
 Pour `project-ghost-registry`, la validation exécute aussi :
     bash infra/scripts/ci/check-ghost-registry-api.sh
 
+Pour `project-ghost-deployments`, la validation exécute aussi :
+    bash infra/scripts/ci/check-ghost-deployments-api.sh
+
 Pour `platform-shared`, la validation exécute aussi :
     bash infra/scripts/smoke/platform-shared.sh
 
@@ -66,5 +69,6 @@ Un autre chemin peut être fourni comme second argument pour les scripts mono-pr
 - la validation fournie ici reste principalement orientée namespace / ressources K8s
 - certains projets peuvent brancher un smoke applicatif dédié
 - `project-ghost-registry` vérifie `/health`, `/api/extensions` et `/api/categories`
+- `project-ghost-deployments` vérifie `/api/health`
 - `platform-shared` vérifie redis, postgres, object-storage, auth et event-bus
 - ce flux sert à détecter rapidement les problèmes de namespace, pods, ingress, pvc, événements et les régressions HTTP minimales
