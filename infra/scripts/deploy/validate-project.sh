@@ -56,6 +56,10 @@ echo "===== PVC ====="
 KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$NAMESPACE" get pvc || true
 
 echo
+echo "===== TRAEFIK MIDDLEWARES ====="
+KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$NAMESPACE" get middleware 2>/dev/null || echo "No Traefik Middleware resources found."
+
+echo
 echo "===== EVENTS (last 30) ====="
 KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$NAMESPACE" get events --sort-by=.lastTimestamp | tail -n 30 || true
 
@@ -231,6 +235,9 @@ case "$PROJECT_NAME" in
     bash infra/scripts/ci/check-platform-observability-prometheus.sh
     bash infra/scripts/ci/check-platform-observability-grafana.sh
     bash infra/scripts/ci/check-platform-observability-loki.sh
+    ;;
+  ghost-gateway)
+    KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$NAMESPACE" get middleware
     ;;
   *)
     echo "No project-specific smoke for $PROJECT_NAME"
