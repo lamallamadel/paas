@@ -95,7 +95,7 @@ Il permet de distinguer clairement :
 |----------|--------|------|
 | custom PaaS layer | planned | orchestration layer |
 | custom runner | planned | job execution |
-| Zero-Trust layer | planned | network / identity |
+| Zero-Trust layer | partial | network / identity |
 
 ---
 

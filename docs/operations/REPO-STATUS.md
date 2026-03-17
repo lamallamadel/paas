@@ -28,9 +28,14 @@ Le repo reflète actuellement une fondation de plateforme / cluster / onboarding
 - observability matérialisée avec `Prometheus`, `Grafana`, `Loki` et `Promtail`
 - secrets applicatifs sortis du repo et des base kustomize
 - provisioning dev des secrets documenté et outillé avec Infisical
+- backup / restore baseline dev prouvés pour PostgreSQL et object-storage
+- ghost-gateway matérialisé comme brique Zero-Trust minimale pour les ingress Ghost
 
 ## Ce qui reste à faire
 - rotation / industrialisation avancée des secrets
+- extension du Zero-Trust au-delà du périmètre Ghost ingress
+- WireGuard
+- composants custom PaaS / Runner
 
 ## Ce qui doit être corrigé immédiatement
 - retirer du suivi git les fichiers locaux / sensibles / state

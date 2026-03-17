@@ -18,7 +18,7 @@ Un élément listé dans une phase ne signifie pas automatiquement qu’il est d
 
 ### Encore non matérialisé complètement dans le repo
 - WireGuard
-- composants custom PaaS / Runner / Zero-Trust
+- composants custom PaaS / Runner
 
 ## Phase A — Fondation exploitable
 Livrer :
@@ -74,8 +74,8 @@ Livrer :
 - pooling DB
 - isolation renforcée
 - rotation et industrialisation avancée des secrets
+- extension du Zero-Trust au-delà des ingress Ghost
 - registry privé ou CI auto-hébergée si justifié
-- backup / restore réellement testés
 
 Critères de sortie :
 - panne simple non catastrophique traitée proprement
