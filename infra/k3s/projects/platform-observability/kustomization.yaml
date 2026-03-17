@@ -11,3 +11,7 @@ resources:
   - prometheus/pvc.yaml
   - prometheus/service.yaml
   - prometheus/deployment.yaml
+  - grafana/configmap.yaml
+  - grafana/pvc.yaml
+  - grafana/service.yaml
+  - grafana/deployment.yaml

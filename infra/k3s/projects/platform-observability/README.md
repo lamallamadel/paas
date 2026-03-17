@@ -8,6 +8,10 @@ Namespace partagé pour la couche d'observabilité native de plateforme.
 - dashboards
 - logs
 
+## Briques matérialisées
+- Prometheus
+- Grafana
+
 ## Cible day 1
 - Prometheus
 - Grafana
@@ -18,3 +22,8 @@ Namespace partagé pour la couche d'observabilité native de plateforme.
 - pas d'ingress public par défaut
 - montée progressive
 - foundation d'abord, workloads ensuite
+
+
+## Endpoints internes validés
+- `prometheus.platform-observability.svc.cluster.local:9090`
+- `grafana.platform-observability.svc.cluster.local:3000`
