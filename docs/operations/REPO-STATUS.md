@@ -24,13 +24,11 @@ Le repo reflète actuellement une fondation de plateforme / cluster / onboarding
 - premiers workloads onboardés
 - shared services `platform-shared` matérialisés
 - foundation `platform-observability` matérialisée
-- observability minimale matérialisée avec `Prometheus` et `Grafana`
+- observability matérialisée avec `Prometheus`, `Grafana`, `Loki` et `Promtail`
 
 ## Ce qui reste à faire
-- observabilité complète
 - stratégie de secrets industrialisée
 - backups/restores réellement opérés
-- CI de validation Terraform / YAML / K8s
 
 ## Ce qui doit être corrigé immédiatement
 - retirer du suivi git les fichiers locaux / sensibles / state

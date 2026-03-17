@@ -47,7 +47,7 @@ Il permet de distinguer clairement :
 |----------|--------|---------|------|
 | Headlamp | implemented | infra/k3s/ops/headlamp | UI cluster |
 | runbooks | partial | docs/operations | encore incomplet |
-| validation tooling | planned | n/a | CI non présent |
+| validation tooling | implemented | .github/workflows/repo-validation.yml | validation YAML / kustomize / structure projets / secrets / scripts / Terraform présente |
 
 ---
 
