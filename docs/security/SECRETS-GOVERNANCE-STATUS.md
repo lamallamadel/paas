@@ -2,8 +2,9 @@
 
 ## Current state
 
-Le repo contient déjà certains objets Kubernetes `Secret` versionnés.
-Cependant, ces manifests ne constituent pas à eux seuls une stratégie de gestion des secrets exploitable en production.
+Les secrets applicatifs des projets trackés ne sont plus versionnés dans le repo.
+Le provisioning dev minimal est désormais documenté hors repo via un runbook dédié.
+Cependant, cela ne constitue pas encore à lui seul une stratégie de gestion des secrets pleinement industrialisée.
 
 ## Distinction required
 
@@ -17,9 +18,9 @@ Il faut distinguer :
 ## Current reading of the repo
 
 ### Present in repo
-- certains projets contiennent des `Secret` Kubernetes versionnés
-- ces secrets permettent de matérialiser le shape attendu du runtime
-- le contrôle CI `infra/scripts/ci/check-secret-governance.py` scanne désormais les manifests YAML dans tout l’arbre de chaque projet, y compris les sous-dossiers
+- les `Secret` applicatifs ne sont plus embarqués dans les kustomize de base des projets trackés
+- le provisioning hors repo est documenté dans `docs/operations/SECRETS-PROVISIONING-DEV.md`
+- le contrôle CI `infra/scripts/ci/check-secret-governance.py` scanne les manifests YAML dans tout l’arbre de chaque projet, y compris les sous-dossiers
 
 ### Not yet solved globally
 - rotation des secrets
@@ -46,9 +47,9 @@ Elle ne prouve pas :
 Statut : partial
 
 ### Project level
-- `platform-shared` : partial — secrets versionnés avec valeurs non-placeholder détectées dans `postgres`, `object-storage` et `auth`
-- `project-ghost-registry` : partial — `REGISTRY_API_KEY` versionné avec valeur non-placeholder
-- `project-ghost-deployments` : partial — `JWT_SECRET` versionné avec valeur non-placeholder
+- `platform-shared` : partial — secrets applicatifs externalisés du repo de base, provisioning manuel dev documenté, pas encore de mécanisme outillé
+- `project-ghost-registry` : partial — secret applicatif externalisé du repo de base, provisioning manuel dev documenté, pas encore de mécanisme outillé
+- `project-ghost-deployments` : partial — secret applicatif externalisé du repo de base, provisioning manuel dev documenté, pas encore de mécanisme outillé
 - `project-pilot` : aucun `Secret` Kubernetes versionné détecté à ce stade
 
 ## Target state

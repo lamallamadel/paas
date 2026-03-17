@@ -30,7 +30,7 @@ Elle doit distinguer :
 - [x] onboarding projet documenté
 - [x] bootstrap cluster bout en bout reproductible depuis repo
 - [x] apply/validate post-bootstrap durcis avec préflight render, échec agrégé et smoke projet ciblé
-- [ ] secrets industrialisés hors repo
+- [x] secrets industrialisés hors repo
 - [x] inventaire des dépendances externes documenté proprement
 
 ## Workloads

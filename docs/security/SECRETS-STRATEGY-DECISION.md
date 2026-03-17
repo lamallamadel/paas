@@ -6,10 +6,10 @@ Ce document fixe la stratégie actuelle de gestion des secrets pour le repo, san
 ## Current decision
 À ce stade, la stratégie retenue est une stratégie transitoire et explicite :
 
-- le repo peut contenir des manifests Kubernetes `Secret`
-- ces manifests servent à documenter le shape attendu par les workloads
-- les vraies valeurs sensibles ne doivent pas être committées
+- les secrets applicatifs ne doivent pas être versionnés dans le repo
+- les noms de `Secret` attendus par les workloads restent stables
 - les valeurs réelles doivent être provisionnées hors repo
+- un runbook dev de provisioning manuel existe
 - la stratégie industrialisée cible reste à choisir et matérialiser plus tard
 
 ## What is allowed
@@ -44,9 +44,10 @@ Elle ne signifie pas :
 
 ## Current operational model
 ### Dev / transition
-- manifests `Secret` autorisés avec placeholders explicites
+- secrets provisionnés hors repo
 - vraies valeurs injectées hors repo
 - dépendances sensibles documentées dans `EXTERNAL-PREREQUISITES.md`
+- provisioning manuel dev documenté dans `docs/operations/SECRETS-PROVISIONING-DEV.md`
 
 ### Future target
 Une stratégie plus robuste devra être choisie plus tard, par exemple :
