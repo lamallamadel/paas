@@ -23,8 +23,6 @@ Le repo reflète actuellement une fondation de plateforme / cluster / onboarding
 - premiers workloads onboardés
 
 ## Ce qui reste à faire
-- bootstrap cluster reproductible bout en bout
-- shared services plateforme
 - observabilité complète
 - stratégie de secrets industrialisée
 - backups/restores réellement opérés
@@ -45,9 +43,13 @@ Toujours distinguer :
 
 ## Validation récente
 - `infra/scripts/deploy/validate-all-projects.sh` échoue désormais si une validation projet échoue
-- `infra/scripts/deploy/validate-project.sh` supporte des attentes HTTP par projet
+- `infra/scripts/deploy/validate-project.sh` supporte des attentes HTTP par projet et des smokes dédiés par projet
+- `platform-shared` dispose d’un smoke shared-services dédié :
+  `infra/scripts/smoke/platform-shared.sh`
 - `project-ghost-registry` ajoute un smoke API dédié :
   `infra/scripts/ci/check-ghost-registry-api.sh`
+- `project-ghost-deployments` ajoute un smoke API dédié :
+  `infra/scripts/ci/check-ghost-deployments-api.sh`
 - `project-ghost-registry` dispose d’un seed dev ad hoc hors kustomize de base :
   `infra/scripts/deploy/run-ghost-registry-seed.sh`
 - flux opératoire unifié dev disponible :

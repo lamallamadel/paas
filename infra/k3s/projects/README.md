@@ -56,6 +56,10 @@ Profil : app
 Rôle :
 - workload deployments du domaine ghost
 
+Observation :
+- smoke API dédié disponible :
+  `infra/scripts/ci/check-ghost-deployments-api.sh`
+
 ### `ghost-gateway`
 Statut : implémenté
 Profil : gateway
