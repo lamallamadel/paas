@@ -72,7 +72,7 @@ Il permet de distinguer clairement :
 | auth service | implemented | Keycloak matérialisé dans `platform-shared` |
 | event bus | implemented | NATS matérialisé dans `platform-shared` |
 | platform-observability foundation | implemented | namespace/quota/limits/networkpolicy matérialisés |
-| Prometheus | planned | metrics |
+| Prometheus | implemented | Prometheus déployé dans `platform-observability` |
 | Grafana | planned | dashboards |
 | Loki | planned | logs |
 | backup system | planned | backups |
