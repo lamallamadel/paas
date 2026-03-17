@@ -28,7 +28,7 @@ Elle doit distinguer :
 - [x] serveurs dev définis
 - [x] conventions d’exposition documentées
 - [x] onboarding projet documenté
-- [~] bootstrap cluster bout en bout reproductible depuis repo
+- [x] bootstrap cluster bout en bout reproductible depuis repo
 - [x] apply/validate post-bootstrap durcis avec préflight render, échec agrégé et smoke projet ciblé
 - [ ] secrets industrialisés hors repo
 - [x] inventaire des dépendances externes documenté proprement

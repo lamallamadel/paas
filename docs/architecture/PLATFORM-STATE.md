@@ -33,7 +33,7 @@ Il permet de distinguer clairement :
 
 | Component | Status | Location | Notes |
 |----------|--------|---------|------|
-| K3s cluster | partial | infra/k3s | cluster supposé existant |
+| K3s cluster | implemented | infra/k3s | bootstrap/reconciliation et récupération kubeconfig prouvés via scripts repo |
 | Traefik ingress | implemented | infra/k3s | exposition workloads |
 | namespace isolation | implemented | project manifests | un namespace par projet |
 | network policies | implemented | project manifests | deny-all + exceptions |
