@@ -1,0 +1,56 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: event-bus
+  namespace: platform-shared
+  labels:
+    app.kubernetes.io/name: event-bus
+    app.kubernetes.io/part-of: platform-shared
+    platform.scope: shared
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: event-bus
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: event-bus
+        app.kubernetes.io/part-of: platform-shared
+        platform.scope: shared
+    spec:
+      containers:
+        - name: nats
+          image: nats:2.11-alpine
+          args:
+            - -js
+            - -m
+            - "8222"
+            - --http_port
+            - "8222"
+            - --server_name
+            - $(NATS_SERVER_NAME)
+          envFrom:
+            - configMapRef:
+                name: event-bus-config
+          ports:
+            - name: client
+              containerPort: 4222
+            - name: cluster
+              containerPort: 6222
+            - name: monitor
+              containerPort: 8222
+          readinessProbe:
+            tcpSocket:
+              port: client
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 12
+          livenessProbe:
+            tcpSocket:
+              port: client
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 6
