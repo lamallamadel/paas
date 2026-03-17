@@ -73,7 +73,7 @@ Il permet de distinguer clairement :
 | event bus | implemented | NATS matérialisé dans `platform-shared` |
 | platform-observability foundation | implemented | namespace/quota/limits/networkpolicy matérialisés |
 | Prometheus | implemented | Prometheus déployé dans `platform-observability` |
-| Grafana | implemented | Grafana déployé dans `platform-observability` avec datasource Prometheus |
+| Grafana | implemented | Grafana déployé dans `platform-observability` avec datasources Prometheus et Loki |
 | Loki | implemented | Loki déployé dans `platform-observability` |
 | backup system | planned | backups |
 | restore testing | planned | DR |

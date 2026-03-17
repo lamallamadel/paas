@@ -8,7 +8,7 @@ metadata:
     app.kubernetes.io/part-of: platform-observability
     platform.scope: shared
 data:
-  prometheus.yaml: |
+  datasources.yaml: |
     apiVersion: 1
     datasources:
       - name: Prometheus
@@ -16,4 +16,9 @@ data:
         access: proxy
         url: http://prometheus.platform-observability.svc.cluster.local:9090
         isDefault: true
+        editable: false
+      - name: Loki
+        type: loki
+        access: proxy
+        url: http://loki.platform-observability.svc.cluster.local:3100
         editable: false

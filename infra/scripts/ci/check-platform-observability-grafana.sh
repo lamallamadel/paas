@@ -43,10 +43,14 @@ assert health.get("database") == "ok", health
 status, datasources = get_json("/api/datasources", auth=True)
 assert status == 200, status
 assert isinstance(datasources, list), datasources
-assert any(ds.get("type") == "prometheus" for ds in datasources), datasources
+
+types = {ds.get("type") for ds in datasources}
+assert "prometheus" in types, datasources
+assert "loki" in types, datasources
 
 print("platform-observability grafana smoke OK")
 print(f"datasources={len(datasources)}")
+print(f"types={','.join(sorted(types))}")
 PY
 
 echo

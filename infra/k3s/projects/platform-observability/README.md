@@ -39,3 +39,7 @@ Namespace partagé pour la couche d'observabilité native de plateforme.
 - `infra/scripts/ci/check-platform-observability-prometheus.sh`
 - `infra/scripts/ci/check-platform-observability-grafana.sh`
 - `infra/scripts/ci/check-platform-observability-loki.sh`
+
+## Intégrations validées
+- Grafana datasource `Prometheus`
+- Grafana datasource `Loki`
