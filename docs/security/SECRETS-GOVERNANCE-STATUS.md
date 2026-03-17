@@ -19,6 +19,7 @@ Il faut distinguer :
 ### Present in repo
 - certains projets contiennent des `Secret` Kubernetes versionnés
 - ces secrets permettent de matérialiser le shape attendu du runtime
+- le contrôle CI `infra/scripts/ci/check-secret-governance.py` scanne désormais les manifests YAML dans tout l’arbre de chaque projet, y compris les sous-dossiers
 
 ### Not yet solved globally
 - rotation des secrets
@@ -45,9 +46,10 @@ Elle ne prouve pas :
 Statut : partial
 
 ### Project level
-- `project-ghost-registry` : partial
-- `project-ghost-deployments` : partial
-- `project-pilot` : à vérifier selon la nature réelle des variables injectées
+- `platform-shared` : partial — secrets versionnés avec valeurs non-placeholder détectées dans `postgres`, `object-storage` et `auth`
+- `project-ghost-registry` : partial — `REGISTRY_API_KEY` versionné avec valeur non-placeholder
+- `project-ghost-deployments` : partial — `JWT_SECRET` versionné avec valeur non-placeholder
+- `project-pilot` : aucun `Secret` Kubernetes versionné détecté à ce stade
 
 ## Target state
 À terme, il faudra choisir et documenter une stratégie claire, par exemple :

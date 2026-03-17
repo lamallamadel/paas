@@ -57,7 +57,7 @@ project_dirs = tracked_project_dirs(ROOT)
 
 for project_dir in project_dirs:
     secret_files = []
-    for y in project_dir.glob("*.y*ml"):
+    for y in project_dir.rglob("*.y*ml"):
         try:
             with y.open("r", encoding="utf-8") as fh:
                 docs = list(yaml.safe_load_all(fh))
