@@ -15,3 +15,7 @@ resources:
   - postgres/service.yaml
   - postgres/pvc.yaml
   - postgres/deployment.yaml
+  - object-storage/secret.yaml
+  - object-storage/service.yaml
+  - object-storage/pvc.yaml
+  - object-storage/deployment.yaml

@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: object-storage-data
+  namespace: platform-shared
+  labels:
+    app.kubernetes.io/name: object-storage
+    app.kubernetes.io/part-of: platform-shared
+    platform.scope: shared
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
