@@ -37,7 +37,7 @@ Elle doit distinguer :
 - [x] projet pilote d’onboarding présent
 - [x] ghost-registry présent
 - [x] ghost-deployments présent
-- [~] validation explicite des prérequis externes par projet
+- [x] validation explicite des prérequis externes par projet
 - [x] socle namespace partagé `platform-shared` matérialisé
 - [x] matrice implemented vs planned par composant partagé
 
@@ -53,7 +53,7 @@ Elle doit distinguer :
 
 ## Prochaine étape recommandée
 - [~] figer la matrice “implemented / partial / planned”
-- [~] documenter les prérequis externes manuels encore nécessaires
+- [x] documenter les prérequis externes manuels encore nécessaires
 - [x] choisir la première brique shared service à matérialiser
 - [x] brancher la validation repo minimale en CI
 - [x] fiabiliser les scripts d'apply multi-projets pour remonter les échecs
