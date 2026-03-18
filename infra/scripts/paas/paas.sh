@@ -7,7 +7,7 @@ cd "$ROOT_DIR"
 usage() {
   cat <<'EOF'
 usage:
-  bash infra/scripts/paas/paas.sh create  <app-name> [--profile nginx]
+  bash infra/scripts/paas/paas.sh create  <app-name> [--profile nginx] [--image <image>] [--port <port>] [--host <host>]
   bash infra/scripts/paas/paas.sh validate <app-contract.yaml>
   bash infra/scripts/paas/paas.sh doctor   <app-contract.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh render   <app-contract.yaml> [output-dir]
@@ -44,26 +44,47 @@ BUNDLER="infra/scripts/platform/render-app-bundle.py"
 DEFAULT_KUBECONFIG="${KUBECONFIG:-$HOME/.kube/config}"
 
 if [[ "$CMD" == "create" ]]; then
-  if [[ $# -lt 2 || $# -gt 4 ]]; then
+  if [[ $# -lt 2 ]]; then
     usage
     exit 1
   fi
 
   NEW_APP_NAME="$2"
   PROFILE="default"
+  IMAGE="nginx:1.27"
+  PORT=""
+  HOST=""
 
-  if [[ $# -ge 3 ]]; then
-    if [[ "${3:-}" != "--profile" ]]; then
-      echo "ERROR: unsupported option: ${3:-}" >&2
-      usage
-      exit 1
-    fi
-    PROFILE="${4:-}"
-    if [[ -z "$PROFILE" ]]; then
-      echo "ERROR: missing profile name after --profile" >&2
-      exit 1
-    fi
-  fi
+  shift 2
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --profile)
+        PROFILE="${2:-}"
+        [[ -n "$PROFILE" ]] || { echo "ERROR: missing value for --profile" >&2; exit 1; }
+        shift 2
+        ;;
+      --image)
+        IMAGE="${2:-}"
+        [[ -n "$IMAGE" ]] || { echo "ERROR: missing value for --image" >&2; exit 1; }
+        shift 2
+        ;;
+      --port)
+        PORT="${2:-}"
+        [[ -n "$PORT" ]] || { echo "ERROR: missing value for --port" >&2; exit 1; }
+        shift 2
+        ;;
+      --host)
+        HOST="${2:-}"
+        [[ -n "$HOST" ]] || { echo "ERROR: missing value for --host" >&2; exit 1; }
+        shift 2
+        ;;
+      *)
+        echo "ERROR: unsupported option: $1" >&2
+        usage
+        exit 1
+        ;;
+    esac
+  done
 
   if ! [[ "$NEW_APP_NAME" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]]; then
     echo "ERROR: invalid app name: $NEW_APP_NAME" >&2
@@ -80,6 +101,19 @@ if [[ "$CMD" == "create" ]]; then
       ;;
   esac
 
+  if [[ -n "$PORT" ]] && ! [[ "$PORT" =~ ^[0-9]+$ ]] ; then
+    echo "ERROR: invalid port: $PORT" >&2
+    exit 1
+  fi
+
+  if [[ "$PROFILE" == "nginx" ]]; then
+    [[ -n "$PORT" ]] || PORT="80"
+  else
+    [[ -n "$PORT" ]] || PORT="8080"
+  fi
+
+  [[ -n "$HOST" ]] || HOST="$NEW_APP_NAME.dev.local"
+
   TARGET_PATH="infra/platform-contract/examples/${NEW_APP_NAME}.app.yaml"
 
   if [[ -e "$TARGET_PATH" ]]; then
@@ -92,14 +126,14 @@ if [[ "$CMD" == "create" ]]; then
 name: $NEW_APP_NAME
 namespace: project-$NEW_APP_NAME
 scope: project
-image: nginx:1.27
+image: $IMAGE
 replicas: 1
 
 containerName: app
-port: 80
+port: $PORT
 
 service:
-  port: 80
+  port: $PORT
 
 resources:
   requests:
@@ -114,12 +148,12 @@ healthPath: /
 readinessProbe:
   httpGet:
     path: /
-    port: 80
+    port: $PORT
 
 livenessProbe:
   httpGet:
     path: /
-    port: 80
+    port: $PORT
 
 extraVolumes:
   - name: nginx-cache
@@ -134,7 +168,7 @@ extraVolumeMounts:
     mountPath: /run
 
 ingress:
-  host: $NEW_APP_NAME.dev.local
+  host: $HOST
   className: traefik
 EOF
   else
@@ -142,14 +176,14 @@ EOF
 name: $NEW_APP_NAME
 namespace: project-$NEW_APP_NAME
 scope: project
-image: nginx:1.27
+image: $IMAGE
 replicas: 1
 
 containerName: app
-port: 8080
+port: $PORT
 
 service:
-  port: 8080
+  port: $PORT
 
 resources:
   requests:
@@ -164,15 +198,15 @@ healthPath: /
 readinessProbe:
   httpGet:
     path: /
-    port: 8080
+    port: $PORT
 
 livenessProbe:
   httpGet:
     path: /
-    port: 8080
+    port: $PORT
 
 ingress:
-  host: $NEW_APP_NAME.dev.local
+  host: $HOST
   className: traefik
 EOF
   fi
