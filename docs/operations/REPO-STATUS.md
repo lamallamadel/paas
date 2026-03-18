@@ -122,6 +122,7 @@ Toujours distinguer :
   - `infra/scripts/paas/paas.sh rm`
 - `rm` supprime les ressources Kubernetes et le bundle rendu local
 - `rm --purge` supprime aussi le fichier de contrat YAML
+- `pod` retourne le nom d’un pod de l’application à partir du label `app.kubernetes.io/name`
 - documentation du flux PaaS local ajoutée dans :
   `infra/platform-contract/README.md`
 
