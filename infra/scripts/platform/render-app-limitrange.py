@@ -14,7 +14,6 @@ if len(sys.argv) != 2:
 
 app = yaml.safe_load(Path(sys.argv[1]).read_text())
 
-name = app["name"]
 namespace = app["namespace"]
 scope = app.get("scope", "project")
 
@@ -37,7 +36,7 @@ doc = {
     "apiVersion": "v1",
     "kind": "LimitRange",
     "metadata": {
-        "name": f"{name}-limits",
+        "name": f"{namespace}-limits",
         "namespace": namespace,
     },
     "spec": {

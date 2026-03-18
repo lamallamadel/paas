@@ -14,7 +14,6 @@ if len(sys.argv) != 2:
 
 app = yaml.safe_load(Path(sys.argv[1]).read_text())
 
-name = app["name"]
 namespace = app["namespace"]
 scope = app.get("scope", "project")
 
@@ -36,7 +35,7 @@ doc = {
     "apiVersion": "v1",
     "kind": "ResourceQuota",
     "metadata": {
-        "name": f"{name}-quota",
+        "name": f"{namespace}-quota",
         "namespace": namespace,
     },
     "spec": {

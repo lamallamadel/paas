@@ -33,7 +33,7 @@ labels = {
 
 if scope == "project":
     labels["app.kubernetes.io/component"] = "backend"
-    labels["app.kubernetes.io/managed-by"] = "platform-contract"
+    labels["app.kubernetes.io/managed-by"] = "kustomize"
     labels["project.name"] = part_of
     labels["environment"] = "dev"
 

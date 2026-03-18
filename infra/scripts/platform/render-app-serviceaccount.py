@@ -28,12 +28,9 @@ if not service_account_name:
 labels = {
     "app.kubernetes.io/name": name,
     "app.kubernetes.io/part-of": part_of,
-    "app.kubernetes.io/managed-by": "platform-contract",
+    "app.kubernetes.io/managed-by": "kustomize",
     "platform.scope": scope,
 }
-
-if scope == "project":
-    labels["project.name"] = part_of
 
 doc = {
     "apiVersion": "v1",
