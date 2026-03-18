@@ -11,6 +11,7 @@ usage:
   bash infra/scripts/paas/paas.sh ps      [kubeconfig-path]
   bash infra/scripts/paas/paas.sh info    <app-contract.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh rm      <app-contract.yaml> [kubeconfig-path] [--purge]
+  bash infra/scripts/paas/paas.sh pod     <app-contract.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh validate <app-contract.yaml>
   bash infra/scripts/paas/paas.sh doctor   <app-contract.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh render   <app-contract.yaml> [output-dir]
@@ -537,6 +538,26 @@ case "$CMD" in
     OUT_DIR="$OUT_DIR_DEFAULT"
     render_bundle "$OUT_DIR"
     KUBECONFIG="$KUBECONFIG_PATH" kubectl delete -k "$OUT_DIR" || true
+    ;;
+
+  pod)
+    KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
+    need_kubeconfig "$KUBECONFIG_PATH"
+
+    PODS="$(
+      KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE"         get pods         -l "app.kubernetes.io/name=$APP_NAME"         -o jsonpath='{.items[*].metadata.name}'
+    )"
+
+    if [[ -z "$PODS" ]]; then
+      echo "ERROR: no pods found for $APP_NAME in $APP_NAMESPACE" >&2
+      exit 1
+    fi
+
+    # pick first pod
+    for p in $PODS; do
+      echo "$p"
+      break
+    done
     ;;
 
   status)
