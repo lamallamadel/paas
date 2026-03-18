@@ -27,6 +27,12 @@ spec:
         project.name: pilot
         environment: dev
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        fsGroup: 1001
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: pilot-app
           image: nginxdemos/hello:plain-text
@@ -37,6 +43,11 @@ spec:
           envFrom:
             - configMapRef:
                 name: pilot-app-config
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
           resources:
             requests:
               cpu: "100m"
