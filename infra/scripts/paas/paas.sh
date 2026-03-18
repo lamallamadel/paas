@@ -9,6 +9,7 @@ usage() {
 usage:
   bash infra/scripts/paas/paas.sh create  <app-name> [--profile nginx] [--image <image>] [--port <port>] [--host <host>]
   bash infra/scripts/paas/paas.sh ps      [kubeconfig-path]
+  bash infra/scripts/paas/paas.sh info    <app-contract.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh validate <app-contract.yaml>
   bash infra/scripts/paas/paas.sh doctor   <app-contract.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh render   <app-contract.yaml> [output-dir]
@@ -49,6 +50,109 @@ if [[ "$CMD" == "ps" ]]; then
   need_kubeconfig "$KUBECONFIG_PATH"
 
   KUBECONFIG="$KUBECONFIG_PATH" kubectl get deploy -A     -l app.kubernetes.io/managed-by=kustomize     -o custom-columns='NAMESPACE:.metadata.namespace,NAME:.metadata.name,READY:.status.readyReplicas,REPLICAS:.spec.replicas,AVAILABLE:.status.availableReplicas,IMAGE:.spec.template.spec.containers[0].image'     --no-headers | sort || true
+
+  exit 0
+fi
+
+if [[ "$CMD" == "info" ]]; then
+  if [[ $# -lt 2 ]]; then
+    usage
+    exit 1
+  fi
+
+  APP_PATH="$2"
+  APP_ABS="$(python3 - <<PY2
+from pathlib import Path
+print(Path(r'''$APP_PATH''').resolve())
+PY2
+)"
+  need_file "$APP_ABS"
+
+  KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
+
+  APP_NAME="$(python3 - <<PY2
+from pathlib import Path
+import yaml
+doc = yaml.safe_load(Path(r'''$APP_ABS''').read_text())
+print(doc["name"])
+PY2
+)"
+
+  APP_NAMESPACE="$(python3 - <<PY2
+from pathlib import Path
+import yaml
+doc = yaml.safe_load(Path(r'''$APP_ABS''').read_text())
+print(doc["namespace"])
+PY2
+)"
+
+  APP_HOST="$(python3 - <<PY2
+from pathlib import Path
+import yaml
+doc = yaml.safe_load(Path(r'''$APP_ABS''').read_text())
+print((doc.get("ingress") or {}).get("host", ""))
+PY2
+)"
+
+  APP_IMAGE="$(python3 - <<PY2
+from pathlib import Path
+import yaml
+doc = yaml.safe_load(Path(r'''$APP_ABS''').read_text())
+print(doc["image"])
+PY2
+)"
+
+  APP_REPLICAS="$(python3 - <<PY2
+from pathlib import Path
+import yaml
+doc = yaml.safe_load(Path(r'''$APP_ABS''').read_text())
+print(doc.get("replicas", 1))
+PY2
+)"
+
+  APP_PORT="$(python3 - <<PY2
+from pathlib import Path
+import yaml
+doc = yaml.safe_load(Path(r'''$APP_ABS''').read_text())
+print(doc.get("port", ""))
+PY2
+)"
+
+  APP_PROFILE="default"
+  if python3 - <<PY2
+from pathlib import Path
+import yaml
+doc = yaml.safe_load(Path(r'''$APP_ABS''').read_text())
+mounts = doc.get("extraVolumeMounts", []) or []
+print("yes" if any(m.get("mountPath") == "/var/cache/nginx" for m in mounts) else "no")
+PY2
+  then
+    :
+  fi >/tmp/.paas_info_profile_check 2>/dev/null
+
+  if [[ "$(cat /tmp/.paas_info_profile_check 2>/dev/null || echo no)" == "yes" ]]; then
+    APP_PROFILE="nginx"
+  fi
+  rm -f /tmp/.paas_info_profile_check
+
+  echo "name:       $APP_NAME"
+  echo "namespace:  $APP_NAMESPACE"
+  echo "image:      $APP_IMAGE"
+  echo "replicas:   $APP_REPLICAS"
+  echo "port:       ${APP_PORT:-<none>}"
+  echo "host:       ${APP_HOST:-<none>}"
+  echo "url:        $( [[ -n "$APP_HOST" ]] && echo "http://$APP_HOST" || echo "<none>" )"
+  echo "profile:    $APP_PROFILE"
+  echo "contract:   $APP_ABS"
+
+  if [[ -f "$KUBECONFIG_PATH" ]] && KUBECONFIG="$KUBECONFIG_PATH" kubectl cluster-info >/dev/null 2>&1; then
+    echo
+    echo "live:"
+    KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" get deploy -l "app.kubernetes.io/name=$APP_NAME" || true
+    KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" get pods -l "app.kubernetes.io/name=$APP_NAME" -o wide || true
+    KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" get svc -l "app.kubernetes.io/name=$APP_NAME" || true
+    KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" get ingress -l "app.kubernetes.io/name=$APP_NAME" || true
+  fi
 
   exit 0
 fi
