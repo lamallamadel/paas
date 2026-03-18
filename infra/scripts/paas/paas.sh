@@ -7,6 +7,7 @@ cd "$ROOT_DIR"
 usage() {
   cat <<'EOF'
 usage:
+  bash infra/scripts/paas/paas.sh create <app-name>
   bash infra/scripts/paas/paas.sh render <app-contract.yaml> [output-dir]
   bash infra/scripts/paas/paas.sh deploy <app-contract.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh diff   <app-contract.yaml> [kubeconfig-path]
@@ -27,12 +28,85 @@ need_kubeconfig() {
   [[ -f "$f" ]] || { echo "ERROR: kubeconfig not found: $f" >&2; exit 1; }
 }
 
-if [[ $# -lt 2 ]]; then
+if [[ $# -lt 1 ]]; then
   usage
   exit 1
 fi
 
 CMD="$1"
+
+VALIDATOR="infra/scripts/platform/validate-app-contract.py"
+BUNDLER="infra/scripts/platform/render-app-bundle.py"
+DEFAULT_KUBECONFIG="${KUBECONFIG:-$HOME/.kube/config}"
+
+if [[ "$CMD" == "create" ]]; then
+  if [[ $# -ne 2 ]]; then
+    usage
+    exit 1
+  fi
+
+  NEW_APP_NAME="$2"
+
+  if ! [[ "$NEW_APP_NAME" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]]; then
+    echo "ERROR: invalid app name: $NEW_APP_NAME" >&2
+    echo "expected lowercase kubernetes-safe name (letters, digits, dashes)" >&2
+    exit 1
+  fi
+
+  TARGET_PATH="infra/platform-contract/examples/${NEW_APP_NAME}.app.yaml"
+
+  if [[ -e "$TARGET_PATH" ]]; then
+    echo "ERROR: app contract already exists: $TARGET_PATH" >&2
+    exit 1
+  fi
+
+  cat > "$TARGET_PATH" <<EOF
+name: $NEW_APP_NAME
+namespace: project-$NEW_APP_NAME
+scope: project
+image: nginx:1.27
+replicas: 1
+
+containerName: app
+port: 8080
+
+service:
+  port: 8080
+
+resources:
+  requests:
+    cpu: "100m"
+    memory: "128Mi"
+  limits:
+    cpu: "500m"
+    memory: "512Mi"
+
+healthPath: /
+
+readinessProbe:
+  httpGet:
+    path: /
+    port: 8080
+
+livenessProbe:
+  httpGet:
+    path: /
+    port: 8080
+
+ingress:
+  host: $NEW_APP_NAME.dev.local
+  className: traefik
+EOF
+
+  echo "created: $TARGET_PATH"
+  exit 0
+fi
+
+if [[ $# -lt 2 ]]; then
+  usage
+  exit 1
+fi
+
 APP_PATH="$2"
 APP_ABS="$(python3 - <<PY
 from pathlib import Path
@@ -41,10 +115,6 @@ PY
 )"
 
 need_file "$APP_ABS"
-
-VALIDATOR="infra/scripts/platform/validate-app-contract.py"
-BUNDLER="infra/scripts/platform/render-app-bundle.py"
-DEFAULT_KUBECONFIG="${KUBECONFIG:-$HOME/.kube/config}"
 
 APP_NAME="$(python3 - <<PY
 from pathlib import Path
