@@ -8,6 +8,7 @@ usage() {
   cat <<'EOF'
 usage:
   bash infra/scripts/paas/paas.sh create <app-name>
+  bash infra/scripts/paas/paas.sh validate <app-contract.yaml>
   bash infra/scripts/paas/paas.sh render <app-contract.yaml> [output-dir]
   bash infra/scripts/paas/paas.sh deploy <app-contract.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh diff   <app-contract.yaml> [kubeconfig-path]
@@ -150,6 +151,10 @@ render_bundle() {
 }
 
 case "$CMD" in
+  validate)
+    python3 "$VALIDATOR" "$APP_ABS"
+    ;;
+
   render)
     OUT_DIR="${3:-$OUT_DIR_DEFAULT}"
     render_bundle "$OUT_DIR"
