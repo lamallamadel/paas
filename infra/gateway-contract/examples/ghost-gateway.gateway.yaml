@@ -1,0 +1,48 @@
+name: ghost-gateway
+namespace: ghost-gateway
+middlewares:
+  - name: ghost-ratelimit
+    type: rateLimit
+    spec:
+      average: 100
+      burst: 50
+      period: 1m
+
+  - name: ghost-cors
+    type: headers
+    spec:
+      accessControlAllowMethods:
+        - GET
+        - POST
+        - PUT
+        - DELETE
+        - OPTIONS
+      accessControlAllowHeaders:
+        - Content-Type
+        - Authorization
+      accessControlAllowOriginList:
+        - https://ghost-cli.dev
+      accessControlMaxAge: 600
+
+  - name: ghost-secure-headers
+    type: headers
+    spec:
+      stsSeconds: 31536000
+      stsIncludeSubdomains: true
+      frameDeny: true
+      contentTypeNosniff: true
+      browserXssFilter: true
+
+  - name: ghost-auth
+    type: basicAuth
+    spec:
+      secret: ghost-gateway-auth-secret
+      removeHeader: true
+
+  - name: ghost-zerotrust-chain
+    type: chain
+    spec:
+      middlewares:
+        - name: ghost-auth
+        - name: ghost-ratelimit
+        - name: ghost-secure-headers
