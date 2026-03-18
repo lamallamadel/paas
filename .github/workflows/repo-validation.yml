@@ -28,13 +28,16 @@ jobs:
           version: latest
 
       - name: Install YAML dependency
-        run: python -m pip install --upgrade pip pyyaml
+        run: python -m pip install --upgrade pip pyyaml jsonschema
 
       - name: Check forbidden tracked files
         run: bash infra/scripts/ci/check-forbidden-tracked-files.sh
 
       - name: Check YAML syntax
         run: python infra/scripts/ci/check-yaml.py
+
+      - name: Validate and render app contracts
+        run: bash infra/scripts/ci/check-app-contracts.sh
 
       - name: Check projects structure
         run: python infra/scripts/ci/check-projects-structure.py
