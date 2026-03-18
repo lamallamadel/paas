@@ -19,6 +19,9 @@ spec:
         app.kubernetes.io/part-of: platform-shared
         platform.scope: shared
     spec:
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: nats
           image: nats:2.11-alpine
@@ -33,6 +36,11 @@ spec:
           envFrom:
             - configMapRef:
                 name: event-bus-config
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
           ports:
             - name: client
               containerPort: 4222

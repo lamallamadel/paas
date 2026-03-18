@@ -19,11 +19,19 @@ spec:
         app.kubernetes.io/part-of: platform-observability
         platform.scope: shared
     spec:
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: loki
           image: grafana/loki:3.1.1
           args:
             - -config.file=/etc/loki/loki.yaml
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
           ports:
             - name: http
               containerPort: 3100
