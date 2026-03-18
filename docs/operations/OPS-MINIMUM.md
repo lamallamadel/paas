@@ -9,12 +9,12 @@
 - [ ] ouverture DNS explicitée
 - [ ] conventions secrets validées
 - [ ] conventions config validées
-- [ ] conventions backups validées
+- [x] conventions backups validées
 - [ ] labels standard validés
 
 ## Avant passage staging
 - [ ] onboarding reproductible
-- [ ] restauration testée
-- [ ] journalisation visible
-- [ ] métriques visibles
+- [x] restauration testée
+- [x] journalisation visible
+- [x] métriques visibles
 - [ ] health checks présents
