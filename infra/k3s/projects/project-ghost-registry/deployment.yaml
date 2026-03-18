@@ -32,6 +32,12 @@ spec:
       imagePullSecrets:
         - name: ghcr-pull-secret
       serviceAccountName: ghost-registry
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        fsGroup: 1001
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: ghost-registry
           image: ghcr.io/lamallamadel/ghost-registry:dev
@@ -44,6 +50,11 @@ spec:
                 name: ghost-registry-config
             - secretRef:
                 name: ghost-registry-secret
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
           volumeMounts:
             - name: registry-data
               mountPath: /data
