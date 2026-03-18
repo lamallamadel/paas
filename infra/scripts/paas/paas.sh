@@ -393,18 +393,29 @@ render_bundle() {
 
 case "$CMD" in
   rm)
-    KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
-    PURGE_FLAG="${4:-}"
+    KUBECONFIG_PATH="$DEFAULT_KUBECONFIG"
+    PURGE_FLAG=""
 
-    if [[ "$KUBECONFIG_PATH" == "--purge" ]]; then
-      PURGE_FLAG="--purge"
-      KUBECONFIG_PATH="$DEFAULT_KUBECONFIG"
+    if [[ $# -ge 3 ]]; then
+      if [[ "$3" == "--purge" ]]; then
+        PURGE_FLAG="--purge"
+      elif [[ "$3" == --* ]]; then
+        echo "ERROR: unsupported option: $3" >&2
+        usage
+        exit 1
+      else
+        KUBECONFIG_PATH="$3"
+      fi
     fi
 
-    if [[ -n "$PURGE_FLAG" && "$PURGE_FLAG" != "--purge" ]]; then
-      echo "ERROR: unsupported option: $PURGE_FLAG" >&2
-      usage
-      exit 1
+    if [[ $# -ge 4 ]]; then
+      if [[ "$4" == "--purge" ]]; then
+        PURGE_FLAG="--purge"
+      else
+        echo "ERROR: unsupported option: $4" >&2
+        usage
+        exit 1
+      fi
     fi
 
     need_kubeconfig "$KUBECONFIG_PATH"
