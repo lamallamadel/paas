@@ -8,6 +8,7 @@ usage() {
   cat <<'EOF'
 usage:
   bash infra/scripts/paas/paas.sh create  <app-name> [--profile nginx] [--image <image>] [--port <port>] [--host <host>]
+  bash infra/scripts/paas/paas.sh ps      [kubeconfig-path]
   bash infra/scripts/paas/paas.sh validate <app-contract.yaml>
   bash infra/scripts/paas/paas.sh doctor   <app-contract.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh render   <app-contract.yaml> [output-dir]
@@ -42,6 +43,15 @@ CMD="$1"
 VALIDATOR="infra/scripts/platform/validate-app-contract.py"
 BUNDLER="infra/scripts/platform/render-app-bundle.py"
 DEFAULT_KUBECONFIG="${KUBECONFIG:-$HOME/.kube/config}"
+
+if [[ "$CMD" == "ps" ]]; then
+  KUBECONFIG_PATH="${2:-$DEFAULT_KUBECONFIG}"
+  need_kubeconfig "$KUBECONFIG_PATH"
+
+  KUBECONFIG="$KUBECONFIG_PATH" kubectl get deploy -A     -l app.kubernetes.io/managed-by=kustomize     -o custom-columns='NAMESPACE:.metadata.namespace,NAME:.metadata.name,READY:.status.readyReplicas,REPLICAS:.spec.replicas,AVAILABLE:.status.availableReplicas,IMAGE:.spec.template.spec.containers[0].image'     --no-headers | sort || true
+
+  exit 0
+fi
 
 if [[ "$CMD" == "create" ]]; then
   if [[ $# -lt 2 ]]; then
