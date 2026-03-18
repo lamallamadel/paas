@@ -9,6 +9,7 @@ usage() {
 usage:
   bash infra/scripts/paas/paas.sh create  <app-name> [--profile nginx]
   bash infra/scripts/paas/paas.sh validate <app-contract.yaml>
+  bash infra/scripts/paas/paas.sh doctor   <app-contract.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh render   <app-contract.yaml> [output-dir]
   bash infra/scripts/paas/paas.sh deploy   <app-contract.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh diff     <app-contract.yaml> [kubeconfig-path]
@@ -230,6 +231,72 @@ render_bundle() {
 case "$CMD" in
   validate)
     python3 "$VALIDATOR" "$APP_ABS"
+    ;;
+
+  doctor)
+    KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
+
+    echo "== app =="
+    echo "name:       $APP_NAME"
+    echo "namespace:  $APP_NAMESPACE"
+    echo "host:       ${APP_HOST:-<none>}"
+    echo "contract:   $APP_ABS"
+    echo "rendered:   $OUT_DIR_DEFAULT"
+
+    echo
+    echo "== validate =="
+    python3 "$VALIDATOR" "$APP_ABS"
+
+    echo
+    echo "== render =="
+    render_bundle "$OUT_DIR_DEFAULT"
+
+    echo
+    echo "== kustomize =="
+    kubectl kustomize "$OUT_DIR_DEFAULT" >/dev/null
+    echo "OK"
+
+    echo
+    echo "== kubeconfig =="
+    if [[ -f "$KUBECONFIG_PATH" ]]; then
+      echo "OK: $KUBECONFIG_PATH"
+    else
+      echo "WARN: kubeconfig not found: $KUBECONFIG_PATH"
+      exit 0
+    fi
+
+    echo
+    echo "== cluster =="
+    if KUBECONFIG="$KUBECONFIG_PATH" kubectl cluster-info >/dev/null 2>&1; then
+      echo "OK"
+    else
+      echo "WARN: cannot reach cluster with kubeconfig: $KUBECONFIG_PATH"
+      exit 0
+    fi
+
+    echo
+    echo "== namespace =="
+    KUBECONFIG="$KUBECONFIG_PATH" kubectl get namespace "$APP_NAMESPACE" >/dev/null 2>&1 && echo "present" || echo "absent"
+
+    echo
+    echo "== deployment =="
+    KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" get deploy -l "app.kubernetes.io/name=$APP_NAME" || true
+
+    echo
+    echo "== pods =="
+    KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" get pods -l "app.kubernetes.io/name=$APP_NAME" -o wide || true
+
+    echo
+    echo "== service =="
+    KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" get svc -l "app.kubernetes.io/name=$APP_NAME" || true
+
+    echo
+    echo "== ingress =="
+    KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" get ingress -l "app.kubernetes.io/name=$APP_NAME" || true
+
+    echo
+    echo "== pvc =="
+    KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" get pvc -l "app.kubernetes.io/name=$APP_NAME" || true
     ;;
 
   render)
