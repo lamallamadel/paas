@@ -115,6 +115,17 @@ Statut observé :
 - backup/restore baseline dev prouvés
 - intégration propre du Runner et du PaaS encore non faite
 
+- stabilisation runtime PaaS dev encore à faire :
+  - probes Kubernetes standardisées (readiness / liveness)
+  - ressources pods explicites (requests / limits)
+  - securityContext minimal non-root
+  - template runtime applicatif partagé
+  - alerting minimal sur crash pods / restart loop
+  - détection de dérive secrets Infisical -> cluster
+  - rollback simple des déploiements
+  - contrôle policy image tag (pas de `latest`)
+  - vérification santé nodes cluster dev
+
 ## Phase D — Durcissement
 Livrer :
 - HA sélective

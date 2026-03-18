@@ -18,3 +18,12 @@
 - [x] journalisation visible
 - [x] métriques visibles
 - [ ] health checks présents
+
+## Stabilisation runtime dev
+- [ ] probes readiness / liveness sur workloads
+- [ ] securityContext pods non-root
+- [ ] requests / limits standardisés
+- [ ] alerting crash pods / restart loop
+- [ ] rollback déploiement simple
+- [ ] contrôle policy image tags
+- [ ] vérification dérive secrets

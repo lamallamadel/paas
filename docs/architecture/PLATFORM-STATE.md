@@ -92,6 +92,16 @@ Il permet de distinguer clairement :
 | secrets catalog | implemented | `infra/secrets/catalog.dev.yaml` |
 | secret sync tooling | implemented | `infra/scripts/secrets/sync-infisical-secret.sh` et `infra/scripts/secrets/sync-all-from-catalog.sh` |
 | Ghost Zero-Trust middlewares | implemented | middlewares présents dans le cluster : `ghost-auth`, `ghost-cors`, `ghost-ratelimit`, `ghost-secure-headers`, `ghost-zerotrust-chain` |
+| project template | implemented | `_template` fournit namespace, quotas, limitrange, networkpolicy, service, deployment et ingress de base |
+| runtime app template | partial | le template projet existe, mais la standardisation runtime applicative PaaS reste à stabiliser |
+| health probes standard | planned | probes Kubernetes non encore généralisées sur les workloads |
+| pod security context | planned | exécution non-root à généraliser |
+| pod resource policies | planned | requests / limits à standardiser explicitement par workload |
+| minimal alerting | planned | alertes minimales crash pods / restart loop / indisponibilité |
+| secret drift detection | planned | vérifier la synchronisation Infisical -> cluster |
+| deploy rollback tooling | planned | rollback simplifié pour workloads en dev |
+| node health checks | planned | vérification automatisée état cluster dev |
+| image tag policy | planned | empêcher l’usage de tags `latest` |
 
 ---
 

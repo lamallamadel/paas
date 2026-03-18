@@ -57,3 +57,14 @@ Elle doit distinguer :
 - [x] choisir la première brique shared service à matérialiser
 - [x] brancher la validation repo minimale en CI
 - [x] fiabiliser les scripts d'apply multi-projets pour remonter les échecs
+
+## Stabilisation runtime dev
+- [ ] probes Kubernetes (readiness / liveness)
+- [ ] ressources pods standardisées (requests / limits)
+- [ ] securityContext minimal non-root
+- [ ] template runtime applicatif partagé
+- [ ] alerting minimal pods / restart loop
+- [ ] détection dérive secrets Infisical -> cluster
+- [ ] rollback simplifié déploiement
+- [ ] policy images sans `latest`
+- [ ] vérification santé nodes

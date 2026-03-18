@@ -64,6 +64,15 @@ Le repo reflète actuellement une fondation de plateforme / cluster / onboarding
 - extension du Zero-Trust au-delà du périmètre Ghost ingress
 - WireGuard
 - composants custom PaaS / Runner
+- probes Kubernetes standardisées
+- securityContext minimal pour pods
+- ressources requests / limits explicites
+- alerting minimal plateforme
+- vérification dérive secrets Infisical -> cluster
+- rollback simple des déploiements
+- contrôle policy image tag (pas de `latest`)
+- script de santé nodes cluster
+- template runtime applicatif partagé
 
 ## Ce qui doit être corrigé immédiatement
 - garder le repo comme source déclarative durable
