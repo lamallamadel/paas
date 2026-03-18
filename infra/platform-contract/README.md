@@ -11,6 +11,28 @@ Le contract sert à :
 
 ---
 
+# CLI locale PaaS
+
+Commandes principales :
+
+    bash infra/scripts/paas/paas.sh create   <app-name> [--profile nginx] [--image <image>] [--port <port>] [--host <host>]
+    bash infra/scripts/paas/paas.sh validate <app-contract.yaml>
+    bash infra/scripts/paas/paas.sh render   <app-contract.yaml> [output-dir]
+    bash infra/scripts/paas/paas.sh deploy   <app-contract.yaml> [kubeconfig-path]
+    bash infra/scripts/paas/paas.sh status   <app-contract.yaml> [kubeconfig-path]
+    bash infra/scripts/paas/paas.sh logs     <app-contract.yaml> [kubeconfig-path] [--follow]
+    bash infra/scripts/paas/paas.sh restart  <app-contract.yaml> [kubeconfig-path]
+    bash infra/scripts/paas/paas.sh info     <app-contract.yaml> [kubeconfig-path]
+    bash infra/scripts/paas/paas.sh rm       <app-contract.yaml> [kubeconfig-path] [--purge]
+
+Sémantique de `rm` :
+- supprime les ressources Kubernetes du contrat
+- supprime le bundle rendu local dans `.paas/rendered/<app-name>`
+- conserve le contrat YAML par défaut
+- `--purge` supprime aussi le fichier de contrat YAML
+
+---
+
 # Champs principaux
 
 ## Identité
