@@ -77,8 +77,18 @@ write_if_real("serviceaccount.yaml", serviceaccount_out)
 (out_dir / "deployment.yaml").write_text(run_renderer(renderers["deployment.yaml"]))
 (out_dir / "service.yaml").write_text(run_renderer(renderers["service.yaml"]))
 
-if app.get("pvcMounts"):
-    (out_dir / "pvc.yaml").write_text(run_renderer(renderers["pvc.yaml"]))
+pvc_out = run_renderer(renderers["pvc.yaml"])
+if not pvc_out.lstrip().startswith("# no "):
+    for doc in yaml.safe_load_all(pvc_out):
+        if not doc:
+            continue
+        claim_name = doc["metadata"]["name"]
+        suffix = claim_name
+        prefix = f'{app["name"]}-'
+        if suffix.startswith(prefix):
+            suffix = suffix[len(prefix):]
+        target = f"pvc-{suffix}.yaml"
+        (out_dir / target).write_text(yaml.safe_dump(doc, sort_keys=False))
 
 ingress_out = run_renderer(renderers["ingress.yaml"])
 write_if_real("ingress.yaml", ingress_out)

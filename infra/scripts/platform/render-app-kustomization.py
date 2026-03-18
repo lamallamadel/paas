@@ -28,14 +28,20 @@ if scope == "project":
 else:
     resources.append("namespace.yaml")
 
+if app.get("pvcMounts"):
+    for pvc in app["pvcMounts"]:
+        claim_name = pvc["claimName"]
+        suffix = claim_name
+        prefix = f'{app["name"]}-'
+        if suffix.startswith(prefix):
+            suffix = suffix[len(prefix):]
+        resources.append(f"pvc-{suffix}.yaml")
+
 if app.get("configMapName"):
     resources.append("configmap.yaml")
 
 if app.get("serviceAccountName"):
     resources.append("serviceaccount.yaml")
-
-if app.get("pvcMounts"):
-    resources.append("pvc.yaml")
 
 resources.extend([
     "deployment.yaml",

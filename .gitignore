@@ -27,5 +27,4 @@ infra/bootstrap/dev-inventory.env
 backup-postgres-*.sql
 backup-object-storage-*/
 .paas/
-.paas/
-.paas/
+__pycache__/

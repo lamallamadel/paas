@@ -1,12 +1,13 @@
 # Platform App Contract (v2)
 
 Objectif :
-décrire une application via un contrat déclaratif unique, puis générer les manifests Kubernetes standards (Deployment + Service) via les renderers de la plateforme.
+décrire une application via un contrat déclaratif unique, puis générer un bundle Kubernetes standard via les renderers de la plateforme.
 
 Le contract sert à :
 - normaliser les workloads applicatifs
 - éviter la duplication de manifests YAML
 - centraliser validation + rendering
+- porter une source of truth simple pour le flux PaaS local
 
 ---
 
@@ -18,16 +19,30 @@ Le contract sert à :
 - `namespace`
 - `image`
 - `replicas`
+- `scope` (`project` par défaut, `shared` possible)
+- `partOf` (optionnel)
 
 ## Container
 
 - `containerName` (optionnel)
 - `command` (optionnel)
 - `args` (optionnel)
+- `imagePullSecretName` (optionnel)
 
-## Ports container
+## Déploiement
 
-Deux modèles possibles :
+- `deploymentStrategy` (optionnel)
+
+Exemple :
+
+    deploymentStrategy:
+      type: Recreate
+
+---
+
+# Ports container
+
+Deux modèles possibles.
 
 ### simple
 
@@ -56,6 +71,13 @@ ou
             name: my-secret
             key: password
 
+## ConfigMap direct
+
+    configMapName: app-config
+    configMapData:
+      NODE_ENV: "production"
+      PORT: "3000"
+
 ---
 
 # Probes
@@ -79,11 +101,34 @@ Même structure pour `livenessProbe`.
 
 # Resources
 
+## Container resources
+
     resources:
       requests:
         cpu: "100m"
         memory: "128Mi"
       limits:
+        cpu: "500m"
+        memory: "512Mi"
+
+## ResourceQuota namespace
+
+    resourceQuota:
+      requests.cpu: "2"
+      requests.memory: 4Gi
+      limits.cpu: "4"
+      limits.memory: 8Gi
+      pods: "20"
+      services: "10"
+      persistentvolumeclaims: "5"
+
+## LimitRange namespace
+
+    limitRange:
+      defaultRequest:
+        cpu: "100m"
+        memory: "128Mi"
+      default:
         cpu: "500m"
         memory: "512Mi"
 
@@ -96,7 +141,15 @@ Même structure pour `livenessProbe`.
     pvcMounts:
       - name: data
         claimName: app-data
+        size: 2Gi
+        accessModes:
+          - ReadWriteOnce
         mountPath: /data
+
+Le bundle généré produit un fichier PVC par claim :
+- `pvc-data.yaml`
+- `pvc-uploads.yaml`
+- etc.
 
 ## ConfigMap mounts
 
@@ -104,6 +157,24 @@ Même structure pour `livenessProbe`.
       - name: config
         configMapName: app-config
         mountPath: /etc/app
+
+avec items optionnels :
+
+    configMapMounts:
+      - name: redis-config
+        configMapName: redis-config
+        mountPath: /etc/redis
+        items:
+          - key: redis.conf
+            path: redis.conf
+
+---
+
+# ServiceAccount
+
+    serviceAccountName: my-app
+    serviceAccount:
+      automountServiceAccountToken: false
 
 ---
 
@@ -126,12 +197,42 @@ Deux modes possibles.
 
 ---
 
+# Ingress
+
+    ingress:
+      host: my-app.dev.local
+      className: traefik
+      middleware: ghost-gateway-ghost-zerotrust-chain@kubernetescrd
+
+---
+
+# Bundle généré
+
+Selon le contrat, le renderer peut produire :
+
+- `namespace.yaml`
+- `resourcequota.yaml`
+- `limitrange.yaml`
+- `networkpolicy-deny-all.yaml`
+- `networkpolicy-allow-dns.yaml`
+- `networkpolicy-allow-from-traefik.yaml`
+- `configmap.yaml`
+- `serviceaccount.yaml`
+- `deployment.yaml`
+- `service.yaml`
+- `ingress.yaml`
+- `pvc-*.yaml`
+- `kustomization.yaml`
+
+---
+
 # Exemples
 
 Voir :
 
     infra/platform-contract/examples/
 
-- ghost-registry
-- project-pilot
-- redis
+- `project-pilot.app.yaml`
+- `ghost-registry.app.yaml`
+- `ghost-deployments.app.yaml`
+- `redis.app.yaml`
