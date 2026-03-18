@@ -11,9 +11,15 @@ imagePullSecretName: ghcr-pull-secret
 pvcMounts:
   - name: registry-data
     claimName: ghost-registry-data
+    size: 2Gi
+    accessModes:
+      - ReadWriteOnce
     mountPath: /data
   - name: registry-packages
     claimName: ghost-registry-packages
+    size: 5Gi
+    accessModes:
+      - ReadWriteOnce
     mountPath: /app/packages
 service:
   port: 3000

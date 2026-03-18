@@ -20,6 +20,9 @@ resources = [
     "service.yaml",
 ]
 
+if app.get("pvcMounts"):
+    resources.append("pvc.yaml")
+
 if "ingress" in app:
     resources.append("ingress.yaml")
 

@@ -10,9 +10,15 @@ serviceAccountName: ghost-deployments
 pvcMounts:
   - name: marketplace-data
     claimName: ghost-deployments-data
+    size: 2Gi
+    accessModes:
+      - ReadWriteOnce
     mountPath: /data
   - name: marketplace-uploads
     claimName: ghost-deployments-uploads
+    size: 5Gi
+    accessModes:
+      - ReadWriteOnce
     mountPath: /app/uploads
 service:
   port: 3000

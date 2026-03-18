@@ -21,6 +21,7 @@ deployment_renderer = root / "scripts" / "platform" / "render-app-deployment.py"
 service_renderer = root / "scripts" / "platform" / "render-app-service.py"
 ingress_renderer = root / "scripts" / "platform" / "render-app-ingress.py"
 kustomization_renderer = root / "scripts" / "platform" / "render-app-kustomization.py"
+pvc_renderer = root / "scripts" / "platform" / "render-app-pvc.py"
 
 app = yaml.safe_load(app_path.read_text())
 out_dir.mkdir(parents=True, exist_ok=True)
@@ -37,6 +38,9 @@ def run_renderer(script: Path) -> str:
 (out_dir / "deployment.yaml").write_text(run_renderer(deployment_renderer))
 (out_dir / "service.yaml").write_text(run_renderer(service_renderer))
 
+if app.get("pvcMounts"):
+    (out_dir / "pvc.yaml").write_text(run_renderer(pvc_renderer))
+
 if "ingress" in app:
     ingress_out = run_renderer(ingress_renderer)
     if not ingress_out.lstrip().startswith("# no ingress defined"):
@@ -45,7 +49,7 @@ if "ingress" in app:
 (out_dir / "kustomization.yaml").write_text(run_renderer(kustomization_renderer))
 
 print(f"rendered bundle: {out_dir}")
-for name in ["deployment.yaml", "service.yaml", "ingress.yaml", "kustomization.yaml"]:
+for name in ["deployment.yaml", "service.yaml", "ingress.yaml", "pvc.yaml", "kustomization.yaml"]:
     p = out_dir / name
     if p.exists():
         print(f"- {p.name}")

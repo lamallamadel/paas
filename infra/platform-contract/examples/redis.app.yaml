@@ -24,6 +24,9 @@ configMapMounts:
 pvcMounts:
   - name: redis-data
     claimName: redis-data
+    size: 2Gi
+    accessModes:
+      - ReadWriteOnce
     mountPath: /data
 readinessProbe:
   tcpSocket:
