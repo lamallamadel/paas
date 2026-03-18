@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Platform App Contract",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "namespace", "image", "port", "healthPath"],
+  "properties": {
+    "name": { "type": "string", "minLength": 1 },
+    "namespace": { "type": "string", "minLength": 1 },
+    "image": { "type": "string", "minLength": 1 },
+    "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+    "healthPath": { "type": "string", "minLength": 1 },
+    "replicas": { "type": "integer", "minimum": 1, "default": 1 },
+    "configMapName": { "type": "string" },
+    "secretName": { "type": "string" },
+    "serviceAccountName": { "type": "string" },
+    "imagePullSecretName": { "type": "string" },
+    "pvcMounts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "mountPath"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "mountPath": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "ingress": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["host"],
+      "properties": {
+        "host": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

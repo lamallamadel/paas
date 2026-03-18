@@ -1,0 +1,17 @@
+name: ghost-registry
+namespace: project-ghost-registry
+image: ghcr.io/lamallamadel/ghost-registry:dev
+port: 3000
+healthPath: /health
+replicas: 1
+configMapName: ghost-registry-config
+secretName: ghost-registry-secret
+serviceAccountName: ghost-registry
+imagePullSecretName: ghcr-pull-secret
+pvcMounts:
+  - name: registry-data
+    mountPath: /data
+  - name: registry-packages
+    mountPath: /app/packages
+ingress:
+  host: project-template.example.com
