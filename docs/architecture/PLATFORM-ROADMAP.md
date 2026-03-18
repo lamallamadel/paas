@@ -116,10 +116,10 @@ Statut observé :
 - intégration propre du Runner et du PaaS encore non faite
 
 - stabilisation runtime PaaS dev encore à faire :
-  - probes Kubernetes standardisées (readiness / liveness)
-  - ressources pods explicites (requests / limits)
-  - securityContext minimal non-root
-  - template runtime applicatif partagé
+  - convergence du standard probes Kubernetes (readiness / liveness)
+  - convergence des ressources pods explicites (requests / limits)
+  - extension du securityContext minimal non-root
+  - généralisation du template runtime applicatif partagé
   - alerting minimal sur crash pods / restart loop
   - détection de dérive secrets Infisical -> cluster
   - rollback simple des déploiements

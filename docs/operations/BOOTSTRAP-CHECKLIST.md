@@ -60,9 +60,9 @@ Elle doit distinguer :
 
 ## Stabilisation runtime dev
 - [ ] probes Kubernetes (readiness / liveness)
-- [ ] ressources pods standardisées (requests / limits)
-- [ ] securityContext minimal non-root
-- [ ] template runtime applicatif partagé
+- [ ] convergence des ressources pods standardisées (requests / limits)
+- [ ] extension du securityContext minimal non-root
+- [x] template runtime applicatif partagé de base matérialisé
 - [ ] alerting minimal pods / restart loop
 - [ ] détection dérive secrets Infisical -> cluster
 - [ ] rollback simplifié déploiement
