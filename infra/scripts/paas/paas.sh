@@ -397,7 +397,9 @@ render_bundle() {
 select_app_pod() {
   local kubeconfig_path="$1"
 
-  KUBECONFIG="$kubeconfig_path" kubectl -n "$APP_NAMESPACE" get pods     -l "app.kubernetes.io/name=$APP_NAME"     -o go-template='{{range .items}}{{.metadata.name}}|{{if .status.containerStatuses}}{{(index .status.containerStatuses 0).ready}}{{end}}{{"\n"}}{{end}}'   | while IFS='|' read -r pod ready; do
+  KUBECONFIG="$kubeconfig_path" kubectl -n "$APP_NAMESPACE" get pods \
+    -l "app.kubernetes.io/name=$APP_NAME" \
+    -o go-template='{{range .items}}{{.metadata.name}}|{{if .status.containerStatuses}}{{(index .status.containerStatuses 0).ready}}{{end}}{{"\n"}}{{end}}'   | while IFS='|' read -r pod ready; do
       if [[ "$ready" == "true" ]]; then
         echo "$pod"
         break
@@ -408,7 +410,9 @@ select_app_pod() {
 select_any_app_pod() {
   local kubeconfig_path="$1"
 
-  KUBECONFIG="$kubeconfig_path" kubectl -n "$APP_NAMESPACE" get pods     -l "app.kubernetes.io/name=$APP_NAME"     -o jsonpath='{.items[0].metadata.name}'
+  KUBECONFIG="$kubeconfig_path" kubectl -n "$APP_NAMESPACE" get pods \
+    -l "app.kubernetes.io/name=$APP_NAME" \
+    -o jsonpath='{.items[0].metadata.name}'
 }
 
 case "$CMD" in
