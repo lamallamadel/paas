@@ -20,6 +20,7 @@ root = Path(__file__).resolve().parents[2]
 deployment_renderer = root / "scripts" / "platform" / "render-app-deployment.py"
 service_renderer = root / "scripts" / "platform" / "render-app-service.py"
 ingress_renderer = root / "scripts" / "platform" / "render-app-ingress.py"
+kustomization_renderer = root / "scripts" / "platform" / "render-app-kustomization.py"
 
 app = yaml.safe_load(app_path.read_text())
 out_dir.mkdir(parents=True, exist_ok=True)
@@ -41,8 +42,10 @@ if "ingress" in app:
     if not ingress_out.lstrip().startswith("# no ingress defined"):
         (out_dir / "ingress.yaml").write_text(ingress_out)
 
+(out_dir / "kustomization.yaml").write_text(run_renderer(kustomization_renderer))
+
 print(f"rendered bundle: {out_dir}")
-for name in ["deployment.yaml", "service.yaml", "ingress.yaml"]:
+for name in ["deployment.yaml", "service.yaml", "ingress.yaml", "kustomization.yaml"]:
     p = out_dir / name
     if p.exists():
         print(f"- {p.name}")
