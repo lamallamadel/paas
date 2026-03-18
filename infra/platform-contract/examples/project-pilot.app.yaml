@@ -12,6 +12,21 @@ configMapData:
   APP_VERSION: "0.1.0"
   LOG_LEVEL: "info"
   HTTP_PORT: "8080"
+resourceQuota:
+  requests.cpu: "2"
+  requests.memory: 4Gi
+  limits.cpu: "4"
+  limits.memory: 8Gi
+  pods: "20"
+  services: "10"
+  persistentvolumeclaims: "5"
+limitRange:
+  defaultRequest:
+    cpu: "100m"
+    memory: "128Mi"
+  default:
+    cpu: "500m"
+    memory: "512Mi"
 resources:
   requests:
     cpu: "100m"
