@@ -5,8 +5,12 @@ port: 3000
 healthPath: /api/health
 replicas: 1
 configMapName: ghost-deployments-config
+configMapData:
+  NODE_ENV: "staging"
 secretName: ghost-deployments-secret
 serviceAccountName: ghost-deployments
+serviceAccount:
+  automountServiceAccountToken: false
 pvcMounts:
   - name: marketplace-data
     claimName: ghost-deployments-data
