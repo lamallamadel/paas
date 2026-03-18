@@ -34,6 +34,13 @@ spec:
               mountPath: /etc/prometheus
             - name: data
               mountPath: /prometheus
+          resources:
+            requests:
+              cpu: "200m"
+              memory: "512Mi"
+            limits:
+              cpu: "1000m"
+              memory: "2Gi"
           readinessProbe:
             httpGet:
               path: /-/ready

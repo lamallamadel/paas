@@ -32,6 +32,13 @@ spec:
               mountPath: /etc/loki
             - name: data
               mountPath: /loki
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "1Gi"
           readinessProbe:
             httpGet:
               path: /ready
