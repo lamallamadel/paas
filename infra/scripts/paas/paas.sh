@@ -13,6 +13,7 @@ usage:
   bash infra/scripts/paas/paas.sh rm      <app-contract.yaml> [kubeconfig-path] [--purge]
   bash infra/scripts/paas/paas.sh pod     <app-contract.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh exec    <app-contract.yaml> [kubeconfig-path] [-- <cmd...>]
+  bash infra/scripts/paas/paas.sh describe <app-contract.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh validate <app-contract.yaml>
   bash infra/scripts/paas/paas.sh doctor   <app-contract.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh render   <app-contract.yaml> [output-dir]
@@ -393,6 +394,23 @@ render_bundle() {
   python3 "$BUNDLER" "$APP_ABS" "$out_dir"
 }
 
+select_app_pod() {
+  local kubeconfig_path="$1"
+
+  KUBECONFIG="$kubeconfig_path" kubectl -n "$APP_NAMESPACE" get pods     -l "app.kubernetes.io/name=$APP_NAME"     -o go-template='{{range .items}}{{.metadata.name}}|{{if .status.containerStatuses}}{{(index .status.containerStatuses 0).ready}}{{end}}{{"\n"}}{{end}}'   | while IFS='|' read -r pod ready; do
+      if [[ "$ready" == "true" ]]; then
+        echo "$pod"
+        break
+      fi
+    done
+}
+
+select_any_app_pod() {
+  local kubeconfig_path="$1"
+
+  KUBECONFIG="$kubeconfig_path" kubectl -n "$APP_NAMESPACE" get pods     -l "app.kubernetes.io/name=$APP_NAME"     -o jsonpath='{.items[0].metadata.name}'
+}
+
 case "$CMD" in
   rm)
     KUBECONFIG_PATH="$DEFAULT_KUBECONFIG"
@@ -546,7 +564,7 @@ case "$CMD" in
     need_kubeconfig "$KUBECONFIG_PATH"
 
     PODS="$(
-      KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE"         get pods         -l "app.kubernetes.io/name=$APP_NAME"         -o jsonpath='{.items[*].metadata.name}'
+      KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" get pods         -l "app.kubernetes.io/name=$APP_NAME"         -o jsonpath='{.items[*].metadata.name}'
     )"
 
     if [[ -z "$PODS" ]]; then
@@ -587,9 +605,11 @@ case "$CMD" in
 
     need_kubeconfig "$KUBECONFIG_PATH"
 
-    POD_NAME="$(
-      KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE"         get pods         -l "app.kubernetes.io/name=$APP_NAME"         -o jsonpath='{.items[0].metadata.name}'
-    )"
+    POD_NAME="$(select_app_pod "$KUBECONFIG_PATH")"
+
+    if [[ -z "$POD_NAME" ]]; then
+      POD_NAME="$(select_any_app_pod "$KUBECONFIG_PATH")"
+    fi
 
     if [[ -z "$POD_NAME" ]]; then
       echo "ERROR: no pods found for $APP_NAME in $APP_NAMESPACE" >&2
@@ -633,6 +653,38 @@ case "$CMD" in
       KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" exec -it "$POD_NAME" -c "$CONTAINER_NAME" -- /bin/sh
     else
       KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" exec -it "$POD_NAME" -c "$CONTAINER_NAME" -- "${EXEC_CMD[@]}"
+    fi
+    ;;
+
+  describe)
+    KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
+    need_kubeconfig "$KUBECONFIG_PATH"
+
+    POD_NAME="$(select_app_pod "$KUBECONFIG_PATH")"
+
+    if [[ -z "$POD_NAME" ]]; then
+      POD_NAME="$(select_any_app_pod "$KUBECONFIG_PATH")"
+    fi
+
+    echo "app:        $APP_NAME"
+    echo "namespace:  $APP_NAMESPACE"
+    echo
+
+    echo "== deployment =="
+    KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" get deploy -l "app.kubernetes.io/name=$APP_NAME" || true
+
+    echo
+    echo "== pods =="
+    KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" get pods -l "app.kubernetes.io/name=$APP_NAME" -o wide || true
+
+    if [[ -n "$POD_NAME" ]]; then
+      echo
+      echo "== describe pod: $POD_NAME =="
+      KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" describe pod "$POD_NAME" || true
+    else
+      echo
+      echo "== describe pod =="
+      echo "no pod found"
     fi
     ;;
 
