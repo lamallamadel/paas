@@ -11,6 +11,9 @@ usage:
   bash infra/scripts/paas/paas.sh deploy <app-contract.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh diff   <app-contract.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh delete <app-contract.yaml> [kubeconfig-path]
+  bash infra/scripts/paas/paas.sh status <app-contract.yaml> [kubeconfig-path]
+  bash infra/scripts/paas/paas.sh logs   <app-contract.yaml> [kubeconfig-path] [--follow]
+  bash infra/scripts/paas/paas.sh open   <app-contract.yaml>
 EOF
 }
 
@@ -41,7 +44,7 @@ need_file "$APP_ABS"
 
 VALIDATOR="infra/scripts/platform/validate-app-contract.py"
 BUNDLER="infra/scripts/platform/render-app-bundle.py"
-DEFAULT_KUBECONFIG="$ROOT_DIR/.kube/paas-dev-k3s.yaml"
+DEFAULT_KUBECONFIG="${KUBECONFIG:-$HOME/.kube/config}"
 
 APP_NAME="$(python3 - <<PY
 from pathlib import Path
@@ -51,45 +54,121 @@ print(doc["name"])
 PY
 )"
 
+APP_NAMESPACE="$(python3 - <<PY
+from pathlib import Path
+import yaml
+doc = yaml.safe_load(Path(r'''$APP_ABS''').read_text())
+print(doc["namespace"])
+PY
+)"
+
+APP_HOST="$(python3 - <<PY
+from pathlib import Path
+import yaml
+doc = yaml.safe_load(Path(r'''$APP_ABS''').read_text())
+print((doc.get("ingress") or {}).get("host", ""))
+PY
+)"
+
 OUT_DIR_DEFAULT="$ROOT_DIR/.paas/rendered/$APP_NAME"
+
+render_bundle() {
+  local out_dir="$1"
+  mkdir -p "$(dirname "$out_dir")"
+  python3 "$VALIDATOR" "$APP_ABS"
+  python3 "$BUNDLER" "$APP_ABS" "$out_dir"
+}
 
 case "$CMD" in
   render)
     OUT_DIR="${3:-$OUT_DIR_DEFAULT}"
-    mkdir -p "$(dirname "$OUT_DIR")"
-    python3 "$VALIDATOR" "$APP_ABS"
-    python3 "$BUNDLER" "$APP_ABS" "$OUT_DIR"
+    render_bundle "$OUT_DIR"
     echo
     echo "Bundle rendered in: $OUT_DIR"
     ;;
+
   deploy)
     KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
     need_kubeconfig "$KUBECONFIG_PATH"
     OUT_DIR="$OUT_DIR_DEFAULT"
-    mkdir -p "$(dirname "$OUT_DIR")"
-    python3 "$VALIDATOR" "$APP_ABS"
-    python3 "$BUNDLER" "$APP_ABS" "$OUT_DIR"
+    render_bundle "$OUT_DIR"
     KUBECONFIG="$KUBECONFIG_PATH" kubectl kustomize "$OUT_DIR" >/dev/null
     KUBECONFIG="$KUBECONFIG_PATH" kubectl apply -k "$OUT_DIR"
     ;;
+
   diff)
     KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
     need_kubeconfig "$KUBECONFIG_PATH"
     OUT_DIR="$OUT_DIR_DEFAULT"
-    mkdir -p "$(dirname "$OUT_DIR")"
-    python3 "$VALIDATOR" "$APP_ABS"
-    python3 "$BUNDLER" "$APP_ABS" "$OUT_DIR"
+    render_bundle "$OUT_DIR"
     KUBECONFIG="$KUBECONFIG_PATH" kubectl diff -k "$OUT_DIR" || true
     ;;
+
   delete)
     KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
     need_kubeconfig "$KUBECONFIG_PATH"
     OUT_DIR="$OUT_DIR_DEFAULT"
-    mkdir -p "$(dirname "$OUT_DIR")"
-    python3 "$VALIDATOR" "$APP_ABS"
-    python3 "$BUNDLER" "$APP_ABS" "$OUT_DIR"
+    render_bundle "$OUT_DIR"
     KUBECONFIG="$KUBECONFIG_PATH" kubectl delete -k "$OUT_DIR" || true
     ;;
+
+  status)
+    KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
+    need_kubeconfig "$KUBECONFIG_PATH"
+
+    echo "app:        $APP_NAME"
+    echo "namespace:  $APP_NAMESPACE"
+    echo "host:       ${APP_HOST:-<none>}"
+
+    echo
+    echo "== deployments =="
+    KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" get deploy -l "app.kubernetes.io/name=$APP_NAME" || true
+
+    echo
+    echo "== pods =="
+    KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" get pods -l "app.kubernetes.io/name=$APP_NAME" -o wide || true
+
+    echo
+    echo "== service =="
+    KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" get svc -l "app.kubernetes.io/name=$APP_NAME" || true
+
+    echo
+    echo "== ingress =="
+    KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" get ingress -l "app.kubernetes.io/name=$APP_NAME" || true
+
+    echo
+    echo "== pvc =="
+    KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" get pvc -l "app.kubernetes.io/name=$APP_NAME" || true
+    ;;
+
+  logs)
+    KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
+    need_kubeconfig "$KUBECONFIG_PATH"
+    FOLLOW_FLAG="${4:-}"
+
+    if [[ "$FOLLOW_FLAG" == "--follow" ]]; then
+      KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" logs deployment/"$APP_NAME" -f --tail=200
+    else
+      KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" logs deployment/"$APP_NAME" --tail=200
+    fi
+    ;;
+
+  open)
+    if [[ -z "$APP_HOST" ]]; then
+      echo "ERROR: no ingress.host defined in contract" >&2
+      exit 1
+    fi
+
+    URL="http://$APP_HOST"
+    echo "$URL"
+
+    if command -v xdg-open >/dev/null 2>&1; then
+      xdg-open "$URL" >/dev/null 2>&1 || true
+    elif command -v open >/dev/null 2>&1; then
+      open "$URL" >/dev/null 2>&1 || true
+    fi
+    ;;
+
   *)
     usage
     exit 1
