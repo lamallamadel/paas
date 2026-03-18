@@ -28,6 +28,8 @@ service_account = app.get("serviceAccountName")
 image_pull_secret = app.get("imagePullSecretName")
 pvc_mounts = app.get("pvcMounts", [])
 config_map_mounts = app.get("configMapMounts", [])
+extra_volumes = app.get("extraVolumes", [])
+extra_volume_mounts = app.get("extraVolumeMounts", [])
 scope = app.get("scope", "project")
 part_of = app.get("partOf", name)
 container_name = app.get("containerName", name)
@@ -155,6 +157,12 @@ for cm in config_map_mounts:
         "name": vname,
         "configMap": config_map_spec
     })
+
+for mount in extra_volume_mounts:
+    all_mounts.append(mount)
+
+for vol in extra_volumes:
+    all_volumes.append(vol)
 
 if all_mounts:
     container["volumeMounts"] = all_mounts

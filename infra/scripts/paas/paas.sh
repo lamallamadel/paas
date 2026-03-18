@@ -7,15 +7,17 @@ cd "$ROOT_DIR"
 usage() {
   cat <<'EOF'
 usage:
-  bash infra/scripts/paas/paas.sh create <app-name>
+  bash infra/scripts/paas/paas.sh create  <app-name> [--profile nginx]
   bash infra/scripts/paas/paas.sh validate <app-contract.yaml>
-  bash infra/scripts/paas/paas.sh render <app-contract.yaml> [output-dir]
-  bash infra/scripts/paas/paas.sh deploy <app-contract.yaml> [kubeconfig-path]
-  bash infra/scripts/paas/paas.sh diff   <app-contract.yaml> [kubeconfig-path]
-  bash infra/scripts/paas/paas.sh delete <app-contract.yaml> [kubeconfig-path]
-  bash infra/scripts/paas/paas.sh status <app-contract.yaml> [kubeconfig-path]
-  bash infra/scripts/paas/paas.sh logs   <app-contract.yaml> [kubeconfig-path] [--follow]
-  bash infra/scripts/paas/paas.sh open   <app-contract.yaml>
+  bash infra/scripts/paas/paas.sh render   <app-contract.yaml> [output-dir]
+  bash infra/scripts/paas/paas.sh deploy   <app-contract.yaml> [kubeconfig-path]
+  bash infra/scripts/paas/paas.sh diff     <app-contract.yaml> [kubeconfig-path]
+  bash infra/scripts/paas/paas.sh delete   <app-contract.yaml> [kubeconfig-path]
+  bash infra/scripts/paas/paas.sh status   <app-contract.yaml> [kubeconfig-path]
+  bash infra/scripts/paas/paas.sh logs     <app-contract.yaml> [kubeconfig-path] [--follow]
+  bash infra/scripts/paas/paas.sh restart  <app-contract.yaml> [kubeconfig-path]
+  bash infra/scripts/paas/paas.sh url      <app-contract.yaml>
+  bash infra/scripts/paas/paas.sh open     <app-contract.yaml>
 EOF
 }
 
@@ -41,18 +43,41 @@ BUNDLER="infra/scripts/platform/render-app-bundle.py"
 DEFAULT_KUBECONFIG="${KUBECONFIG:-$HOME/.kube/config}"
 
 if [[ "$CMD" == "create" ]]; then
-  if [[ $# -ne 2 ]]; then
+  if [[ $# -lt 2 || $# -gt 4 ]]; then
     usage
     exit 1
   fi
 
   NEW_APP_NAME="$2"
+  PROFILE="default"
+
+  if [[ $# -ge 3 ]]; then
+    if [[ "${3:-}" != "--profile" ]]; then
+      echo "ERROR: unsupported option: ${3:-}" >&2
+      usage
+      exit 1
+    fi
+    PROFILE="${4:-}"
+    if [[ -z "$PROFILE" ]]; then
+      echo "ERROR: missing profile name after --profile" >&2
+      exit 1
+    fi
+  fi
 
   if ! [[ "$NEW_APP_NAME" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]]; then
     echo "ERROR: invalid app name: $NEW_APP_NAME" >&2
     echo "expected lowercase kubernetes-safe name (letters, digits, dashes)" >&2
     exit 1
   fi
+
+  case "$PROFILE" in
+    default|nginx) ;;
+    *)
+      echo "ERROR: unsupported profile: $PROFILE" >&2
+      echo "supported profiles: default, nginx" >&2
+      exit 1
+      ;;
+  esac
 
   TARGET_PATH="infra/platform-contract/examples/${NEW_APP_NAME}.app.yaml"
 
@@ -61,7 +86,58 @@ if [[ "$CMD" == "create" ]]; then
     exit 1
   fi
 
-  cat > "$TARGET_PATH" <<EOF
+  if [[ "$PROFILE" == "nginx" ]]; then
+    cat > "$TARGET_PATH" <<EOF
+name: $NEW_APP_NAME
+namespace: project-$NEW_APP_NAME
+scope: project
+image: nginx:1.27
+replicas: 1
+
+containerName: app
+port: 80
+
+service:
+  port: 80
+
+resources:
+  requests:
+    cpu: "100m"
+    memory: "128Mi"
+  limits:
+    cpu: "500m"
+    memory: "512Mi"
+
+healthPath: /
+
+readinessProbe:
+  httpGet:
+    path: /
+    port: 80
+
+livenessProbe:
+  httpGet:
+    path: /
+    port: 80
+
+extraVolumes:
+  - name: nginx-cache
+    emptyDir: {}
+  - name: nginx-run
+    emptyDir: {}
+
+extraVolumeMounts:
+  - name: nginx-cache
+    mountPath: /var/cache/nginx
+  - name: nginx-run
+    mountPath: /run
+
+ingress:
+  host: $NEW_APP_NAME.dev.local
+  className: traefik
+EOF
+  else
+    cat > "$TARGET_PATH" <<EOF
 name: $NEW_APP_NAME
 namespace: project-$NEW_APP_NAME
 scope: project
@@ -98,6 +174,7 @@ ingress:
   host: $NEW_APP_NAME.dev.local
   className: traefik
 EOF
+  fi
 
   echo "created: $TARGET_PATH"
   exit 0
@@ -226,6 +303,21 @@ case "$CMD" in
     else
       KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" logs deployment/"$APP_NAME" --tail=200
     fi
+    ;;
+
+  restart)
+    KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
+    need_kubeconfig "$KUBECONFIG_PATH"
+    KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" rollout restart deployment/"$APP_NAME"
+    KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" rollout status deployment/"$APP_NAME" --timeout=180s
+    ;;
+
+  url)
+    if [[ -z "$APP_HOST" ]]; then
+      echo "ERROR: no ingress.host defined in contract" >&2
+      exit 1
+    fi
+    echo "http://$APP_HOST"
     ;;
 
   open)
