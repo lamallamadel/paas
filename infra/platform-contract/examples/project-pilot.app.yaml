@@ -1,0 +1,12 @@
+name: pilot-app
+namespace: project-pilot
+image: nginxdemos/hello:plain-text
+port: 80
+healthPath: /
+replicas: 1
+configMapName: pilot-app-config
+service:
+  port: 80
+ingress:
+  host: pilot.dev.local
+  className: traefik

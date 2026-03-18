@@ -1,0 +1,22 @@
+name: ghost-deployments
+namespace: project-ghost-deployments
+image: ghcr.io/lamallamadel/ghost-marketplace:dev
+port: 3000
+healthPath: /api/health
+replicas: 1
+configMapName: ghost-deployments-config
+secretName: ghost-deployments-secret
+serviceAccountName: ghost-deployments
+pvcMounts:
+  - name: marketplace-data
+    claimName: ghost-deployments-data
+    mountPath: /data
+  - name: marketplace-uploads
+    claimName: ghost-deployments-uploads
+    mountPath: /app/uploads
+service:
+  port: 3000
+ingress:
+  host: ghost-deployments.dev.local
+  className: traefik
+  middleware: ghost-gateway-ghost-zerotrust-chain@kubernetescrd
