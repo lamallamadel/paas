@@ -4,6 +4,8 @@ image: ghcr.io/lamallamadel/ghost-registry:dev
 port: 3000
 healthPath: /health
 replicas: 1
+deploymentStrategy:
+  type: Recreate
 configMapName: ghost-registry-config
 configMapData:
   NODE_ENV: "production"

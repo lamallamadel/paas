@@ -21,6 +21,7 @@ image = app["image"]
 port = app["port"]
 health = app["healthPath"]
 replicas = app.get("replicas", 1)
+deployment_strategy = app.get("deploymentStrategy")
 config_map = app.get("configMapName")
 secret_name = app.get("secretName")
 service_account = app.get("serviceAccountName")
@@ -71,6 +72,7 @@ deployment = {
     },
     "spec": {
         "replicas": replicas,
+        **({"strategy": deployment_strategy} if deployment_strategy else {}),
         "selector": {
             "matchLabels": {
                 "app.kubernetes.io/name": name
