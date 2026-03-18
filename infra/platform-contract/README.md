@@ -1,31 +1,137 @@
-# Platform App Contract (dev)
+# Platform App Contract (v2)
 
 Objectif :
-décrire une application avec un contrat simple, puis rendre/valider un workload standardisé sans réécrire à la main tous les manifests.
+décrire une application via un contrat déclaratif unique, puis générer les manifests Kubernetes standards (Deployment + Service) via les renderers de la plateforme.
 
-## Champs minimaux visés
+Le contract sert à :
+- normaliser les workloads applicatifs
+- éviter la duplication de manifests YAML
+- centraliser validation + rendering
+
+---
+
+# Champs principaux
+
+## Identité
 
 - `name`
 - `namespace`
 - `image`
-- `port`
-- `healthPath`
-- `configMapName` (optionnel)
-- `secretName` (optionnel)
-- `serviceAccountName` (optionnel)
-- `imagePullSecretName` (optionnel)
 - `replicas`
-- `pvcMounts` (optionnel)
-  - chaque entrée contient `name`, `claimName`, `mountPath`
-- `service.port` (optionnel, défaut dérivé)
-- `ingress.host` (optionnel)
-- `ingress.className` (optionnel)
-- `ingress.middleware` (optionnel)
 
-## Première étape
+## Container
 
-Cette V0 ne déploie rien.
-Elle sert à :
-- formaliser le contrat
-- valider sa structure
-- préparer un renderer ensuite
+- `containerName` (optionnel)
+- `command` (optionnel)
+- `args` (optionnel)
+
+## Ports container
+
+Deux modèles possibles :
+
+### simple
+
+    port: 3000
+
+### avancé
+
+    ports:
+      - name: http
+        containerPort: 3000
+
+---
+
+# Variables d’environnement
+
+    env:
+      - name: DATABASE_URL
+        value: postgres://...
+
+ou
+
+    env:
+      - name: PASSWORD
+        valueFrom:
+          secretKeyRef:
+            name: my-secret
+            key: password
+
+---
+
+# Probes
+
+## HTTP
+
+    readinessProbe:
+      httpGet:
+        path: /health
+        port: http
+
+## TCP
+
+    readinessProbe:
+      tcpSocket:
+        port: redis
+
+Même structure pour `livenessProbe`.
+
+---
+
+# Resources
+
+    resources:
+      requests:
+        cpu: "100m"
+        memory: "128Mi"
+      limits:
+        cpu: "500m"
+        memory: "512Mi"
+
+---
+
+# Volumes
+
+## PVC mounts
+
+    pvcMounts:
+      - name: data
+        claimName: app-data
+        mountPath: /data
+
+## ConfigMap mounts
+
+    configMapMounts:
+      - name: config
+        configMapName: app-config
+        mountPath: /etc/app
+
+---
+
+# Service
+
+Deux modes possibles.
+
+## simple
+
+    service:
+      port: 3000
+
+## multi-ports
+
+    service:
+      ports:
+        - name: http
+          port: 3000
+          targetPort: http
+
+---
+
+# Exemples
+
+Voir :
+
+    infra/platform-contract/examples/
+
+- ghost-registry
+- project-pilot
+- redis

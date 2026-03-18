@@ -17,7 +17,9 @@ app = yaml.safe_load(app_path.read_text())
 
 name = app["name"]
 namespace = app["namespace"]
-service_port = app.get("service", {}).get("port", app["port"])
+service_cfg = app.get("service", {})
+service_port = service_cfg.get("port", app["port"])
+service_ports = service_cfg.get("ports")
 
 service = {
     "apiVersion": "v1",
@@ -39,15 +41,27 @@ service = {
         "selector": {
             "app.kubernetes.io/name": name
         },
-        "ports": [
-            {
-                "name": "http",
-                "port": service_port,
-                "targetPort": "http",
-                "protocol": "TCP",
-            }
-        ],
+        "ports": [],
     },
 }
+
+if service_ports:
+    service["spec"]["ports"] = []
+    for port_cfg in service_ports:
+        service["spec"]["ports"].append({
+            "name": port_cfg["name"],
+            "port": port_cfg["port"],
+            "targetPort": port_cfg["targetPort"],
+            "protocol": port_cfg.get("protocol", "TCP"),
+        })
+else:
+    service["spec"]["ports"] = [
+        {
+            "name": "http",
+            "port": service_port,
+            "targetPort": "http",
+            "protocol": "TCP",
+        }
+    ]
 
 print(yaml.safe_dump(service, sort_keys=False))

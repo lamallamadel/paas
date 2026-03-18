@@ -26,6 +26,26 @@ secret_name = app.get("secretName")
 service_account = app.get("serviceAccountName")
 image_pull_secret = app.get("imagePullSecretName")
 pvc_mounts = app.get("pvcMounts", [])
+config_map_mounts = app.get("configMapMounts", [])
+container_name = app.get("containerName", name)
+command = app.get("command")
+args = app.get("args")
+ports = app.get("ports", [{"containerPort": port, "name": "http"}])
+env = app.get("env")
+resources = app.get("resources", {
+    "requests": {"cpu": "100m", "memory": "128Mi"},
+    "limits": {"cpu": "500m", "memory": "512Mi"},
+})
+readiness_probe = app.get("readinessProbe", {
+    "httpGet": {"path": health, "port": "http"},
+    "initialDelaySeconds": 5,
+    "periodSeconds": 10,
+})
+liveness_probe = app.get("livenessProbe", {
+    "httpGet": {"path": health, "port": "http"},
+    "initialDelaySeconds": 20,
+    "periodSeconds": 20,
+})
 
 deployment = {
     "apiVersion": "apps/v1",
@@ -71,28 +91,17 @@ deployment = {
                 },
                 "containers": [
                     {
-                        "name": name,
+                        "name": container_name,
                         "image": image,
                         "imagePullPolicy": "Always" if ":dev" in image else "IfNotPresent",
-                        "ports": [{"containerPort": port, "name": "http"}],
+                        "ports": ports,
                         "securityContext": {
                             "allowPrivilegeEscalation": False,
                             "capabilities": {"drop": ["ALL"]},
                         },
-                        "resources": {
-                            "requests": {"cpu": "100m", "memory": "128Mi"},
-                            "limits": {"cpu": "500m", "memory": "512Mi"},
-                        },
-                        "readinessProbe": {
-                            "httpGet": {"path": health, "port": "http"},
-                            "initialDelaySeconds": 5,
-                            "periodSeconds": 10,
-                        },
-                        "livenessProbe": {
-                            "httpGet": {"path": health, "port": "http"},
-                            "initialDelaySeconds": 20,
-                            "periodSeconds": 20,
-                        },
+                        "resources": resources,
+                        "readinessProbe": readiness_probe,
+                        "livenessProbe": liveness_probe,
                     }
                 ],
             },
@@ -117,16 +126,45 @@ if secret_name:
 if env_from:
     container["envFrom"] = env_from
 
-if pvc_mounts:
-    container["volumeMounts"] = []
-    spec["volumes"] = []
-    for pvc in pvc_mounts:
-        vname = pvc["name"]
-        mpath = pvc["mountPath"]
-        container["volumeMounts"].append({"name": vname, "mountPath": mpath})
-        spec["volumes"].append({
-            "name": vname,
-            "persistentVolumeClaim": {"claimName": pvc["claimName"]}
-        })
+if env:
+    container["env"] = env
+
+all_mounts = []
+all_volumes = []
+
+for pvc in pvc_mounts:
+    vname = pvc["name"]
+    mpath = pvc["mountPath"]
+    all_mounts.append({"name": vname, "mountPath": mpath})
+    all_volumes.append({
+        "name": vname,
+        "persistentVolumeClaim": {"claimName": pvc["claimName"]}
+    })
+
+for cm in config_map_mounts:
+    vname = cm["name"]
+    mpath = cm["mountPath"]
+    mount = {"name": vname, "mountPath": mpath}
+    all_mounts.append(mount)
+
+    config_map_spec = {"name": cm["configMapName"]}
+    if "items" in cm:
+        config_map_spec["items"] = cm["items"]
+
+    all_volumes.append({
+        "name": vname,
+        "configMap": config_map_spec
+    })
+
+if all_mounts:
+    container["volumeMounts"] = all_mounts
+if all_volumes:
+    spec["volumes"] = all_volumes
+
+if command:
+    container["command"] = command
+
+if args:
+    container["args"] = args
 
 print(yaml.safe_dump(deployment, sort_keys=False))
