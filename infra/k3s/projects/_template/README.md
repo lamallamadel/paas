@@ -37,3 +37,11 @@ Règles :
 6. Les policies réseau doivent partir d’un deny-all.
 
 Les projets existants doivent progressivement converger vers ce modèle.
+
+Standard runtime minimal attendu pour `deployment.yaml` :
+- labels Kubernetes homogènes (`app.kubernetes.io/*`, `platform.scope`, `project.name`, `environment`)
+- `imagePullPolicy` explicite
+- `readinessProbe` et `livenessProbe`
+- `resources.requests` / `resources.limits`
+- `securityContext` minimal au niveau pod et conteneur quand compatible
+- port nommé (`http`) pour éviter les targetPort numériques implicites

@@ -3,18 +3,64 @@ kind: Deployment
 metadata:
   name: project-template
   namespace: project-template
+  labels:
+    app.kubernetes.io/name: project-template
+    app.kubernetes.io/part-of: project-template
+    app.kubernetes.io/component: backend
+    app.kubernetes.io/managed-by: kustomize
+    platform.scope: project
+    project.name: project-template
+    environment: dev
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: project-template
+      app.kubernetes.io/name: project-template
   template:
     metadata:
       labels:
-        app: project-template
+        app.kubernetes.io/name: project-template
+        app.kubernetes.io/part-of: project-template
+        app.kubernetes.io/component: backend
+        app.kubernetes.io/managed-by: kustomize
+        platform.scope: project
+        project.name: project-template
+        environment: dev
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        fsGroup: 1001
+        seccompProfile:
+          type: RuntimeDefault
       containers:
-      - name: app
-        image: nginx
-        ports:
-        - containerPort: 80
+        - name: app
+          image: nginxinc/nginx-unprivileged:1.27-alpine
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+              name: http
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "300m"
+              memory: "256Mi"
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 20
