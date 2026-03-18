@@ -5,8 +5,14 @@ port: 3000
 healthPath: /health
 replicas: 1
 configMapName: ghost-registry-config
+configMapData:
+  NODE_ENV: "production"
+  PORT: "3000"
+  DB_PATH: "/data/registry.db"
 secretName: ghost-registry-secret
 serviceAccountName: ghost-registry
+serviceAccount:
+  automountServiceAccountToken: false
 imagePullSecretName: ghcr-pull-secret
 pvcMounts:
   - name: registry-data

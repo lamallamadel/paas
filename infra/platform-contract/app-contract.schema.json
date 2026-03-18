@@ -528,6 +528,36 @@
     "partOf": {
       "type": "string",
       "minLength": 1
+    },
+    "configMapData": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "resourceQuota": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "limitRange": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "string"
+        }
+      }
+    },
+    "serviceAccount": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "automountServiceAccountToken": {
+          "type": "boolean"
+        }
+      }
     }
   }
 }

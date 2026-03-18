@@ -1,10 +1,36 @@
 name: pilot-app
 namespace: project-pilot
+partOf: pilot
 image: nginxdemos/hello:plain-text
 port: 80
 healthPath: /
 replicas: 1
 configMapName: pilot-app-config
+configMapData:
+  APP_ENV: "dev"
+  APP_NAME: "pilot-app"
+  APP_VERSION: "0.1.0"
+  LOG_LEVEL: "info"
+  HTTP_PORT: "8080"
+resources:
+  requests:
+    cpu: "100m"
+    memory: "128Mi"
+  limits:
+    cpu: "300m"
+    memory: "256Mi"
+readinessProbe:
+  httpGet:
+    path: /
+    port: http
+  initialDelaySeconds: 3
+  periodSeconds: 10
+livenessProbe:
+  httpGet:
+    path: /
+    port: http
+  initialDelaySeconds: 10
+  periodSeconds: 20
 service:
   port: 80
 ingress:

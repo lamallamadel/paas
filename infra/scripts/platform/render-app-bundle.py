@@ -17,11 +17,20 @@ app_path = Path(sys.argv[1]).resolve()
 out_dir = Path(sys.argv[2]).resolve()
 
 root = Path(__file__).resolve().parents[2]
-deployment_renderer = root / "scripts" / "platform" / "render-app-deployment.py"
-service_renderer = root / "scripts" / "platform" / "render-app-service.py"
-ingress_renderer = root / "scripts" / "platform" / "render-app-ingress.py"
-kustomization_renderer = root / "scripts" / "platform" / "render-app-kustomization.py"
-pvc_renderer = root / "scripts" / "platform" / "render-app-pvc.py"
+
+renderers = {
+    "namespace.yaml": root / "scripts" / "platform" / "render-app-namespace.py",
+    "resourcequota.yaml": root / "scripts" / "platform" / "render-app-resourcequota.py",
+    "limitrange.yaml": root / "scripts" / "platform" / "render-app-limitrange.py",
+    "networkpolicies.yaml": root / "scripts" / "platform" / "render-app-networkpolicies.py",
+    "configmap.yaml": root / "scripts" / "platform" / "render-app-configmap.py",
+    "serviceaccount.yaml": root / "scripts" / "platform" / "render-app-serviceaccount.py",
+    "deployment.yaml": root / "scripts" / "platform" / "render-app-deployment.py",
+    "service.yaml": root / "scripts" / "platform" / "render-app-service.py",
+    "ingress.yaml": root / "scripts" / "platform" / "render-app-ingress.py",
+    "pvc.yaml": root / "scripts" / "platform" / "render-app-pvc.py",
+    "kustomization.yaml": root / "scripts" / "platform" / "render-app-kustomization.py",
+}
 
 app = yaml.safe_load(app_path.read_text())
 out_dir.mkdir(parents=True, exist_ok=True)
@@ -35,21 +44,47 @@ def run_renderer(script: Path) -> str:
     )
     return res.stdout
 
-(out_dir / "deployment.yaml").write_text(run_renderer(deployment_renderer))
-(out_dir / "service.yaml").write_text(run_renderer(service_renderer))
+def write_if_real(filename: str, content: str):
+    if not content.lstrip().startswith("# no "):
+        (out_dir / filename).write_text(content)
+
+write_if_real("namespace.yaml", run_renderer(renderers["namespace.yaml"]))
+write_if_real("resourcequota.yaml", run_renderer(renderers["resourcequota.yaml"]))
+write_if_real("limitrange.yaml", run_renderer(renderers["limitrange.yaml"]))
+
+network_out = run_renderer(renderers["networkpolicies.yaml"])
+if not network_out.lstrip().startswith("# no "):
+    docs = list(yaml.safe_load_all(network_out))
+    mapping = {
+        "deny-all": "networkpolicy-deny-all.yaml",
+        "allow-dns-egress": "networkpolicy-allow-dns.yaml",
+        "allow-ingress-from-traefik": "networkpolicy-allow-from-traefik.yaml",
+    }
+    for doc in docs:
+        if not doc:
+            continue
+        name = doc["metadata"]["name"]
+        target = mapping.get(name)
+        if target:
+            (out_dir / target).write_text(yaml.safe_dump(doc, sort_keys=False))
+
+configmap_out = run_renderer(renderers["configmap.yaml"])
+write_if_real("configmap.yaml", configmap_out)
+
+serviceaccount_out = run_renderer(renderers["serviceaccount.yaml"])
+write_if_real("serviceaccount.yaml", serviceaccount_out)
+
+(out_dir / "deployment.yaml").write_text(run_renderer(renderers["deployment.yaml"]))
+(out_dir / "service.yaml").write_text(run_renderer(renderers["service.yaml"]))
 
 if app.get("pvcMounts"):
-    (out_dir / "pvc.yaml").write_text(run_renderer(pvc_renderer))
+    (out_dir / "pvc.yaml").write_text(run_renderer(renderers["pvc.yaml"]))
 
-if "ingress" in app:
-    ingress_out = run_renderer(ingress_renderer)
-    if not ingress_out.lstrip().startswith("# no ingress defined"):
-        (out_dir / "ingress.yaml").write_text(ingress_out)
+ingress_out = run_renderer(renderers["ingress.yaml"])
+write_if_real("ingress.yaml", ingress_out)
 
-(out_dir / "kustomization.yaml").write_text(run_renderer(kustomization_renderer))
+(out_dir / "kustomization.yaml").write_text(run_renderer(renderers["kustomization.yaml"]))
 
 print(f"rendered bundle: {out_dir}")
-for name in ["deployment.yaml", "service.yaml", "ingress.yaml", "pvc.yaml", "kustomization.yaml"]:
-    p = out_dir / name
-    if p.exists():
-        print(f"- {p.name}")
+for p in sorted(out_dir.glob("*.yaml")):
+    print(f"- {p.name}")

@@ -12,19 +12,41 @@ if len(sys.argv) != 2:
     print("usage: render-app-kustomization.py <app.yaml>", file=sys.stderr)
     sys.exit(2)
 
-app_path = Path(sys.argv[1]).resolve()
-app = yaml.safe_load(app_path.read_text())
+app = yaml.safe_load(Path(sys.argv[1]).read_text())
+scope = app.get("scope", "project")
 
-resources = [
-    "deployment.yaml",
-    "service.yaml",
-]
+resources = []
+
+if scope == "project":
+    resources.extend([
+        "namespace.yaml",
+        "resourcequota.yaml",
+        "limitrange.yaml",
+        "networkpolicy-deny-all.yaml",
+        "networkpolicy-allow-dns.yaml",
+    ])
+else:
+    resources.append("namespace.yaml")
+
+if app.get("configMapName"):
+    resources.append("configmap.yaml")
+
+if app.get("serviceAccountName"):
+    resources.append("serviceaccount.yaml")
 
 if app.get("pvcMounts"):
     resources.append("pvc.yaml")
 
-if "ingress" in app:
+resources.extend([
+    "deployment.yaml",
+    "service.yaml",
+])
+
+if app.get("ingress"):
     resources.append("ingress.yaml")
+
+if scope == "project" and app.get("ingress"):
+    resources.append("networkpolicy-allow-from-traefik.yaml")
 
 doc = {
     "apiVersion": "kustomize.config.k8s.io/v1beta1",
