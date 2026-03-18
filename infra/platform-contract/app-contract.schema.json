@@ -505,6 +505,17 @@
           }
         }
       }
+    },
+    "scope": {
+      "type": "string",
+      "enum": [
+        "project",
+        "shared"
+      ]
+    },
+    "partOf": {
+      "type": "string",
+      "minLength": 1
     }
   }
 }

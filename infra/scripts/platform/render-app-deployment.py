@@ -27,6 +27,8 @@ service_account = app.get("serviceAccountName")
 image_pull_secret = app.get("imagePullSecretName")
 pvc_mounts = app.get("pvcMounts", [])
 config_map_mounts = app.get("configMapMounts", [])
+scope = app.get("scope", "project")
+part_of = app.get("partOf", name)
 container_name = app.get("containerName", name)
 command = app.get("command")
 args = app.get("args")
@@ -47,21 +49,25 @@ liveness_probe = app.get("livenessProbe", {
     "periodSeconds": 20,
 })
 
+labels = {
+    "app.kubernetes.io/name": name,
+    "app.kubernetes.io/part-of": part_of,
+    "platform.scope": scope,
+}
+
+if scope == "project":
+    labels["app.kubernetes.io/component"] = "backend"
+    labels["app.kubernetes.io/managed-by"] = "platform-contract"
+    labels["project.name"] = part_of
+    labels["environment"] = "dev"
+
 deployment = {
     "apiVersion": "apps/v1",
     "kind": "Deployment",
     "metadata": {
         "name": name,
         "namespace": namespace,
-        "labels": {
-            "app.kubernetes.io/name": name,
-            "app.kubernetes.io/part-of": name,
-            "app.kubernetes.io/component": "backend",
-            "app.kubernetes.io/managed-by": "platform-contract",
-            "platform.scope": "project",
-            "project.name": name,
-            "environment": "dev",
-        },
+        "labels": dict(labels),
     },
     "spec": {
         "replicas": replicas,
@@ -72,15 +78,7 @@ deployment = {
         },
         "template": {
             "metadata": {
-                "labels": {
-                    "app.kubernetes.io/name": name,
-                    "app.kubernetes.io/part-of": name,
-                    "app.kubernetes.io/component": "backend",
-                    "app.kubernetes.io/managed-by": "platform-contract",
-                    "platform.scope": "project",
-                    "project.name": name,
-                    "environment": "dev",
-                }
+                "labels": dict(labels)
             },
             "spec": {
                 "securityContext": {

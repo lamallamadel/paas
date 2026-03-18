@@ -20,6 +20,20 @@ namespace = app["namespace"]
 service_cfg = app.get("service", {})
 service_port = service_cfg.get("port", app["port"])
 service_ports = service_cfg.get("ports")
+scope = app.get("scope", "project")
+part_of = app.get("partOf", name)
+
+labels = {
+    "app.kubernetes.io/name": name,
+    "app.kubernetes.io/part-of": part_of,
+    "platform.scope": scope,
+}
+
+if scope == "project":
+    labels["app.kubernetes.io/component"] = "backend"
+    labels["app.kubernetes.io/managed-by"] = "platform-contract"
+    labels["project.name"] = part_of
+    labels["environment"] = "dev"
 
 service = {
     "apiVersion": "v1",
@@ -27,15 +41,7 @@ service = {
     "metadata": {
         "name": name,
         "namespace": namespace,
-        "labels": {
-            "app.kubernetes.io/name": name,
-            "app.kubernetes.io/part-of": name,
-            "app.kubernetes.io/component": "backend",
-            "app.kubernetes.io/managed-by": "platform-contract",
-            "platform.scope": "project",
-            "project.name": name,
-            "environment": "dev",
-        },
+        "labels": labels,
     },
     "spec": {
         "selector": {

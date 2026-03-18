@@ -1,5 +1,7 @@
 name: redis
 namespace: platform-shared
+scope: shared
+partOf: platform-shared
 image: redis:7.4-alpine
 port: 6379
 healthPath: /unused-tcp-probe

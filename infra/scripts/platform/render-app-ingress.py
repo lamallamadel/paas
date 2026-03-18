@@ -25,6 +25,20 @@ host = app["ingress"]["host"]
 class_name = app.get("ingress", {}).get("className", "traefik")
 middleware = app.get("ingress", {}).get("middleware")
 service_port = app.get("service", {}).get("port", app["port"])
+scope = app.get("scope", "project")
+part_of = app.get("partOf", name)
+
+labels = {
+    "app.kubernetes.io/name": name,
+    "app.kubernetes.io/part-of": part_of,
+    "platform.scope": scope,
+}
+
+if scope == "project":
+    labels["app.kubernetes.io/component"] = "backend"
+    labels["app.kubernetes.io/managed-by"] = "platform-contract"
+    labels["project.name"] = part_of
+    labels["environment"] = "dev"
 
 ingress = {
     "apiVersion": "networking.k8s.io/v1",
@@ -35,15 +49,7 @@ ingress = {
         "annotations": ({
             "traefik.ingress.kubernetes.io/router.middlewares": middleware
         } if middleware else {}),
-        "labels": {
-            "app.kubernetes.io/name": name,
-            "app.kubernetes.io/part-of": name,
-            "app.kubernetes.io/component": "backend",
-            "app.kubernetes.io/managed-by": "platform-contract",
-            "platform.scope": "project",
-            "project.name": name,
-            "environment": "dev",
-        },
+        "labels": labels,
     },
     "spec": {
         "ingressClassName": class_name,
