@@ -10,6 +10,7 @@ usage:
   bash infra/scripts/paas/paas.sh create  <app-name> [--profile nginx] [--image <image>] [--port <port>] [--host <host>]
   bash infra/scripts/paas/paas.sh ps      [kubeconfig-path]
   bash infra/scripts/paas/paas.sh info    <app-contract.yaml> [kubeconfig-path]
+  bash infra/scripts/paas/paas.sh rm      <app-contract.yaml> [kubeconfig-path] [--purge]
   bash infra/scripts/paas/paas.sh validate <app-contract.yaml>
   bash infra/scripts/paas/paas.sh doctor   <app-contract.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh render   <app-contract.yaml> [output-dir]
@@ -367,6 +368,20 @@ print((doc.get("ingress") or {}).get("host", ""))
 PY
 )"
 
+APP_CONTRACT_PATH_REL="$(python3 - "$ROOT_DIR" "$APP_ABS" <<'PYREL'
+from pathlib import Path
+import sys
+
+root = Path(sys.argv[1]).resolve()
+app = Path(sys.argv[2]).resolve()
+
+try:
+    print(app.relative_to(root))
+except Exception:
+    print(app)
+PYREL
+)"
+
 OUT_DIR_DEFAULT="$ROOT_DIR/.paas/rendered/$APP_NAME"
 
 render_bundle() {
@@ -377,6 +392,40 @@ render_bundle() {
 }
 
 case "$CMD" in
+  rm)
+    KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
+    PURGE_FLAG="${4:-}"
+
+    if [[ "$KUBECONFIG_PATH" == "--purge" ]]; then
+      PURGE_FLAG="--purge"
+      KUBECONFIG_PATH="$DEFAULT_KUBECONFIG"
+    fi
+
+    if [[ -n "$PURGE_FLAG" && "$PURGE_FLAG" != "--purge" ]]; then
+      echo "ERROR: unsupported option: $PURGE_FLAG" >&2
+      usage
+      exit 1
+    fi
+
+    need_kubeconfig "$KUBECONFIG_PATH"
+
+    echo "== delete cluster resources =="
+    render_bundle "$OUT_DIR_DEFAULT"
+    KUBECONFIG="$KUBECONFIG_PATH" kubectl delete -k "$OUT_DIR_DEFAULT" || true
+
+    echo
+    echo "== cleanup rendered bundle =="
+    rm -rf "$OUT_DIR_DEFAULT"
+    echo "removed: $OUT_DIR_DEFAULT"
+
+    if [[ "$PURGE_FLAG" == "--purge" ]]; then
+      echo
+      echo "== purge contract =="
+      rm -f "$APP_ABS"
+      echo "removed: $APP_CONTRACT_PATH_REL"
+    fi
+    ;;
+
   validate)
     python3 "$VALIDATOR" "$APP_ABS"
     ;;
