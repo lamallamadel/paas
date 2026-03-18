@@ -16,6 +16,7 @@ décrire une application avec un contrat simple, puis rendre/valider un workload
 - `imagePullSecretName` (optionnel)
 - `replicas`
 - `pvcMounts` (optionnel)
+  - chaque entrée contient `name`, `claimName`, `mountPath`
 - `ingress.host` (optionnel)
 
 ## Première étape

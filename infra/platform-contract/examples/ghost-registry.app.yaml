@@ -10,8 +10,10 @@ serviceAccountName: ghost-registry
 imagePullSecretName: ghcr-pull-secret
 pvcMounts:
   - name: registry-data
+    claimName: ghost-registry-data
     mountPath: /data
   - name: registry-packages
+    claimName: ghost-registry-packages
     mountPath: /app/packages
 ingress:
   host: project-template.example.com
