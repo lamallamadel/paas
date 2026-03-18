@@ -123,6 +123,7 @@ Toujours distinguer :
 - `rm` supprime les ressources Kubernetes et le bundle rendu local
 - `rm --purge` supprime aussi le fichier de contrat YAML
 - `pod` retourne le nom d’un pod de l’application à partir du label `app.kubernetes.io/name`
+- `exec` permet d’exécuter une commande dans le premier pod prêt de l’application, avec erreur explicite si le conteneur n’est pas Ready
 - documentation du flux PaaS local ajoutée dans :
   `infra/platform-contract/README.md`
 

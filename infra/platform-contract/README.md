@@ -25,6 +25,7 @@ Commandes principales :
     bash infra/scripts/paas/paas.sh info     <app-contract.yaml> [kubeconfig-path]
     bash infra/scripts/paas/paas.sh rm       <app-contract.yaml> [kubeconfig-path] [--purge]
     bash infra/scripts/paas/paas.sh pod      <app-contract.yaml> [kubeconfig-path]
+    bash infra/scripts/paas/paas.sh exec     <app-contract.yaml> [kubeconfig-path] [-- <cmd...>]
 
 Sémantique de `rm` :
 - supprime les ressources Kubernetes du contrat
