@@ -113,6 +113,17 @@ Toujours distinguer :
   `infra/scripts/deploy/run-ghost-registry-seed.sh`
 - flux opératoire unifié dev disponible :
   `infra/scripts/deploy/reconcile-dev.sh`
+- flux PaaS local contract-driven étendu :
+  - `infra/scripts/paas/paas.sh create`
+  - `infra/scripts/paas/paas.sh validate`
+  - `infra/scripts/paas/paas.sh doctor`
+  - `infra/scripts/paas/paas.sh ps`
+  - `infra/scripts/paas/paas.sh info`
+  - `infra/scripts/paas/paas.sh rm`
+- `rm` supprime les ressources Kubernetes et le bundle rendu local
+- `rm --purge` supprime aussi le fichier de contrat YAML
+- documentation du flux PaaS local ajoutée dans :
+  `infra/platform-contract/README.md`
 
 ## platform-observability
 - status: implemented
