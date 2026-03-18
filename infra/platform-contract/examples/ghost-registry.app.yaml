@@ -15,5 +15,9 @@ pvcMounts:
   - name: registry-packages
     claimName: ghost-registry-packages
     mountPath: /app/packages
+service:
+  port: 3000
 ingress:
-  host: project-template.example.com
+  host: ghost-registry.dev.local
+  className: traefik
+  middleware: ghost-gateway-ghost-zerotrust-chain@kubernetescrd

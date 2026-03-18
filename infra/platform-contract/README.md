@@ -17,7 +17,10 @@ décrire une application avec un contrat simple, puis rendre/valider un workload
 - `replicas`
 - `pvcMounts` (optionnel)
   - chaque entrée contient `name`, `claimName`, `mountPath`
+- `service.port` (optionnel, défaut dérivé)
 - `ingress.host` (optionnel)
+- `ingress.className` (optionnel)
+- `ingress.middleware` (optionnel)
 
 ## Première étape
 
