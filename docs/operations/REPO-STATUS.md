@@ -16,6 +16,39 @@ Le repo reflète actuellement une fondation de plateforme / cluster / onboarding
   - `project-ghost-deployments`
   - `ghost-gateway`
 
+## Ce qui est prouvé comme baseline réelle
+- bootstrap cluster prouvé depuis le repo
+- `platform-observability` runtime OK :
+  - Prometheus
+  - Grafana
+  - Loki
+  - Promtail
+- secrets applicatifs sortis du repo et des base kustomize
+- Infisical branché et prouvé
+- catalogue central des secrets dev disponible :
+  - `infra/secrets/catalog.dev.yaml`
+- scripts secrets présents :
+  - `infra/scripts/secrets/sync-infisical-secret.sh`
+  - `infra/scripts/secrets/sync-all-from-catalog.sh`
+- backup/restore baseline dev prouvés :
+  - PostgreSQL backup OK
+  - PostgreSQL restore vérifié sur base temporaire
+  - object-storage backup OK
+  - object-storage restore vérifié sur bucket/fichier test
+- `ghost-gateway` runtime prouvé
+- `ghost-gateway` sert de brique Zero-Trust minimale pour les ingress Ghost
+- middlewares présents dans le cluster :
+  - `ghost-auth`
+  - `ghost-cors`
+  - `ghost-ratelimit`
+  - `ghost-secure-headers`
+  - `ghost-zerotrust-chain`
+- ingress `project-ghost-registry` et `project-ghost-deployments` protégés par :
+  - `traefik.ingress.kubernetes.io/router.middlewares: ghost-gateway-ghost-zerotrust-chain@kubernetescrd`
+- validations Ghost OK :
+  - `401` attendu sur ingress protégé
+  - smoke applicatif interne OK
+
 ## Ce qui semble déjà fait
 - structure dev Hetzner amorcée
 - routage par Traefik
@@ -25,11 +58,6 @@ Le repo reflète actuellement une fondation de plateforme / cluster / onboarding
 - premiers workloads onboardés
 - shared services `platform-shared` matérialisés
 - foundation `platform-observability` matérialisée
-- observability matérialisée avec `Prometheus`, `Grafana`, `Loki` et `Promtail`
-- secrets applicatifs sortis du repo et des base kustomize
-- provisioning dev des secrets documenté et outillé avec Infisical
-- backup / restore baseline dev prouvés pour PostgreSQL et object-storage
-- ghost-gateway matérialisé comme brique Zero-Trust minimale pour les ingress Ghost
 
 ## Ce qui reste à faire
 - rotation / industrialisation avancée des secrets
@@ -38,17 +66,17 @@ Le repo reflète actuellement une fondation de plateforme / cluster / onboarding
 - composants custom PaaS / Runner
 
 ## Ce qui doit être corrigé immédiatement
-- retirer du suivi git les fichiers locaux / sensibles / state
 - garder le repo comme source déclarative durable
 - documenter clairement l’écart entre vision cible et état réel
+- maintenir l’alignement entre preuve runtime, checklist opératoire et docs d’état
 
 ## Règle de lecture
 Quand un document décrit une cible future, il ne faut pas le lire comme une preuve d’implémentation déjà effective.
+
 Toujours distinguer :
 - vision cible
 - base réellement implémentée
 - éléments encore planifiés
-
 
 ## Validation récente
 - catalogue central des secrets dev disponible :
@@ -84,3 +112,8 @@ Toujours distinguer :
 - grafana datasources: `prometheus`, `loki`
 - log shipping: `Promtail` via `kubernetes_sd_configs`
 - labels available in Loki: `namespace`, `pod`, `container`, `node`, `job`, `stream`, `filename`
+
+## Commits récents utiles
+- `5b4c58e` security: enforce ghost zero-trust gateway and validate protected ingresses
+- `fbdcc0d` ops: extend project validation for traefik middleware gateway profile
+- `bed2123` ops: add postgres and object-storage backup restore scripts

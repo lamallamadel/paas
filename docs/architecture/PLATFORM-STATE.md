@@ -1,6 +1,6 @@
 # PLATFORM STATE MATRIX
 
-Ce document décrit l’état réel de la plateforme tel qu’il apparaît dans le repo.
+Ce document décrit l’état réel de la plateforme tel qu’il apparaît dans le repo et dans les validations runtime prouvées.
 
 Il permet de distinguer clairement :
 
@@ -12,8 +12,8 @@ Il permet de distinguer clairement :
 
 | Status | Meaning |
 |------|------|
-| implemented | présent dans le repo et exploitable |
-| partial | présent mais incomplet |
+| implemented | présent dans le repo et prouvé exploitable |
+| partial | présent mais incomplet ou non encore généralisé |
 | planned | décidé mais pas encore matérialisé |
 
 ---
@@ -58,7 +58,9 @@ Il permet de distinguer clairement :
 | project-pilot | implemented | infra/k3s/projects/project-pilot | workload test |
 | ghost-registry | implemented | infra/k3s/projects/project-ghost-registry | registry workload avec imagePullSecret externe confirmé |
 | ghost-deployments | implemented | infra/k3s/projects/project-ghost-deployments | workload matérialisé avec ConfigMap/Secret/PVC/Ingress versionnés |
-| ghost-gateway | implemented | infra/k3s/projects/ghost-gateway | middlewares Traefik versionnés et présents dans le cluster |
+| ghost-gateway | implemented | infra/k3s/projects/ghost-gateway | brique Zero-Trust minimale prouvée pour les ingress Ghost |
+| ghost ingress protection | implemented | ingress + middlewares Traefik | `project-ghost-registry` et `project-ghost-deployments` protégés par `ghost-gateway-ghost-zerotrust-chain@kubernetescrd` |
+| ghost ingress auth validation | implemented | cluster runtime | `401` attendu sur ingress protégé + smoke applicatif interne OK |
 
 ---
 
@@ -85,7 +87,11 @@ Il permet de distinguer clairement :
 
 | Component | Status | Notes |
 |----------|--------|------|
-| secrets governance | partial | secrets applicatifs sortis du repo et du base kustomize, provisioning dev documenté, outillage Infisical + script de sync présents, rotation/industrialisation avancée non encore fixées |
+| secrets governance | partial | secrets applicatifs sortis du repo et du base kustomize, Infisical branché et prouvé, catalogue central dev `infra/secrets/catalog.dev.yaml`, scripts de sync présents ; rotation/industrialisation avancée non encore fixées |
+| Infisical integration | implemented | branché et prouvé en dev |
+| secrets catalog | implemented | `infra/secrets/catalog.dev.yaml` |
+| secret sync tooling | implemented | `infra/scripts/secrets/sync-infisical-secret.sh` et `infra/scripts/secrets/sync-all-from-catalog.sh` |
+| Ghost Zero-Trust middlewares | implemented | middlewares présents dans le cluster : `ghost-auth`, `ghost-cors`, `ghost-ratelimit`, `ghost-secure-headers`, `ghost-zerotrust-chain` |
 
 ---
 
@@ -95,7 +101,7 @@ Il permet de distinguer clairement :
 |----------|--------|------|
 | custom PaaS layer | planned | orchestration layer |
 | custom runner | planned | job execution |
-| Zero-Trust layer | partial | network / identity |
+| Zero-Trust layer | partial | prouvé pour les ingress Ghost, pas encore étendu au reste de la plateforme |
 
 ---
 
@@ -105,5 +111,6 @@ Ce document doit rester synchronisé avec :
 
 - PLATFORM-ROADMAP.md
 - BOOTSTRAP-CHECKLIST.md
+- REPO-STATUS.md
 
 Si un composant change d’état, ce fichier doit être mis à jour.

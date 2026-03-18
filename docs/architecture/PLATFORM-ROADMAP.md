@@ -2,23 +2,54 @@
 
 ## Règle de lecture
 Cette roadmap décrit la cible progressive.
-Un élément listé dans une phase ne signifie pas automatiquement qu’il est déjà matérialisé dans le repo.
+Un élément listé dans une phase ne signifie pas automatiquement qu’il est déjà matérialisé dans le repo ou prouvé en runtime.
 
 ## Snapshot courant
-### Déjà visible dans le repo
+### Déjà visible et prouvé
 - Terraform dev Hetzner
 - structure K3s
+- bootstrap cluster prouvé depuis le repo
 - conventions d’onboarding
 - exposition via Traefik
 - Headlamp
+- shared services de base :
+  - PostgreSQL
+  - Redis
+  - MinIO
+  - Keycloak
+  - NATS
+- `platform-observability` runtime OK :
+  - Prometheus
+  - Grafana
+  - Loki
+  - Promtail
 - workloads :
   - `project-pilot`
   - `project-ghost-registry`
   - `project-ghost-deployments`
+  - `ghost-gateway`
+- secrets applicatifs sortis du repo et des base kustomize
+- Infisical branché et prouvé
+- catalogue central des secrets :
+  - `infra/secrets/catalog.dev.yaml`
+- scripts de sync secrets :
+  - `infra/scripts/secrets/sync-infisical-secret.sh`
+  - `infra/scripts/secrets/sync-all-from-catalog.sh`
+- backup/restore baseline dev prouvés :
+  - PostgreSQL backup OK
+  - PostgreSQL restore vérifié sur base temporaire
+  - object-storage backup OK
+  - object-storage restore vérifié sur bucket/fichier test
+- Zero-Trust Ghost minimal prouvé :
+  - middlewares cluster présents
+  - ingress Ghost protégés
+  - `401` attendu sur ingress + smoke interne OK
 
 ### Encore non matérialisé complètement dans le repo
 - WireGuard
 - composants custom PaaS / Runner
+- extension du Zero-Trust au-delà du périmètre Ghost
+- rotation / industrialisation avancée des secrets
 
 ## Phase A — Fondation exploitable
 Livrer :
@@ -37,6 +68,9 @@ Critères de sortie :
 - isolation projet de base effective
 - repo nettoyé comme source déclarative durable
 
+Statut observé :
+- phase atteinte
+
 ## Phase B — Shared services minimaux
 Livrer :
 - PostgreSQL
@@ -50,6 +84,13 @@ Critères de sortie :
 - les workloads n’ont plus besoin de bricolages implicites majeurs
 - les dépendances partagées sont identifiées et opérables
 - les secrets ne reposent plus sur une gestion manuelle fragile
+
+Statut observé :
+- phase atteinte en baseline dev
+- Infisical branché et prouvé
+- catalogue central des secrets en place
+- scripts de sync présents
+- rotation / industrialisation avancée encore ouverte
 
 ## Phase C — Observabilité et standardisation
 Livrer :
@@ -68,6 +109,12 @@ Critères de sortie :
 - logs et métriques sont visibles
 - la qualité déclarative du repo est contrôlée automatiquement
 
+Statut observé :
+- observabilité runtime prouvée
+- validation repo présente
+- backup/restore baseline dev prouvés
+- intégration propre du Runner et du PaaS encore non faite
+
 ## Phase D — Durcissement
 Livrer :
 - HA sélective
@@ -81,6 +128,11 @@ Critères de sortie :
 - panne simple non catastrophique traitée proprement
 - restauration testée au moins sur les briques critiques
 - le repo et l’exploitation convergent vers un vrai modèle de plateforme
+
+Statut observé :
+- backup/restore baseline critique déjà prouvés en dev
+- Zero-Trust minimal Ghost prouvé
+- généralisation sécurité / résilience encore ouverte
 
 ## Phase E — Optimisation
 Livrer :
