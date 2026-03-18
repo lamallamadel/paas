@@ -26,3 +26,6 @@ infra/bootstrap/dev-inventory.env
 # local backup artifacts
 backup-postgres-*.sql
 backup-object-storage-*/
+.paas/
+.paas/
+.paas/
