@@ -12,6 +12,7 @@ usage:
   bash infra/scripts/paas/paas.sh info    <app-contract.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh rm      <app-contract.yaml> [kubeconfig-path] [--purge]
   bash infra/scripts/paas/paas.sh pod     <app-contract.yaml> [kubeconfig-path]
+  bash infra/scripts/paas/paas.sh exec    <app-contract.yaml> [kubeconfig-path] [-- <cmd...>]
   bash infra/scripts/paas/paas.sh validate <app-contract.yaml>
   bash infra/scripts/paas/paas.sh doctor   <app-contract.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh render   <app-contract.yaml> [output-dir]
@@ -558,6 +559,81 @@ case "$CMD" in
       echo "$p"
       break
     done
+    ;;
+
+  exec)
+    KUBECONFIG_PATH="$DEFAULT_KUBECONFIG"
+    EXEC_CMD=()
+
+    if [[ $# -ge 3 ]]; then
+      if [[ "$3" == "--" ]]; then
+        EXEC_CMD=("${@:4}")
+      elif [[ "$3" == --* ]]; then
+        echo "ERROR: unsupported option: $3" >&2
+        usage
+        exit 1
+      else
+        KUBECONFIG_PATH="$3"
+        if [[ $# -ge 4 ]]; then
+          if [[ "$4" != "--" ]]; then
+            echo "ERROR: expected -- before exec command" >&2
+            usage
+            exit 1
+          fi
+          EXEC_CMD=("${@:5}")
+        fi
+      fi
+    fi
+
+    need_kubeconfig "$KUBECONFIG_PATH"
+
+    POD_NAME="$(
+      KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE"         get pods         -l "app.kubernetes.io/name=$APP_NAME"         -o jsonpath='{.items[0].metadata.name}'
+    )"
+
+    if [[ -z "$POD_NAME" ]]; then
+      echo "ERROR: no pods found for $APP_NAME in $APP_NAMESPACE" >&2
+      exit 1
+    fi
+
+    POD_PHASE="$(
+      KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" get pod "$POD_NAME" -o jsonpath='{.status.phase}'
+    )"
+
+    CONTAINER_NAME="$(
+      KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" get pod "$POD_NAME" -o jsonpath='{.spec.containers[0].name}'
+    )"
+
+    CONTAINER_READY="$(
+      KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" get pod "$POD_NAME" -o jsonpath='{.status.containerStatuses[0].ready}'
+    )"
+
+    CONTAINER_WAITING_REASON="$(
+      KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" get pod "$POD_NAME" -o jsonpath='{.status.containerStatuses[0].state.waiting.reason}'
+    )"
+
+    if [[ -z "$CONTAINER_NAME" ]]; then
+      echo "ERROR: no container found in pod $POD_NAME" >&2
+      exit 1
+    fi
+
+    if [[ "$POD_PHASE" != "Running" ]]; then
+      echo "ERROR: pod $POD_NAME is not Running (phase=$POD_PHASE)" >&2
+      KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" get pod "$POD_NAME" -o wide || true
+      exit 1
+    fi
+
+    if [[ "$CONTAINER_READY" != "true" ]]; then
+      echo "ERROR: container $CONTAINER_NAME in pod $POD_NAME is not Ready${CONTAINER_WAITING_REASON:+ (reason=$CONTAINER_WAITING_REASON)}" >&2
+      KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" get pod "$POD_NAME" -o wide || true
+      exit 1
+    fi
+
+    if [[ ${#EXEC_CMD[@]} -eq 0 ]]; then
+      KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" exec -it "$POD_NAME" -c "$CONTAINER_NAME" -- /bin/sh
+    else
+      KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" exec -it "$POD_NAME" -c "$CONTAINER_NAME" -- "${EXEC_CMD[@]}"
+    fi
     ;;
 
   status)
