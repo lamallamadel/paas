@@ -10,6 +10,12 @@ interface ExecResult {
   exitCode: number;
 }
 
+const HOME = process.env.HOME || "/home/ubuntu";
+const ENV = {
+  ...process.env,
+  PATH: `${HOME}/bin:${process.env.PATH}`,
+};
+
 function exec(args: string[]): ExecResult {
   try {
     const stdout = execSync(`bash "${PAAS_SCRIPT}" ${args.join(" ")}`, {
@@ -17,6 +23,7 @@ function exec(args: string[]): ExecResult {
       encoding: "utf-8",
       timeout: 30000,
       stdio: ["pipe", "pipe", "pipe"],
+      env: ENV,
     });
     return { stdout: stdout.trim(), stderr: "", exitCode: 0 };
   } catch (err: unknown) {
@@ -36,7 +43,14 @@ export function validateContract(contractPath: string): {
   const absPath = path.resolve(REPO_ROOT, contractPath);
   const result = exec(["validate", absPath, "--output", "json"]);
   try {
-    return JSON.parse(result.stdout);
+    const lines = result.stdout.split("\n");
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const line = lines[i].trim();
+      if (line.startsWith("{")) {
+        return JSON.parse(line);
+      }
+    }
+    return { valid: result.exitCode === 0, errors: [] };
   } catch {
     return {
       valid: result.exitCode === 0,
@@ -52,7 +66,14 @@ export function renderContract(contractPath: string): {
   const absPath = path.resolve(REPO_ROOT, contractPath);
   const result = exec(["render", absPath, "--output", "json"]);
   try {
-    return JSON.parse(result.stdout);
+    const lines = result.stdout.split("\n");
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const line = lines[i].trim();
+      if (line.startsWith("{")) {
+        return JSON.parse(line);
+      }
+    }
+    return { outputDir: "", files: [] };
   } catch {
     return { outputDir: "", files: [] };
   }
