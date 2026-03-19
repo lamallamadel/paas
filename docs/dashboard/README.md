@@ -347,6 +347,9 @@ ingress:
   className: traefik
 ```
 
+Image build source:
+- `.github/workflows/dashboard-image.yml` builds and publishes `ghcr.io/lamallamadel/paas-dashboard:dev`
+
 ### Accès cluster
 - **Option recommandée** : ServiceAccount K8s avec RBAC strict
 - **Alternative** : kubeconfig monté via secret K8s

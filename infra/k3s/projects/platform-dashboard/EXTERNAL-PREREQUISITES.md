@@ -24,6 +24,10 @@ The dashboard image must exist and be pullable:
 
 - `ghcr.io/lamallamadel/paas-dashboard:dev`
 
+Expected build/publish workflow:
+
+- `.github/workflows/dashboard-image.yml`
+
 If the cluster cannot pull from GHCR anonymously, provide an image pull secret and wire it into the deployment.
 
 Expected secret name:
