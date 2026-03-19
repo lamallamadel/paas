@@ -27,6 +27,7 @@ Commandes principales :
     bash infra/scripts/paas/paas.sh pod      <app-contract.yaml> [kubeconfig-path]
     bash infra/scripts/paas/paas.sh exec     <app-contract.yaml> [kubeconfig-path] [-- <cmd...>]
     bash infra/scripts/paas/paas.sh describe <app-contract.yaml> [kubeconfig-path]
+    bash infra/scripts/paas/paas.sh events   <app-contract.yaml> [kubeconfig-path]
 
 Sémantique de `rm` :
 - `pod`, `exec` et `describe` privilégient un pod Ready quand plusieurs pods existent

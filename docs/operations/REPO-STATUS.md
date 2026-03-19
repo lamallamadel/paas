@@ -125,6 +125,7 @@ Toujours distinguer :
 - `pod` retourne le nom d’un pod de l’application à partir du label `app.kubernetes.io/name`
 - `exec` permet d’exécuter une commande dans le premier pod prêt de l’application, avec erreur explicite si le conteneur n’est pas Ready
 - `describe` affiche le déploiement, la liste des pods et le `kubectl describe` du pod Ready sélectionné en priorité
+- `events` affiche les événements Kubernetes du namespace applicatif, triés par temps, pour le diagnostic rapide
 - documentation du flux PaaS local ajoutée dans :
   `infra/platform-contract/README.md`
 
