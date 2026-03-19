@@ -14,6 +14,7 @@ usage:
   bash infra/scripts/paas/paas.sh pod     <app-contract.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh exec    <app-contract.yaml> [kubeconfig-path] [-- <cmd...>]
   bash infra/scripts/paas/paas.sh describe <app-contract.yaml> [kubeconfig-path]
+  bash infra/scripts/paas/paas.sh events   <app-contract.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh validate <app-contract.yaml>
   bash infra/scripts/paas/paas.sh doctor   <app-contract.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh render   <app-contract.yaml> [output-dir]
@@ -690,6 +691,17 @@ case "$CMD" in
       echo "== describe pod =="
       echo "no pod found"
     fi
+    ;;
+
+  events)
+    KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
+    need_kubeconfig "$KUBECONFIG_PATH"
+
+    echo "app:        $APP_NAME"
+    echo "namespace:  $APP_NAMESPACE"
+    echo
+
+    KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" get events --sort-by=.lastTimestamp || true
     ;;
 
   status)
