@@ -1,0 +1,37 @@
+name: ghost-registry
+namespace: project-ghost-registry
+image: ghcr.io/lamallamadel/ghost-registry:dev
+port: 3000
+healthPath: /health
+replicas: 1
+deploymentStrategy:
+  type: Recreate
+configMapName: ghost-registry-config
+configMapData:
+  NODE_ENV: "production"
+  PORT: "3000"
+  DB_PATH: "/data/registry.db"
+secretName: ghost-registry-secret
+serviceAccountName: ghost-registry
+serviceAccount:
+  automountServiceAccountToken: false
+imagePullSecretName: ghcr-pull-secret
+pvcMounts:
+  - name: registry-data
+    claimName: ghost-registry-data
+    size: 2Gi
+    accessModes:
+      - ReadWriteOnce
+    mountPath: /data
+  - name: registry-packages
+    claimName: ghost-registry-packages
+    size: 5Gi
+    accessModes:
+      - ReadWriteOnce
+    mountPath: /app/packages
+service:
+  port: 3000
+ingress:
+  host: ghost-registry.dev.local
+  className: traefik
+  middleware: ghost-gateway-ghost-zerotrust-chain@kubernetescrd

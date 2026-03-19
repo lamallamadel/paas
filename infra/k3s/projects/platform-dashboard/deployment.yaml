@@ -28,6 +28,8 @@ spec:
         environment: dev
     spec:
       serviceAccountName: platform-dashboard
+      imagePullSecrets:
+        - name: ghcr-pull-secret
       securityContext:
         runAsNonRoot: true
         runAsUser: 1001
@@ -37,9 +39,21 @@ spec:
       volumes:
         - name: platform-repo
           emptyDir: {}
+        - name: runtime-paas
+          configMap:
+            name: platform-dashboard-runtime-paas
+        - name: runtime-platform
+          configMap:
+            name: platform-dashboard-runtime-platform
+        - name: runtime-contracts
+          configMap:
+            name: platform-dashboard-runtime-contracts
+        - name: runtime-contract-examples
+          configMap:
+            name: platform-dashboard-runtime-contract-examples
       initContainers:
-        - name: clone-platform-repo
-          image: alpine/git
+        - name: prepare-platform-runtime
+          image: alpine:3.20
           imagePullPolicy: IfNotPresent
           envFrom:
             - configMapRef:
@@ -49,10 +63,26 @@ spec:
             - -lc
             - |
               set -euo pipefail
-              rm -rf /platform/.git
-              git clone --depth 1 --branch "${PAAS_REPO_GIT_REF}" "${PAAS_REPO_GIT_URL}" /platform
-              mkdir -p /platform/.paas/audit /platform/.kube
-              chown -R 1001:1001 /platform
+              mkdir -p /platform/infra/scripts/paas
+              mkdir -p /platform/infra/scripts/platform
+              mkdir -p /platform/infra/platform-contract/examples
+              mkdir -p /platform/.paas/audit
+              mkdir -p /platform/.kube
+              cp /runtime-src/paas/* /platform/infra/scripts/paas/
+              cp /runtime-src/platform/* /platform/infra/scripts/platform/
+              cp /runtime-src/contracts/* /platform/infra/platform-contract/
+              cp /runtime-src/contracts-examples/* /platform/infra/platform-contract/examples/
+          volumeMounts:
+            - name: platform-repo
+              mountPath: /platform
+            - name: runtime-paas
+              mountPath: /runtime-src/paas
+            - name: runtime-platform
+              mountPath: /runtime-src/platform
+            - name: runtime-contracts
+              mountPath: /runtime-src/contracts
+            - name: runtime-contract-examples
+              mountPath: /runtime-src/contracts-examples
       containers:
         - name: paas-dashboard
           image: ghcr.io/lamallamadel/paas-dashboard:dev

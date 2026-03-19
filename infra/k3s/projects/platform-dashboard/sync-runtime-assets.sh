@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
+TARGET_DIR="$ROOT_DIR/infra/k3s/projects/platform-dashboard/runtime"
+
+rm -rf "$TARGET_DIR"
+
+mkdir -p "$TARGET_DIR/scripts/paas"
+mkdir -p "$TARGET_DIR/scripts/platform"
+mkdir -p "$TARGET_DIR/platform-contract/examples"
+
+cp "$ROOT_DIR/infra/scripts/paas/paas.sh" "$TARGET_DIR/scripts/paas/"
+cp "$ROOT_DIR/infra/scripts/paas/paas_json.py" "$TARGET_DIR/scripts/paas/"
+cp "$ROOT_DIR"/infra/scripts/platform/*.py "$TARGET_DIR/scripts/platform/"
+cp "$ROOT_DIR/infra/platform-contract/app-contract.schema.json" "$TARGET_DIR/platform-contract/"
+cp "$ROOT_DIR"/infra/platform-contract/examples/*.app.yaml "$TARGET_DIR/platform-contract/examples/"
+
+echo "runtime assets synced to $TARGET_DIR"

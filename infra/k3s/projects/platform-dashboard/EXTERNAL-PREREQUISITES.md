@@ -26,6 +26,10 @@ The dashboard image must exist and be pullable:
 
 If the cluster cannot pull from GHCR anonymously, provide an image pull secret and wire it into the deployment.
 
+Expected secret name:
+
+- `ghcr-pull-secret`
+
 ### 2. Runtime access to the platform repo
 
 The current dashboard code expects:
@@ -44,12 +48,16 @@ The current scaffold configmap also assumes these runtime paths inside the pod:
 
 The current scaffold now addresses this by:
 
-- cloning the platform repo into `/platform` through an init container;
-- mounting that volume into the dashboard container;
+- projecting the required PaaS/platform scripts and example contracts from `infra/k3s/projects/platform-dashboard/runtime/` through generated ConfigMaps;
+- copying that runtime payload into `/platform` through an init container;
 - preparing writable paths for audit and generated kubeconfig content;
 - starting the dashboard through `dashboard/scripts/start-dashboard.sh`.
 
-Without outbound network access to clone the repository, the admin/read APIs that shell out to `paas.sh` will not behave correctly.
+This removes the previous hard dependency on outbound git access from the pod for read-only mode.
+
+To refresh the mirrored runtime payload from the repo sources, use:
+
+    bash infra/k3s/projects/platform-dashboard/sync-runtime-assets.sh
 
 ### 3. Cluster authentication strategy
 
