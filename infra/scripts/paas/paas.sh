@@ -70,10 +70,16 @@ CMD="$1"
 
 VALIDATOR="infra/scripts/platform/validate-app-contract.py"
 BUNDLER="infra/scripts/platform/render-app-bundle.py"
+JSON_HELPER="infra/scripts/paas/paas_json.py"
 DEFAULT_KUBECONFIG="${KUBECONFIG:-$HOME/.kube/config}"
 
 if [[ "$CMD" == "ps" ]]; then
   KUBECONFIG_PATH="${2:-$DEFAULT_KUBECONFIG}"
+  if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+    python3 "$JSON_HELPER" ps --kubeconfig "$KUBECONFIG_PATH"
+    exit $?
+  fi
+
   need_kubeconfig "$KUBECONFIG_PATH"
 
   KUBECONFIG="$KUBECONFIG_PATH" kubectl get deploy -A     -l app.kubernetes.io/managed-by=kustomize     -o custom-columns='NAMESPACE:.metadata.namespace,NAME:.metadata.name,READY:.status.readyReplicas,REPLICAS:.spec.replicas,AVAILABLE:.status.availableReplicas,IMAGE:.spec.template.spec.containers[0].image'     --no-headers | sort || true
@@ -163,35 +169,8 @@ PY2
   rm -f /tmp/.paas_info_profile_check
 
   if [[ "$OUTPUT_FORMAT" == "json" ]]; then
-    python3 - <<INFOJSON
-import json, yaml
-from pathlib import Path
-
-doc = yaml.safe_load(Path(r'''$APP_ABS''').read_text())
-url = "http://$APP_HOST" if "$APP_HOST" else None
-result = {
-    "name": "$APP_NAME",
-    "namespace": "$APP_NAMESPACE",
-    "image": "$APP_IMAGE",
-    "replicas": int("$APP_REPLICAS"),
-    "port": int("$APP_PORT") if "$APP_PORT" else None,
-    "host": "$APP_HOST" if "$APP_HOST" else None,
-    "url": url,
-    "profile": "$APP_PROFILE",
-    "contract": "$APP_ABS",
-    "healthPath": doc.get("healthPath", "/"),
-    "scope": doc.get("scope"),
-    "ingress": doc.get("ingress"),
-    "service": doc.get("service"),
-    "resources": doc.get("resources"),
-    "configMapData": doc.get("configMapData"),
-    "pvcMounts": doc.get("pvcMounts"),
-    "secretName": doc.get("secretName"),
-    "deploymentStrategy": doc.get("deploymentStrategy"),
-}
-print(json.dumps(result, indent=2))
-INFOJSON
-    exit 0
+    python3 "$JSON_HELPER" info --app "$APP_ABS" --kubeconfig "$KUBECONFIG_PATH" --root "$ROOT_DIR"
+    exit $?
   fi
 
   echo "name:       $APP_NAME"
@@ -535,6 +514,11 @@ case "$CMD" in
   doctor)
     KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
 
+    if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+      python3 "$JSON_HELPER" doctor --app "$APP_ABS" --kubeconfig "$KUBECONFIG_PATH" --root "$ROOT_DIR"
+      exit $?
+    fi
+
     echo "== app =="
     echo "name:       $APP_NAME"
     echo "namespace:  $APP_NAMESPACE"
@@ -600,14 +584,16 @@ case "$CMD" in
 
   render)
     OUT_DIR="${3:-$OUT_DIR_DEFAULT}"
-    render_bundle "$OUT_DIR"
     if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+      python3 "$VALIDATOR" "$APP_ABS" >/dev/null
+      python3 "$BUNDLER" "$APP_ABS" "$OUT_DIR" >/dev/null
       python3 -c "
 import json, os
 files = sorted(os.listdir('$OUT_DIR'))
 print(json.dumps({'outputDir': '$OUT_DIR', 'files': files}))
 "
     else
+      render_bundle "$OUT_DIR"
       echo
       echo "Bundle rendered in: $OUT_DIR"
     fi
@@ -624,6 +610,10 @@ print(json.dumps({'outputDir': '$OUT_DIR', 'files': files}))
 
   diff)
     KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
+    if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+      python3 "$JSON_HELPER" diff --app "$APP_ABS" --kubeconfig "$KUBECONFIG_PATH" --root "$ROOT_DIR"
+      exit $?
+    fi
     need_kubeconfig "$KUBECONFIG_PATH"
     OUT_DIR="$OUT_DIR_DEFAULT"
     render_bundle "$OUT_DIR"
@@ -769,6 +759,10 @@ print(json.dumps({'outputDir': '$OUT_DIR', 'files': files}))
 
   events)
     KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
+    if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+      python3 "$JSON_HELPER" events --app "$APP_ABS" --kubeconfig "$KUBECONFIG_PATH" --root "$ROOT_DIR"
+      exit $?
+    fi
     need_kubeconfig "$KUBECONFIG_PATH"
 
     echo "app:        $APP_NAME"
@@ -780,6 +774,10 @@ print(json.dumps({'outputDir': '$OUT_DIR', 'files': files}))
 
   status)
     KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
+    if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+      python3 "$JSON_HELPER" status --app "$APP_ABS" --kubeconfig "$KUBECONFIG_PATH" --root "$ROOT_DIR"
+      exit $?
+    fi
     need_kubeconfig "$KUBECONFIG_PATH"
 
     echo "app:        $APP_NAME"

@@ -39,6 +39,9 @@ jobs:
       - name: Validate and render app contracts
         run: bash infra/scripts/ci/check-app-contracts.sh
 
+      - name: Check PaaS JSON contracts
+        run: bash infra/scripts/ci/check-paas-json.sh
+
       - name: Check projects structure
         run: python infra/scripts/ci/check-projects-structure.py
 
@@ -68,6 +71,7 @@ jobs:
       - name: Check CI scripts syntax
         run: |
           bash -n infra/scripts/ci/check-forbidden-tracked-files.sh
+          bash -n infra/scripts/ci/check-paas-json.sh
           bash -n infra/scripts/ci/check-kustomize-builds.sh
           bash -n infra/scripts/ci/check-ghost-registry-api.sh
 
