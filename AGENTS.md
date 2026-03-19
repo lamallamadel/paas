@@ -2,13 +2,18 @@
 
 ## Cursor Cloud specific instructions
 
-This is an **infrastructure-as-code repository** (not application code). There is no local dev server to start. The "application" is the CI validation pipeline that validates Terraform, Kubernetes manifests, app contracts, and repo structure.
+This is primarily an **infrastructure-as-code repository**, but it also contains a real **Next.js UI project** in `dashboard/`.
+
+- Treat `infra/**`, `.github/**`, and `docs/**` as the platform/IaC surface.
+- Treat `dashboard/**` as application code with its own source tree, build, and UI behavior.
+- For most infra-only tasks, the "application" is still the CI validation pipeline that validates Terraform, Kubernetes manifests, app contracts, and repo structure.
 
 ### First principles
 
 - Prefer **targeted validation by area** for small changes, then run the full CI validation for cross-cutting changes.
 - Default local kubeconfig is `.kube/paas-dev-k3s.yaml`, but deploy and validation scripts also accept an explicit kubeconfig path.
 - Do not commit local environment artifacts such as kubeconfigs, Terraform caches, or state files.
+- Do not describe the dashboard as a purely future concept: there is already a committed UI codebase in `dashboard/` plus dedicated docs in `docs/dashboard/`.
 
 ### Tools required
 
@@ -28,6 +33,17 @@ python3 -m pip install --upgrade pip pyyaml jsonschema
 
 Use the smallest useful validation set first:
 
+- `dashboard/**`
+  - This is a real UI project, not just documentation.
+  - Install deps if needed: `npm --prefix dashboard install`
+  - Run targeted checks: `npm --prefix dashboard run build`
+  - Run lint if available in the current dependency set: `npm --prefix dashboard run lint`
+  - When changing UI behavior or styling, manually test the dashboard in a browser.
+  - Primary references for intent and scope:
+    - `docs/dashboard/README.md`
+    - `docs/dashboard/DASHBOARD-ROADMAP.md`
+    - `docs/dashboard/DASHBOARD-CHECKLIST.md`
+    - `docs/architecture/ADR-0002-paas-dashboard-plan.md`
 - `.github/workflows/**` or `infra/k3s/**/*.yml|yaml`
   - `python3 infra/scripts/ci/check-yaml.py`
 - `infra/platform-contract/**`, `infra/scripts/platform/**`, `infra/scripts/paas/paas.sh`, or app contract examples
@@ -55,6 +71,29 @@ Use the smallest useful validation set first:
   - There is **no automatic Markdown linting** in CI for docs-only changes.
   - Manually verify referenced paths, commands, and examples.
   - Run the nearest targeted check if the doc changes touch manifests, contracts, Terraform, or scripts.
+  - If the docs are about the dashboard, reconcile them with the actual code under `dashboard/**` before calling work "planned" or "not implemented".
+
+### Dashboard-specific guidance
+
+The dashboard already exists in source control and should be treated as a current subsystem:
+
+- App root: `dashboard/`
+- Package manifest: `dashboard/package.json`
+- App contract: `dashboard/app-contract.yaml`
+- Main docs: `docs/dashboard/README.md`
+- Roadmap/checklist/ADR:
+  - `docs/dashboard/DASHBOARD-ROADMAP.md`
+  - `docs/dashboard/DASHBOARD-CHECKLIST.md`
+  - `docs/architecture/ADR-0002-paas-dashboard-plan.md`
+
+When scoping dashboard work, use the source tree as ground truth first. The repository already contains code for the first four dashboard roadmap areas in source form:
+
+- foundation/read-only pages and layout
+- app detail / manifests views
+- doctor/validate API surface
+- create-app flow and form UI
+
+If documentation still says `planned`, update or interpret it carefully rather than assuming the UI does not exist.
 
 ### Running the full CI validation locally
 
