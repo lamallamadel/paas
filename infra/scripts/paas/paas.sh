@@ -39,6 +39,28 @@ need_kubeconfig() {
   [[ -f "$f" ]] || { echo "ERROR: kubeconfig not found: $f" >&2; exit 1; }
 }
 
+OUTPUT_FORMAT="text"
+
+parse_global_flags() {
+  local args=()
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --output)
+        OUTPUT_FORMAT="${2:-text}"
+        shift 2
+        ;;
+      *)
+        args+=("$1")
+        shift
+        ;;
+    esac
+  done
+  POSITIONAL_ARGS=("${args[@]}")
+}
+
+parse_global_flags "$@"
+set -- "${POSITIONAL_ARGS[@]}"
+
 if [[ $# -lt 1 ]]; then
   usage
   exit 1
@@ -139,6 +161,38 @@ PY2
     APP_PROFILE="nginx"
   fi
   rm -f /tmp/.paas_info_profile_check
+
+  if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+    python3 - <<INFOJSON
+import json, yaml
+from pathlib import Path
+
+doc = yaml.safe_load(Path(r'''$APP_ABS''').read_text())
+url = "http://$APP_HOST" if "$APP_HOST" else None
+result = {
+    "name": "$APP_NAME",
+    "namespace": "$APP_NAMESPACE",
+    "image": "$APP_IMAGE",
+    "replicas": int("$APP_REPLICAS"),
+    "port": int("$APP_PORT") if "$APP_PORT" else None,
+    "host": "$APP_HOST" if "$APP_HOST" else None,
+    "url": url,
+    "profile": "$APP_PROFILE",
+    "contract": "$APP_ABS",
+    "healthPath": doc.get("healthPath", "/"),
+    "scope": doc.get("scope"),
+    "ingress": doc.get("ingress"),
+    "service": doc.get("service"),
+    "resources": doc.get("resources"),
+    "configMapData": doc.get("configMapData"),
+    "pvcMounts": doc.get("pvcMounts"),
+    "secretName": doc.get("secretName"),
+    "deploymentStrategy": doc.get("deploymentStrategy"),
+}
+print(json.dumps(result, indent=2))
+INFOJSON
+    exit 0
+  fi
 
   echo "name:       $APP_NAME"
   echo "namespace:  $APP_NAMESPACE"
@@ -463,7 +517,19 @@ case "$CMD" in
     ;;
 
   validate)
-    python3 "$VALIDATOR" "$APP_ABS"
+    if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+      set +e
+      VALIDATE_OUTPUT="$(python3 "$VALIDATOR" "$APP_ABS" 2>&1)"
+      VALIDATE_STATUS=$?
+      set -e
+      if [[ $VALIDATE_STATUS -eq 0 ]]; then
+        printf '{"valid":true,"errors":[]}\n'
+      else
+        python3 -c "import json; print(json.dumps({'valid':False,'errors':'''$VALIDATE_OUTPUT'''.strip().split(chr(10))}))"
+      fi
+    else
+      python3 "$VALIDATOR" "$APP_ABS"
+    fi
     ;;
 
   doctor)
@@ -535,8 +601,16 @@ case "$CMD" in
   render)
     OUT_DIR="${3:-$OUT_DIR_DEFAULT}"
     render_bundle "$OUT_DIR"
-    echo
-    echo "Bundle rendered in: $OUT_DIR"
+    if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+      python3 -c "
+import json, os
+files = sorted(os.listdir('$OUT_DIR'))
+print(json.dumps({'outputDir': '$OUT_DIR', 'files': files}))
+"
+    else
+      echo
+      echo "Bundle rendered in: $OUT_DIR"
+    fi
     ;;
 
   deploy)
