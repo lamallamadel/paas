@@ -9,6 +9,7 @@ interface ManifestFile {
 
 export function YamlViewer({ manifests }: { manifests: ManifestFile[] }) {
   const [selected, setSelected] = useState(0);
+  const currentManifest = manifests[selected];
 
   if (manifests.length === 0) {
     return (
@@ -48,13 +49,30 @@ export function YamlViewer({ manifests }: { manifests: ManifestFile[] }) {
       <div className="flex-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] overflow-hidden flex flex-col">
         <div className="px-4 py-2 border-b border-[var(--color-border)] flex items-center justify-between">
           <span className="text-sm font-mono text-[var(--color-text-muted)]">
-            {manifests[selected].name}
+            {currentManifest.name}
           </span>
-          <CopyButton text={manifests[selected].content} />
+          <div className="flex items-center gap-2">
+            <DownloadButton
+              name={currentManifest.name}
+              text={currentManifest.content}
+            />
+            <CopyButton text={currentManifest.content} />
+          </div>
         </div>
-        <pre className="flex-1 overflow-auto p-4 text-sm font-mono leading-relaxed text-[var(--color-text)] whitespace-pre">
-          {manifests[selected].content}
-        </pre>
+        <div className="flex-1 overflow-auto bg-[var(--color-bg)]">
+          <div className="min-w-full p-4 text-sm font-mono leading-relaxed">
+            {currentManifest.content.split("\n").map((line, index) => (
+              <div key={`${currentManifest.name}-${index}`} className="grid grid-cols-[48px_1fr] gap-4">
+                <span className="select-none text-right text-[var(--color-text-muted)]/60">
+                  {index + 1}
+                </span>
+                <code className="whitespace-pre-wrap break-all text-[var(--color-text)]">
+                  <HighlightedYamlLine line={line} />
+                </code>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -76,5 +94,42 @@ function CopyButton({ text }: { text: string }) {
     >
       {copied ? "Copied!" : "Copy"}
     </button>
+  );
+}
+
+function DownloadButton({ name, text }: { name: string; text: string }) {
+  const download = () => {
+    const blob = new Blob([text], { type: "text/yaml;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = name;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <button
+      onClick={download}
+      className="px-2 py-1 text-xs rounded border border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-hover)] transition-colors"
+    >
+      Download
+    </button>
+  );
+}
+
+function HighlightedYamlLine({ line }: { line: string }) {
+  const keyMatch = /^(\s*-?\s*[^:#]+:)(\s*)(.*)$/.exec(line);
+  if (!keyMatch) {
+    return <>{line}</>;
+  }
+
+  const [, key, spacer, value] = keyMatch;
+  return (
+    <>
+      <span className="text-sky-300">{key}</span>
+      <span>{spacer}</span>
+      <span className="text-emerald-300">{value}</span>
+    </>
   );
 }

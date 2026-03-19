@@ -61,6 +61,18 @@ export default function ManifestsPage() {
           Overview
         </Link>
         <Link
+          href={`/apps/${name}/logs`}
+          className="px-4 py-2 text-sm font-medium border-b-2 border-transparent text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-colors"
+        >
+          Logs
+        </Link>
+        <Link
+          href={`/apps/${name}/events`}
+          className="px-4 py-2 text-sm font-medium border-b-2 border-transparent text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-colors"
+        >
+          Events
+        </Link>
+        <Link
           href={`/apps/${name}/manifests`}
           className="px-4 py-2 text-sm font-medium border-b-2 border-[var(--color-accent)] text-[var(--color-text)]"
         >

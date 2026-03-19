@@ -45,6 +45,8 @@ export function AppOverview({ initialApp }: { initialApp: AppInfo }) {
 
   const sections = [
     { label: "Overview", href: `/apps/${app.name}`, active: true },
+    { label: "Logs", href: `/apps/${app.name}/logs`, active: false },
+    { label: "Events", href: `/apps/${app.name}/events`, active: false },
     { label: "Manifests", href: `/apps/${app.name}/manifests`, active: false },
   ];
 

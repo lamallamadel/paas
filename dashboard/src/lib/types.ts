@@ -89,6 +89,25 @@ export interface AppStatusPayload {
   status: AppStatus;
 }
 
+export interface AppEventsPayload {
+  name: string;
+  namespace: string;
+  warnings: string[];
+  events: AppEvent[];
+}
+
+export interface AppEvent {
+  type?: string | null;
+  reason?: string | null;
+  message?: string | null;
+  count?: number | null;
+  lastTimestamp?: string | null;
+  involvedObject?: {
+    kind?: string | null;
+    name?: string | null;
+  };
+}
+
 export interface LiveDeployment {
   name: string;
   namespace: string;

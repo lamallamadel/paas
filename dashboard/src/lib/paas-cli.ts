@@ -1,7 +1,12 @@
 import { spawnSync } from "child_process";
 import path from "path";
 import { getContractPath, listContracts } from "./contracts";
-import type { AppInfo, AppStatusPayload, ContractReference } from "./types";
+import type {
+  AppEventsPayload,
+  AppInfo,
+  AppStatusPayload,
+  ContractReference,
+} from "./types";
 
 const REPO_ROOT = path.resolve(process.cwd(), "..");
 const PAAS_SCRIPT = path.join(REPO_ROOT, "infra/scripts/paas/paas.sh");
@@ -32,6 +37,17 @@ function exec(args: string[]): ExecResult {
     stderr: (result.stderr ?? "").trim(),
     exitCode: result.status ?? 1,
   };
+}
+
+function execText(
+  args: string[],
+  allowedExitCodes: number[] = [0, 2]
+): ExecResult {
+  const result = exec(args);
+  if (!allowedExitCodes.includes(result.exitCode)) {
+    throw new Error(result.stderr || result.stdout || `Command failed (${result.exitCode})`);
+  }
+  return result;
 }
 
 function extractJson<T>(output: string): T {
@@ -124,6 +140,28 @@ export function listApps(): AppInfo[] {
       }
     })
     .sort((left, right) => left.name.localeCompare(right.name));
+}
+
+export function getAppEvents(contractOrName: string): AppEventsPayload {
+  const absPath = resolveContractPath(contractOrName);
+  return execJson<AppEventsPayload>(
+    withOutputJson(["events", absPath, DEFAULT_KUBECONFIG])
+  );
+}
+
+export function getAppLogs(
+  contractOrName: string,
+  options: { follow?: boolean; previous?: boolean } = {}
+): string {
+  const absPath = resolveContractPath(contractOrName);
+  const args = ["logs", absPath, DEFAULT_KUBECONFIG];
+  if (options.follow) args.push("--follow");
+  if (options.previous) args.push("--previous");
+  return execText(args, [0]).stdout;
+}
+
+export function getDefaultKubeconfig(): string {
+  return DEFAULT_KUBECONFIG;
 }
 
 function fallbackAppInfo(contract: ContractReference): AppInfo {
