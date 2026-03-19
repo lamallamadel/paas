@@ -1,11 +1,17 @@
 "use client";
 
+import Link from "next/link";
 import type { AppInfo } from "@/lib/types";
 import { StatusBadge } from "./status-badge";
 
 export function AppCard({ app }: { app: AppInfo }) {
+  const primaryDeployment = app.live.deployments[0];
+  const readyText = primaryDeployment
+    ? `${primaryDeployment.readyReplicas}/${primaryDeployment.replicas} ready`
+    : `${app.replicas ?? 0} replica${(app.replicas ?? 0) > 1 ? "s" : ""}`;
+
   return (
-    <a
+    <Link
       href={`/apps/${app.name}`}
       className="block rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4 hover:bg-[var(--color-surface-hover)] hover:border-[var(--color-accent)]/40 transition-all"
     >
@@ -13,14 +19,19 @@ export function AppCard({ app }: { app: AppInfo }) {
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <h3 className="text-base font-semibold truncate">{app.name}</h3>
-            <StatusBadge status="running" />
+            <StatusBadge status={app.status} />
           </div>
           <p className="mt-1 text-sm text-[var(--color-text-muted)] truncate font-mono">
             {app.image}
           </p>
+          {app.warnings.length > 0 && (
+            <p className="mt-2 text-xs text-amber-300">
+              {app.warnings[0]}
+            </p>
+          )}
         </div>
         <div className="text-right text-sm text-[var(--color-text-muted)] shrink-0">
-          <div>{app.replicas ?? 1} replica{(app.replicas ?? 1) > 1 ? "s" : ""}</div>
+          <div>{readyText}</div>
           <div className="text-xs mt-0.5">{app.namespace}</div>
         </div>
       </div>
@@ -37,6 +48,6 @@ export function AppCard({ app }: { app: AppInfo }) {
           </span>
         )}
       </div>
-    </a>
+    </Link>
   );
 }

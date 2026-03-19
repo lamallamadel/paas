@@ -17,6 +17,11 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
         with:
@@ -41,6 +46,15 @@ jobs:
 
       - name: Check PaaS JSON contracts
         run: bash infra/scripts/ci/check-paas-json.sh
+
+      - name: Install dashboard dependencies
+        run: npm --prefix dashboard ci
+
+      - name: Build dashboard
+        run: npm --prefix dashboard run build
+
+      - name: Lint dashboard
+        run: npm --prefix dashboard run lint
 
       - name: Check projects structure
         run: python infra/scripts/ci/check-projects-structure.py

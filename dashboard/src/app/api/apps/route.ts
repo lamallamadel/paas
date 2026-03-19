@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { listContracts } from "@/lib/contracts";
-import { execSync } from "child_process";
+import { listApps } from "@/lib/paas-cli";
+import { spawnSync } from "child_process";
 import path from "path";
 
 export const dynamic = "force-dynamic";
@@ -9,8 +9,7 @@ const REPO_ROOT = path.resolve(process.cwd(), "..");
 const PAAS_SCRIPT = path.join(REPO_ROOT, "infra/scripts/paas/paas.sh");
 
 export async function GET() {
-  const apps = listContracts();
-  return NextResponse.json(apps);
+  return NextResponse.json(listApps());
 }
 
 export async function POST(request: Request) {
@@ -31,8 +30,8 @@ export async function POST(request: Request) {
     );
   }
 
-  const existing = listContracts();
-  if (existing.some((a) => a.name === name)) {
+  const existing = listApps();
+  if (existing.some((app) => app.name === name)) {
     return NextResponse.json(
       { error: `App "${name}" already exists` },
       { status: 409 }
@@ -45,24 +44,28 @@ export async function POST(request: Request) {
   if (port) args.push("--port", String(port));
   if (host) args.push("--host", host);
 
-  try {
-    const stdout = execSync(`bash "${PAAS_SCRIPT}" ${args.join(" ")}`, {
-      cwd: REPO_ROOT,
-      encoding: "utf-8",
-      timeout: 10000,
-      stdio: ["pipe", "pipe", "pipe"],
-    });
+  const result = spawnSync("bash", [PAAS_SCRIPT, ...args], {
+    cwd: REPO_ROOT,
+    encoding: "utf-8",
+    timeout: 10000,
+    env: {
+      ...process.env,
+      PATH: `${process.env.HOME}/bin:${process.env.PATH}`,
+    },
+  });
 
-    return NextResponse.json({
-      success: true,
-      message: stdout.trim(),
-      name,
-    });
-  } catch (err: unknown) {
-    const e = err as { stderr?: string };
+  if ((result.status ?? 1) !== 0) {
     return NextResponse.json(
-      { error: (e.stderr ?? "").toString().trim() || "Failed to create app" },
+      {
+        error: result.stderr?.trim() || result.stdout?.trim() || "Failed to create app",
+      },
       { status: 500 }
     );
   }
+
+  return NextResponse.json({
+    success: true,
+    message: result.stdout.trim(),
+    name,
+  });
 }

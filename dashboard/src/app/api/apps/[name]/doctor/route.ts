@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { getContract } from "@/lib/contracts";
 import { validateContract, renderContract } from "@/lib/paas-cli";
 import { execSync } from "child_process";
 import path from "path";
@@ -19,15 +18,18 @@ export async function GET(
   { params }: { params: Promise<{ name: string }> }
 ) {
   const { name } = await params;
-  const app = getContract(name);
-  if (!app) {
-    return NextResponse.json({ error: "App not found" }, { status: 404 });
-  }
-
   const steps: DoctorStep[] = [];
 
   // Step 1: Validate contract
-  const validation = validateContract(app.contractPath);
+  let validation;
+  let render;
+  try {
+    validation = validateContract(name);
+    render = renderContract(name);
+  } catch {
+    return NextResponse.json({ error: "App not found" }, { status: 404 });
+  }
+
   steps.push({
     name: "Contract validation",
     status: validation.valid ? "ok" : "error",
@@ -37,7 +39,6 @@ export async function GET(
   });
 
   // Step 2: Render bundle
-  const render = renderContract(app.contractPath);
   steps.push({
     name: "Bundle render",
     status: render.files.length > 0 ? "ok" : "error",

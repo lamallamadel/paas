@@ -1,11 +1,11 @@
-import { listContracts } from "@/lib/contracts";
 import Link from "next/link";
-import { AppCard } from "@/components/app-card";
+import { listApps } from "@/lib/paas-cli";
+import { AppsList } from "@/components/apps-list";
 
 export const dynamic = "force-dynamic";
 
 export default function HomePage() {
-  const apps = listContracts();
+  const apps = listApps();
 
   return (
     <div>
@@ -13,7 +13,7 @@ export default function HomePage() {
         <div>
           <h1 className="text-2xl font-bold">Applications</h1>
           <p className="text-sm text-[var(--color-text-muted)] mt-1">
-            {apps.length} app{apps.length !== 1 ? "s" : ""} deployed on the platform
+            {apps.length} app{apps.length !== 1 ? "s" : ""} known by the dashboard
           </p>
         </div>
         <Link
@@ -23,23 +23,7 @@ export default function HomePage() {
           + Create App
         </Link>
       </div>
-
-      {apps.length === 0 ? (
-        <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-12 text-center">
-          <p className="text-[var(--color-text-muted)]">
-            No applications found. Create one with{" "}
-            <code className="text-sm bg-[var(--color-bg)] px-2 py-0.5 rounded">
-              paas create &lt;app-name&gt;
-            </code>
-          </p>
-        </div>
-      ) : (
-        <div className="grid gap-3">
-          {apps.map((app) => (
-            <AppCard key={app.name} app={app} />
-          ))}
-        </div>
-      )}
+      <AppsList initialApps={apps} />
     </div>
   );
 }

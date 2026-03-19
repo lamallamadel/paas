@@ -1,8 +1,11 @@
-import { execSync } from "child_process";
+import { spawnSync } from "child_process";
 import path from "path";
+import { getContractPath, listContracts } from "./contracts";
+import type { AppInfo, AppStatusPayload, ContractReference } from "./types";
 
 const REPO_ROOT = path.resolve(process.cwd(), "..");
 const PAAS_SCRIPT = path.join(REPO_ROOT, "infra/scripts/paas/paas.sh");
+const DEFAULT_KUBECONFIG = path.join(REPO_ROOT, ".kube/paas-dev-k3s.yaml");
 
 interface ExecResult {
   stdout: string;
@@ -17,73 +20,137 @@ const ENV = {
 };
 
 function exec(args: string[]): ExecResult {
-  try {
-    const stdout = execSync(`bash "${PAAS_SCRIPT}" ${args.join(" ")}`, {
-      cwd: REPO_ROOT,
-      encoding: "utf-8",
-      timeout: 30000,
-      stdio: ["pipe", "pipe", "pipe"],
-      env: ENV,
-    });
-    return { stdout: stdout.trim(), stderr: "", exitCode: 0 };
-  } catch (err: unknown) {
-    const e = err as { stdout?: string; stderr?: string; status?: number };
-    return {
-      stdout: (e.stdout ?? "").toString().trim(),
-      stderr: (e.stderr ?? "").toString().trim(),
-      exitCode: e.status ?? 1,
-    };
+  const result = spawnSync("bash", [PAAS_SCRIPT, ...args], {
+    cwd: REPO_ROOT,
+    encoding: "utf-8",
+    timeout: 30000,
+    env: ENV,
+  });
+
+  return {
+    stdout: (result.stdout ?? "").trim(),
+    stderr: (result.stderr ?? "").trim(),
+    exitCode: result.status ?? 1,
+  };
+}
+
+function extractJson<T>(output: string): T {
+  const trimmed = output.trim();
+  if (!trimmed) {
+    throw new Error("Empty JSON output");
   }
+
+  const lines = trimmed.split("\n");
+  for (let index = lines.length - 1; index >= 0; index -= 1) {
+    const candidate = lines.slice(index).join("\n").trim();
+    if (!candidate.startsWith("{") && !candidate.startsWith("[")) {
+      continue;
+    }
+
+    try {
+      return JSON.parse(candidate) as T;
+    } catch {
+      // Try the next candidate.
+    }
+  }
+
+  return JSON.parse(trimmed) as T;
+}
+
+function execJson<T>(
+  args: string[],
+  allowedExitCodes: number[] = [0, 2]
+): T {
+  const result = exec(args);
+  if (!allowedExitCodes.includes(result.exitCode)) {
+    throw new Error(result.stderr || result.stdout || `Command failed (${result.exitCode})`);
+  }
+  return extractJson<T>(result.stdout);
+}
+
+function withOutputJson(args: string[]): string[] {
+  return [...args, "--output", "json"];
+}
+
+function resolveContractPath(contractOrName: string): string {
+  if (contractOrName.endsWith(".yaml") || contractOrName.endsWith(".yml")) {
+    return path.resolve(REPO_ROOT, contractOrName);
+  }
+
+  const contractPath = getContractPath(contractOrName);
+  if (!contractPath) {
+    throw new Error(`App not found: ${contractOrName}`);
+  }
+
+  return path.resolve(REPO_ROOT, contractPath);
 }
 
 export function validateContract(contractPath: string): {
   valid: boolean;
   errors: string[];
 } {
-  const absPath = path.resolve(REPO_ROOT, contractPath);
-  const result = exec(["validate", absPath, "--output", "json"]);
-  try {
-    const lines = result.stdout.split("\n");
-    for (let i = lines.length - 1; i >= 0; i--) {
-      const line = lines[i].trim();
-      if (line.startsWith("{")) {
-        return JSON.parse(line);
-      }
-    }
-    return { valid: result.exitCode === 0, errors: [] };
-  } catch {
-    return {
-      valid: result.exitCode === 0,
-      errors: result.stderr ? [result.stderr] : [],
-    };
-  }
+  const absPath = resolveContractPath(contractPath);
+  return execJson(withOutputJson(["validate", absPath]), [0, 1]);
 }
 
 export function renderContract(contractPath: string): {
   outputDir: string;
   files: string[];
 } {
-  const absPath = path.resolve(REPO_ROOT, contractPath);
-  const result = exec(["render", absPath, "--output", "json"]);
-  try {
-    const lines = result.stdout.split("\n");
-    for (let i = lines.length - 1; i >= 0; i--) {
-      const line = lines[i].trim();
-      if (line.startsWith("{")) {
-        return JSON.parse(line);
-      }
-    }
-    return { outputDir: "", files: [] };
-  } catch {
-    return { outputDir: "", files: [] };
-  }
+  const absPath = resolveContractPath(contractPath);
+  return execJson(withOutputJson(["render", absPath]));
 }
 
-export function infoJson(contractPath: string): Record<string, unknown> | null {
-  const absPath = path.resolve(REPO_ROOT, contractPath);
-  const result = exec(["info", absPath, "--output", "json"]);
+export function getAppInfo(contractOrName: string): AppInfo {
+  const absPath = resolveContractPath(contractOrName);
+  return execJson<AppInfo>(withOutputJson(["info", absPath, DEFAULT_KUBECONFIG]));
+}
+
+export function getAppStatus(contractOrName: string): AppStatusPayload {
+  const absPath = resolveContractPath(contractOrName);
+  return execJson<AppStatusPayload>(
+    withOutputJson(["status", absPath, DEFAULT_KUBECONFIG])
+  );
+}
+
+export function listApps(): AppInfo[] {
+  const contracts = listContracts();
+  return contracts
+    .map((contract) => {
+      try {
+        return getAppInfo(contract.contractPath);
+      } catch {
+        return fallbackAppInfo(contract);
+      }
+    })
+    .sort((left, right) => left.name.localeCompare(right.name));
+}
+
+function fallbackAppInfo(contract: ContractReference): AppInfo {
+  const absPath = resolveContractPath(contract.contractPath);
+  return {
+    name: contract.name,
+    namespace: "unknown",
+    image: "unknown",
+    replicas: 0,
+    status: "unknown",
+    warnings: ["Unable to resolve app info via CLI"],
+    url: null,
+    profile: "default",
+    contract: absPath,
+    live: {
+      deployments: [],
+      pods: [],
+      services: [],
+      ingresses: [],
+      pvcs: [],
+    },
+  };
+}
+
+export function infoJson(contractPath: string): AppInfo | null {
   try {
-    return JSON.parse(result.stdout);
+    return getAppInfo(contractPath);
   } catch {
     return null;
   }
