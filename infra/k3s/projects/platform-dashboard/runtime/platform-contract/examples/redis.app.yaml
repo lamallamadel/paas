@@ -1,0 +1,52 @@
+name: redis
+namespace: platform-shared
+scope: shared
+partOf: platform-shared
+image: redis:7.4-alpine
+port: 6379
+healthPath: /unused-tcp-probe
+replicas: 1
+containerName: redis
+command:
+  - redis-server
+args:
+  - /etc/redis/redis.conf
+ports:
+  - name: redis
+    containerPort: 6379
+configMapMounts:
+  - name: redis-config
+    configMapName: redis-config
+    mountPath: /etc/redis
+    items:
+      - key: redis.conf
+        path: redis.conf
+pvcMounts:
+  - name: redis-data
+    claimName: redis-data
+    size: 2Gi
+    accessModes:
+      - ReadWriteOnce
+    mountPath: /data
+readinessProbe:
+  tcpSocket:
+    port: redis
+  initialDelaySeconds: 5
+  periodSeconds: 10
+livenessProbe:
+  tcpSocket:
+    port: redis
+  initialDelaySeconds: 20
+  periodSeconds: 20
+resources:
+  requests:
+    cpu: "100m"
+    memory: "128Mi"
+  limits:
+    cpu: "500m"
+    memory: "512Mi"
+service:
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: redis

@@ -1,0 +1,41 @@
+name: ghost-deployments
+namespace: project-ghost-deployments
+image: ghcr.io/lamallamadel/ghost-marketplace:dev
+port: 3000
+healthPath: /api/health
+replicas: 1
+deploymentStrategy:
+  type: Recreate
+command:
+  - node
+  - cli.js
+  - --port
+  - "3000"
+  - --db
+  - /data/marketplace.db
+configMapName: ghost-deployments-config
+configMapData:
+  NODE_ENV: "staging"
+secretName: ghost-deployments-secret
+serviceAccountName: ghost-deployments
+serviceAccount:
+  automountServiceAccountToken: false
+pvcMounts:
+  - name: marketplace-data
+    claimName: ghost-deployments-data
+    size: 2Gi
+    accessModes:
+      - ReadWriteOnce
+    mountPath: /data
+  - name: marketplace-uploads
+    claimName: ghost-deployments-uploads
+    size: 5Gi
+    accessModes:
+      - ReadWriteOnce
+    mountPath: /app/uploads
+service:
+  port: 3000
+ingress:
+  host: ghost-deployments.dev.local
+  className: traefik
+  middleware: ghost-gateway-ghost-zerotrust-chain@kubernetescrd

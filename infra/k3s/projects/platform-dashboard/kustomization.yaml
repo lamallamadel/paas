@@ -1,6 +1,8 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
+namespace: platform-dashboard
+
 resources:
   - namespace.yaml
   - resourcequota.yaml
@@ -15,3 +17,36 @@ resources:
   - ingress.yaml
   - clusterrole.yaml
   - clusterrolebinding.yaml
+
+generatorOptions:
+  disableNameSuffixHash: true
+
+configMapGenerator:
+  - name: platform-dashboard-runtime-paas
+    files:
+      - paas.sh=runtime/scripts/paas/paas.sh
+      - paas_json.py=runtime/scripts/paas/paas_json.py
+  - name: platform-dashboard-runtime-platform
+    files:
+      - validate-app-contract.py=runtime/scripts/platform/validate-app-contract.py
+      - render-app-bundle.py=runtime/scripts/platform/render-app-bundle.py
+      - render-app-namespace.py=runtime/scripts/platform/render-app-namespace.py
+      - render-app-resourcequota.py=runtime/scripts/platform/render-app-resourcequota.py
+      - render-app-limitrange.py=runtime/scripts/platform/render-app-limitrange.py
+      - render-app-networkpolicies.py=runtime/scripts/platform/render-app-networkpolicies.py
+      - render-app-configmap.py=runtime/scripts/platform/render-app-configmap.py
+      - render-app-serviceaccount.py=runtime/scripts/platform/render-app-serviceaccount.py
+      - render-app-deployment.py=runtime/scripts/platform/render-app-deployment.py
+      - render-app-service.py=runtime/scripts/platform/render-app-service.py
+      - render-app-ingress.py=runtime/scripts/platform/render-app-ingress.py
+      - render-app-pvc.py=runtime/scripts/platform/render-app-pvc.py
+      - render-app-kustomization.py=runtime/scripts/platform/render-app-kustomization.py
+  - name: platform-dashboard-runtime-contracts
+    files:
+      - app-contract.schema.json=runtime/platform-contract/app-contract.schema.json
+  - name: platform-dashboard-runtime-contract-examples
+    files:
+      - ghost-deployments.app.yaml=runtime/platform-contract/examples/ghost-deployments.app.yaml
+      - ghost-registry.app.yaml=runtime/platform-contract/examples/ghost-registry.app.yaml
+      - project-pilot.app.yaml=runtime/platform-contract/examples/project-pilot.app.yaml
+      - redis.app.yaml=runtime/platform-contract/examples/redis.app.yaml
