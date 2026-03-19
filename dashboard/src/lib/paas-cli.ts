@@ -1,8 +1,18 @@
-import { execSync } from "child_process";
+import { spawnSync } from "child_process";
 import path from "path";
+import { getContractPath, listContracts } from "./contracts";
+import type {
+  AppDiffPayload,
+  AppDoctorPayload,
+  AppEventsPayload,
+  AppInfo,
+  AppStatusPayload,
+  ContractReference,
+} from "./types";
 
 const REPO_ROOT = path.resolve(process.cwd(), "..");
 const PAAS_SCRIPT = path.join(REPO_ROOT, "infra/scripts/paas/paas.sh");
+const DEFAULT_KUBECONFIG = path.join(REPO_ROOT, ".kube/paas-dev-k3s.yaml");
 
 interface ExecResult {
   stdout: string;
@@ -17,73 +27,206 @@ const ENV = {
 };
 
 function exec(args: string[]): ExecResult {
-  try {
-    const stdout = execSync(`bash "${PAAS_SCRIPT}" ${args.join(" ")}`, {
-      cwd: REPO_ROOT,
-      encoding: "utf-8",
-      timeout: 30000,
-      stdio: ["pipe", "pipe", "pipe"],
-      env: ENV,
-    });
-    return { stdout: stdout.trim(), stderr: "", exitCode: 0 };
-  } catch (err: unknown) {
-    const e = err as { stdout?: string; stderr?: string; status?: number };
-    return {
-      stdout: (e.stdout ?? "").toString().trim(),
-      stderr: (e.stderr ?? "").toString().trim(),
-      exitCode: e.status ?? 1,
-    };
+  const result = spawnSync("bash", [PAAS_SCRIPT, ...args], {
+    cwd: REPO_ROOT,
+    encoding: "utf-8",
+    timeout: 30000,
+    env: ENV,
+  });
+
+  return {
+    stdout: (result.stdout ?? "").trim(),
+    stderr: (result.stderr ?? "").trim(),
+    exitCode: result.status ?? 1,
+  };
+}
+
+function execText(
+  args: string[],
+  allowedExitCodes: number[] = [0, 2]
+): ExecResult {
+  const result = exec(args);
+  if (!allowedExitCodes.includes(result.exitCode)) {
+    throw new Error(result.stderr || result.stdout || `Command failed (${result.exitCode})`);
   }
+  return result;
+}
+
+function extractJson<T>(output: string): T {
+  const trimmed = output.trim();
+  if (!trimmed) {
+    throw new Error("Empty JSON output");
+  }
+
+  const lines = trimmed.split("\n");
+  for (let index = lines.length - 1; index >= 0; index -= 1) {
+    const candidate = lines.slice(index).join("\n").trim();
+    if (!candidate.startsWith("{") && !candidate.startsWith("[")) {
+      continue;
+    }
+
+    try {
+      return JSON.parse(candidate) as T;
+    } catch {
+      // Try the next candidate.
+    }
+  }
+
+  return JSON.parse(trimmed) as T;
+}
+
+function execJson<T>(
+  args: string[],
+  allowedExitCodes: number[] = [0, 2]
+): T {
+  const result = exec(args);
+  if (!allowedExitCodes.includes(result.exitCode)) {
+    throw new Error(result.stderr || result.stdout || `Command failed (${result.exitCode})`);
+  }
+  return extractJson<T>(result.stdout);
+}
+
+function withOutputJson(args: string[]): string[] {
+  return [...args, "--output", "json"];
+}
+
+function resolveContractPath(contractOrName: string): string {
+  if (contractOrName.endsWith(".yaml") || contractOrName.endsWith(".yml")) {
+    return path.resolve(REPO_ROOT, contractOrName);
+  }
+
+  const contractPath = getContractPath(contractOrName);
+  if (!contractPath) {
+    throw new Error(`App not found: ${contractOrName}`);
+  }
+
+  return path.resolve(REPO_ROOT, contractPath);
 }
 
 export function validateContract(contractPath: string): {
   valid: boolean;
   errors: string[];
 } {
-  const absPath = path.resolve(REPO_ROOT, contractPath);
-  const result = exec(["validate", absPath, "--output", "json"]);
-  try {
-    const lines = result.stdout.split("\n");
-    for (let i = lines.length - 1; i >= 0; i--) {
-      const line = lines[i].trim();
-      if (line.startsWith("{")) {
-        return JSON.parse(line);
-      }
-    }
-    return { valid: result.exitCode === 0, errors: [] };
-  } catch {
-    return {
-      valid: result.exitCode === 0,
-      errors: result.stderr ? [result.stderr] : [],
-    };
-  }
+  const absPath = resolveContractPath(contractPath);
+  return execJson(withOutputJson(["validate", absPath]), [0, 1]);
 }
 
 export function renderContract(contractPath: string): {
   outputDir: string;
   files: string[];
 } {
-  const absPath = path.resolve(REPO_ROOT, contractPath);
-  const result = exec(["render", absPath, "--output", "json"]);
-  try {
-    const lines = result.stdout.split("\n");
-    for (let i = lines.length - 1; i >= 0; i--) {
-      const line = lines[i].trim();
-      if (line.startsWith("{")) {
-        return JSON.parse(line);
-      }
-    }
-    return { outputDir: "", files: [] };
-  } catch {
-    return { outputDir: "", files: [] };
-  }
+  const absPath = resolveContractPath(contractPath);
+  return execJson(withOutputJson(["render", absPath]));
 }
 
-export function infoJson(contractPath: string): Record<string, unknown> | null {
-  const absPath = path.resolve(REPO_ROOT, contractPath);
-  const result = exec(["info", absPath, "--output", "json"]);
+export function getAppInfo(contractOrName: string): AppInfo {
+  const absPath = resolveContractPath(contractOrName);
+  return execJson<AppInfo>(withOutputJson(["info", absPath, DEFAULT_KUBECONFIG]));
+}
+
+export function getAppStatus(contractOrName: string): AppStatusPayload {
+  const absPath = resolveContractPath(contractOrName);
+  return execJson<AppStatusPayload>(
+    withOutputJson(["status", absPath, DEFAULT_KUBECONFIG])
+  );
+}
+
+export function listApps(): AppInfo[] {
+  const contracts = listContracts();
+  return contracts
+    .map((contract) => {
+      try {
+        return getAppInfo(contract.contractPath);
+      } catch {
+        return fallbackAppInfo(contract);
+      }
+    })
+    .sort((left, right) => left.name.localeCompare(right.name));
+}
+
+export function getAppEvents(contractOrName: string): AppEventsPayload {
+  const absPath = resolveContractPath(contractOrName);
+  return execJson<AppEventsPayload>(
+    withOutputJson(["events", absPath, DEFAULT_KUBECONFIG])
+  );
+}
+
+export function getAppLogs(
+  contractOrName: string,
+  options: { follow?: boolean; previous?: boolean } = {}
+): string {
+  const absPath = resolveContractPath(contractOrName);
+  const args = ["logs", absPath, DEFAULT_KUBECONFIG];
+  if (options.follow) args.push("--follow");
+  if (options.previous) args.push("--previous");
+  return execText(args, [0]).stdout;
+}
+
+export function getDefaultKubeconfig(): string {
+  return DEFAULT_KUBECONFIG;
+}
+
+export function getAppDiff(contractOrName: string): AppDiffPayload {
+  const absPath = resolveContractPath(contractOrName);
+  return execJson<AppDiffPayload>(
+    withOutputJson(["diff", absPath, DEFAULT_KUBECONFIG]),
+    [0, 1, 2]
+  );
+}
+
+export function getAppDoctor(contractOrName: string): AppDoctorPayload {
+  const absPath = resolveContractPath(contractOrName);
+  return execJson<AppDoctorPayload>(
+    withOutputJson(["doctor", absPath, DEFAULT_KUBECONFIG]),
+    [0, 1, 2]
+  );
+}
+
+export function deployApp(contractOrName: string): string {
+  const absPath = resolveContractPath(contractOrName);
+  return execText(["deploy", absPath, DEFAULT_KUBECONFIG], [0]).stdout;
+}
+
+export function restartApp(contractOrName: string): string {
+  const absPath = resolveContractPath(contractOrName);
+  return execText(["restart", absPath, DEFAULT_KUBECONFIG], [0]).stdout;
+}
+
+export function deleteApp(
+  contractOrName: string,
+  options: { purge?: boolean } = {}
+): string {
+  const absPath = resolveContractPath(contractOrName);
+  const args = ["rm", absPath, DEFAULT_KUBECONFIG];
+  if (options.purge) args.push("--purge");
+  return execText(args, [0]).stdout;
+}
+
+function fallbackAppInfo(contract: ContractReference): AppInfo {
+  const absPath = resolveContractPath(contract.contractPath);
+  return {
+    name: contract.name,
+    namespace: "unknown",
+    image: "unknown",
+    replicas: 0,
+    status: "unknown",
+    warnings: ["Unable to resolve app info via CLI"],
+    url: null,
+    profile: "default",
+    contract: absPath,
+    live: {
+      deployments: [],
+      pods: [],
+      services: [],
+      ingresses: [],
+      pvcs: [],
+    },
+  };
+}
+
+export function infoJson(contractPath: string): AppInfo | null {
   try {
-    return JSON.parse(result.stdout);
+    return getAppInfo(contractPath);
   } catch {
     return null;
   }

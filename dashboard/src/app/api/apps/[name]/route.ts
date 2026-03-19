@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { getContract } from "@/lib/contracts";
+import { deleteApp, getAppInfo } from "@/lib/paas-cli";
+import { auditAction, checkRateLimit, getRequesterId } from "@/lib/action-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -8,9 +9,57 @@ export async function GET(
   { params }: { params: Promise<{ name: string }> }
 ) {
   const { name } = await params;
-  const app = getContract(name);
-  if (!app) {
+  try {
+    return NextResponse.json(getAppInfo(name));
+  } catch {
     return NextResponse.json({ error: "App not found" }, { status: 404 });
   }
-  return NextResponse.json(app);
+}
+
+export async function DELETE(
+  request: Request,
+  { params }: { params: Promise<{ name: string }> }
+) {
+  const { name } = await params;
+  const requesterId = getRequesterId(request.headers);
+
+  if (!checkRateLimit("delete", requesterId)) {
+    auditAction({
+      action: "delete",
+      appName: name,
+      requesterId,
+      outcome: "rate_limited",
+    });
+    return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
+  }
+
+  const body = await request.json().catch(() => ({}));
+  if (body.confirmName !== name) {
+    return NextResponse.json(
+      { error: "Confirmation name does not match" },
+      { status: 400 }
+    );
+  }
+
+  try {
+    const output = deleteApp(name, { purge: body.purge === true });
+    auditAction({
+      action: "delete",
+      appName: name,
+      requesterId,
+      outcome: "success",
+      detail: output.split("\n").slice(-3).join(" | "),
+    });
+    return NextResponse.json({ success: true, output });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Delete failed";
+    auditAction({
+      action: "delete",
+      appName: name,
+      requesterId,
+      outcome: "error",
+      detail: message,
+    });
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
 }

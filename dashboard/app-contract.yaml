@@ -2,13 +2,13 @@ name: paas-dashboard
 namespace: platform-dashboard
 scope: shared
 image: ghcr.io/lamallamadel/paas-dashboard:dev
-port: 3100
-healthPath: /api/apps
+port: 3000
+healthPath: /api/health
 replicas: 1
 containerName: app
 
 service:
-  port: 3100
+  port: 3000
 
 resources:
   requests:
@@ -20,13 +20,13 @@ resources:
 
 readinessProbe:
   httpGet:
-    path: /api/apps
-    port: 3100
+    path: /api/health
+    port: 3000
 
 livenessProbe:
   httpGet:
-    path: /api/apps
-    port: 3100
+    path: /api/health
+    port: 3000
 
 ingress:
   host: dashboard.dev.local

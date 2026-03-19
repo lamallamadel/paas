@@ -2,8 +2,8 @@ export interface AppContract {
   name: string;
   namespace: string;
   image: string;
-  port: number;
-  healthPath: string;
+  port?: number;
+  healthPath?: string;
   replicas?: number;
   scope?: "project" | "shared";
   containerName?: string;
@@ -57,7 +57,128 @@ export interface ProbeConfig {
 }
 
 export interface AppInfo extends AppContract {
+  status: AppStatus;
+  warnings: string[];
   url: string | null;
   profile: "default" | "nginx";
+  contract: string;
+  live: LiveResources;
+}
+
+export type AppStatus = "running" | "pending" | "error" | "unknown";
+
+export interface LiveResources {
+  deployments: LiveDeployment[];
+  pods: LivePod[];
+  services: LiveService[];
+  ingresses: LiveIngress[];
+  pvcs: LivePvc[];
+}
+
+export interface AppStatusPayload {
+  name: string;
+  namespace: string;
+  host?: string | null;
+  contract: string;
+  warnings: string[];
+  deployments: LiveDeployment[];
+  pods: LivePod[];
+  services: LiveService[];
+  ingresses: LiveIngress[];
+  pvcs: LivePvc[];
+  status: AppStatus;
+}
+
+export interface AppEventsPayload {
+  name: string;
+  namespace: string;
+  warnings: string[];
+  events: AppEvent[];
+}
+
+export interface AppDiffPayload {
+  name: string;
+  namespace: string;
+  contract: string;
+  rendered: string;
+  warnings: string[];
+  hasChanges: boolean;
+  diff: string;
+}
+
+export interface AppDoctorPayload {
+  name: string;
+  namespace: string;
+  contract: string;
+  rendered: string;
+  overallStatus: "ok" | "warn" | "error";
+  steps: Array<{
+    name: string;
+    status: "ok" | "warn" | "error";
+    message: string;
+  }>;
+}
+
+export interface AppEvent {
+  type?: string | null;
+  reason?: string | null;
+  message?: string | null;
+  count?: number | null;
+  lastTimestamp?: string | null;
+  involvedObject?: {
+    kind?: string | null;
+    name?: string | null;
+  };
+}
+
+export interface LiveDeployment {
+  name: string;
+  namespace: string;
+  replicas: number;
+  readyReplicas: number;
+  availableReplicas: number;
+  updatedReplicas: number;
+  image?: string | null;
+  observedGeneration?: number | null;
+}
+
+export interface LivePod {
+  name: string;
+  phase: string;
+  readyContainers: number;
+  totalContainers: number;
+  restartCount: number;
+  nodeName?: string | null;
+  waitingReason?: string | null;
+}
+
+export interface LiveService {
+  name: string;
+  type?: string | null;
+  clusterIP?: string | null;
+  ports: Array<{
+    name?: string | null;
+    port?: number | null;
+    targetPort?: number | string | null;
+    protocol?: string | null;
+  }>;
+}
+
+export interface LiveIngress {
+  name: string;
+  className?: string | null;
+  hosts: string[];
+}
+
+export interface LivePvc {
+  name: string;
+  status?: string | null;
+  storageClassName?: string | null;
+  accessModes: string[];
+  capacity?: string | null;
+}
+
+export interface ContractReference {
+  name: string;
   contractPath: string;
 }

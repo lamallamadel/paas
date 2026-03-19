@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { buildContractYaml } from "@/lib/contract-draft";
+import { ContractPreview } from "./contract-preview";
 
 interface FormData {
   name: string;
@@ -9,6 +11,11 @@ interface FormData {
   image: string;
   port: string;
   host: string;
+  replicas: string;
+  cpuRequest: string;
+  cpuLimit: string;
+  memoryRequest: string;
+  memoryLimit: string;
 }
 
 export function CreateAppForm() {
@@ -16,42 +23,78 @@ export function CreateAppForm() {
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [warning, setWarning] = useState<string | null>(null);
+  const [validationErrors, setValidationErrors] = useState<string[]>([]);
+  const [isValid, setIsValid] = useState<boolean | null>(null);
   const [form, setForm] = useState<FormData>({
     name: "",
     profile: "default",
     image: "nginx:1.27",
     port: "",
     host: "",
+    replicas: "1",
+    cpuRequest: "100m",
+    cpuLimit: "500m",
+    memoryRequest: "128Mi",
+    memoryLimit: "512Mi",
   });
 
   const update = (key: keyof FormData, value: string) => {
     setForm((prev) => ({ ...prev, [key]: value }));
     setError(null);
+    setWarning(null);
   };
 
   const defaultPort = form.profile === "nginx" ? "80" : "8080";
-  const effectivePort = form.port || defaultPort;
-  const effectiveHost = form.host || (form.name ? `${form.name}.dev.local` : "");
-
-  const previewYaml = `name: ${form.name || "<app-name>"}
-namespace: project-${form.name || "<app-name>"}
-scope: project
-image: ${form.image || "nginx:1.27"}
-replicas: 1
-port: ${effectivePort}
-healthPath: /
-service:
-  port: ${effectivePort}
-ingress:
-  host: ${effectiveHost || "<app-name>.dev.local"}
-  className: traefik`;
+  const previewYaml = useMemo(() => buildContractYaml(form), [form]);
 
   const isValidName = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(form.name);
-  const canProceed = step === 1 ? form.name.length > 0 && isValidName : true;
+  const canProceed =
+    step === 1
+      ? form.name.length > 0 && isValidName
+      : step === 2
+      ? Boolean(form.port || defaultPort)
+      : Boolean(form.replicas);
 
-  const handleCreate = async () => {
+  useEffect(() => {
+    if (!form.name || !isValidName) {
+      setIsValid(null);
+      setValidationErrors([]);
+      return;
+    }
+
+    let active = true;
+    const timer = window.setTimeout(async () => {
+      try {
+        const response = await fetch("/api/contracts/validate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(form),
+        });
+        const data = await response.json();
+        if (!active) {
+          return;
+        }
+        setIsValid(Boolean(data.valid));
+        setValidationErrors(data.errors ?? []);
+      } catch {
+        if (active) {
+          setIsValid(false);
+          setValidationErrors(["Unable to validate draft contract"]);
+        }
+      }
+    }, 400);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [form, isValidName]);
+
+  const handleCreate = async (deploy: boolean) => {
     setLoading(true);
     setError(null);
+    setWarning(null);
     try {
       const res = await fetch("/api/apps", {
         method: "POST",
@@ -62,6 +105,12 @@ ingress:
           image: form.image || undefined,
           port: form.port || undefined,
           host: form.host || undefined,
+          replicas: form.replicas || undefined,
+          cpuRequest: form.cpuRequest || undefined,
+          cpuLimit: form.cpuLimit || undefined,
+          memoryRequest: form.memoryRequest || undefined,
+          memoryLimit: form.memoryLimit || undefined,
+          deploy,
         }),
       });
       const data = await res.json();
@@ -69,7 +118,11 @@ ingress:
         setError(data.error || "Failed to create app");
         return;
       }
+      if (data.warning) {
+        setWarning(data.warning);
+      }
       router.push(`/apps/${form.name}`);
+      router.refresh();
     } catch {
       setError("Network error");
     } finally {
@@ -82,7 +135,7 @@ ingress:
       {/* Form */}
       <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
         <div className="flex items-center gap-2 mb-6">
-          {[1, 2].map((s) => (
+          {[1, 2, 3].map((s) => (
             <button
               key={s}
               onClick={() => setStep(s)}
@@ -98,7 +151,7 @@ ingress:
             </button>
           ))}
           <span className="text-sm text-[var(--color-text-muted)] ml-2">
-            {step === 1 ? "Identity" : "Network"}
+            {step === 1 ? "Identity" : step === 2 ? "Network" : "Resources"}
           </span>
         </div>
 
@@ -162,9 +215,53 @@ ingress:
           </div>
         )}
 
+        {step === 3 && (
+          <div className="space-y-4">
+            <Field
+              label="Replicas"
+              value={form.replicas}
+              onChange={(v) => update("replicas", v)}
+              placeholder="1"
+              type="number"
+            />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field
+                label="CPU Request"
+                value={form.cpuRequest}
+                onChange={(v) => update("cpuRequest", v)}
+                placeholder="100m"
+              />
+              <Field
+                label="CPU Limit"
+                value={form.cpuLimit}
+                onChange={(v) => update("cpuLimit", v)}
+                placeholder="500m"
+              />
+              <Field
+                label="Memory Request"
+                value={form.memoryRequest}
+                onChange={(v) => update("memoryRequest", v)}
+                placeholder="128Mi"
+              />
+              <Field
+                label="Memory Limit"
+                value={form.memoryLimit}
+                onChange={(v) => update("memoryLimit", v)}
+                placeholder="512Mi"
+              />
+            </div>
+          </div>
+        )}
+
         {error && (
           <div className="mt-4 p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-sm text-red-400">
             {error}
+          </div>
+        )}
+
+        {warning && (
+          <div className="mt-4 p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-sm text-amber-300">
+            {warning}
           </div>
         )}
 
@@ -180,7 +277,7 @@ ingress:
             <div />
           )}
 
-          {step < 2 ? (
+          {step < 3 ? (
             <button
               onClick={() => setStep(step + 1)}
               disabled={!canProceed}
@@ -189,31 +286,34 @@ ingress:
               Next
             </button>
           ) : (
-            <button
-              onClick={handleCreate}
-              disabled={loading || !form.name}
-              className="px-4 py-2 text-sm rounded-lg bg-[var(--color-accent)] text-white hover:bg-[var(--color-accent-hover)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
-            >
-              {loading && (
-                <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-              )}
-              Create App
-            </button>
+            <div className="flex gap-2">
+              <button
+                onClick={() => handleCreate(false)}
+                disabled={loading || !form.name || isValid === false}
+                className="px-4 py-2 text-sm rounded-lg border border-[var(--color-border)] text-[var(--color-text)] hover:bg-[var(--color-surface-hover)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              >
+                Create only
+              </button>
+              <button
+                onClick={() => handleCreate(true)}
+                disabled={loading || !form.name || isValid === false}
+                className="px-4 py-2 text-sm rounded-lg bg-[var(--color-accent)] text-white hover:bg-[var(--color-accent-hover)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
+              >
+                {loading && (
+                  <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                )}
+                Create & Deploy
+              </button>
+            </div>
           )}
         </div>
       </div>
 
-      {/* Live YAML preview */}
-      <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] overflow-hidden flex flex-col">
-        <div className="px-4 py-3 border-b border-[var(--color-border)]">
-          <h3 className="text-sm font-semibold text-[var(--color-text-muted)]">
-            Contract Preview
-          </h3>
-        </div>
-        <pre className="flex-1 p-4 text-sm font-mono leading-relaxed text-[var(--color-text)] overflow-auto whitespace-pre">
-          {previewYaml}
-        </pre>
-      </div>
+      <ContractPreview
+        yaml={previewYaml}
+        valid={isValid}
+        errors={validationErrors}
+      />
     </div>
   );
 }

@@ -16,6 +16,7 @@ Le contract sert à :
 Commandes principales :
 
     bash infra/scripts/paas/paas.sh create   <app-name> [--profile nginx] [--image <image>] [--port <port>] [--host <host>]
+    bash infra/scripts/paas/paas.sh ps       [kubeconfig-path]
     bash infra/scripts/paas/paas.sh validate <app-contract.yaml>
     bash infra/scripts/paas/paas.sh render   <app-contract.yaml> [output-dir]
     bash infra/scripts/paas/paas.sh deploy   <app-contract.yaml> [kubeconfig-path]
@@ -28,6 +29,42 @@ Commandes principales :
     bash infra/scripts/paas/paas.sh exec     <app-contract.yaml> [kubeconfig-path] [-- <cmd...>]
     bash infra/scripts/paas/paas.sh describe <app-contract.yaml> [kubeconfig-path]
     bash infra/scripts/paas/paas.sh events   <app-contract.yaml> [kubeconfig-path]
+
+## Sorties structurées (`--output json`)
+
+Les commandes suivantes acceptent `--output json` :
+
+- `ps`
+- `info`
+- `validate`
+- `render`
+- `status`
+- `events`
+- `doctor`
+- `diff`
+
+Exemples :
+
+    bash infra/scripts/paas/paas.sh ps --output json
+    bash infra/scripts/paas/paas.sh info infra/platform-contract/examples/project-pilot.app.yaml --output json
+    bash infra/scripts/paas/paas.sh status infra/platform-contract/examples/project-pilot.app.yaml --output json
+
+Contrats JSON attendus :
+
+- `ps` → `{ "items": [...], "warnings": [...], "source": "cluster" }`
+- `info` → métadonnées contrat + `status`, `warnings`, `live`
+- `validate` → `{ "valid": true|false, "errors": [...] }`
+- `render` → `{ "outputDir": "...", "files": [...] }`
+- `status` → `{ "name": "...", "deployments": [...], "pods": [...], "services": [...], "ingresses": [...], "pvcs": [...], "warnings": [...], "status": "running|pending|error|unknown" }`
+- `events` → `{ "name": "...", "events": [...], "warnings": [...] }`
+- `doctor` → `{ "overallStatus": "ok|warn|error", "steps": [...] }`
+- `diff` → `{ "hasChanges": true|false, "diff": "...", "warnings": [...] }`
+
+## Codes de sortie CLI
+
+- `0` = succès
+- `1` = erreur bloquante
+- `2` = avertissement / mode partiel (par exemple kubeconfig absent ou cluster non joignable, mais sortie JSON quand même disponible)
 
 Sémantique de `logs` :
 - `logs --previous` demande les logs du conteneur précédent du pod sélectionné; si aucun conteneur précédent n existe, la CLI retourne une erreur explicite

@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { getContract } from "@/lib/contracts";
 import { renderContract } from "@/lib/paas-cli";
 import fs from "fs";
 import path from "path";
@@ -11,12 +10,13 @@ export async function GET(
   { params }: { params: Promise<{ name: string }> }
 ) {
   const { name } = await params;
-  const app = getContract(name);
-  if (!app) {
+  let result;
+  try {
+    result = renderContract(name);
+  } catch {
     return NextResponse.json({ error: "App not found" }, { status: 404 });
   }
 
-  const result = renderContract(app.contractPath);
   if (!result.outputDir || result.files.length === 0) {
     return NextResponse.json(
       { error: "Failed to render manifests" },

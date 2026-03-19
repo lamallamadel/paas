@@ -1,21 +1,33 @@
 import { NextResponse } from "next/server";
-import { listContracts } from "@/lib/contracts";
-import { execSync } from "child_process";
+import { listApps } from "@/lib/paas-cli";
+import { spawnSync } from "child_process";
 import path from "path";
 
 export const dynamic = "force-dynamic";
 
 const REPO_ROOT = path.resolve(process.cwd(), "..");
 const PAAS_SCRIPT = path.join(REPO_ROOT, "infra/scripts/paas/paas.sh");
+const DEFAULT_KUBECONFIG = path.join(REPO_ROOT, ".kube/paas-dev-k3s.yaml");
 
 export async function GET() {
-  const apps = listContracts();
-  return NextResponse.json(apps);
+  return NextResponse.json(listApps());
 }
 
 export async function POST(request: Request) {
   const body = await request.json();
-  const { name, profile, image, port, host } = body;
+  const {
+    name,
+    profile,
+    image,
+    port,
+    host,
+    replicas,
+    cpuRequest,
+    cpuLimit,
+    memoryRequest,
+    memoryLimit,
+    deploy,
+  } = body;
 
   if (!name || typeof name !== "string") {
     return NextResponse.json(
@@ -31,8 +43,8 @@ export async function POST(request: Request) {
     );
   }
 
-  const existing = listContracts();
-  if (existing.some((a) => a.name === name)) {
+  const existing = listApps();
+  if (existing.some((app) => app.name === name)) {
     return NextResponse.json(
       { error: `App "${name}" already exists` },
       { status: 409 }
@@ -44,25 +56,82 @@ export async function POST(request: Request) {
   if (image) args.push("--image", image);
   if (port) args.push("--port", String(port));
   if (host) args.push("--host", host);
+  if (replicas) args.push("--replicas", String(replicas));
+  if (cpuRequest) args.push("--cpu-request", String(cpuRequest));
+  if (cpuLimit) args.push("--cpu-limit", String(cpuLimit));
+  if (memoryRequest) args.push("--memory-request", String(memoryRequest));
+  if (memoryLimit) args.push("--memory-limit", String(memoryLimit));
 
-  try {
-    const stdout = execSync(`bash "${PAAS_SCRIPT}" ${args.join(" ")}`, {
-      cwd: REPO_ROOT,
-      encoding: "utf-8",
-      timeout: 10000,
-      stdio: ["pipe", "pipe", "pipe"],
-    });
+  const result = spawnSync("bash", [PAAS_SCRIPT, ...args], {
+    cwd: REPO_ROOT,
+    encoding: "utf-8",
+    timeout: 10000,
+    env: {
+      ...process.env,
+      PATH: `${process.env.HOME}/bin:${process.env.PATH}`,
+    },
+  });
 
-    return NextResponse.json({
-      success: true,
-      message: stdout.trim(),
-      name,
-    });
-  } catch (err: unknown) {
-    const e = err as { stderr?: string };
+  if ((result.status ?? 1) !== 0) {
     return NextResponse.json(
-      { error: (e.stderr ?? "").toString().trim() || "Failed to create app" },
+      {
+        error: result.stderr?.trim() || result.stdout?.trim() || "Failed to create app",
+      },
       { status: 500 }
     );
   }
+
+  const contractPath = path.join(
+    REPO_ROOT,
+    "infra/platform-contract/examples",
+    `${name}.app.yaml`
+  );
+
+  if (deploy) {
+    const deployResult = spawnSync(
+      "bash",
+      [PAAS_SCRIPT, "deploy", contractPath, DEFAULT_KUBECONFIG],
+      {
+        cwd: REPO_ROOT,
+        encoding: "utf-8",
+        timeout: 30000,
+        env: {
+          ...process.env,
+          PATH: `${process.env.HOME}/bin:${process.env.PATH}`,
+        },
+      }
+    );
+
+    if ((deployResult.status ?? 1) !== 0) {
+      const warning =
+        deployResult.stderr?.trim() ||
+        deployResult.stdout?.trim() ||
+        "App created but deploy failed";
+      return NextResponse.json({
+        success: true,
+        name,
+        created: true,
+        deployed: false,
+        message: result.stdout.trim(),
+        warning,
+      });
+    }
+
+    return NextResponse.json({
+      success: true,
+      name,
+      created: true,
+      deployed: true,
+      message: result.stdout.trim(),
+      deployOutput: deployResult.stdout.trim(),
+    });
+  }
+
+  return NextResponse.json({
+    success: true,
+    created: true,
+    deployed: false,
+    message: result.stdout.trim(),
+    name,
+  });
 }

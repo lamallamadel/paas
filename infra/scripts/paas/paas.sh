@@ -7,7 +7,7 @@ cd "$ROOT_DIR"
 usage() {
   cat <<'EOF'
 usage:
-  bash infra/scripts/paas/paas.sh create  <app-name> [--profile nginx] [--image <image>] [--port <port>] [--host <host>]
+  bash infra/scripts/paas/paas.sh create  <app-name> [--profile nginx] [--image <image>] [--port <port>] [--host <host>] [--replicas <n>] [--cpu-request <cpu>] [--cpu-limit <cpu>] [--memory-request <mem>] [--memory-limit <mem>]
   bash infra/scripts/paas/paas.sh ps      [kubeconfig-path]
   bash infra/scripts/paas/paas.sh info    <app-contract.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh rm      <app-contract.yaml> [kubeconfig-path] [--purge]
@@ -70,10 +70,16 @@ CMD="$1"
 
 VALIDATOR="infra/scripts/platform/validate-app-contract.py"
 BUNDLER="infra/scripts/platform/render-app-bundle.py"
+JSON_HELPER="infra/scripts/paas/paas_json.py"
 DEFAULT_KUBECONFIG="${KUBECONFIG:-$HOME/.kube/config}"
 
 if [[ "$CMD" == "ps" ]]; then
   KUBECONFIG_PATH="${2:-$DEFAULT_KUBECONFIG}"
+  if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+    python3 "$JSON_HELPER" ps --kubeconfig "$KUBECONFIG_PATH"
+    exit $?
+  fi
+
   need_kubeconfig "$KUBECONFIG_PATH"
 
   KUBECONFIG="$KUBECONFIG_PATH" kubectl get deploy -A     -l app.kubernetes.io/managed-by=kustomize     -o custom-columns='NAMESPACE:.metadata.namespace,NAME:.metadata.name,READY:.status.readyReplicas,REPLICAS:.spec.replicas,AVAILABLE:.status.availableReplicas,IMAGE:.spec.template.spec.containers[0].image'     --no-headers | sort || true
@@ -163,35 +169,8 @@ PY2
   rm -f /tmp/.paas_info_profile_check
 
   if [[ "$OUTPUT_FORMAT" == "json" ]]; then
-    python3 - <<INFOJSON
-import json, yaml
-from pathlib import Path
-
-doc = yaml.safe_load(Path(r'''$APP_ABS''').read_text())
-url = "http://$APP_HOST" if "$APP_HOST" else None
-result = {
-    "name": "$APP_NAME",
-    "namespace": "$APP_NAMESPACE",
-    "image": "$APP_IMAGE",
-    "replicas": int("$APP_REPLICAS"),
-    "port": int("$APP_PORT") if "$APP_PORT" else None,
-    "host": "$APP_HOST" if "$APP_HOST" else None,
-    "url": url,
-    "profile": "$APP_PROFILE",
-    "contract": "$APP_ABS",
-    "healthPath": doc.get("healthPath", "/"),
-    "scope": doc.get("scope"),
-    "ingress": doc.get("ingress"),
-    "service": doc.get("service"),
-    "resources": doc.get("resources"),
-    "configMapData": doc.get("configMapData"),
-    "pvcMounts": doc.get("pvcMounts"),
-    "secretName": doc.get("secretName"),
-    "deploymentStrategy": doc.get("deploymentStrategy"),
-}
-print(json.dumps(result, indent=2))
-INFOJSON
-    exit 0
+    python3 "$JSON_HELPER" info --app "$APP_ABS" --kubeconfig "$KUBECONFIG_PATH" --root "$ROOT_DIR"
+    exit $?
   fi
 
   echo "name:       $APP_NAME"
@@ -227,6 +206,11 @@ if [[ "$CMD" == "create" ]]; then
   IMAGE="nginx:1.27"
   PORT=""
   HOST=""
+  REPLICAS="1"
+  CPU_REQUEST="100m"
+  CPU_LIMIT="500m"
+  MEMORY_REQUEST="128Mi"
+  MEMORY_LIMIT="512Mi"
 
   shift 2
   while [[ $# -gt 0 ]]; do
@@ -249,6 +233,31 @@ if [[ "$CMD" == "create" ]]; then
       --host)
         HOST="${2:-}"
         [[ -n "$HOST" ]] || { echo "ERROR: missing value for --host" >&2; exit 1; }
+        shift 2
+        ;;
+      --replicas)
+        REPLICAS="${2:-}"
+        [[ -n "$REPLICAS" ]] || { echo "ERROR: missing value for --replicas" >&2; exit 1; }
+        shift 2
+        ;;
+      --cpu-request)
+        CPU_REQUEST="${2:-}"
+        [[ -n "$CPU_REQUEST" ]] || { echo "ERROR: missing value for --cpu-request" >&2; exit 1; }
+        shift 2
+        ;;
+      --cpu-limit)
+        CPU_LIMIT="${2:-}"
+        [[ -n "$CPU_LIMIT" ]] || { echo "ERROR: missing value for --cpu-limit" >&2; exit 1; }
+        shift 2
+        ;;
+      --memory-request)
+        MEMORY_REQUEST="${2:-}"
+        [[ -n "$MEMORY_REQUEST" ]] || { echo "ERROR: missing value for --memory-request" >&2; exit 1; }
+        shift 2
+        ;;
+      --memory-limit)
+        MEMORY_LIMIT="${2:-}"
+        [[ -n "$MEMORY_LIMIT" ]] || { echo "ERROR: missing value for --memory-limit" >&2; exit 1; }
         shift 2
         ;;
       *)
@@ -279,6 +288,11 @@ if [[ "$CMD" == "create" ]]; then
     exit 1
   fi
 
+  if ! [[ "$REPLICAS" =~ ^[0-9]+$ ]] ; then
+    echo "ERROR: invalid replicas: $REPLICAS" >&2
+    exit 1
+  fi
+
   if [[ "$PROFILE" == "nginx" ]]; then
     [[ -n "$PORT" ]] || PORT="80"
   else
@@ -300,7 +314,7 @@ name: $NEW_APP_NAME
 namespace: project-$NEW_APP_NAME
 scope: project
 image: $IMAGE
-replicas: 1
+replicas: $REPLICAS
 
 containerName: app
 port: $PORT
@@ -310,11 +324,11 @@ service:
 
 resources:
   requests:
-    cpu: "100m"
-    memory: "128Mi"
+    cpu: "$CPU_REQUEST"
+    memory: "$MEMORY_REQUEST"
   limits:
-    cpu: "500m"
-    memory: "512Mi"
+    cpu: "$CPU_LIMIT"
+    memory: "$MEMORY_LIMIT"
 
 healthPath: /
 
@@ -350,7 +364,7 @@ name: $NEW_APP_NAME
 namespace: project-$NEW_APP_NAME
 scope: project
 image: $IMAGE
-replicas: 1
+replicas: $REPLICAS
 
 containerName: app
 port: $PORT
@@ -360,11 +374,11 @@ service:
 
 resources:
   requests:
-    cpu: "100m"
-    memory: "128Mi"
+    cpu: "$CPU_REQUEST"
+    memory: "$MEMORY_REQUEST"
   limits:
-    cpu: "500m"
-    memory: "512Mi"
+    cpu: "$CPU_LIMIT"
+    memory: "$MEMORY_LIMIT"
 
 healthPath: /
 
@@ -535,6 +549,11 @@ case "$CMD" in
   doctor)
     KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
 
+    if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+      python3 "$JSON_HELPER" doctor --app "$APP_ABS" --kubeconfig "$KUBECONFIG_PATH" --root "$ROOT_DIR"
+      exit $?
+    fi
+
     echo "== app =="
     echo "name:       $APP_NAME"
     echo "namespace:  $APP_NAMESPACE"
@@ -600,14 +619,16 @@ case "$CMD" in
 
   render)
     OUT_DIR="${3:-$OUT_DIR_DEFAULT}"
-    render_bundle "$OUT_DIR"
     if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+      python3 "$VALIDATOR" "$APP_ABS" >/dev/null
+      python3 "$BUNDLER" "$APP_ABS" "$OUT_DIR" >/dev/null
       python3 -c "
 import json, os
 files = sorted(os.listdir('$OUT_DIR'))
 print(json.dumps({'outputDir': '$OUT_DIR', 'files': files}))
 "
     else
+      render_bundle "$OUT_DIR"
       echo
       echo "Bundle rendered in: $OUT_DIR"
     fi
@@ -624,6 +645,10 @@ print(json.dumps({'outputDir': '$OUT_DIR', 'files': files}))
 
   diff)
     KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
+    if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+      python3 "$JSON_HELPER" diff --app "$APP_ABS" --kubeconfig "$KUBECONFIG_PATH" --root "$ROOT_DIR"
+      exit $?
+    fi
     need_kubeconfig "$KUBECONFIG_PATH"
     OUT_DIR="$OUT_DIR_DEFAULT"
     render_bundle "$OUT_DIR"
@@ -769,6 +794,10 @@ print(json.dumps({'outputDir': '$OUT_DIR', 'files': files}))
 
   events)
     KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
+    if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+      python3 "$JSON_HELPER" events --app "$APP_ABS" --kubeconfig "$KUBECONFIG_PATH" --root "$ROOT_DIR"
+      exit $?
+    fi
     need_kubeconfig "$KUBECONFIG_PATH"
 
     echo "app:        $APP_NAME"
@@ -780,6 +809,10 @@ print(json.dumps({'outputDir': '$OUT_DIR', 'files': files}))
 
   status)
     KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
+    if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+      python3 "$JSON_HELPER" status --app "$APP_ABS" --kubeconfig "$KUBECONFIG_PATH" --root "$ROOT_DIR"
+      exit $?
+    fi
     need_kubeconfig "$KUBECONFIG_PATH"
 
     echo "app:        $APP_NAME"
