@@ -5,7 +5,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useToast } from "./toast-provider";
 
-export function AppActions({ appName }: { appName: string }) {
+export function AppActions({
+  appName,
+  readOnly,
+}: {
+  appName: string;
+  readOnly: boolean;
+}) {
   const router = useRouter();
   const { pushToast } = useToast();
   const [pendingAction, setPendingAction] = useState<string | null>(null);
@@ -90,24 +96,26 @@ export function AppActions({ appName }: { appName: string }) {
             Quick actions
           </h2>
           <p className="mt-2 text-sm text-[var(--color-text-muted)]">
-            Deploy, restart, diff or inspect the doctor output without leaving the dashboard.
+            {readOnly
+              ? "Dashboard is read-only here. You can inspect diff and doctor output, but write actions are disabled."
+              : "Deploy, restart, diff or inspect the doctor output without leaving the dashboard."}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <ActionButton
-            disabled={pendingAction !== null}
+            disabled={pendingAction !== null || readOnly}
             label={pendingAction === "deploy" ? "Deploying..." : "Deploy"}
             onClick={() => runAction("deploy")}
           />
           <ActionButton
-            disabled={pendingAction !== null}
+            disabled={pendingAction !== null || readOnly}
             label={pendingAction === "restart" ? "Restarting..." : "Restart"}
             onClick={() => runAction("restart")}
           />
           <LinkButton href={`/apps/${appName}/diff`} label="Diff" />
           <LinkButton href={`/apps/${appName}/doctor`} label="Doctor" />
           <button
-            disabled={pendingAction !== null}
+            disabled={pendingAction !== null || readOnly}
             onClick={() => setConfirmingDelete(true)}
             className="px-3 py-2 rounded-lg border border-red-500/30 text-sm text-red-300 hover:bg-red-500/10 disabled:opacity-50"
           >

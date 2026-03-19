@@ -20,3 +20,8 @@ data:
   LOG_LEVEL: "info"
   DASHBOARD_MODE: "readonly"
   AUTH_MODE: "optional"
+  PAAS_REPO_ROOT: "/platform"
+  PAAS_SCRIPT_PATH: "/platform/infra/scripts/paas/paas.sh"
+  PAAS_CONTRACTS_DIR: "/platform/infra/platform-contract/examples"
+  PAAS_KUBECONFIG_PATH: "/platform/.kube/paas-dev-k3s.yaml"
+  PAAS_AUDIT_DIR: "/platform/.paas/audit"

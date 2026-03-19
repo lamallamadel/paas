@@ -34,6 +34,14 @@ The current dashboard code expects:
 - `infra/platform-contract/examples`
 - a repo root one level above the running app
 
+The current scaffold configmap also assumes these runtime paths inside the pod:
+
+- `PAAS_REPO_ROOT=/platform`
+- `PAAS_SCRIPT_PATH=/platform/infra/scripts/paas/paas.sh`
+- `PAAS_CONTRACTS_DIR=/platform/infra/platform-contract/examples`
+- `PAAS_KUBECONFIG_PATH=/platform/.kube/paas-dev-k3s.yaml`
+- `PAAS_AUDIT_DIR=/platform/.paas/audit`
+
 That means the pod needs either:
 
 - a mounted checkout of the platform repo,

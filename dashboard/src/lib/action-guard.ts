@@ -1,8 +1,8 @@
 import fs from "fs";
 import path from "path";
+import { auditDir } from "./runtime-config";
 
-const REPO_ROOT = path.resolve(process.cwd(), "..");
-const AUDIT_DIR = path.join(REPO_ROOT, ".paas", "audit");
+const AUDIT_DIR = auditDir;
 const AUDIT_LOG = path.join(AUDIT_DIR, "dashboard-actions.log");
 const WINDOW_MS = 60_000;
 const MAX_ACTIONS_PER_WINDOW = 10;
