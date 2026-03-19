@@ -1,0 +1,33 @@
+name: paas-dashboard
+namespace: platform-dashboard
+scope: shared
+image: ghcr.io/lamallamadel/paas-dashboard:dev
+port: 3100
+healthPath: /api/apps
+replicas: 1
+containerName: app
+
+service:
+  port: 3100
+
+resources:
+  requests:
+    cpu: "100m"
+    memory: "128Mi"
+  limits:
+    cpu: "500m"
+    memory: "512Mi"
+
+readinessProbe:
+  httpGet:
+    path: /api/apps
+    port: 3100
+
+livenessProbe:
+  httpGet:
+    path: /api/apps
+    port: 3100
+
+ingress:
+  host: dashboard.dev.local
+  className: traefik
