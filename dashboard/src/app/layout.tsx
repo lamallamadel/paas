@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -16,14 +17,14 @@ export default function RootLayout({
       <body className="min-h-screen">
         <header className="border-b border-[var(--color-border)] bg-[var(--color-surface)]">
           <div className="mx-auto max-w-6xl px-4 py-3 flex items-center justify-between">
-            <a href="/" className="flex items-center gap-2 text-lg font-semibold">
+            <Link href="/" className="flex items-center gap-2 text-lg font-semibold">
               <span className="inline-block w-3 h-3 rounded-full bg-[var(--color-accent)]" />
               PaaS Dashboard
-            </a>
+            </Link>
             <nav className="flex items-center gap-4 text-sm text-[var(--color-text-muted)]">
-              <a href="/" className="hover:text-[var(--color-text)] transition-colors">
+              <Link href="/" className="hover:text-[var(--color-text)] transition-colors">
                 Apps
-              </a>
+              </Link>
             </nav>
           </div>
         </header>

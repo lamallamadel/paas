@@ -1,5 +1,6 @@
-import { getContract, listContracts } from "@/lib/contracts";
+import { getContract } from "@/lib/contracts";
 import { notFound } from "next/navigation";
+import Link from "next/link";
 import { StatusBadge } from "@/components/status-badge";
 
 export const dynamic = "force-dynamic";
@@ -24,9 +25,9 @@ export default async function AppDetailPage({
     <div>
       {/* Breadcrumb */}
       <div className="flex items-center gap-2 text-sm text-[var(--color-text-muted)] mb-4">
-        <a href="/" className="hover:text-[var(--color-text)] transition-colors">
+        <Link href="/" className="hover:text-[var(--color-text)] transition-colors">
           Apps
-        </a>
+        </Link>
         <span>/</span>
         <span className="text-[var(--color-text)]">{app.name}</span>
       </div>
