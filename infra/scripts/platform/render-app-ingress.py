@@ -29,7 +29,14 @@ host = ingress_cfg["host"]
 class_name = ingress_cfg.get("className", "traefik")
 middleware = ingress_cfg.get("middleware")
 
-service_port = app.get("service", {}).get("port", app["port"])
+service_cfg = app.get("service", {})
+service_ports = service_cfg.get("ports") or []
+if "port" in service_cfg:
+    service_port = service_cfg["port"]
+elif service_ports:
+    service_port = service_ports[0]["port"]
+else:
+    service_port = app["port"]
 scope = app.get("scope", "project")
 part_of = app.get("partOf", name)
 

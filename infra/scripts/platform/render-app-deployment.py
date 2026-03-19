@@ -37,17 +37,22 @@ command = app.get("command")
 args = app.get("args")
 ports = app.get("ports", [{"containerPort": port, "name": "http"}])
 env = app.get("env")
+default_probe_port = "http"
+if ports:
+    first_port = ports[0]
+    if isinstance(first_port, dict):
+        default_probe_port = first_port.get("name") or first_port.get("containerPort", port)
 resources = app.get("resources", {
     "requests": {"cpu": "100m", "memory": "128Mi"},
     "limits": {"cpu": "500m", "memory": "512Mi"},
 })
 readiness_probe = app.get("readinessProbe", {
-    "httpGet": {"path": health, "port": "http"},
+    "httpGet": {"path": health, "port": default_probe_port},
     "initialDelaySeconds": 5,
     "periodSeconds": 10,
 })
 liveness_probe = app.get("livenessProbe", {
-    "httpGet": {"path": health, "port": "http"},
+    "httpGet": {"path": health, "port": default_probe_port},
     "initialDelaySeconds": 20,
     "periodSeconds": 20,
 })
