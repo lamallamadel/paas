@@ -19,8 +19,11 @@ export const contractsDir =
   process.env.PAAS_CONTRACTS_DIR ||
   path.join(repoRoot, "infra/platform-contract/examples");
 
+const explicitKubeconfigPath = process.env.PAAS_KUBECONFIG_PATH;
 export const kubeconfigPath =
-  kubernetesAuthMode === "incluster"
+  explicitKubeconfigPath
+    ? explicitKubeconfigPath
+    : kubernetesAuthMode === "incluster"
     ? ""
     : process.env.PAAS_KUBECONFIG_PATH ||
       path.join(repoRoot, ".kube/paas-dev-k3s.yaml");

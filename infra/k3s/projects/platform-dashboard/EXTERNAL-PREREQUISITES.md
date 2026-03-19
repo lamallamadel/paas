@@ -42,13 +42,13 @@ The current scaffold configmap also assumes these runtime paths inside the pod:
 - `PAAS_CONTRACTS_DIR=/platform/infra/platform-contract/examples`
 - `PAAS_AUDIT_DIR=/platform/.paas/audit`
 
-That means the pod needs either:
+The current scaffold now addresses this by:
 
-- a mounted checkout of the platform repo,
-- a cloned copy on a persistent volume,
-- or a future runtime refactor removing the direct filesystem dependency.
+- cloning the platform repo into `/platform` through an init container;
+- mounting that volume into the dashboard container;
+- preparing writable paths for audit and generated kubeconfig content.
 
-Without that, the dashboard UI can render, but the admin/read APIs that shell out to `paas.sh` will not behave correctly.
+Without outbound network access to clone the repository, the admin/read APIs that shell out to `paas.sh` will not behave correctly.
 
 ### 3. Cluster authentication strategy
 
@@ -57,6 +57,7 @@ The scaffold now targets **in-cluster authentication first** through:
 - `ServiceAccount`
 - read-only `ClusterRole`
 - `PAAS_K8S_AUTH_MODE=incluster`
+- generated kubeconfig written to `PAAS_KUBECONFIG_PATH`
 
 A mounted kubeconfig remains a fallback option, but it is no longer the primary target for the `platform-dashboard` scaffold.
 

@@ -182,6 +182,8 @@ Current repo state:
 
 - write actions are explicitly disabled when `DASHBOARD_MODE=readonly`
 - the `platform-dashboard` scaffold now targets `PAAS_K8S_AUTH_MODE=incluster` first
+- the K3s deployment clones the platform repo into `/platform` before the app starts
+- the K3s deployment generates an in-cluster kubeconfig file for the existing `kubectl`-based runtime
 
 Enable first:
 
