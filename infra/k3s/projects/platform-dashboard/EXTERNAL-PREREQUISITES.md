@@ -46,7 +46,8 @@ The current scaffold now addresses this by:
 
 - cloning the platform repo into `/platform` through an init container;
 - mounting that volume into the dashboard container;
-- preparing writable paths for audit and generated kubeconfig content.
+- preparing writable paths for audit and generated kubeconfig content;
+- starting the dashboard through `dashboard/scripts/start-dashboard.sh`.
 
 Without outbound network access to clone the repository, the admin/read APIs that shell out to `paas.sh` will not behave correctly.
 
@@ -77,6 +78,12 @@ Without them, the dashboard remains in local/no-auth mode by design.
 If auth is enabled, ingress behavior may redirect to `/login` instead of returning plain `200` on `/`.
 
 Plan a dedicated dashboard smoke check rather than relying only on the generic project ingress smoke.
+
+The dedicated smoke now expects:
+
+- `/api/health` to report `mode=readonly`
+- the root page to expose the read-only banner
+- the root page to hide the create action
 
 ### 6. Write/admin flows
 

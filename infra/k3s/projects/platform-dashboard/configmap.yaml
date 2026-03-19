@@ -23,6 +23,7 @@ data:
   PAAS_K8S_AUTH_MODE: "incluster"
   PAAS_REPO_GIT_URL: "https://github.com/lamallamadel/paas.git"
   PAAS_REPO_GIT_REF: "master"
+  PAAS_NAMESPACE: "platform-dashboard"
   PAAS_REPO_ROOT: "/platform"
   PAAS_SCRIPT_PATH: "/platform/infra/scripts/paas/paas.sh"
   PAAS_CONTRACTS_DIR: "/platform/infra/platform-contract/examples"

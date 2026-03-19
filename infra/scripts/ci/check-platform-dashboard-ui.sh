@@ -39,6 +39,7 @@ status, health_body = get("/api/health")
 assert status == 200, status
 health = json.loads(health_body)
 assert health.get("ok") is True, health
+assert health.get("mode") == "readonly", health
 
 status, login_body = get("/login")
 assert status == 200, status
@@ -47,9 +48,12 @@ assert "Sign in" in login_body or "PaaS Dashboard" in login_body, login_body[:20
 status, root_body = get("/")
 assert status == 200, status
 assert "PaaS Dashboard" in root_body or "Sign in" in root_body, root_body[:200]
+assert "read-only mode" in root_body, root_body[:300]
+assert "+ Create App" not in root_body, root_body[:300]
 
 print("platform-dashboard UI smoke OK")
 print(f"health_ok={health['ok']}")
+print(f"health_mode={health.get('mode')}")
 print(f"root_contains_dashboard={'PaaS Dashboard' in root_body}")
 print(f"root_contains_signin={'Sign in' in root_body}")
 PY

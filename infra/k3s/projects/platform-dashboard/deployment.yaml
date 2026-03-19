@@ -58,34 +58,7 @@ spec:
           image: ghcr.io/lamallamadel/paas-dashboard:dev
           imagePullPolicy: IfNotPresent
           command:
-            - /bin/sh
-            - -lc
-            - |
-              set -euo pipefail
-              mkdir -p "$(dirname "${PAAS_KUBECONFIG_PATH}")" "${PAAS_AUDIT_DIR}"
-              if [ "${PAAS_K8S_AUTH_MODE:-}" = "incluster" ] && [ -n "${PAAS_KUBECONFIG_PATH:-}" ]; then
-                cat > "${PAAS_KUBECONFIG_PATH}" <<EOF
-              apiVersion: v1
-              kind: Config
-              clusters:
-                - name: in-cluster
-                  cluster:
-                    server: https://${KUBERNETES_SERVICE_HOST}:${KUBERNETES_SERVICE_PORT_HTTPS}
-                    certificate-authority: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
-              users:
-                - name: service-account
-                  user:
-                    tokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
-              contexts:
-                - name: in-cluster
-                  context:
-                    cluster: in-cluster
-                    user: service-account
-                    namespace: platform-dashboard
-              current-context: in-cluster
-              EOF
-              fi
-              exec node server.js
+            - /app/scripts/start-dashboard.sh
           ports:
             - name: http
               containerPort: 3000
