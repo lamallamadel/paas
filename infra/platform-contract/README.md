@@ -20,7 +20,7 @@ Commandes principales :
     bash infra/scripts/paas/paas.sh render   <app-contract.yaml> [output-dir]
     bash infra/scripts/paas/paas.sh deploy   <app-contract.yaml> [kubeconfig-path]
     bash infra/scripts/paas/paas.sh status   <app-contract.yaml> [kubeconfig-path]
-    bash infra/scripts/paas/paas.sh logs     <app-contract.yaml> [kubeconfig-path] [--follow]
+    bash infra/scripts/paas/paas.sh logs     <app-contract.yaml> [kubeconfig-path] [--follow] [--previous]
     bash infra/scripts/paas/paas.sh restart  <app-contract.yaml> [kubeconfig-path]
     bash infra/scripts/paas/paas.sh info     <app-contract.yaml> [kubeconfig-path]
     bash infra/scripts/paas/paas.sh rm       <app-contract.yaml> [kubeconfig-path] [--purge]
@@ -28,6 +28,9 @@ Commandes principales :
     bash infra/scripts/paas/paas.sh exec     <app-contract.yaml> [kubeconfig-path] [-- <cmd...>]
     bash infra/scripts/paas/paas.sh describe <app-contract.yaml> [kubeconfig-path]
     bash infra/scripts/paas/paas.sh events   <app-contract.yaml> [kubeconfig-path]
+
+Sémantique de `logs` :
+- `logs --previous` demande les logs du conteneur précédent du pod sélectionné; si aucun conteneur précédent n existe, la CLI retourne une erreur explicite
 
 Sémantique de `rm` :
 - `pod`, `exec` et `describe` privilégient un pod Ready quand plusieurs pods existent

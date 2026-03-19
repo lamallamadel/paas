@@ -22,7 +22,7 @@ usage:
   bash infra/scripts/paas/paas.sh diff     <app-contract.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh delete   <app-contract.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh status   <app-contract.yaml> [kubeconfig-path]
-  bash infra/scripts/paas/paas.sh logs     <app-contract.yaml> [kubeconfig-path] [--follow]
+  bash infra/scripts/paas/paas.sh logs     <app-contract.yaml> [kubeconfig-path] [--follow] [--previous]
   bash infra/scripts/paas/paas.sh restart  <app-contract.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh url      <app-contract.yaml>
   bash infra/scripts/paas/paas.sh open     <app-contract.yaml>
@@ -734,15 +734,90 @@ case "$CMD" in
     ;;
 
   logs)
-    KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
-    need_kubeconfig "$KUBECONFIG_PATH"
-    FOLLOW_FLAG="${4:-}"
+    KUBECONFIG_PATH="$DEFAULT_KUBECONFIG"
+    FOLLOW_FLAG=""
+    PREVIOUS_FLAG=""
+    POD_NAME=""
 
-    if [[ "$FOLLOW_FLAG" == "--follow" ]]; then
-      KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" logs deployment/"$APP_NAME" -f --tail=200
-    else
-      KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" logs deployment/"$APP_NAME" --tail=200
+    if [[ $# -ge 3 ]]; then
+      if [[ "$3" == --* ]]; then
+        :
+      else
+        KUBECONFIG_PATH="$3"
+      fi
     fi
+
+    for arg in "${@:3}"; do
+      if [[ "$arg" == "$KUBECONFIG_PATH" ]]; then
+        continue
+      fi
+      case "$arg" in
+        --follow)
+          FOLLOW_FLAG="--follow"
+          ;;
+        --previous)
+          PREVIOUS_FLAG="--previous"
+          ;;
+        --*)
+          echo "ERROR: unsupported option: $arg" >&2
+          usage
+          exit 1
+          ;;
+      esac
+    done
+
+    need_kubeconfig "$KUBECONFIG_PATH"
+
+    if [[ -n "$PREVIOUS_FLAG" ]]; then
+      POD_NAME="$(
+        KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" get pods \
+          -l "app.kubernetes.io/name=$APP_NAME" \
+          -o 'custom-columns=NAME:.metadata.name,RESTARTS:.status.containerStatuses[0].restartCount' \
+          --no-headers | awk '$2 > 0 { print $1; exit }'
+      )"
+    fi
+
+    if [[ -z "$POD_NAME" ]]; then
+      POD_NAME="$(select_app_pod "$KUBECONFIG_PATH")"
+    fi
+
+    if [[ -z "$POD_NAME" ]]; then
+      POD_NAME="$(select_any_app_pod "$KUBECONFIG_PATH")"
+    fi
+
+    if [[ -z "$POD_NAME" ]]; then
+      echo "ERROR: no pods found for $APP_NAME in $APP_NAMESPACE" >&2
+      exit 1
+    fi
+
+    CONTAINER_NAME="$(
+      KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" get pod "$POD_NAME" -o jsonpath='{.spec.containers[0].name}'
+    )"
+
+    if [[ -z "$CONTAINER_NAME" ]]; then
+      echo "ERROR: no container found in pod $POD_NAME" >&2
+      exit 1
+    fi
+
+    LOG_ARGS=(--tail=200)
+    [[ -n "$FOLLOW_FLAG" ]] && LOG_ARGS+=(-f)
+    [[ -n "$PREVIOUS_FLAG" ]] && LOG_ARGS+=(--previous)
+
+    set +e
+    LOG_OUTPUT="$(KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" logs "$POD_NAME" -c "$CONTAINER_NAME" "${LOG_ARGS[@]}" 2>&1)"
+    LOG_STATUS=$?
+    set -e
+
+    if [[ $LOG_STATUS -ne 0 ]]; then
+      if [[ -n "$PREVIOUS_FLAG" ]] && echo "$LOG_OUTPUT" | grep -qi "previous terminated container"; then
+        echo "ERROR: no previous terminated container found for $APP_NAME (pod=$POD_NAME, container=$CONTAINER_NAME)" >&2
+        exit 1
+      fi
+      echo "$LOG_OUTPUT" >&2
+      exit $LOG_STATUS
+    fi
+
+    printf '%s\n' "$LOG_OUTPUT"
     ;;
 
   restart)

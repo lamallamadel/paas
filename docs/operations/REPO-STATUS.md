@@ -126,6 +126,7 @@ Toujours distinguer :
 - `exec` permet d’exécuter une commande dans le premier pod prêt de l’application, avec erreur explicite si le conteneur n’est pas Ready
 - `describe` affiche le déploiement, la liste des pods et le `kubectl describe` du pod Ready sélectionné en priorité
 - `events` affiche les événements Kubernetes du namespace applicatif, triés par temps, pour le diagnostic rapide
+- `logs --previous` permet de demander les logs du conteneur précédent du pod sélectionné, avec erreur explicite si aucun conteneur précédent n existe
 - documentation du flux PaaS local ajoutée dans :
   `infra/platform-contract/README.md`
 
