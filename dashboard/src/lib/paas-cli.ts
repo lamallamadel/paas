@@ -91,6 +91,13 @@ function withOutputJson(args: string[]): string[] {
   return [...args, "--output", "json"];
 }
 
+function withKubernetesContext(
+  args: string[],
+  kubeconfig: string = kubeconfigPath
+): string[] {
+  return kubeconfig ? [...args, kubeconfig] : args;
+}
+
 function resolveContractPath(contractOrName: string): string {
   if (contractOrName.endsWith(".yaml") || contractOrName.endsWith(".yml")) {
     return path.resolve(repoRoot, contractOrName);
@@ -122,14 +129,12 @@ export function renderContract(contractPath: string): {
 
 export function getAppInfo(contractOrName: string): AppInfo {
   const absPath = resolveContractPath(contractOrName);
-  return execJson<AppInfo>(withOutputJson(["info", absPath, kubeconfigPath]));
+  return execJson<AppInfo>(withOutputJson(withKubernetesContext(["info", absPath])));
 }
 
 export function getAppStatus(contractOrName: string): AppStatusPayload {
   const absPath = resolveContractPath(contractOrName);
-  return execJson<AppStatusPayload>(
-    withOutputJson(["status", absPath, kubeconfigPath])
-  );
+  return execJson<AppStatusPayload>(withOutputJson(withKubernetesContext(["status", absPath])));
 }
 
 export function listApps(): AppInfo[] {
@@ -147,9 +152,7 @@ export function listApps(): AppInfo[] {
 
 export function getAppEvents(contractOrName: string): AppEventsPayload {
   const absPath = resolveContractPath(contractOrName);
-  return execJson<AppEventsPayload>(
-    withOutputJson(["events", absPath, kubeconfigPath])
-  );
+  return execJson<AppEventsPayload>(withOutputJson(withKubernetesContext(["events", absPath])));
 }
 
 export function getAppLogs(
@@ -157,7 +160,7 @@ export function getAppLogs(
   options: { follow?: boolean; previous?: boolean } = {}
 ): string {
   const absPath = resolveContractPath(contractOrName);
-  const args = ["logs", absPath, kubeconfigPath];
+  const args = withKubernetesContext(["logs", absPath]);
   if (options.follow) args.push("--follow");
   if (options.previous) args.push("--previous");
   return execText(args, [0]).stdout;
@@ -170,7 +173,7 @@ export function getDefaultKubeconfig(): string {
 export function getAppDiff(contractOrName: string): AppDiffPayload {
   const absPath = resolveContractPath(contractOrName);
   return execJson<AppDiffPayload>(
-    withOutputJson(["diff", absPath, kubeconfigPath]),
+    withOutputJson(withKubernetesContext(["diff", absPath])),
     [0, 1, 2]
   );
 }
@@ -178,19 +181,19 @@ export function getAppDiff(contractOrName: string): AppDiffPayload {
 export function getAppDoctor(contractOrName: string): AppDoctorPayload {
   const absPath = resolveContractPath(contractOrName);
   return execJson<AppDoctorPayload>(
-    withOutputJson(["doctor", absPath, kubeconfigPath]),
+    withOutputJson(withKubernetesContext(["doctor", absPath])),
     [0, 1, 2]
   );
 }
 
 export function deployApp(contractOrName: string): string {
   const absPath = resolveContractPath(contractOrName);
-  return execText(["deploy", absPath, kubeconfigPath], [0]).stdout;
+  return execText(withKubernetesContext(["deploy", absPath]), [0]).stdout;
 }
 
 export function restartApp(contractOrName: string): string {
   const absPath = resolveContractPath(contractOrName);
-  return execText(["restart", absPath, kubeconfigPath], [0]).stdout;
+  return execText(withKubernetesContext(["restart", absPath]), [0]).stdout;
 }
 
 export function deleteApp(
@@ -198,7 +201,7 @@ export function deleteApp(
   options: { purge?: boolean } = {}
 ): string {
   const absPath = resolveContractPath(contractOrName);
-  const args = ["rm", absPath, kubeconfigPath];
+  const args = withKubernetesContext(["rm", absPath]);
   if (options.purge) args.push("--purge");
   return execText(args, [0]).stdout;
 }

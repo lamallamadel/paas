@@ -8,6 +8,8 @@ export const dashboardMode =
 export const isReadOnlyMode = dashboardMode === "readonly";
 
 export const repoRoot = process.env.PAAS_REPO_ROOT || DEFAULT_REPO_ROOT;
+export const kubernetesAuthMode =
+  process.env.PAAS_K8S_AUTH_MODE === "incluster" ? "incluster" : "kubeconfig";
 
 export const paasScriptPath =
   process.env.PAAS_SCRIPT_PATH ||
@@ -18,8 +20,10 @@ export const contractsDir =
   path.join(repoRoot, "infra/platform-contract/examples");
 
 export const kubeconfigPath =
-  process.env.PAAS_KUBECONFIG_PATH ||
-  path.join(repoRoot, ".kube/paas-dev-k3s.yaml");
+  kubernetesAuthMode === "incluster"
+    ? ""
+    : process.env.PAAS_KUBECONFIG_PATH ||
+      path.join(repoRoot, ".kube/paas-dev-k3s.yaml");
 
 export const auditDir =
   process.env.PAAS_AUDIT_DIR ||

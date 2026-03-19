@@ -36,10 +36,10 @@ The current dashboard code expects:
 
 The current scaffold configmap also assumes these runtime paths inside the pod:
 
+- `PAAS_K8S_AUTH_MODE=incluster`
 - `PAAS_REPO_ROOT=/platform`
 - `PAAS_SCRIPT_PATH=/platform/infra/scripts/paas/paas.sh`
 - `PAAS_CONTRACTS_DIR=/platform/infra/platform-contract/examples`
-- `PAAS_KUBECONFIG_PATH=/platform/.kube/paas-dev-k3s.yaml`
 - `PAAS_AUDIT_DIR=/platform/.paas/audit`
 
 That means the pod needs either:
@@ -52,12 +52,13 @@ Without that, the dashboard UI can render, but the admin/read APIs that shell ou
 
 ### 3. Cluster authentication strategy
 
-The scaffold provides a read-only ServiceAccount + ClusterRole, but the application code currently assumes a kubeconfig file path.
+The scaffold now targets **in-cluster authentication first** through:
 
-Before live enablement, choose one model:
+- `ServiceAccount`
+- read-only `ClusterRole`
+- `PAAS_K8S_AUTH_MODE=incluster`
 
-- adapt the dashboard runtime to use in-cluster auth,
-- or mount a kubeconfig/credentials strategy explicitly.
+A mounted kubeconfig remains a fallback option, but it is no longer the primary target for the `platform-dashboard` scaffold.
 
 ### 4. Auth secrets (optional)
 

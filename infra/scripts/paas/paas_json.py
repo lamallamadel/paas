@@ -27,6 +27,19 @@ def shell_env(kubeconfig: str | None = None) -> dict[str, str]:
     return env
 
 
+def auth_label(kubeconfig_path: str | None) -> str:
+    return kubeconfig_path if kubeconfig_path else "in-cluster/default auth"
+
+
+def clean_kubectl_message(raw: str) -> str:
+    lines = [line.strip() for line in raw.splitlines() if line.strip()]
+    if not lines:
+        return "kubectl command failed"
+    filtered = [line for line in lines if "memcache.go" not in line]
+    useful = filtered or lines
+    return useful[-1]
+
+
 def run(
     args: list[str],
     *,
@@ -64,14 +77,14 @@ def detect_profile(doc: dict[str, Any]) -> str:
     return "default"
 
 
-def kubeconfig_state(kubeconfig_path: str) -> tuple[bool, list[str]]:
-    if not Path(kubeconfig_path).is_file():
+def kubeconfig_state(kubeconfig_path: str | None) -> tuple[bool, list[str]]:
+    if kubeconfig_path and not Path(kubeconfig_path).is_file():
         return False, [f"kubeconfig not found: {kubeconfig_path}"]
 
     probe = run(["kubectl", "cluster-info"], env=shell_env(kubeconfig_path))
     if probe.returncode != 0:
-        message = probe.stderr.strip() or probe.stdout.strip() or "cannot reach cluster"
-        return False, [f"cluster unreachable with kubeconfig {kubeconfig_path}: {message}"]
+        message = clean_kubectl_message(probe.stderr.strip() or probe.stdout.strip() or "cannot reach cluster")
+        return False, [f"cluster unreachable with {auth_label(kubeconfig_path)}: {message}"]
 
     return True, []
 
@@ -97,13 +110,13 @@ def summarize_status(deployments: list[dict[str, Any]], pods: list[dict[str, Any
 
 
 def kubectl_json(
-    kubeconfig_path: str,
+    kubeconfig_path: str | None,
     args: list[str],
 ) -> tuple[dict[str, Any] | None, str | None]:
     cmd = ["kubectl", *args, "-o", "json"]
     completed = run(cmd, env=shell_env(kubeconfig_path))
     if completed.returncode != 0:
-        message = completed.stderr.strip() or completed.stdout.strip() or "kubectl command failed"
+        message = clean_kubectl_message(completed.stderr.strip() or completed.stdout.strip() or "kubectl command failed")
         return None, message
     return json.loads(completed.stdout or "{}"), None
 
@@ -233,7 +246,7 @@ def map_events(doc: dict[str, Any]) -> list[dict[str, Any]]:
     return items
 
 
-def build_status(app_path: str, kubeconfig_path: str) -> tuple[dict[str, Any], int]:
+def build_status(app_path: str, kubeconfig_path: str | None) -> tuple[dict[str, Any], int]:
     doc, contract_path = load_contract(app_path)
     name = doc["name"]
     namespace = doc["namespace"]
@@ -287,7 +300,7 @@ def build_status(app_path: str, kubeconfig_path: str) -> tuple[dict[str, Any], i
     return payload, exit_code
 
 
-def command_ps(kubeconfig_path: str) -> int:
+def command_ps(kubeconfig_path: str | None) -> int:
     payload: dict[str, Any] = {
         "items": [],
         "warnings": [],
@@ -328,7 +341,7 @@ def command_ps(kubeconfig_path: str) -> int:
     return EXIT_OK
 
 
-def command_info(app_path: str, kubeconfig_path: str) -> int:
+def command_info(app_path: str, kubeconfig_path: str | None) -> int:
     doc, contract_path = load_contract(app_path)
     status_payload, status_code = build_status(app_path, kubeconfig_path)
     host = (doc.get("ingress") or {}).get("host")
@@ -365,13 +378,13 @@ def command_info(app_path: str, kubeconfig_path: str) -> int:
     return status_code
 
 
-def command_status(app_path: str, kubeconfig_path: str) -> int:
+def command_status(app_path: str, kubeconfig_path: str | None) -> int:
     payload, code = build_status(app_path, kubeconfig_path)
     print_json(payload)
     return code
 
 
-def command_events(app_path: str, kubeconfig_path: str) -> int:
+def command_events(app_path: str, kubeconfig_path: str | None) -> int:
     doc, _ = load_contract(app_path)
     namespace = doc["namespace"]
     payload = {
@@ -401,7 +414,7 @@ def command_events(app_path: str, kubeconfig_path: str) -> int:
     return EXIT_OK
 
 
-def command_doctor(app_path: str, kubeconfig_path: str, root_dir: str) -> int:
+def command_doctor(app_path: str, kubeconfig_path: str | None, root_dir: str) -> int:
     doc, contract_path = load_contract(app_path)
     root = Path(root_dir).resolve()
     validator = root / "infra/scripts/platform/validate-app-contract.py"
@@ -458,7 +471,7 @@ def command_doctor(app_path: str, kubeconfig_path: str, root_dir: str) -> int:
     if not reachable:
         steps.append({"name": "Cluster connectivity", "status": "warn", "message": "; ".join(warnings)})
     else:
-        steps.append({"name": "Cluster connectivity", "status": "ok", "message": f"Cluster reachable via {kubeconfig_path}"})
+        steps.append({"name": "Cluster connectivity", "status": "ok", "message": f"Cluster reachable via {auth_label(kubeconfig_path)}"})
         status_payload, _ = build_status(app_path, kubeconfig_path)
         if status_payload["deployments"] or status_payload["pods"]:
             steps.append(
@@ -500,7 +513,7 @@ def command_doctor(app_path: str, kubeconfig_path: str, root_dir: str) -> int:
     return exit_code
 
 
-def command_diff(app_path: str, kubeconfig_path: str, root_dir: str) -> int:
+def command_diff(app_path: str, kubeconfig_path: str | None, root_dir: str) -> int:
     doc, contract_path = load_contract(app_path)
     root = Path(root_dir).resolve()
     validator = root / "infra/scripts/platform/validate-app-contract.py"
@@ -555,24 +568,25 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("command", choices=["ps", "info", "status", "events", "doctor", "diff"])
     parser.add_argument("--app", help="Path to app contract")
-    parser.add_argument("--kubeconfig", required=True)
+    parser.add_argument("--kubeconfig", default="")
     parser.add_argument("--root", default=str(Path(__file__).resolve().parents[3]))
     args = parser.parse_args()
+    kubeconfig = args.kubeconfig or None
 
     if args.command == "ps":
-        return command_ps(args.kubeconfig)
+        return command_ps(kubeconfig)
     if not args.app:
         raise SystemExit("--app is required for this command")
     if args.command == "info":
-        return command_info(args.app, args.kubeconfig)
+        return command_info(args.app, kubeconfig)
     if args.command == "status":
-        return command_status(args.app, args.kubeconfig)
+        return command_status(args.app, kubeconfig)
     if args.command == "events":
-        return command_events(args.app, args.kubeconfig)
+        return command_events(args.app, kubeconfig)
     if args.command == "doctor":
-        return command_doctor(args.app, args.kubeconfig, args.root)
+        return command_doctor(args.app, kubeconfig, args.root)
     if args.command == "diff":
-        return command_diff(args.app, args.kubeconfig, args.root)
+        return command_diff(args.app, kubeconfig, args.root)
     raise SystemExit(f"Unsupported command: {args.command}")
 
 

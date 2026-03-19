@@ -54,7 +54,43 @@ PY
   echo "OK: $label JSON contract"
 }
 
+check_json_flexible() {
+  local label="$1"
+  shift
+
+  local output
+  local status
+
+  set +e
+  output="$("$@" 2>&1)"
+  status=$?
+  set -e
+
+  if [[ "$status" -ne 0 && "$status" -ne 2 ]]; then
+    echo "ERROR: $label exited with $status, expected 0 or 2" >&2
+    echo "$output" >&2
+    exit 1
+  fi
+
+  python3 - "$label" "$output" <<'PY'
+import json
+import sys
+
+label = sys.argv[1]
+payload = json.loads(sys.argv[2])
+required = {
+    "ps_default_auth": ["items", "warnings", "source"],
+}
+missing = [key for key in required[label] if key not in payload]
+if missing:
+    raise SystemExit(f"{label}: missing keys {missing}")
+PY
+
+  echo "OK: $label JSON contract"
+}
+
 check_json ps 2 bash infra/scripts/paas/paas.sh ps "$MISSING_KUBECONFIG" --output json
+check_json_flexible ps_default_auth bash infra/scripts/paas/paas.sh ps --output json
 check_json info 2 bash infra/scripts/paas/paas.sh info "$SAMPLE_APP" "$MISSING_KUBECONFIG" --output json
 check_json validate 0 bash infra/scripts/paas/paas.sh validate "$SAMPLE_APP" --output json
 check_json render 0 bash infra/scripts/paas/paas.sh render "$SAMPLE_APP" "$TMP_DIR/rendered" --output json

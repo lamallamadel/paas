@@ -42,12 +42,15 @@ Use these as reference implementations:
 
 The dashboard currently assumes:
 
-- a repo root one level above the app;
+- a configurable repo root available on disk;
 - `infra/scripts/paas/paas.sh` available on disk;
 - contracts under `infra/platform-contract/examples`;
-- a kubeconfig at `.kube/paas-dev-k3s.yaml`.
+- either a kubeconfig path or default/in-cluster Kubernetes auth.
 
-This is currently implemented in `dashboard/src/lib/paas-cli.ts`.
+This is currently implemented in:
+
+- `dashboard/src/lib/runtime-config.ts`
+- `dashboard/src/lib/paas-cli.ts`
 
 ## Problem statement
 
@@ -174,6 +177,11 @@ Validation:
 Goal:
 
 - deploy the dashboard as a platform app that can read cluster/app state
+
+Current repo state:
+
+- write actions are explicitly disabled when `DASHBOARD_MODE=readonly`
+- the `platform-dashboard` scaffold now targets `PAAS_K8S_AUTH_MODE=incluster` first
 
 Enable first:
 

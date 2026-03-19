@@ -3,7 +3,12 @@ import { listApps } from "@/lib/paas-cli";
 import { spawnSync } from "child_process";
 import path from "path";
 import { readOnlyErrorResponse } from "@/lib/read-only";
-import { isReadOnlyMode, kubeconfigPath, paasScriptPath, repoRoot } from "@/lib/runtime-config";
+import {
+  isReadOnlyMode,
+  kubeconfigPath,
+  paasScriptPath,
+  repoRoot,
+} from "@/lib/runtime-config";
 
 export const dynamic = "force-dynamic";
 
@@ -94,9 +99,13 @@ export async function POST(request: Request) {
   );
 
   if (deploy) {
+    const deployArgs = [PAAS_SCRIPT, "deploy", contractPath];
+    if (DEFAULT_KUBECONFIG) {
+      deployArgs.push(DEFAULT_KUBECONFIG);
+    }
     const deployResult = spawnSync(
       "bash",
-      [PAAS_SCRIPT, "deploy", contractPath, DEFAULT_KUBECONFIG],
+      deployArgs,
       {
         cwd: REPO_ROOT,
         encoding: "utf-8",

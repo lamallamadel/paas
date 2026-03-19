@@ -3,12 +3,13 @@ import { spawn } from "child_process";
 import path from "path";
 import { getAppLogs, getDefaultKubeconfig } from "@/lib/paas-cli";
 import { getContractPath } from "@/lib/contracts";
+import { paasScriptPath, repoRoot } from "@/lib/runtime-config";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-const REPO_ROOT = path.resolve(process.cwd(), "..");
-const PAAS_SCRIPT = path.join(REPO_ROOT, "infra/scripts/paas/paas.sh");
+const REPO_ROOT = repoRoot;
+const PAAS_SCRIPT = paasScriptPath;
 
 export async function GET(
   request: Request,
@@ -47,18 +48,21 @@ export async function GET(
         );
       };
 
-      child = spawn(
-        "bash",
-        [PAAS_SCRIPT, "logs", absoluteContractPath, getDefaultKubeconfig(), "--follow"],
-        {
+      const args = [PAAS_SCRIPT, "logs", absoluteContractPath];
+      const kubeconfig = getDefaultKubeconfig();
+      if (kubeconfig) {
+        args.push(kubeconfig);
+      }
+      args.push("--follow");
+
+      child = spawn("bash", args, {
           cwd: REPO_ROOT,
           env: {
             ...process.env,
             PATH: `${process.env.HOME}/bin:${process.env.PATH}`,
           },
           stdio: ["ignore", "pipe", "pipe"],
-        }
-      );
+        });
 
       let buffer = "";
       child.stdout?.on("data", (chunk: Buffer | string) => {
