@@ -236,6 +236,9 @@ case "$PROJECT_NAME" in
     bash infra/scripts/ci/check-platform-observability-grafana.sh
     bash infra/scripts/ci/check-platform-observability-loki.sh
     ;;
+  platform-dashboard)
+    bash infra/scripts/ci/check-platform-dashboard-ui.sh
+    ;;
   ghost-gateway)
     KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$NAMESPACE" get middleware
     ;;

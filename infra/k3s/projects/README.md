@@ -57,6 +57,8 @@ Observation :
 - structure K3s initiale matérialisée dans le repo
 - onboarding prévu d'abord en mode lecture seule
 - dépendances runtime externes encore à expliciter avant activation complète
+- smoke UI dédié prévu :
+  `infra/scripts/ci/check-platform-dashboard-ui.sh`
 
 ### `project-pilot`
 Statut : implémenté
