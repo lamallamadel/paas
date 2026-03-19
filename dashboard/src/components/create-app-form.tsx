@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { buildContractYaml } from "@/lib/contract-draft";
 import { ContractPreview } from "./contract-preview";
+import { useToast } from "./toast-provider";
 
 interface FormData {
   name: string;
@@ -20,6 +21,7 @@ interface FormData {
 
 export function CreateAppForm() {
   const router = useRouter();
+  const { pushToast } = useToast();
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -116,15 +118,35 @@ export function CreateAppForm() {
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || "Failed to create app");
+        pushToast({
+          kind: "error",
+          title: "Creation failed",
+          description: data.error || "Failed to create app",
+        });
         return;
       }
       if (data.warning) {
         setWarning(data.warning);
+        pushToast({
+          kind: "warning",
+          title: "App created with warning",
+          description: data.warning,
+        });
+      } else {
+        pushToast({
+          kind: "success",
+          title: deploy ? "App created and deploy started" : "App created",
+          description: form.name,
+        });
       }
       router.push(`/apps/${form.name}`);
       router.refresh();
     } catch {
       setError("Network error");
+      pushToast({
+        kind: "error",
+        title: "Network error",
+      });
     } finally {
       setLoading(false);
     }

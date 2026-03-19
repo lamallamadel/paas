@@ -4,7 +4,15 @@ import Link from "next/link";
 import type { AppInfo } from "@/lib/types";
 import { StatusBadge } from "./status-badge";
 
-export function AppCard({ app }: { app: AppInfo }) {
+export function AppCard({
+  app,
+  pinned = false,
+  onTogglePin,
+}: {
+  app: AppInfo;
+  pinned?: boolean;
+  onTogglePin?: () => void;
+}) {
   const primaryDeployment = app.live.deployments[0];
   const readyText = primaryDeployment
     ? `${primaryDeployment.readyReplicas}/${primaryDeployment.replicas} ready`
@@ -20,6 +28,11 @@ export function AppCard({ app }: { app: AppInfo }) {
           <div className="flex items-center gap-2">
             <h3 className="text-base font-semibold truncate">{app.name}</h3>
             <StatusBadge status={app.status} />
+            {pinned && (
+              <span className="rounded-full bg-[var(--color-accent)]/15 px-2 py-0.5 text-xs text-[var(--color-accent)]">
+                Pinned
+              </span>
+            )}
           </div>
           <p className="mt-1 text-sm text-[var(--color-text-muted)] truncate font-mono">
             {app.image}
@@ -31,6 +44,17 @@ export function AppCard({ app }: { app: AppInfo }) {
           )}
         </div>
         <div className="text-right text-sm text-[var(--color-text-muted)] shrink-0">
+          {onTogglePin && (
+            <button
+              onClick={(event) => {
+                event.preventDefault();
+                onTogglePin();
+              }}
+              className="mb-2 rounded-lg border border-[var(--color-border)] px-2 py-1 text-xs hover:bg-[var(--color-surface-hover)]"
+            >
+              {pinned ? "Unpin" : "Pin"}
+            </button>
+          )}
           <div>{readyText}</div>
           <div className="text-xs mt-0.5">{app.namespace}</div>
         </div>
