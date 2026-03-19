@@ -2,6 +2,8 @@ import { spawnSync } from "child_process";
 import path from "path";
 import { getContractPath, listContracts } from "./contracts";
 import type {
+  AppDiffPayload,
+  AppDoctorPayload,
   AppEventsPayload,
   AppInfo,
   AppStatusPayload,
@@ -162,6 +164,42 @@ export function getAppLogs(
 
 export function getDefaultKubeconfig(): string {
   return DEFAULT_KUBECONFIG;
+}
+
+export function getAppDiff(contractOrName: string): AppDiffPayload {
+  const absPath = resolveContractPath(contractOrName);
+  return execJson<AppDiffPayload>(
+    withOutputJson(["diff", absPath, DEFAULT_KUBECONFIG]),
+    [0, 1, 2]
+  );
+}
+
+export function getAppDoctor(contractOrName: string): AppDoctorPayload {
+  const absPath = resolveContractPath(contractOrName);
+  return execJson<AppDoctorPayload>(
+    withOutputJson(["doctor", absPath, DEFAULT_KUBECONFIG]),
+    [0, 1, 2]
+  );
+}
+
+export function deployApp(contractOrName: string): string {
+  const absPath = resolveContractPath(contractOrName);
+  return execText(["deploy", absPath, DEFAULT_KUBECONFIG], [0]).stdout;
+}
+
+export function restartApp(contractOrName: string): string {
+  const absPath = resolveContractPath(contractOrName);
+  return execText(["restart", absPath, DEFAULT_KUBECONFIG], [0]).stdout;
+}
+
+export function deleteApp(
+  contractOrName: string,
+  options: { purge?: boolean } = {}
+): string {
+  const absPath = resolveContractPath(contractOrName);
+  const args = ["rm", absPath, DEFAULT_KUBECONFIG];
+  if (options.purge) args.push("--purge");
+  return execText(args, [0]).stdout;
 }
 
 function fallbackAppInfo(contract: ContractReference): AppInfo {

@@ -96,6 +96,29 @@ export interface AppEventsPayload {
   events: AppEvent[];
 }
 
+export interface AppDiffPayload {
+  name: string;
+  namespace: string;
+  contract: string;
+  rendered: string;
+  warnings: string[];
+  hasChanges: boolean;
+  diff: string;
+}
+
+export interface AppDoctorPayload {
+  name: string;
+  namespace: string;
+  contract: string;
+  rendered: string;
+  overallStatus: "ok" | "warn" | "error";
+  steps: Array<{
+    name: string;
+    status: "ok" | "warn" | "error";
+    message: string;
+  }>;
+}
+
 export interface AppEvent {
   type?: string | null;
   reason?: string | null;

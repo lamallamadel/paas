@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { AppInfo } from "@/lib/types";
 import { StatusBadge } from "./status-badge";
+import { AppActions } from "./app-actions";
 
 export function AppOverview({ initialApp }: { initialApp: AppInfo }) {
   const [app, setApp] = useState(initialApp);
@@ -139,6 +140,8 @@ export function AppOverview({ initialApp }: { initialApp: AppInfo }) {
             </div>
           )}
         </Panel>
+
+        <AppActions appName={app.name} />
 
         <Panel title="Deployments">
           {app.live.deployments.length === 0 ? (
