@@ -1,0 +1,77 @@
+# platform-dashboard — external prerequisites
+
+This project is the K3s-side scaffold for the dashboard workload.
+
+## Current status
+
+This project is intentionally introduced first as a **read-only scaffold** aligned with the repository project template.
+
+It provides:
+
+- namespace
+- quotas and limits
+- network policies
+- deployment/service/ingress
+- ServiceAccount and read-only cluster RBAC
+
+It does **not** yet make the in-cluster dashboard fully operational for write/admin flows.
+
+## Required before live enablement
+
+### 1. Dashboard image
+
+The dashboard image must exist and be pullable:
+
+- `ghcr.io/lamallamadel/paas-dashboard:dev`
+
+If the cluster cannot pull from GHCR anonymously, provide an image pull secret and wire it into the deployment.
+
+### 2. Runtime access to the platform repo
+
+The current dashboard code expects:
+
+- `infra/scripts/paas/paas.sh`
+- `infra/platform-contract/examples`
+- a repo root one level above the running app
+
+That means the pod needs either:
+
+- a mounted checkout of the platform repo,
+- a cloned copy on a persistent volume,
+- or a future runtime refactor removing the direct filesystem dependency.
+
+Without that, the dashboard UI can render, but the admin/read APIs that shell out to `paas.sh` will not behave correctly.
+
+### 3. Cluster authentication strategy
+
+The scaffold provides a read-only ServiceAccount + ClusterRole, but the application code currently assumes a kubeconfig file path.
+
+Before live enablement, choose one model:
+
+- adapt the dashboard runtime to use in-cluster auth,
+- or mount a kubeconfig/credentials strategy explicitly.
+
+### 4. Auth secrets (optional)
+
+If auth is enabled, the following environment variables / secrets must be provided:
+
+- `KEYCLOAK_ISSUER`
+- `KEYCLOAK_CLIENT_ID`
+- `KEYCLOAK_CLIENT_SECRET`
+- `NEXTAUTH_SECRET`
+
+Without them, the dashboard remains in local/no-auth mode by design.
+
+### 5. Validation behavior
+
+If auth is enabled, ingress behavior may redirect to `/login` instead of returning plain `200` on `/`.
+
+Plan a dedicated dashboard smoke check rather than relying only on the generic project ingress smoke.
+
+### 6. Write/admin flows
+
+Create/deploy/restart/delete flows should remain disabled in production until:
+
+- repo write strategy is explicit,
+- cluster write RBAC is explicitly designed,
+- audit/storage implications are reviewed.
