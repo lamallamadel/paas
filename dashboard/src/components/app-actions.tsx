@@ -3,9 +3,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useToast } from "./toast-provider";
 
 export function AppActions({ appName }: { appName: string }) {
   const router = useRouter();
+  const { pushToast } = useToast();
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [output, setOutput] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
@@ -25,9 +27,20 @@ export function AppActions({ appName }: { appName: string }) {
         throw new Error(data.error || `${action} failed`);
       }
       setOutput(data.output || `${action} completed`);
+      pushToast({
+        kind: "success",
+        title: action === "deploy" ? "Deploy completed" : "Restart completed",
+        description: appName,
+      });
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : `${action} failed`);
+      const message = err instanceof Error ? err.message : `${action} failed`;
+      setError(message);
+      pushToast({
+        kind: "error",
+        title: action === "deploy" ? "Deploy failed" : "Restart failed",
+        description: message,
+      });
     } finally {
       setPendingAction(null);
     }
@@ -47,10 +60,21 @@ export function AppActions({ appName }: { appName: string }) {
       if (!response.ok) {
         throw new Error(data.error || "Delete failed");
       }
+      pushToast({
+        kind: "success",
+        title: "Application deleted",
+        description: appName,
+      });
       router.push("/");
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Delete failed");
+      const message = err instanceof Error ? err.message : "Delete failed";
+      setError(message);
+      pushToast({
+        kind: "error",
+        title: "Delete failed",
+        description: message,
+      });
     } finally {
       setPendingAction(null);
       setConfirmingDelete(false);

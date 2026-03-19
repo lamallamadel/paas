@@ -1,0 +1,74 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { AuthStatus } from "./auth-status";
+import { ThemeToggle } from "./theme-toggle";
+
+export function HeaderShell({ authEnabled }: { authEnabled: boolean }) {
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  return (
+    <header className="border-b border-[var(--color-border)] bg-[var(--color-surface)]">
+      <div className="mx-auto max-w-6xl px-4 py-3">
+        <div className="flex items-center justify-between gap-4">
+          <Link href="/" className="flex items-center gap-2 text-lg font-semibold">
+            <span className="inline-block h-3 w-3 rounded-full bg-[var(--color-accent)]" />
+            PaaS Dashboard
+          </Link>
+
+          <div className="hidden items-center gap-3 md:flex">
+            <nav className="flex items-center gap-4 text-sm text-[var(--color-text-muted)]">
+              <Link href="/" className="hover:text-[var(--color-text)] transition-colors">
+                Apps
+              </Link>
+              <Link
+                href="/apps/new"
+                className="hover:text-[var(--color-text)] transition-colors"
+              >
+                Create
+              </Link>
+            </nav>
+            <ThemeToggle />
+            <AuthStatus enabled={authEnabled} />
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setMobileOpen((value) => !value)}
+            className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm text-[var(--color-text-muted)] md:hidden"
+            aria-expanded={mobileOpen}
+            aria-label="Toggle navigation"
+          >
+            {mobileOpen ? "Close" : "Menu"}
+          </button>
+        </div>
+
+        {mobileOpen && (
+          <div className="mt-3 space-y-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] p-3 md:hidden">
+            <nav className="flex flex-col gap-2 text-sm text-[var(--color-text-muted)]">
+              <Link
+                href="/"
+                className="rounded px-2 py-2 hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
+                onClick={() => setMobileOpen(false)}
+              >
+                Apps
+              </Link>
+              <Link
+                href="/apps/new"
+                className="rounded px-2 py-2 hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
+                onClick={() => setMobileOpen(false)}
+              >
+                Create
+              </Link>
+            </nav>
+            <div className="flex flex-col gap-3">
+              <ThemeToggle />
+              <AuthStatus enabled={authEnabled} />
+            </div>
+          </div>
+        )}
+      </div>
+    </header>
+  );
+}
