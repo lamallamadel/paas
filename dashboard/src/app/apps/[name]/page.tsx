@@ -19,6 +19,7 @@ export default async function AppDetailPage({
 
   const sections = [
     { label: "Overview", href: `/apps/${name}`, active: true },
+    { label: "Manifests", href: `/apps/${name}/manifests`, active: false },
   ];
 
   return (
@@ -35,7 +36,7 @@ export default async function AppDetailPage({
       {/* Tabs */}
       <div className="flex gap-1 border-b border-[var(--color-border)] mb-6">
         {sections.map((s) => (
-          <a
+          <Link
             key={s.label}
             href={s.href}
             className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
@@ -45,7 +46,7 @@ export default async function AppDetailPage({
             }`}
           >
             {s.label}
-          </a>
+          </Link>
         ))}
       </div>
 

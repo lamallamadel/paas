@@ -1,4 +1,5 @@
 import { listContracts } from "@/lib/contracts";
+import Link from "next/link";
 import { AppCard } from "@/components/app-card";
 
 export const dynamic = "force-dynamic";
@@ -15,6 +16,12 @@ export default function HomePage() {
             {apps.length} app{apps.length !== 1 ? "s" : ""} deployed on the platform
           </p>
         </div>
+        <Link
+          href="/apps/new"
+          className="px-4 py-2 text-sm rounded-lg bg-[var(--color-accent)] text-white hover:bg-[var(--color-accent-hover)] transition-colors font-medium"
+        >
+          + Create App
+        </Link>
       </div>
 
       {apps.length === 0 ? (
