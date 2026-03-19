@@ -366,6 +366,7 @@ Intégration Keycloak existant (`platform-shared`) via OIDC.
 |---|---|
 | [DASHBOARD-ROADMAP.md](DASHBOARD-ROADMAP.md) | Phases de livraison, critères, estimation, risques |
 | [DASHBOARD-CHECKLIST.md](DASHBOARD-CHECKLIST.md) | Tâches concrètes et actionables par phase |
+| [K3S-ONBOARDING-SOURCES-AND-PLAN.md](K3S-ONBOARDING-SOURCES-AND-PLAN.md) | Sources réelles du dashboard et plan d'onboarding comme projet K3s |
 | [ADR-0002](../architecture/ADR-0002-paas-dashboard-plan.md) | Décision architecturale |
 | [CLI PaaS](../../infra/platform-contract/README.md) | Documentation de la CLI |
 | [App Contract Schema](../../infra/platform-contract/app-contract.schema.json) | Schéma JSON du contrat |

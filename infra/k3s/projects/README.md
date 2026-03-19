@@ -46,6 +46,20 @@ Observation :
 - foundation namespace/quota/limits/networkpolicy matérialisée
 - aucun workload observability matérialisé à ce stade
 
+### `platform-dashboard`
+Statut : scaffold
+Profil : app
+Rôle :
+- workload dashboard d'administration de la plateforme
+- future UI self-hosted du PaaS
+
+Observation :
+- structure K3s initiale matérialisée dans le repo
+- onboarding prévu d'abord en mode lecture seule
+- dépendances runtime externes encore à expliciter avant activation complète
+- smoke UI dédié prévu :
+  `infra/scripts/ci/check-platform-dashboard-ui.sh`
+
 ### `project-pilot`
 Statut : implémenté
 Profil : app

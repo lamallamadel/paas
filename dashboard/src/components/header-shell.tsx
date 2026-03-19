@@ -5,7 +5,13 @@ import { useState } from "react";
 import { AuthStatus } from "./auth-status";
 import { ThemeToggle } from "./theme-toggle";
 
-export function HeaderShell({ authEnabled }: { authEnabled: boolean }) {
+export function HeaderShell({
+  authEnabled,
+  readOnly,
+}: {
+  authEnabled: boolean;
+  readOnly: boolean;
+}) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
@@ -22,12 +28,14 @@ export function HeaderShell({ authEnabled }: { authEnabled: boolean }) {
               <Link href="/" className="hover:text-[var(--color-text)] transition-colors">
                 Apps
               </Link>
-              <Link
-                href="/apps/new"
-                className="hover:text-[var(--color-text)] transition-colors"
-              >
-                Create
-              </Link>
+              {!readOnly && (
+                <Link
+                  href="/apps/new"
+                  className="hover:text-[var(--color-text)] transition-colors"
+                >
+                  Create
+                </Link>
+              )}
             </nav>
             <ThemeToggle />
             <AuthStatus enabled={authEnabled} />
@@ -54,13 +62,15 @@ export function HeaderShell({ authEnabled }: { authEnabled: boolean }) {
               >
                 Apps
               </Link>
-              <Link
-                href="/apps/new"
-                className="rounded px-2 py-2 hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
-                onClick={() => setMobileOpen(false)}
-              >
-                Create
-              </Link>
+              {!readOnly && (
+                <Link
+                  href="/apps/new"
+                  className="rounded px-2 py-2 hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
+                  onClick={() => setMobileOpen(false)}
+                >
+                  Create
+                </Link>
+              )}
             </nav>
             <div className="flex flex-col gap-3">
               <ThemeToggle />

@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: platform-dashboard
+  labels:
+    platform.scope: shared
+    project.name: platform-dashboard

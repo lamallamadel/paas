@@ -6,7 +6,13 @@ import type { AppInfo } from "@/lib/types";
 import { StatusBadge } from "./status-badge";
 import { AppActions } from "./app-actions";
 
-export function AppOverview({ initialApp }: { initialApp: AppInfo }) {
+export function AppOverview({
+  initialApp,
+  readOnly,
+}: {
+  initialApp: AppInfo;
+  readOnly: boolean;
+}) {
   const [app, setApp] = useState(initialApp);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -141,7 +147,7 @@ export function AppOverview({ initialApp }: { initialApp: AppInfo }) {
           )}
         </Panel>
 
-        <AppActions appName={app.name} />
+        <AppActions appName={app.name} readOnly={readOnly} />
 
         <Panel title="Deployments">
           {app.live.deployments.length === 0 ? (

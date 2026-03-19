@@ -36,6 +36,7 @@ need_file() {
 
 need_kubeconfig() {
   local f="$1"
+  [[ -z "$f" ]] && return 0
   [[ -f "$f" ]] || { echo "ERROR: kubeconfig not found: $f" >&2; exit 1; }
 }
 
@@ -71,7 +72,10 @@ CMD="$1"
 VALIDATOR="infra/scripts/platform/validate-app-contract.py"
 BUNDLER="infra/scripts/platform/render-app-bundle.py"
 JSON_HELPER="infra/scripts/paas/paas_json.py"
-DEFAULT_KUBECONFIG="${KUBECONFIG:-$HOME/.kube/config}"
+DEFAULT_KUBECONFIG="${KUBECONFIG:-}"
+if [[ -z "$DEFAULT_KUBECONFIG" && -f "$HOME/.kube/config" ]]; then
+  DEFAULT_KUBECONFIG="$HOME/.kube/config"
+fi
 
 if [[ "$CMD" == "ps" ]]; then
   KUBECONFIG_PATH="${2:-$DEFAULT_KUBECONFIG}"

@@ -2,22 +2,17 @@ import fs from "fs";
 import path from "path";
 import yaml from "js-yaml";
 import type { ContractReference } from "./types";
-
-const REPO_ROOT = path.resolve(process.cwd(), "..");
-const CONTRACTS_DIR = path.join(
-  REPO_ROOT,
-  "infra/platform-contract/examples"
-);
+import { contractsDir, repoRoot } from "./runtime-config";
 
 export function listContracts(): ContractReference[] {
-  if (!fs.existsSync(CONTRACTS_DIR)) return [];
+  if (!fs.existsSync(contractsDir)) return [];
 
   const files = fs
-    .readdirSync(CONTRACTS_DIR)
+    .readdirSync(contractsDir)
     .filter((f) => f.endsWith(".app.yaml"));
 
   return files.flatMap((file) => {
-    const filePath = path.join(CONTRACTS_DIR, file);
+    const filePath = path.join(contractsDir, file);
     const raw = fs.readFileSync(filePath, "utf-8");
     const contract = yaml.load(raw) as { name?: string } | null;
 
@@ -27,7 +22,7 @@ export function listContracts(): ContractReference[] {
 
     return {
       name: contract.name,
-      contractPath: path.relative(REPO_ROOT, filePath),
+      contractPath: path.relative(repoRoot, filePath),
     };
   });
 }

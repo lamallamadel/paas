@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { deleteApp, getAppInfo } from "@/lib/paas-cli";
 import { auditAction, checkRateLimit, getRequesterId } from "@/lib/action-guard";
+import { readOnlyErrorResponse } from "@/lib/read-only";
+import { isReadOnlyMode } from "@/lib/runtime-config";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +24,10 @@ export async function DELETE(
 ) {
   const { name } = await params;
   const requesterId = getRequesterId(request.headers);
+
+  if (isReadOnlyMode) {
+    return NextResponse.json(readOnlyErrorResponse(), { status: 409 });
+  }
 
   if (!checkRateLimit("delete", requesterId)) {
     auditAction({

@@ -1,0 +1,26 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: paas-dashboard
+  namespace: platform-dashboard
+  labels:
+    app.kubernetes.io/name: paas-dashboard
+    app.kubernetes.io/part-of: platform-dashboard
+    app.kubernetes.io/component: admin
+    app.kubernetes.io/managed-by: kustomize
+    platform.scope: shared
+    project.name: platform-dashboard
+    environment: dev
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: dashboard.dev.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: paas-dashboard
+                port:
+                  number: 3000

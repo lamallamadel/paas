@@ -1,0 +1,94 @@
+# platform-dashboard — external prerequisites
+
+This project is the K3s-side scaffold for the dashboard workload.
+
+## Current status
+
+This project is intentionally introduced first as a **read-only scaffold** aligned with the repository project template.
+
+It provides:
+
+- namespace
+- quotas and limits
+- network policies
+- deployment/service/ingress
+- ServiceAccount and read-only cluster RBAC
+
+It does **not** yet make the in-cluster dashboard fully operational for write/admin flows.
+
+## Required before live enablement
+
+### 1. Dashboard image
+
+The dashboard image must exist and be pullable:
+
+- `ghcr.io/lamallamadel/paas-dashboard:dev`
+
+If the cluster cannot pull from GHCR anonymously, provide an image pull secret and wire it into the deployment.
+
+### 2. Runtime access to the platform repo
+
+The current dashboard code expects:
+
+- `infra/scripts/paas/paas.sh`
+- `infra/platform-contract/examples`
+- a repo root one level above the running app
+
+The current scaffold configmap also assumes these runtime paths inside the pod:
+
+- `PAAS_K8S_AUTH_MODE=incluster`
+- `PAAS_REPO_ROOT=/platform`
+- `PAAS_SCRIPT_PATH=/platform/infra/scripts/paas/paas.sh`
+- `PAAS_CONTRACTS_DIR=/platform/infra/platform-contract/examples`
+- `PAAS_AUDIT_DIR=/platform/.paas/audit`
+
+The current scaffold now addresses this by:
+
+- cloning the platform repo into `/platform` through an init container;
+- mounting that volume into the dashboard container;
+- preparing writable paths for audit and generated kubeconfig content;
+- starting the dashboard through `dashboard/scripts/start-dashboard.sh`.
+
+Without outbound network access to clone the repository, the admin/read APIs that shell out to `paas.sh` will not behave correctly.
+
+### 3. Cluster authentication strategy
+
+The scaffold now targets **in-cluster authentication first** through:
+
+- `ServiceAccount`
+- read-only `ClusterRole`
+- `PAAS_K8S_AUTH_MODE=incluster`
+- generated kubeconfig written to `PAAS_KUBECONFIG_PATH`
+
+A mounted kubeconfig remains a fallback option, but it is no longer the primary target for the `platform-dashboard` scaffold.
+
+### 4. Auth secrets (optional)
+
+If auth is enabled, the following environment variables / secrets must be provided:
+
+- `KEYCLOAK_ISSUER`
+- `KEYCLOAK_CLIENT_ID`
+- `KEYCLOAK_CLIENT_SECRET`
+- `NEXTAUTH_SECRET`
+
+Without them, the dashboard remains in local/no-auth mode by design.
+
+### 5. Validation behavior
+
+If auth is enabled, ingress behavior may redirect to `/login` instead of returning plain `200` on `/`.
+
+Plan a dedicated dashboard smoke check rather than relying only on the generic project ingress smoke.
+
+The dedicated smoke now expects:
+
+- `/api/health` to report `mode=readonly`
+- the root page to expose the read-only banner
+- the root page to hide the create action
+
+### 6. Write/admin flows
+
+Create/deploy/restart/delete flows should remain disabled in production until:
+
+- repo write strategy is explicit,
+- cluster write RBAC is explicitly designed,
+- audit/storage implications are reviewed.

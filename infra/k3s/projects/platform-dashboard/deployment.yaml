@@ -1,0 +1,94 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: paas-dashboard
+  namespace: platform-dashboard
+  labels:
+    app.kubernetes.io/name: paas-dashboard
+    app.kubernetes.io/part-of: platform-dashboard
+    app.kubernetes.io/component: admin
+    app.kubernetes.io/managed-by: kustomize
+    platform.scope: shared
+    project.name: platform-dashboard
+    environment: dev
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: paas-dashboard
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: paas-dashboard
+        app.kubernetes.io/part-of: platform-dashboard
+        app.kubernetes.io/component: admin
+        app.kubernetes.io/managed-by: kustomize
+        platform.scope: shared
+        project.name: platform-dashboard
+        environment: dev
+    spec:
+      serviceAccountName: platform-dashboard
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        fsGroup: 1001
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+        - name: platform-repo
+          emptyDir: {}
+      initContainers:
+        - name: clone-platform-repo
+          image: alpine/git
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: paas-dashboard-config
+          command:
+            - /bin/sh
+            - -lc
+            - |
+              set -euo pipefail
+              rm -rf /platform/.git
+              git clone --depth 1 --branch "${PAAS_REPO_GIT_REF}" "${PAAS_REPO_GIT_URL}" /platform
+              mkdir -p /platform/.paas/audit /platform/.kube
+              chown -R 1001:1001 /platform
+      containers:
+        - name: paas-dashboard
+          image: ghcr.io/lamallamadel/paas-dashboard:dev
+          imagePullPolicy: IfNotPresent
+          command:
+            - /app/scripts/start-dashboard.sh
+          ports:
+            - name: http
+              containerPort: 3000
+          envFrom:
+            - configMapRef:
+                name: paas-dashboard-config
+          volumeMounts:
+            - name: platform-repo
+              mountPath: /platform
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20

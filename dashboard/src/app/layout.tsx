@@ -3,6 +3,7 @@ import "./globals.css";
 import { Providers } from "@/components/providers";
 import { HeaderShell } from "@/components/header-shell";
 import { authEnabled } from "@/lib/auth-enabled";
+import { isReadOnlyMode } from "@/lib/runtime-config";
 
 export const metadata: Metadata = {
   title: "PaaS Dashboard",
@@ -18,7 +19,7 @@ export default function RootLayout({
     <html lang="fr">
       <body className="min-h-screen">
         <Providers>
-          <HeaderShell authEnabled={authEnabled} />
+          <HeaderShell authEnabled={authEnabled} readOnly={isReadOnlyMode} />
           <main className="mx-auto max-w-6xl px-4 py-6">{children}</main>
         </Providers>
       </body>

@@ -2,18 +2,29 @@ import { NextResponse } from "next/server";
 import { listApps } from "@/lib/paas-cli";
 import { spawnSync } from "child_process";
 import path from "path";
+import { readOnlyErrorResponse } from "@/lib/read-only";
+import {
+  isReadOnlyMode,
+  kubeconfigPath,
+  paasScriptPath,
+  repoRoot,
+} from "@/lib/runtime-config";
 
 export const dynamic = "force-dynamic";
 
-const REPO_ROOT = path.resolve(process.cwd(), "..");
-const PAAS_SCRIPT = path.join(REPO_ROOT, "infra/scripts/paas/paas.sh");
-const DEFAULT_KUBECONFIG = path.join(REPO_ROOT, ".kube/paas-dev-k3s.yaml");
+const REPO_ROOT = repoRoot;
+const PAAS_SCRIPT = paasScriptPath;
+const DEFAULT_KUBECONFIG = kubeconfigPath;
 
 export async function GET() {
   return NextResponse.json(listApps());
 }
 
 export async function POST(request: Request) {
+  if (isReadOnlyMode) {
+    return NextResponse.json(readOnlyErrorResponse(), { status: 409 });
+  }
+
   const body = await request.json();
   const {
     name,
@@ -88,9 +99,13 @@ export async function POST(request: Request) {
   );
 
   if (deploy) {
+    const deployArgs = [PAAS_SCRIPT, "deploy", contractPath];
+    if (DEFAULT_KUBECONFIG) {
+      deployArgs.push(DEFAULT_KUBECONFIG);
+    }
     const deployResult = spawnSync(
       "bash",
-      [PAAS_SCRIPT, "deploy", contractPath, DEFAULT_KUBECONFIG],
+      deployArgs,
       {
         cwd: REPO_ROOT,
         encoding: "utf-8",
