@@ -7,6 +7,7 @@ export const dynamic = "force-dynamic";
 
 const REPO_ROOT = path.resolve(process.cwd(), "..");
 const PAAS_SCRIPT = path.join(REPO_ROOT, "infra/scripts/paas/paas.sh");
+const DEFAULT_KUBECONFIG = path.join(REPO_ROOT, ".kube/paas-dev-k3s.yaml");
 
 export async function GET() {
   return NextResponse.json(listApps());
@@ -14,7 +15,19 @@ export async function GET() {
 
 export async function POST(request: Request) {
   const body = await request.json();
-  const { name, profile, image, port, host } = body;
+  const {
+    name,
+    profile,
+    image,
+    port,
+    host,
+    replicas,
+    cpuRequest,
+    cpuLimit,
+    memoryRequest,
+    memoryLimit,
+    deploy,
+  } = body;
 
   if (!name || typeof name !== "string") {
     return NextResponse.json(
@@ -43,6 +56,11 @@ export async function POST(request: Request) {
   if (image) args.push("--image", image);
   if (port) args.push("--port", String(port));
   if (host) args.push("--host", host);
+  if (replicas) args.push("--replicas", String(replicas));
+  if (cpuRequest) args.push("--cpu-request", String(cpuRequest));
+  if (cpuLimit) args.push("--cpu-limit", String(cpuLimit));
+  if (memoryRequest) args.push("--memory-request", String(memoryRequest));
+  if (memoryLimit) args.push("--memory-limit", String(memoryLimit));
 
   const result = spawnSync("bash", [PAAS_SCRIPT, ...args], {
     cwd: REPO_ROOT,
@@ -63,8 +81,56 @@ export async function POST(request: Request) {
     );
   }
 
+  const contractPath = path.join(
+    REPO_ROOT,
+    "infra/platform-contract/examples",
+    `${name}.app.yaml`
+  );
+
+  if (deploy) {
+    const deployResult = spawnSync(
+      "bash",
+      [PAAS_SCRIPT, "deploy", contractPath, DEFAULT_KUBECONFIG],
+      {
+        cwd: REPO_ROOT,
+        encoding: "utf-8",
+        timeout: 30000,
+        env: {
+          ...process.env,
+          PATH: `${process.env.HOME}/bin:${process.env.PATH}`,
+        },
+      }
+    );
+
+    if ((deployResult.status ?? 1) !== 0) {
+      const warning =
+        deployResult.stderr?.trim() ||
+        deployResult.stdout?.trim() ||
+        "App created but deploy failed";
+      return NextResponse.json({
+        success: true,
+        name,
+        created: true,
+        deployed: false,
+        message: result.stdout.trim(),
+        warning,
+      });
+    }
+
+    return NextResponse.json({
+      success: true,
+      name,
+      created: true,
+      deployed: true,
+      message: result.stdout.trim(),
+      deployOutput: deployResult.stdout.trim(),
+    });
+  }
+
   return NextResponse.json({
     success: true,
+    created: true,
+    deployed: false,
     message: result.stdout.trim(),
     name,
   });

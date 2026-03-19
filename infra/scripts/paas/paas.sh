@@ -7,7 +7,7 @@ cd "$ROOT_DIR"
 usage() {
   cat <<'EOF'
 usage:
-  bash infra/scripts/paas/paas.sh create  <app-name> [--profile nginx] [--image <image>] [--port <port>] [--host <host>]
+  bash infra/scripts/paas/paas.sh create  <app-name> [--profile nginx] [--image <image>] [--port <port>] [--host <host>] [--replicas <n>] [--cpu-request <cpu>] [--cpu-limit <cpu>] [--memory-request <mem>] [--memory-limit <mem>]
   bash infra/scripts/paas/paas.sh ps      [kubeconfig-path]
   bash infra/scripts/paas/paas.sh info    <app-contract.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh rm      <app-contract.yaml> [kubeconfig-path] [--purge]
@@ -206,6 +206,11 @@ if [[ "$CMD" == "create" ]]; then
   IMAGE="nginx:1.27"
   PORT=""
   HOST=""
+  REPLICAS="1"
+  CPU_REQUEST="100m"
+  CPU_LIMIT="500m"
+  MEMORY_REQUEST="128Mi"
+  MEMORY_LIMIT="512Mi"
 
   shift 2
   while [[ $# -gt 0 ]]; do
@@ -228,6 +233,31 @@ if [[ "$CMD" == "create" ]]; then
       --host)
         HOST="${2:-}"
         [[ -n "$HOST" ]] || { echo "ERROR: missing value for --host" >&2; exit 1; }
+        shift 2
+        ;;
+      --replicas)
+        REPLICAS="${2:-}"
+        [[ -n "$REPLICAS" ]] || { echo "ERROR: missing value for --replicas" >&2; exit 1; }
+        shift 2
+        ;;
+      --cpu-request)
+        CPU_REQUEST="${2:-}"
+        [[ -n "$CPU_REQUEST" ]] || { echo "ERROR: missing value for --cpu-request" >&2; exit 1; }
+        shift 2
+        ;;
+      --cpu-limit)
+        CPU_LIMIT="${2:-}"
+        [[ -n "$CPU_LIMIT" ]] || { echo "ERROR: missing value for --cpu-limit" >&2; exit 1; }
+        shift 2
+        ;;
+      --memory-request)
+        MEMORY_REQUEST="${2:-}"
+        [[ -n "$MEMORY_REQUEST" ]] || { echo "ERROR: missing value for --memory-request" >&2; exit 1; }
+        shift 2
+        ;;
+      --memory-limit)
+        MEMORY_LIMIT="${2:-}"
+        [[ -n "$MEMORY_LIMIT" ]] || { echo "ERROR: missing value for --memory-limit" >&2; exit 1; }
         shift 2
         ;;
       *)
@@ -258,6 +288,11 @@ if [[ "$CMD" == "create" ]]; then
     exit 1
   fi
 
+  if ! [[ "$REPLICAS" =~ ^[0-9]+$ ]] ; then
+    echo "ERROR: invalid replicas: $REPLICAS" >&2
+    exit 1
+  fi
+
   if [[ "$PROFILE" == "nginx" ]]; then
     [[ -n "$PORT" ]] || PORT="80"
   else
@@ -279,7 +314,7 @@ name: $NEW_APP_NAME
 namespace: project-$NEW_APP_NAME
 scope: project
 image: $IMAGE
-replicas: 1
+replicas: $REPLICAS
 
 containerName: app
 port: $PORT
@@ -289,11 +324,11 @@ service:
 
 resources:
   requests:
-    cpu: "100m"
-    memory: "128Mi"
+    cpu: "$CPU_REQUEST"
+    memory: "$MEMORY_REQUEST"
   limits:
-    cpu: "500m"
-    memory: "512Mi"
+    cpu: "$CPU_LIMIT"
+    memory: "$MEMORY_LIMIT"
 
 healthPath: /
 
@@ -329,7 +364,7 @@ name: $NEW_APP_NAME
 namespace: project-$NEW_APP_NAME
 scope: project
 image: $IMAGE
-replicas: 1
+replicas: $REPLICAS
 
 containerName: app
 port: $PORT
@@ -339,11 +374,11 @@ service:
 
 resources:
   requests:
-    cpu: "100m"
-    memory: "128Mi"
+    cpu: "$CPU_REQUEST"
+    memory: "$MEMORY_REQUEST"
   limits:
-    cpu: "500m"
-    memory: "512Mi"
+    cpu: "$CPU_LIMIT"
+    memory: "$MEMORY_LIMIT"
 
 healthPath: /
 
