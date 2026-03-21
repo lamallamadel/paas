@@ -157,3 +157,7 @@ Avant toute implémentation du dashboard, ces éléments doivent être livrés s
 - [README.md](README.md) — Vision, architecture, wireframes
 - [DASHBOARD-CHECKLIST.md](DASHBOARD-CHECKLIST.md) — Tâches concrètes par phase
 - [ADR-0002](../architecture/ADR-0002-paas-dashboard-plan.md) — Décision architecturale
+
+## Alignement architecture
+- ADR-0003 formalise Keycloak comme identité fédérale du control plane.
+- ADR-0004 formalise le RBAC plateforme et la gouvernance des actions du dashboard.

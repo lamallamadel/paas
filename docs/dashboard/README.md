@@ -373,3 +373,8 @@ Intégration Keycloak existant (`platform-shared`) via OIDC.
 | [ADR-0002](../architecture/ADR-0002-paas-dashboard-plan.md) | Décision architecturale |
 | [CLI PaaS](../../infra/platform-contract/README.md) | Documentation de la CLI |
 | [App Contract Schema](../../infra/platform-contract/app-contract.schema.json) | Schéma JSON du contrat |
+
+## ADR liées
+- [ADR-0002 — Dashboard PaaS UI/UX (style Heroku)](../architecture/ADR-0002-paas-dashboard-plan.md)
+- [ADR-0003 — Intégration de l’identité fédérale (Keycloak) dans le PaaS](../architecture/ADR-0003-federal-identity-keycloak.md)
+- [ADR-0004 — RBAC plateforme et gouvernance des actions du PaaS](../architecture/ADR-0004-platform-rbac-and-action-governance.md)

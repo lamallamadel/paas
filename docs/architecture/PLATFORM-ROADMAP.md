@@ -151,3 +151,7 @@ Livrer :
 - tracing si besoin réel
 - service mesh si besoin réel
 - nœud IA dédié si nécessaire
+
+## ADR complémentaires
+- [ADR-0003 — Intégration de l’identité fédérale (Keycloak) dans le PaaS](./ADR-0003-federal-identity-keycloak.md)
+- [ADR-0004 — RBAC plateforme et gouvernance des actions du PaaS](./ADR-0004-platform-rbac-and-action-governance.md)
