@@ -53,7 +53,7 @@ export default function HomePage() {
       
       <GlobalHealth />
 
-<section>
+<section id="infrastructure">
         <h2 className="text-xl font-semibold mb-4">Core Infrastructure</h2>
         <div className="grid gap-4 md:grid-cols-2">
           <DatabaseModule />
@@ -63,7 +63,7 @@ export default function HomePage() {
       </section>
 
       {/* EDGE + OBS */}
-      <section>
+      <section id="control-plane">
         <h2 className="text-xl font-semibold mb-4">Traffic & Observability</h2>
         <div className="grid gap-4 md:grid-cols-2">
           <EdgeModule />
@@ -72,7 +72,7 @@ export default function HomePage() {
       </section>
 
       {/* APPS */}
-      <section>
+      <section id="applications">
         <h2 className="text-xl font-semibold mb-4">Applications</h2>
         <AppsList initialApps={apps} />
       </section>

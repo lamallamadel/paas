@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { computePriority } from "@/lib/priority-engine";
 import { OperatorInsights } from "./operator-insights";
 
 type ModuleStatus = "ok" | "warn" | "error";
@@ -79,7 +80,11 @@ export function GlobalHealth() {
     };
   }, []);
 
-  const counts = useMemo(
+  
+const prioritized = useMemo(() => computePriority(modules), [modules]);
+
+const counts = useMemo(
+
     () => ({
       ok: modules.filter((m) => m.status === "ok").length,
       warn: modules.filter((m) => m.status === "warn").length,
@@ -119,7 +124,7 @@ export function GlobalHealth() {
       </div>
 
       <div className="mt-4 grid gap-2 md:grid-cols-2 xl:grid-cols-5">
-        {modules.map((module) => (
+        {prioritized.map((module) => (
           <div
             key={module.name}
             className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-3"

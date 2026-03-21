@@ -1,45 +1,45 @@
-import { LoginButton } from "@/components/login-button";
+"use client";
 
-export default async function LoginPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ callbackUrl?: string }>;
-}) {
-  const callbackUrl = (await searchParams).callbackUrl || "/";
+import { signIn } from "next-auth/react";
+import { useState } from "react";
+
+export default function LoginPage() {
+  const [loading, setLoading] = useState(false);
+
+  async function handleLogin() {
+    setLoading(true);
+    await signIn("keycloak");
+  }
 
   return (
-    <div className="mx-auto max-w-3xl">
-      <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-8">
-        <div className="mb-3 inline-flex rounded-full border border-[var(--color-border)] px-3 py-1 text-xs text-[var(--color-text-muted)]">
-          Federal Access Experience
+    <div className="min-h-screen flex items-center justify-center bg-[var(--color-bg)]">
+      <div className="w-full max-w-md rounded-xl border bg-[var(--color-surface)] p-6 space-y-6">
+
+        {/* Header */}
+        <div>
+          <h1 className="text-xl font-semibold">Federal PaaS Console</h1>
+          <p className="text-sm text-[var(--color-text-muted)] mt-1">
+            Authenticate to access the federated control plane
+          </p>
         </div>
 
-        <h1 className="text-2xl font-semibold">Sign in to the Federal PaaS Console</h1>
-
-        <p className="mt-3 text-sm text-[var(--color-text-muted)]">
-          Access is governed through the federated identity layer. Continue with Keycloak
-          to enter the control plane with your assigned platform role and policy scope.
-        </p>
-
-        <div className="mt-6 grid gap-3 md:grid-cols-3">
-          <InfoPill label="Identity" value="Keycloak / OIDC" />
-          <InfoPill label="Callback" value="/api/auth/callback/keycloak" />
-          <InfoPill label="Entry" value={callbackUrl} />
+        {/* Identity */}
+        <div className="space-y-3">
+          <button
+            onClick={handleLogin}
+            disabled={loading}
+            className="w-full rounded-lg bg-[var(--color-accent)] text-white py-2 font-medium"
+          >
+            {loading ? "Redirecting..." : "Continue with Identity Provider"}
+          </button>
         </div>
 
-        <LoginButton callbackUrl={callbackUrl} />
-      </div>
-    </div>
-  );
-}
+        {/* Info */}
+        <div className="text-xs text-[var(--color-text-muted)]">
+          Secure authentication via Keycloak (OIDC)
+        </div>
 
-function InfoPill({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-3">
-      <div className="text-xs uppercase tracking-wide text-[var(--color-text-muted)]">
-        {label}
       </div>
-      <div className="mt-1 text-sm font-medium text-[var(--color-text)]">{value}</div>
     </div>
   );
 }

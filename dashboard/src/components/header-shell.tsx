@@ -23,6 +23,7 @@ export function HeaderShell({
               <span className="inline-block h-3 w-3 rounded-full bg-[var(--color-accent)]" />
               Federal PaaS Console
             </Link>
+
             <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[var(--color-text-muted)]">
               <span className="rounded-full border border-[var(--color-border)] px-2 py-0.5">
                 Federated Control Plane
@@ -39,6 +40,9 @@ export function HeaderShell({
               >
                 mode: {readOnly ? "readonly" : "governed-write"}
               </span>
+              <span className="rounded-full border border-[var(--color-border)] px-2 py-0.5">
+                auth: {authEnabled ? "keycloak" : "disabled"}
+              </span>
             </div>
           </div>
 
@@ -48,7 +52,7 @@ export function HeaderShell({
                 Overview
               </Link>
               <Link href="/" className="hover:text-[var(--color-text)] transition-colors">
-                Infrastructure Reality
+                Infrastructure
               </Link>
               <Link href="/" className="hover:text-[var(--color-text)] transition-colors">
                 Control Plane
@@ -62,6 +66,9 @@ export function HeaderShell({
                 </Link>
               )}
             </nav>
+
+            <div className="h-6 w-px bg-[var(--color-border)]" />
+
             <ThemeToggle />
             <AuthStatus enabled={authEnabled} />
           </div>
@@ -92,7 +99,7 @@ export function HeaderShell({
                 className="rounded px-2 py-2 hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
                 onClick={() => setMobileOpen(false)}
               >
-                Infrastructure Reality
+                Infrastructure
               </Link>
               <Link
                 href="/"
@@ -111,9 +118,15 @@ export function HeaderShell({
                 </Link>
               )}
             </nav>
-            <div className="flex flex-col gap-3">
-              <ThemeToggle />
-              <AuthStatus enabled={authEnabled} />
+
+            <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-3">
+              <div className="mb-2 text-xs uppercase tracking-wide text-[var(--color-text-muted)]">
+                Operator identity
+              </div>
+              <div className="flex flex-col gap-3">
+                <ThemeToggle />
+                <AuthStatus enabled={authEnabled} />
+              </div>
             </div>
           </div>
         )}
