@@ -88,6 +88,7 @@ spec:
           image: ghcr.io/lamallamadel/paas-dashboard:dev
           imagePullPolicy: IfNotPresent
           command:
+            - bash
             - /app/scripts/start-dashboard.sh
           ports:
             - name: http
