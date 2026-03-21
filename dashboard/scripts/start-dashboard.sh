@@ -73,4 +73,6 @@ if [[ "$PAAS_SKIP_EXEC" == "1" ]]; then
   exit 0
 fi
 
-exec node server.js
+export HOSTNAME=0.0.0.0
+export HOST=0.0.0.0
+exec node server.js --hostname 0.0.0.0 --port ""

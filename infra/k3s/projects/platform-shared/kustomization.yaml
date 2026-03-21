@@ -19,6 +19,7 @@ resources:
   - object-storage/pvc.yaml
   - object-storage/deployment.yaml
   - auth/service.yaml
+  - auth/ingress.yaml
   - auth/deployment.yaml
   - event-bus/configmap.yaml
   - event-bus/service.yaml

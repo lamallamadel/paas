@@ -1,0 +1,129 @@
+import { NextResponse } from "next/server";
+import { spawnSync } from "child_process";
+import { repoRoot, kubeconfigPath } from "@/lib/runtime-config";
+
+export const dynamic = "force-dynamic";
+
+type KubePod = {
+  metadata: { name: string };
+  spec: { nodeName?: string };
+  status: { phase?: string };
+};
+
+type KubeService = {
+  metadata: { name: string };
+  spec: {
+    clusterIP?: string;
+    ports?: Array<{
+      name?: string;
+      port?: number;
+      targetPort?: number | string;
+      protocol?: string;
+    }>;
+  };
+};
+
+type KubePvc = {
+  metadata: { name: string };
+  status: { phase?: string };
+  spec: {
+    resources: {
+      requests: {
+        storage?: string;
+      };
+    };
+  };
+};
+
+type KubeList<T> = {
+  items?: T[];
+};
+
+function kubectlJson<T>(args: string[]): T {
+  const full = kubeconfigPath ? ["--kubeconfig", kubeconfigPath, ...args] : args;
+
+  const result = spawnSync("kubectl", full, {
+    cwd: repoRoot,
+    encoding: "utf-8",
+    timeout: 10000,
+  });
+
+  if ((result.status ?? 1) !== 0) {
+    throw new Error(result.stderr || result.stdout || "kubectl failed");
+  }
+
+  return JSON.parse(result.stdout) as T;
+}
+
+export async function GET() {
+  try {
+    const pods = kubectlJson<KubeList<KubePod>>([
+      "get",
+      "pods",
+      "-n",
+      "platform-shared",
+      "-l",
+      "app.kubernetes.io/name=object-storage",
+      "-o",
+      "json",
+    ]);
+
+    const svc = kubectlJson<KubeService>([
+      "get",
+      "svc",
+      "object-storage",
+      "-n",
+      "platform-shared",
+      "-o",
+      "json",
+    ]);
+
+    const pvc = kubectlJson<KubeList<KubePvc>>([
+      "get",
+      "pvc",
+      "-n",
+      "platform-shared",
+      "-l",
+      "app.kubernetes.io/name=object-storage",
+      "-o",
+      "json",
+    ]);
+
+    const items = pods.items ?? [];
+
+    const status =
+      items.length === 0
+        ? "error"
+        : items.some((p) => p.status.phase !== "Running")
+        ? "warn"
+        : "ok";
+
+    return NextResponse.json({
+      component: "object-storage",
+      status,
+      pods: items.map((p) => ({
+        name: p.metadata.name,
+        phase: p.status.phase ?? "Unknown",
+        node: p.spec.nodeName ?? null,
+      })),
+      service: {
+        name: svc.metadata.name,
+        clusterIP: svc.spec.clusterIP ?? null,
+        ports: svc.spec.ports ?? [],
+      },
+      pvc: (pvc.items ?? []).map((v) => ({
+        name: v.metadata.name,
+        status: v.status.phase ?? "Unknown",
+        storage: v.spec.resources.requests.storage ?? null,
+      })),
+    });
+  } catch (err) {
+    return NextResponse.json(
+      {
+        error: "storage module failed",
+        detail: err instanceof Error ? err.message : String(err),
+      },
+      { status: 500 }
+    );
+  }
+}

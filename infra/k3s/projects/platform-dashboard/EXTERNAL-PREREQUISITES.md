@@ -99,7 +99,10 @@ Important:
 - `KEYCLOAK_ISSUER` must be the exact realm issuer exposed by the federated auth service;
 - the target OIDC client name is `paas-dashboard`;
 - the expected callback route stays `/api/auth/callback/keycloak`;
-- the public dashboard login entry stays `/login`.
+- the public dashboard login entry stays `/login`;
+- the dev/public Keycloak issuer target is `http://auth.paas.local/realms/paas`;
+- the dev/public dashboard host target is `http://dashboard.paas.local`;
+- the corresponding OIDC redirect must therefore include `http://dashboard.paas.local/api/auth/callback/keycloak`.
 
 Recommended target naming:
 
