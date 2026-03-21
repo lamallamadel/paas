@@ -1,102 +1,170 @@
-# ADR-0007 — Federated operator control plane and governed platform actions
+# ADR-0007 — Federated operator control plane, governed actions, and authentication alignment
 
 ## Status
 Accepted
 
 ## Context
-The Federal Console already exposes repo-first platform reality through federated modules and cluster-backed dashboard APIs. However, the previous UX for shared platform modules was too close to a debug surface:
-- raw JSON dumps
-- weak operator prioritization
-- no global health synthesis
-- no operator guidance layer
-- no governed execution path from platform insights to platform action
 
-At the same time, the platform doctrine remains unchanged:
+The Federal Console has evolved from a read-only dashboard into an operator-oriented control plane with:
+
+- federated platform modules backed by `/api/platform/*`
+- a structured home surface (not a debug page)
+- global health aggregation
+- operator guidance (insights)
+- governed execution (restart via API)
+- execution guards, audit logging, and dry-run support
+
+At the same time, a UI/UX reference (design mockup with login flows) introduces:
+
+- richer visual hierarchy (sidebar, contextual header, operator identity)
+- advanced authentication UX (multi-step login, MFA, risk awareness)
+- broader functional promises (OIDC, passkeys, wallet, zero-trust signals)
+
+However, the mockup is not technically authoritative:
+- authentication is simulated client-side (cookie-based)
+- no server-side validation or token verification
+- no real RBAC enforcement
+- several features are present as UX promises, not implemented capabilities
+
+The platform must evolve **without breaking existing invariants**:
+
 - repo-first only
-- no live cluster patching outside governed APIs
+- no live cluster mutation outside governed APIs
 - no runtime drift
-- Model C preserved: federation through the dashboard
-- identity and RBAC remain aligned with ADR-0003 and ADR-0004
-- console UX remains aligned with ADR-0005
-- operator interfaces remain exposed via the dev-local hostname model from ADR-0006
-
-The next step is not to redesign the architecture, but to harden the operator surface so that the dashboard becomes a true federated control plane UI.
+- Model C preserved (federation through dashboard)
+- identity and RBAC aligned with ADR-0003 and ADR-0004
+- console UX aligned with ADR-0005
+- operator interfaces exposed via ADR-0006
 
 ## Decision
-We standardize the Federal Console around a federated operator control-plane model with four layers:
 
-1. **Observation layer**
-   - platform modules remain backed by `/api/platform/*`
-   - each module keeps kubectl-backed, repo-rooted read paths
-   - modules expose operator-readable summaries instead of raw JSON dumps
+We formalize the Federal Console as a **federated operator control plane** with strict separation between:
 
-2. **Aggregation layer**
-   - a `GlobalHealth` component aggregates live module status across:
-     - database
-     - cache
-     - storage
-     - edge
-     - observability
-   - the home page becomes a structured control surface rather than a linear debug page
+### 1. Operator UX (presentation layer)
+- may take inspiration from advanced mockups:
+  - sidebar navigation
+  - contextual headers (env, mode, identity)
+  - multi-step login UX
+  - MFA / risk messaging
+- may expose future capabilities visually
+- must clearly distinguish:
+  - implemented features
+  - planned / simulated features
 
-3. **Guidance layer**
-   - an `OperatorInsights` component translates warn/error states into operator guidance
-   - the console explicitly supports the flow:
-     - observe
-     - understand
-     - decide
+### 2. Platform truth (execution and data layer)
+- all platform state must come from:
+  - repo
+  - kubectl-backed API routes
+- no client-side simulation of platform truth
+- no direct browser-side execution
 
-4. **Governed execution layer**
-   - platform actions are exposed through dashboard API routes, not direct browser-side shell execution
-   - restart actions are guarded by:
-     - read-only mode checks
-     - execution guards
-     - audit logging
-     - optional dry-run behavior
-   - execution flow becomes:
-     - UI intent
-     - policy/guard validation
-     - API execution
-     - audit trace
+### 3. Authentication (non-negotiable boundary)
+- real authentication is enforced via:
+  - Keycloak (identity provider)
+  - NextAuth / Auth.js (session integration)
+- forbidden patterns:
+  - cookie-only authentication flags
+  - client-side-only login validation
+  - bypass of server session checks
+- UI login flows may be richer, but must resolve to:
+  - a real authenticated session
+  - validated tokens
+  - RBAC-compatible identity
+
+### 4. Control plane layers (confirmed model)
+
+The system is explicitly structured into:
+
+#### Observation layer
+- federated modules (database, cache, storage, edge, observability)
+- kubectl-backed APIs
+- operator-readable summaries (no raw JSON as primary UX)
+
+#### Aggregation layer
+- `GlobalHealth`
+- cross-module status synthesis
+
+#### Guidance layer
+- `OperatorInsights`
+- translation of signals into operator meaning
+
+#### Execution layer
+- governed API routes (`/api/platform/actions/*`)
+- no direct kubectl from UI
+
+#### Safety layer
+- read-only mode enforcement
+- execution guards (`execution-guard.ts`)
+- audit logging (`audit-log.ts`)
+- optional dry-run support
+
+Execution flow is:
+
+UI intent → policy/guard → API → kubectl → audit
 
 ## Consequences
 
 ### Positive
-- the dashboard becomes a real operator interface instead of a passive infra dump
-- federated platform modules share a common UX grammar
-- platform status is readable globally and locally
-- guided action is possible without abandoning repo-first governance
-- restart operations are safer thanks to read-only checks, execution guardrails and audit logging
-- the platform is closer to a product-grade control plane
+- the dashboard becomes a real operator control plane
+- UI/UX can evolve without compromising system truth
+- authentication is anchored in a secure, federated identity model
+- actions are traceable, guarded, and auditable
+- the system is product-ready (not just technical)
 
 ### Negative
-- the dashboard now owns more operator semantics and must stay aligned with infra truth
-- action APIs introduce higher responsibility for policy enforcement and auditability
-- future platform actions must follow the same guarded execution pattern to avoid drift
+- stricter separation requires discipline between UX and backend
+- mockup features cannot be blindly implemented
+- authentication complexity increases (Keycloak + session + RBAC alignment)
+- all future actions must follow the governed execution pattern
 
 ## Invariants
-The following invariants remain mandatory:
+
+The following rules are mandatory:
+
 - repo-first only
-- no direct live-cluster patch workflow from the dashboard UI
 - no runtime drift
+- no direct cluster mutation from UI
 - no bypass of read-only mode
-- no bypass of RBAC / platform policy checks
-- no module-specific UX that regresses into raw debug JSON as the primary operator experience
+- no bypass of RBAC / policy checks
+- no client-side-only authentication
+- no use of simulated login as a real access mechanism
+- no regression to raw JSON as primary operator UX
 
 ## Implementation notes
-The decision is realized through:
-- shared federated module card components
-- hardened module UIs for database, cache, storage, edge and observability
+
+Implemented elements:
+
+- federated module cards (shared UI pattern)
+- hardened modules (database, cache, storage, edge, observability)
+- structured home control surface
 - `GlobalHealth` live aggregation
 - `OperatorInsights` guidance
-- governed restart action route
-- execution guard helper
-- audit log helper
+- restart action API
+- execution guard
+- audit log
+- dry-run mode
+
+UX inspiration (non-authoritative):
+
+- sidebar navigation
+- contextual operator identity display
+- multi-step login UX
+- MFA / risk communication
+
+Authentication baseline:
+
+- Keycloak realm contract (repo-first)
+- NextAuth session integration
+- RBAC enforcement in UI and APIs
 
 ## Follow-up
-Subsequent ADRs or patches may extend this model with:
-- richer action policies
-- audit UI exposure
-- rollback / scaling / rollout controls
-- logs and events correlation
-- higher-level operator automation
+
+Next steps may include:
+
+- audit log UI exposure
+- logs / events inspection
+- scaling / rollback actions
+- richer policy engine
+- step-up authentication (real, not simulated)
+- operator automation and remediation flows
+
