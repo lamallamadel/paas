@@ -1,9 +1,14 @@
 export type ModuleSignal = {
   name: string;
   status?: "ok" | "warn" | "error";
+  error?: string;
 };
 
-export function computePriority(modules: ModuleSignal[]) {
+export type PrioritizedModuleSignal = ModuleSignal & {
+  score: number;
+};
+
+export function computePriority(modules: ModuleSignal[]): PrioritizedModuleSignal[] {
   return modules
     .map((m) => ({
       ...m,
