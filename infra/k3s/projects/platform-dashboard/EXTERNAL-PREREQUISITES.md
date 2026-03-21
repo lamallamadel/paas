@@ -95,7 +95,27 @@ Important:
 
 - `secret.yaml` is a template scaffold only;
 - placeholder values must be replaced before any real deployment;
-- this secret is consumed by the main `paas-dashboard` container through `envFrom.secretRef`.
+- this secret is consumed by the main `paas-dashboard` container through `envFrom.secretRef`;
+- `KEYCLOAK_ISSUER` must be the exact realm issuer exposed by the federated auth service;
+- the target OIDC client name is `paas-dashboard`;
+- the expected callback route stays `/api/auth/callback/keycloak`;
+- the public dashboard login entry stays `/login`.
+
+Recommended target naming:
+
+- realm: `paas`
+- client: `paas-dashboard`
+- roles:
+  - `platform-admin`
+  - `operator`
+  - `auditor`
+  - `viewer`
+
+Repo-first contract only:
+
+- define the realm/client/roles contract in repo docs first;
+- provision the actual Keycloak objects through the platform auth workflow later;
+- do not treat this scaffold as proof that live Keycloak provisioning is already automated.
 
 If these keys are absent, the dashboard remains in local/no-auth mode by design.
 

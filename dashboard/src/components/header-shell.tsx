@@ -15,18 +15,43 @@ export function HeaderShell({
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <header className="border-b border-[var(--color-border)] bg-[var(--color-surface)]">
-      <div className="mx-auto max-w-6xl px-4 py-3">
+    <header className="border-b border-[var(--color-border)] bg-[var(--color-surface)]/95 backdrop-blur">
+      <div className="mx-auto max-w-7xl px-4 py-3">
         <div className="flex items-center justify-between gap-4">
-          <Link href="/" className="flex items-center gap-2 text-lg font-semibold">
-            <span className="inline-block h-3 w-3 rounded-full bg-[var(--color-accent)]" />
-            PaaS Dashboard
-          </Link>
+          <div className="min-w-0">
+            <Link href="/" className="flex items-center gap-2 text-lg font-semibold">
+              <span className="inline-block h-3 w-3 rounded-full bg-[var(--color-accent)]" />
+              Federal PaaS Console
+            </Link>
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[var(--color-text-muted)]">
+              <span className="rounded-full border border-[var(--color-border)] px-2 py-0.5">
+                Federated Control Plane
+              </span>
+              <span className="rounded-full border border-[var(--color-border)] px-2 py-0.5">
+                env: dev
+              </span>
+              <span
+                className={`rounded-full border px-2 py-0.5 ${
+                  readOnly
+                    ? "border-amber-500/30 text-amber-300"
+                    : "border-emerald-500/30 text-emerald-300"
+                }`}
+              >
+                mode: {readOnly ? "readonly" : "governed-write"}
+              </span>
+            </div>
+          </div>
 
           <div className="hidden items-center gap-3 md:flex">
             <nav className="flex items-center gap-4 text-sm text-[var(--color-text-muted)]">
               <Link href="/" className="hover:text-[var(--color-text)] transition-colors">
-                Apps
+                Overview
+              </Link>
+              <Link href="/" className="hover:text-[var(--color-text)] transition-colors">
+                Infrastructure Reality
+              </Link>
+              <Link href="/" className="hover:text-[var(--color-text)] transition-colors">
+                Control Plane
               </Link>
               {!readOnly && (
                 <Link
@@ -60,7 +85,21 @@ export function HeaderShell({
                 className="rounded px-2 py-2 hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
                 onClick={() => setMobileOpen(false)}
               >
-                Apps
+                Overview
+              </Link>
+              <Link
+                href="/"
+                className="rounded px-2 py-2 hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
+                onClick={() => setMobileOpen(false)}
+              >
+                Infrastructure Reality
+              </Link>
+              <Link
+                href="/"
+                className="rounded px-2 py-2 hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
+                onClick={() => setMobileOpen(false)}
+              >
+                Control Plane
               </Link>
               {!readOnly && (
                 <Link
