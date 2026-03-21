@@ -28,3 +28,14 @@ backup-postgres-*.sql
 backup-object-storage-*/
 .paas/
 __pycache__/
+
+# Cursor / local secrets
+.cursor-secrets/
+
+# Next / TS build cache
+dashboard/.next/
+dashboard/tsconfig.tsbuildinfo
+
+# Node
+node_modules/
+
