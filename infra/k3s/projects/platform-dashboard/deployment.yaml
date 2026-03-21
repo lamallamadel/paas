@@ -95,6 +95,8 @@ spec:
           envFrom:
             - configMapRef:
                 name: paas-dashboard-config
+            - secretRef:
+                name: paas-dashboard-auth-secret
           volumeMounts:
             - name: platform-repo
               mountPath: /platform

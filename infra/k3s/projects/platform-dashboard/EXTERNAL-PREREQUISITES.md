@@ -74,16 +74,30 @@ The scaffold now targets **in-cluster authentication first** through:
 
 A mounted kubeconfig remains a fallback option, but it is no longer the primary target for the `platform-dashboard` scaffold.
 
-### 4. Auth secrets (optional)
+### 4. Auth secrets
 
-If auth is enabled, the following environment variables / secrets must be provided:
+The manifest scaffold now expects a Kubernetes secret named:
+
+- `paas-dashboard-auth-secret`
+
+Current repo scaffold:
+
+- `infra/k3s/projects/platform-dashboard/secret.yaml`
+
+Required keys:
 
 - `KEYCLOAK_ISSUER`
 - `KEYCLOAK_CLIENT_ID`
 - `KEYCLOAK_CLIENT_SECRET`
 - `NEXTAUTH_SECRET`
 
-Without them, the dashboard remains in local/no-auth mode by design.
+Important:
+
+- `secret.yaml` is a template scaffold only;
+- placeholder values must be replaced before any real deployment;
+- this secret is consumed by the main `paas-dashboard` container through `envFrom.secretRef`.
+
+If these keys are absent, the dashboard remains in local/no-auth mode by design.
 
 ### 5. Validation behavior
 

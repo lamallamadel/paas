@@ -1,17 +1,49 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
+import { getToken } from "next-auth/jwt";
 import { restartApp } from "@/lib/paas-cli";
-import { auditAction, checkRateLimit, getRequesterId } from "@/lib/action-guard";
+import {
+  auditAction,
+  canPerformAction,
+  checkRateLimit,
+  forbiddenActionResponse,
+  getRequesterId,
+} from "@/lib/action-guard";
 import { readOnlyErrorResponse } from "@/lib/read-only";
 import { isReadOnlyMode } from "@/lib/runtime-config";
+import { authEnabled } from "@/lib/auth-enabled";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(
-  request: Request,
+  request: NextRequest,
   { params }: { params: Promise<{ name: string }> }
 ) {
   const { name } = await params;
   const requesterId = getRequesterId(request.headers);
+
+  if (authEnabled) {
+    const token = await getToken({
+      req: request,
+      secret: process.env.NEXTAUTH_SECRET,
+    });
+
+    if (!token) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    if (!canPerformAction("restart", token.roles)) {
+      auditAction({
+        action: "restart",
+        appName: name,
+        requesterId,
+        outcome: "forbidden",
+        detail: JSON.stringify(forbiddenActionResponse("restart", token.roles)),
+      });
+      return NextResponse.json(forbiddenActionResponse("restart", token.roles), {
+        status: 403,
+      });
+    }
+  }
 
   if (isReadOnlyMode) {
     return NextResponse.json(readOnlyErrorResponse(), { status: 409 });

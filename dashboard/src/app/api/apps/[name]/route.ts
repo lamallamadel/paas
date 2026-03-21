@@ -1,8 +1,16 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
+import { getToken } from "next-auth/jwt";
 import { deleteApp, getAppInfo } from "@/lib/paas-cli";
-import { auditAction, checkRateLimit, getRequesterId } from "@/lib/action-guard";
+import {
+  auditAction,
+  canPerformAction,
+  checkRateLimit,
+  forbiddenActionResponse,
+  getRequesterId,
+} from "@/lib/action-guard";
 import { readOnlyErrorResponse } from "@/lib/read-only";
 import { isReadOnlyMode } from "@/lib/runtime-config";
+import { authEnabled } from "@/lib/auth-enabled";
 
 export const dynamic = "force-dynamic";
 
@@ -19,11 +27,35 @@ export async function GET(
 }
 
 export async function DELETE(
-  request: Request,
+  request: NextRequest,
   { params }: { params: Promise<{ name: string }> }
 ) {
   const { name } = await params;
   const requesterId = getRequesterId(request.headers);
+
+  if (authEnabled) {
+    const token = await getToken({
+      req: request,
+      secret: process.env.NEXTAUTH_SECRET,
+    });
+
+    if (!token) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    if (!canPerformAction("delete", token.roles)) {
+      auditAction({
+        action: "delete",
+        appName: name,
+        requesterId,
+        outcome: "forbidden",
+        detail: JSON.stringify(forbiddenActionResponse("delete", token.roles)),
+      });
+      return NextResponse.json(forbiddenActionResponse("delete", token.roles), {
+        status: 403,
+      });
+    }
+  }
 
   if (isReadOnlyMode) {
     return NextResponse.json(readOnlyErrorResponse(), { status: 409 });
@@ -39,7 +71,7 @@ export async function DELETE(
     return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
   }
 
-  const body = await request.json().catch(() => ({}));
+  const body = await request.json().catch(() => ({} as { confirmName?: string; purge?: boolean }));
   if (body.confirmName !== name) {
     return NextResponse.json(
       { error: "Confirmation name does not match" },
