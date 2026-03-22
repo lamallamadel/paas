@@ -18,6 +18,7 @@ spec:
               set -e
               KCADM=/opt/keycloak/bin/kcadm.sh
               KCADM_CONFIG=/tmp/kcadm.config
+              RENDERED_REALM=/tmp/realm-paas.rendered.json
 
               echo "== wait keycloak =="
               until "$KCADM" config credentials \
@@ -37,13 +38,16 @@ spec:
                 --user "$KEYCLOAK_ADMIN" \
                 --password "$KEYCLOAK_ADMIN_PASSWORD"
 
+              echo "== render realm template =="
+              sed "s|__PAAS_ADMIN_PASSWORD__|$PAAS_ADMIN_PASSWORDD|g" /config/realm-paas.json > "$RENDERED_REALM"
+
               echo "== check realm =="
               if "$KCADM" get realms/paas --config "$KCADM_CONFIG" >/dev/null 2>&1; then
-                echo "realm exists → update"
-                "$KCADM" update realms/paas --config "$KCADM_CONFIG" -f /config/realm-paas.json
+                echo "realm exists -> update"
+                "$KCADM" update realms/paas --config "$KCADM_CONFIG" -f "$RENDERED_REALM"
               else
                 echo "create realm"
-                "$KCADM" create realms --config "$KCADM_CONFIG" -f /config/realm-paas.json
+                "$KCADM" create realms --config "$KCADM_CONFIG" -f "$RENDERED_REALM"
               fi
 
           env:
@@ -59,6 +63,11 @@ spec:
                 secretKeyRef:
                   name: auth-secret
                   key: KEYCLOAK_ADMIN_PASSWORD
+            - name: PAAS_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: auth-secret
+                  key: PAAS_ADMIN_PASSWORD
 
           volumeMounts:
             - name: realm-config

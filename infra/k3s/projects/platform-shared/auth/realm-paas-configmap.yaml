@@ -8,7 +8,6 @@ data:
     {
       "realm": "paas",
       "enabled": true,
-    
       "roles": {
         "realm": [
           { "name": "platform-admin" },
@@ -17,7 +16,6 @@ data:
           { "name": "viewer" }
         ]
       },
-    
       "clients": [
         {
           "clientId": "paas-dashboard",
@@ -31,26 +29,42 @@ data:
           "serviceAccountsEnabled": false,
           "implicitFlowEnabled": false,
           "fullScopeAllowed": true,
-    
           "redirectUris": [
             "http://localhost:3000/api/auth/callback/keycloak",
             "http://dashboard.dev.local/api/auth/callback/keycloak"
           ],
-    
           "webOrigins": [
             "http://localhost:3000",
             "http://dashboard.dev.local"
           ],
-    
           "attributes": {
             "post.logout.redirect.uris": "http://localhost:3000/*##http://dashboard.dev.local/*"
           },
-    
           "defaultClientScopes": [
             "web-origins",
             "roles",
             "profile",
             "email"
+          ]
+        }
+      ],
+      "users": [
+        {
+          "username": "paas-admin",
+          "enabled": true,
+          "emailVerified": true,
+          "firstName": "PaaS",
+          "lastName": "Admin",
+          "email": "paas-admin@local.dev",
+          "credentials": [
+            {
+              "type": "password",
+              "value": "__PAAS_ADMIN_PASSWORD__",
+              "temporary": false
+            }
+          ],
+          "realmRoles": [
+            "platform-admin"
           ]
         }
       ]
