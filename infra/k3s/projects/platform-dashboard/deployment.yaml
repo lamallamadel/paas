@@ -86,7 +86,7 @@ spec:
       containers:
         - name: paas-dashboard
           image: ghcr.io/lamallamadel/paas-dashboard:dev
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           command:
             - bash
             - /app/scripts/start-dashboard.sh
