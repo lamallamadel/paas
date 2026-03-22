@@ -1,0 +1,22 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dashboard-to-auth
+  namespace: platform-shared
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: auth
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: platform-dashboard
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: paas-dashboard
+      ports:
+        - protocol: TCP
+          port: 8080
