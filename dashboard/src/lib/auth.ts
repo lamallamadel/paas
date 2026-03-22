@@ -1,6 +1,5 @@
 import type { NextAuthOptions, Session } from "next-auth";
 import type { JWT } from "next-auth/jwt";
-import type { OAuthConfig } from "next-auth/providers";
 import KeycloakProvider from "next-auth/providers/keycloak";
 import { authEnabled } from "./auth-enabled";
 
@@ -23,7 +22,7 @@ const publicIssuer = process.env.KEYCLOAK_ISSUER;
 const internalIssuer =
   process.env.KEYCLOAK_INTERNAL_ISSUER ?? process.env.KEYCLOAK_ISSUER;
 
-const keycloakProvider = (): OAuthConfig<Record<string, unknown>> =>
+const keycloakProvider = () =>
   KeycloakProvider({
     issuer: publicIssuer!,
     wellKnown: `${internalIssuer!}/.well-known/openid-configuration`,
