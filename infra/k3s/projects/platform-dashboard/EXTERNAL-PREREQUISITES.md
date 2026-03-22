@@ -100,9 +100,9 @@ Important:
 - the target OIDC client name is `paas-dashboard`;
 - the expected callback route stays `/api/auth/callback/keycloak`;
 - the public dashboard login entry stays `/login`;
-- the dev/public Keycloak issuer target is `http://auth.paas.local/realms/paas`;
-- the dev/public dashboard host target is `http://dashboard.paas.local`;
-- the corresponding OIDC redirect must therefore include `http://dashboard.paas.local/api/auth/callback/keycloak`.
+- the dev/public Keycloak issuer target is `http://auth.dev.local/realms/paas`;
+- the dev/public dashboard host target is `http://dashboard.dev.local`;
+- the corresponding OIDC redirect must therefore include `http://dashboard.dev.local/api/auth/callback/keycloak`.
 
 Recommended target naming:
 
@@ -141,3 +141,16 @@ Create/deploy/restart/delete flows should remain disabled in production until:
 - repo write strategy is explicit,
 - cluster write RBAC is explicitly designed,
 - audit/storage implications are reviewed.
+
+
+### `paas-dashboard-auth-secret`
+Usage:
+- injection de `KEYCLOAK_ISSUER`, `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET`, `NEXTAUTH_SECRET`
+- `NEXTAUTH_URL` selon politique d'environnement
+
+Observation:
+- ce secret ne doit plus être versionné comme source de vérité dans le kustomize de base
+- le dashboard ne doit pas démarrer avec des placeholders appliqués
+
+Conséquence:
+- le namespace `platform-dashboard` doit être préparé avec ce `Secret` avant application du deployment `paas-dashboard`

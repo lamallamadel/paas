@@ -6,7 +6,7 @@
 
 ## Issuer
 
-- dev/public issuer: `http://auth.paas.local/realms/paas`
+- dev/public issuer: `http://auth.dev.local/realms/paas`
 
 ## Client
 
@@ -26,17 +26,17 @@
 
 - `/api/auth/callback/keycloak`
 - callback absolute URL (dev): `http://localhost:3000/api/auth/callback/keycloak`
-- callback absolute URL (cluster/dev ingress): `http://dashboard.paas.local/api/auth/callback/keycloak`
+- callback absolute URL (cluster/dev ingress): `http://dashboard.dev.local/api/auth/callback/keycloak`
 
 ## Web origins
 
 - `http://localhost:3000`
-- `http://dashboard.paas.local`
+- `http://dashboard.dev.local`
 
 ## Post logout redirects
 
 - `http://localhost:3000/*`
-- `http://dashboard.paas.local/*`
+- `http://dashboard.dev.local/*`
 
 ## Roles
 

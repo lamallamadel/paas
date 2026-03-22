@@ -1,0 +1,57 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: realm-paas-config
+  namespace: platform-shared
+data:
+  realm-paas.json: |
+    {
+      "realm": "paas",
+      "enabled": true,
+    
+      "roles": {
+        "realm": [
+          { "name": "platform-admin" },
+          { "name": "operator" },
+          { "name": "auditor" },
+          { "name": "viewer" }
+        ]
+      },
+    
+      "clients": [
+        {
+          "clientId": "paas-dashboard",
+          "name": "PaaS Dashboard",
+          "enabled": true,
+          "protocol": "openid-connect",
+          "publicClient": false,
+          "bearerOnly": false,
+          "standardFlowEnabled": true,
+          "directAccessGrantsEnabled": false,
+          "serviceAccountsEnabled": false,
+          "implicitFlowEnabled": false,
+          "fullScopeAllowed": true,
+    
+          "redirectUris": [
+            "http://localhost:3000/api/auth/callback/keycloak",
+            "http://dashboard.dev.local/api/auth/callback/keycloak"
+          ],
+    
+          "webOrigins": [
+            "http://localhost:3000",
+            "http://dashboard.dev.local"
+          ],
+    
+          "attributes": {
+            "post.logout.redirect.uris": "http://localhost:3000/*##http://dashboard.dev.local/*"
+          },
+    
+          "defaultClientScopes": [
+            "web-origins",
+            "roles",
+            "profile",
+            "email"
+          ]
+        }
+      ]
+    }

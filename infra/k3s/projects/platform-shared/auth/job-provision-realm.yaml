@@ -1,0 +1,70 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: provision-paas-realm
+  namespace: platform-shared
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: provision
+          image: quay.io/keycloak/keycloak:26.1.4
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -e
+              KCADM=/opt/keycloak/bin/kcadm.sh
+              KCADM_CONFIG=/tmp/kcadm.config
+
+              echo "== wait keycloak =="
+              until "$KCADM" config credentials \
+                --config "$KCADM_CONFIG" \
+                --server http://auth:8080 \
+                --realm master \
+                --user "$KEYCLOAK_ADMIN" \
+                --password "$KEYCLOAK_ADMIN_PASSWORD" >/dev/null 2>&1; do
+                sleep 2
+              done
+
+              echo "== login admin =="
+              "$KCADM" config credentials \
+                --config "$KCADM_CONFIG" \
+                --server http://auth:8080 \
+                --realm master \
+                --user "$KEYCLOAK_ADMIN" \
+                --password "$KEYCLOAK_ADMIN_PASSWORD"
+
+              echo "== check realm =="
+              if "$KCADM" get realms/paas --config "$KCADM_CONFIG" >/dev/null 2>&1; then
+                echo "realm exists → update"
+                "$KCADM" update realms/paas --config "$KCADM_CONFIG" -f /config/realm-paas.json
+              else
+                echo "create realm"
+                "$KCADM" create realms --config "$KCADM_CONFIG" -f /config/realm-paas.json
+              fi
+
+          env:
+            - name: HOME
+              value: /tmp
+            - name: KEYCLOAK_ADMIN
+              valueFrom:
+                secretKeyRef:
+                  name: auth-secret
+                  key: KEYCLOAK_ADMIN
+            - name: KEYCLOAK_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: auth-secret
+                  key: KEYCLOAK_ADMIN_PASSWORD
+
+          volumeMounts:
+            - name: realm-config
+              mountPath: /config
+
+      volumes:
+        - name: realm-config
+          configMap:
+            name: realm-paas-config

@@ -10,7 +10,7 @@ The platform is operated through contracts and reconciled deployment flows, not 
 A production issue on dashboard authentication exposed a contract drift across the auth surface:
 
 - the dashboard runtime is exposed on a `*.dev.local` operator hostname
-- the live secret delivered to the dashboard contains a Keycloak issuer on `auth.paas.local`
+- the live secret delivered to the dashboard contains a Keycloak issuer on `auth.dev.local`
 - the dashboard fails authentication with DNS resolution failure on that issuer
 - login failure is therefore not caused by the login button itself, but by configuration authority drift
 

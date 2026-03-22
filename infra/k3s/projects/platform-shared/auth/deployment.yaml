@@ -18,13 +18,21 @@ spec:
       containers:
         - name: keycloak
           image: quay.io/keycloak/keycloak:26.1.4
-          args: ["start", "--http-enabled=true", "--hostname-strict=false"]
+          args: ["start", "--http-enabled=true", "--hostname-strict=false", "--proxy-headers=xforwarded"]
           ports:
             - containerPort: 8080
               name: http
             - containerPort: 9000
               name: management
           env:
+            - name: KC_HOSTNAME
+              value: auth.dev.local
+            - name: KC_HTTP_ENABLED
+              value: "true"
+            - name: KC_PROXY_HEADERS
+              value: xforwarded
+            - name: KC_HOSTNAME_STRICT
+              value: "false"
             - name: KEYCLOAK_ADMIN
               valueFrom:
                 secretKeyRef:

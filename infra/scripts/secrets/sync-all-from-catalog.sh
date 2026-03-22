@@ -3,6 +3,9 @@ set -euo pipefail
 
 CATALOG="${1:-infra/secrets/catalog.dev.yaml}"
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+"$SCRIPT_DIR/validate-catalog-invariants.sh" "$CATALOG"
+
 if [[ ! -f "$CATALOG" ]]; then
   echo "ERROR: catalog not found: $CATALOG" >&2
   exit 1

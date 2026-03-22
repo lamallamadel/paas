@@ -10,6 +10,11 @@ NAMESPACE="$1"
 SECRET_NAME="$2"
 shift 2
 
+if [[ "$NAMESPACE" == "platform-shared" && ( "$SECRET_NAME" == "auth-secret" || "$SECRET_NAME" == "postgres-secret" ) ]]; then
+  SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  "$SCRIPT_DIR/validate-catalog-invariants.sh"
+fi
+
 TMP_ENV="$(mktemp)"
 trap 'rm -f "$TMP_ENV"' EXIT
 

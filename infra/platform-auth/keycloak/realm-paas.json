@@ -27,16 +27,16 @@
 
       "redirectUris": [
         "http://localhost:3000/api/auth/callback/keycloak",
-        "http://dashboard.paas.local/api/auth/callback/keycloak"
+        "http://dashboard.dev.local/api/auth/callback/keycloak"
       ],
 
       "webOrigins": [
         "http://localhost:3000",
-        "http://dashboard.paas.local"
+        "http://dashboard.dev.local"
       ],
 
       "attributes": {
-        "post.logout.redirect.uris": "http://localhost:3000/*##http://dashboard.paas.local/*"
+        "post.logout.redirect.uris": "http://localhost:3000/*##http://dashboard.dev.local/*"
       },
 
       "defaultClientScopes": [

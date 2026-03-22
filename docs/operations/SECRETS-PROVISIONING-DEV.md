@@ -39,13 +39,30 @@ Kubeconfig local fonctionnel, par exemple :
       --from-literal=MINIO_ROOT_PASSWORD='REPLACE_MINIO_ROOT_PASSWORD' \
       --dry-run=client -o yaml | kubectl apply -f -
 
+
+
+## ⚠️ INVARIANT (CRITICAL)
+
+When Keycloak uses the shared PostgreSQL instance:
+
+- KC_DB_USERNAME MUST equal POSTGRES_USER
+- KC_DB_PASSWORD MUST equal POSTGRES_PASSWORD
+
+If this invariant is broken:
+- Keycloak will fail to start
+- error: "password authentication failed for user"
+
+This is enforced by the sync validation script.
+
+
 ### platform-shared / auth-secret
 
     kubectl -n platform-shared create secret generic auth-secret \
       --from-literal=KEYCLOAK_ADMIN='admin' \
       --from-literal=KEYCLOAK_ADMIN_PASSWORD='REPLACE_KEYCLOAK_ADMIN_PASSWORD' \
       --from-literal=KC_DB_USERNAME='app' \
-      --from-literal=KC_DB_PASSWORD='REPLACE_KC_DB_PASSWORD' \
+      --from-literal=KC_DB_PASSWORD='REPLACE_POSTGRES_PASSWORD' \
+      # MUST match POSTGRES_PASSWORD
       --dry-run=client -o yaml | kubectl apply -f -
 
 ### project-ghost-deployments / ghost-deployments-secret

@@ -21,6 +21,9 @@ resources:
   - auth/service.yaml
   - auth/ingress.yaml
   - auth/deployment.yaml
+  - auth/realm-paas-configmap.yaml
+  - auth/job-provision-realm.yaml
+  - auth/networkpolicy-allow-traefik.yaml
   - event-bus/configmap.yaml
   - event-bus/service.yaml
   - event-bus/deployment.yaml
