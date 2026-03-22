@@ -11,7 +11,7 @@ if [[ ! -f "$CATALOG" ]]; then
   exit 1
 fi
 
-python3 - <<'PY' "$CATALOG" | while IFS=$'\t' read -r namespace secret_name mappings_json; do
+python3 - <<'PY' "$CATALOG" | while IFS=$'\t' read -r namespace secret_name values_json mappings_json; do
 import json
 import sys
 from pathlib import Path
@@ -23,15 +23,29 @@ except ImportError:
 
 catalog = Path(sys.argv[1])
 data = yaml.safe_load(catalog.read_text()) or {}
+
 for item in data.get("secrets", []):
     ns = item["namespace"]
     sn = item["secretName"]
+    values = item.get("values", {})
     mappings = item.get("mappings", {})
-    print(f"{ns}\t{sn}\t{json.dumps(mappings)}")
+    print(f"{ns}\t{sn}\t{json.dumps(values)}\t{json.dumps(mappings)}")
 PY
   echo "==> syncing $namespace / $secret_name"
 
   args=()
+
+  while IFS='=' read -r k v; do
+    [[ -z "$k" ]] && continue
+    args+=(--from-literal="${k}=${v}")
+  done < <(python3 - <<'PY' "$values_json"
+import json, sys
+m = json.loads(sys.argv[1])
+for k, v in m.items():
+    print(f"{k}={v}")
+PY
+)
+
   while IFS='=' read -r k v; do
     [[ -z "$k" || -z "$v" ]] && continue
     secret_value="$(infisical secrets get "$v" --plain | tail -n 1)"
