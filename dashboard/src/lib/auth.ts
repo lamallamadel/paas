@@ -18,21 +18,11 @@ type RoleSession = Session & {
   roles?: string[];
 };
 
-const publicIssuer = process.env.KEYCLOAK_ISSUER;
-const internalIssuer =
-  process.env.KEYCLOAK_INTERNAL_ISSUER ?? process.env.KEYCLOAK_ISSUER;
+const issuer = process.env.KEYCLOAK_ISSUER;
 
 const keycloakProvider = () =>
   KeycloakProvider({
-    issuer: publicIssuer!,
-    wellKnown: `${internalIssuer!}/.well-known/openid-configuration`,
-    authorization: {
-      url: `${publicIssuer!}/protocol/openid-connect/auth`,
-      params: { scope: "openid profile email" },
-    },
-    token: `${internalIssuer!}/protocol/openid-connect/token`,
-    userinfo: `${internalIssuer!}/protocol/openid-connect/userinfo`,
-    jwks_endpoint: `${internalIssuer!}/protocol/openid-connect/certs`,
+    issuer: issuer!,
     clientId: process.env.KEYCLOAK_CLIENT_ID!,
     clientSecret: process.env.KEYCLOAK_CLIENT_SECRET!,
   });
