@@ -27,11 +27,16 @@ export const missingAuthEnvVars = REQUIRED_AUTH_ENV_VARS.filter(
 
 export const authConfigComplete = missingAuthEnvVars.length === 0;
 
-if (authMode === "required" && !authConfigComplete) {
-  throw new Error(
-    `AUTH_MODE=required but missing auth environment variables: ${missingAuthEnvVars.join(", ")}`
-  );
-}
+export const authMisconfigured =
+  authMode === "required" && !authConfigComplete;
 
 export const authEnabled =
-  authMode === "disabled" ? false : authMode === "optional" ? authConfigComplete : true;
+  authMode === "disabled"
+    ? false
+    : authMode === "optional"
+      ? authConfigComplete
+      : authConfigComplete;
+
+export function getAuthMisconfigurationMessage(): string {
+  return `AUTH_MODE=${authMode} but missing auth environment variables: ${missingAuthEnvVars.join(", ")}`;
+}

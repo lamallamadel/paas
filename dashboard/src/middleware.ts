@@ -1,16 +1,30 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
-import { authEnabled } from "@/lib/auth-enabled";
+import {
+  authEnabled,
+  authMisconfigured,
+  getAuthMisconfigurationMessage,
+} from "@/lib/auth-enabled";
 
 const PUBLIC_PREFIXES = ["/api/health", "/api/auth", "/_next", "/favicon.ico", "/login"];
 
 export async function middleware(request: NextRequest) {
-  if (!authEnabled) {
+  if (PUBLIC_PREFIXES.some((prefix) => request.nextUrl.pathname.startsWith(prefix))) {
     return NextResponse.next();
   }
 
-  if (PUBLIC_PREFIXES.some((prefix) => request.nextUrl.pathname.startsWith(prefix))) {
+  if (authMisconfigured) {
+    return NextResponse.json(
+      {
+        error: "Auth misconfigured",
+        detail: getAuthMisconfigurationMessage(),
+      },
+      { status: 503 }
+    );
+  }
+
+  if (!authEnabled) {
     return NextResponse.next();
   }
 
