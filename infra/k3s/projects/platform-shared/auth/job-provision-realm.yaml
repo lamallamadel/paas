@@ -39,7 +39,7 @@ spec:
                 --password "$KEYCLOAK_ADMIN_PASSWORD"
 
               echo "== render realm template =="
-              sed "s|__PAAS_ADMIN_PASSWORD__|$PAAS_ADMIN_PASSWORDD|g" /config/realm-paas.json > "$RENDERED_REALM"
+              sed "s|__PAAS_ADMIN_PASSWORD__|$PAAS_ADMIN_PASSWORD|g" /config/realm-paas.json > "$RENDERED_REALM"
 
               echo "== check realm =="
               if "$KCADM" get realms/paas --config "$KCADM_CONFIG" >/dev/null 2>&1; then
