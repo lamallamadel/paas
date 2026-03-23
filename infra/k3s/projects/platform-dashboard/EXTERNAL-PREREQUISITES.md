@@ -120,7 +120,7 @@ Repo-first contract only:
 - provision the actual Keycloak objects through the platform auth workflow later;
 - do not treat this scaffold as proof that live Keycloak provisioning is already automated.
 
-If these keys are absent, the dashboard remains in local/no-auth mode by design.
+If these keys are absent while `AUTH_MODE=required`, the dashboard must be treated as misconfigured and must not be considered a valid runnable deployment.
 
 ### 5. Validation behavior
 
@@ -154,3 +154,20 @@ Observation:
 
 Conséquence:
 - le namespace `platform-dashboard` doit être préparé avec ce `Secret` avant application du deployment `paas-dashboard`
+
+## Required external secrets
+
+The dashboard auth secret manifest in this repo is scaffold-only.
+
+Before deploying with `AUTH_MODE=required`, provide real values externally for:
+- `KEYCLOAK_ISSUER`
+- `KEYCLOAK_CLIENT_ID`
+- `KEYCLOAK_CLIENT_SECRET`
+- `NEXTAUTH_SECRET`
+
+Accepted posture:
+- repo contains placeholders only
+- real values are injected by external secret authority / sync process
+- no production or dev-real secret values are committed to git
+- placeholder-only secrets must not be treated as a deployable live configuration
+

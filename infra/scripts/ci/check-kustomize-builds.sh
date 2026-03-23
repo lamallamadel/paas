@@ -8,6 +8,11 @@ if [[ ! -d "$ROOT" ]]; then
   exit 1
 fi
 
+if ! command -v kubectl >/dev/null 2>&1; then
+  echo "ERROR: kubectl is required for kustomize build validation" >&2
+  exit 1
+fi
+
 echo "Checking kustomize builds under $ROOT ..."
 
 found=0

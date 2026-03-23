@@ -1,4 +1,5 @@
 from pathlib import Path
+import subprocess
 import sys
 import yaml
 
@@ -29,31 +30,47 @@ PLACEHOLDER_MARKERS = [
     "dummy",
     "example",
     "placeholder",
+    "__PAAS_ADMIN_PASSWORD__",
 ]
 
 def tracked_project_dirs(root: Path):
-    import subprocess
     try:
-        out = subprocess.check_output(
-            ["git", "ls-files", f"{root.as_posix()}/*/kustomization.yaml"],
-            text=True,
-        )
-    except subprocess.CalledProcessError:
-        return []
+      subprocess.run(
+          ["git", "rev-parse", "--is-inside-work-tree"],
+          check=True,
+          stdout=subprocess.DEVNULL,
+          stderr=subprocess.DEVNULL,
+          text=True,
+      )
+      out = subprocess.check_output(
+          ["git", "ls-files", f"{root.as_posix()}/*/kustomization.yaml"],
+          text=True,
+      )
+      dirs = []
+      for line in out.splitlines():
+          line = line.strip()
+          if not line:
+              continue
+          p = Path(line).parent
+          if p.name == "_template":
+              continue
+          if p not in dirs:
+              dirs.append(p)
+      return sorted(dirs, key=lambda p: p.name), "git"
+    except Exception:
+      dirs = []
+      for k in sorted(root.glob("*/kustomization.yaml")):
+          p = k.parent
+          if p.name == "_template":
+              continue
+          dirs.append(p)
+      return dirs, "filesystem"
 
-    dirs = []
-    for line in out.splitlines():
-        line = line.strip()
-        if not line:
-            continue
-        p = Path(line).parent
-        if p.name == "_template":
-            continue
-        if p not in dirs:
-            dirs.append(p)
-    return sorted(dirs, key=lambda p: p.name)
+project_dirs, discovery_mode = tracked_project_dirs(ROOT)
 
-project_dirs = tracked_project_dirs(ROOT)
+if not project_dirs:
+    print("ERROR: no project directories discovered under infra/k3s/projects", file=sys.stderr)
+    sys.exit(1)
 
 for project_dir in project_dirs:
     secret_files = []
@@ -95,12 +112,13 @@ for project_dir in project_dirs:
                     continue
 
                 if any(s in key_l for s in SUSPICIOUS_KEYS):
-                    warnings.append(
+                    errors.append(
                         f"{project_dir}: {path.name} secret/{name} contains non-placeholder value for key '{key}'"
                     )
 
 print("Secret governance check summary")
-print(f" - tracked project dirs checked: {len(project_dirs)}")
+print(f" - project dirs checked: {len(project_dirs)}")
+print(f" - discovery mode: {discovery_mode}")
 
 if warnings:
     print("\nWarnings:")

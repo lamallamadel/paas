@@ -314,3 +314,15 @@ This ADR is implemented when:
 - the login flow redirects to Keycloak and returns with a valid session
 - repository docs describe the actual zero-deployment operating model
 
+
+## Required auth contract
+
+For the dashboard contract to be considered auth-ready, all of the following must be supplied through external secret authority or equivalent runtime provisioning:
+
+- `KEYCLOAK_ISSUER`
+- `KEYCLOAK_CLIENT_ID`
+- `KEYCLOAK_CLIENT_SECRET`
+- `NEXTAUTH_SECRET`
+
+Repository secret manifests are scaffold-only when they contain placeholders.
+A placeholder-only manifest does not satisfy zero-deployment readiness by itself.

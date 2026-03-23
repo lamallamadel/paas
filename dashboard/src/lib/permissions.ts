@@ -7,6 +7,7 @@ export type PlatformRole =
 export type PlatformPermission =
   | "apps:read"
   | "apps:diagnose"
+  | "apps:create"
   | "apps:deploy"
   | "apps:restart"
   | "apps:delete";
@@ -15,6 +16,7 @@ export const ROLE_PERMISSIONS: Record<PlatformRole, PlatformPermission[]> = {
   "platform-admin": [
     "apps:read",
     "apps:diagnose",
+    "apps:create",
     "apps:deploy",
     "apps:restart",
     "apps:delete",
@@ -22,6 +24,7 @@ export const ROLE_PERMISSIONS: Record<PlatformRole, PlatformPermission[]> = {
   operator: [
     "apps:read",
     "apps:diagnose",
+    "apps:create",
     "apps:deploy",
     "apps:restart",
   ],
@@ -43,6 +46,7 @@ export const ACTION_PERMISSIONS: Record<string, PlatformPermission> = {
   events: "apps:diagnose",
   doctor: "apps:diagnose",
   validate: "apps:diagnose",
+  create: "apps:create",
   deploy: "apps:deploy",
   restart: "apps:restart",
   delete: "apps:delete",

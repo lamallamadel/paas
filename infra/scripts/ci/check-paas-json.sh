@@ -4,6 +4,16 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 cd "$ROOT_DIR"
 
+if ! command -v python3 >/dev/null 2>&1; then
+  echo "ERROR: python3 is required for JSON contract validation" >&2
+  exit 1
+fi
+
+if ! command -v kubectl >/dev/null 2>&1; then
+  echo "ERROR: kubectl is required for paas JSON validation" >&2
+  exit 1
+fi
+
 SAMPLE_APP="infra/platform-contract/examples/project-pilot.app.yaml"
 MISSING_KUBECONFIG="$ROOT_DIR/.kube/does-not-exist-for-json-check.yaml"
 TMP_DIR="$(mktemp -d)"

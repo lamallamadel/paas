@@ -142,3 +142,10 @@ Toujours distinguer :
 - `5b4c58e` security: enforce ghost zero-trust gateway and validate protected ingresses
 - `fbdcc0d` ops: extend project validation for traefik middleware gateway profile
 - `bed2123` ops: add postgres and object-storage backup restore scripts
+
+
+## Auth convergence note
+
+- Current dashboard target posture is `AUTH_MODE=required`.
+- Live readiness additionally requires external provisioning of `KEYCLOAK_ISSUER`, `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET`, and `NEXTAUTH_SECRET`.
+- Placeholder-only secret manifests are scaffolding, not proof of runnable auth readiness.

@@ -19,7 +19,7 @@ data:
   PORT: "3000"
   LOG_LEVEL: "info"
   DASHBOARD_MODE: "readonly"
-  AUTH_MODE: "optional"
+  AUTH_MODE: "required"
   PAAS_K8S_AUTH_MODE: "incluster"
   PAAS_NAMESPACE: "platform-dashboard"
   PAAS_REPO_ROOT: "/platform"

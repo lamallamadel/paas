@@ -31,11 +31,10 @@ spec:
           ports:
             - name: http
               containerPort: 3000
+          envFrom:
+            - secretRef:
+                name: grafana-admin-secret
           env:
-            - name: GF_SECURITY_ADMIN_USER
-              value: admin
-            - name: GF_SECURITY_ADMIN_PASSWORD
-              value: dev-grafana-admin-2026
             - name: GF_USERS_ALLOW_SIGN_UP
               value: "false"
             - name: GF_PATHS_PROVISIONING

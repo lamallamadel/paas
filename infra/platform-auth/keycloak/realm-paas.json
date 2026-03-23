@@ -60,7 +60,7 @@
       "credentials": [
         {
           "type": "password",
-          "value": "ChangeMe-PaaS-Admin-2026!",
+          "value": "__PAAS_ADMIN_PASSWORD__",
           "temporary": false
         }
       ],

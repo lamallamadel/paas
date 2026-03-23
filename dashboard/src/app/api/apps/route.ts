@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
+import { getToken } from "next-auth/jwt";
 import { listApps } from "@/lib/paas-cli";
 import { spawnSync } from "child_process";
 import path from "path";
@@ -9,6 +10,14 @@ import {
   paasScriptPath,
   repoRoot,
 } from "@/lib/runtime-config";
+import {
+  auditAction,
+  canPerformAction,
+  checkRateLimit,
+  forbiddenActionResponse,
+  getRequesterId,
+} from "@/lib/action-guard";
+import { authEnabled } from "@/lib/auth-enabled";
 
 export const dynamic = "force-dynamic";
 
@@ -20,9 +29,45 @@ export async function GET() {
   return NextResponse.json(listApps());
 }
 
-export async function POST(request: Request) {
+export async function POST(request: NextRequest) {
+  const requesterId = getRequesterId(request.headers);
+
+  if (authEnabled) {
+    const token = await getToken({
+      req: request,
+      secret: process.env.NEXTAUTH_SECRET,
+    });
+
+    if (!token) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    if (!canPerformAction("create", token.roles)) {
+      auditAction({
+        action: "create",
+        appName: "<new-app>",
+        requesterId,
+        outcome: "forbidden",
+        detail: JSON.stringify(forbiddenActionResponse("create", token.roles)),
+      });
+      return NextResponse.json(forbiddenActionResponse("create", token.roles), {
+        status: 403,
+      });
+    }
+  }
+
   if (isReadOnlyMode) {
     return NextResponse.json(readOnlyErrorResponse(), { status: 409 });
+  }
+
+  if (!checkRateLimit("create", requesterId)) {
+    auditAction({
+      action: "create",
+      appName: "<new-app>",
+      requesterId,
+      outcome: "rate_limited",
+    });
+    return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
   }
 
   const body = await request.json();
@@ -41,10 +86,7 @@ export async function POST(request: Request) {
   } = body;
 
   if (!name || typeof name !== "string") {
-    return NextResponse.json(
-      { error: "name is required" },
-      { status: 400 }
-    );
+    return NextResponse.json({ error: "name is required" }, { status: 400 });
   }
 
   if (!/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(name)) {
@@ -52,6 +94,30 @@ export async function POST(request: Request) {
       { error: "Invalid app name: lowercase letters, digits, dashes only" },
       { status: 400 }
     );
+  }
+
+  if (authEnabled && deploy) {
+    const token = await getToken({
+      req: request,
+      secret: process.env.NEXTAUTH_SECRET,
+    });
+
+    if (!token) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    if (!canPerformAction("deploy", token.roles)) {
+      auditAction({
+        action: "deploy",
+        appName: name,
+        requesterId,
+        outcome: "forbidden",
+        detail: JSON.stringify(forbiddenActionResponse("deploy", token.roles)),
+      });
+      return NextResponse.json(forbiddenActionResponse("deploy", token.roles), {
+        status: 403,
+      });
+    }
   }
 
   const existing = listApps();
@@ -84,12 +150,16 @@ export async function POST(request: Request) {
   });
 
   if ((result.status ?? 1) !== 0) {
-    return NextResponse.json(
-      {
-        error: result.stderr?.trim() || result.stdout?.trim() || "Failed to create app",
-      },
-      { status: 500 }
-    );
+    const errorMessage =
+      result.stderr?.trim() || result.stdout?.trim() || "Failed to create app";
+    auditAction({
+      action: "create",
+      appName: name,
+      requesterId,
+      outcome: "error",
+      detail: errorMessage,
+    });
+    return NextResponse.json({ error: errorMessage }, { status: 500 });
   }
 
   const contractPath = path.join(
@@ -103,25 +173,31 @@ export async function POST(request: Request) {
     if (DEFAULT_KUBECONFIG) {
       deployArgs.push(DEFAULT_KUBECONFIG);
     }
-    const deployResult = spawnSync(
-      "bash",
-      deployArgs,
-      {
-        cwd: REPO_ROOT,
-        encoding: "utf-8",
-        timeout: 30000,
-        env: {
-          ...process.env,
-          PATH: `${process.env.HOME}/bin:${process.env.PATH}`,
-        },
-      }
-    );
+
+    const deployResult = spawnSync("bash", deployArgs, {
+      cwd: REPO_ROOT,
+      encoding: "utf-8",
+      timeout: 30000,
+      env: {
+        ...process.env,
+        PATH: `${process.env.HOME}/bin:${process.env.PATH}`,
+      },
+    });
 
     if ((deployResult.status ?? 1) !== 0) {
       const warning =
         deployResult.stderr?.trim() ||
         deployResult.stdout?.trim() ||
         "App created but deploy failed";
+
+      auditAction({
+        action: "create",
+        appName: name,
+        requesterId,
+        outcome: "error",
+        detail: `created=true deployed=false warning=${warning}`,
+      });
+
       return NextResponse.json({
         success: true,
         name,
@@ -132,6 +208,14 @@ export async function POST(request: Request) {
       });
     }
 
+    auditAction({
+      action: "create",
+      appName: name,
+      requesterId,
+      outcome: "success",
+      detail: "created=true deployed=true",
+    });
+
     return NextResponse.json({
       success: true,
       name,
@@ -141,6 +225,14 @@ export async function POST(request: Request) {
       deployOutput: deployResult.stdout.trim(),
     });
   }
+
+  auditAction({
+    action: "create",
+    appName: name,
+    requesterId,
+    outcome: "success",
+    detail: "created=true deployed=false",
+  });
 
   return NextResponse.json({
     success: true,

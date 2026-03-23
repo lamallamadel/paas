@@ -1,6 +1,37 @@
-export const authEnabled = Boolean(
-  process.env.KEYCLOAK_ISSUER &&
-    process.env.KEYCLOAK_CLIENT_ID &&
-    process.env.KEYCLOAK_CLIENT_SECRET &&
-    process.env.NEXTAUTH_SECRET
+export type AuthMode = "required" | "optional" | "disabled";
+
+const REQUIRED_AUTH_ENV_VARS = [
+  "KEYCLOAK_ISSUER",
+  "KEYCLOAK_CLIENT_ID",
+  "KEYCLOAK_CLIENT_SECRET",
+  "NEXTAUTH_SECRET",
+] as const;
+
+function normalizeAuthMode(input: string | undefined): AuthMode {
+  switch ((input ?? "").toLowerCase()) {
+    case "disabled":
+      return "disabled";
+    case "optional":
+      return "optional";
+    case "required":
+    default:
+      return "required";
+  }
+}
+
+export const authMode: AuthMode = normalizeAuthMode(process.env.AUTH_MODE);
+
+export const missingAuthEnvVars = REQUIRED_AUTH_ENV_VARS.filter(
+  (key) => !process.env[key]
 );
+
+export const authConfigComplete = missingAuthEnvVars.length === 0;
+
+if (authMode === "required" && !authConfigComplete) {
+  throw new Error(
+    `AUTH_MODE=required but missing auth environment variables: ${missingAuthEnvVars.join(", ")}`
+  );
+}
+
+export const authEnabled =
+  authMode === "disabled" ? false : authMode === "optional" ? authConfigComplete : true;

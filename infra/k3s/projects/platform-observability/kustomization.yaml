@@ -12,6 +12,7 @@ resources:
   - prometheus/service.yaml
   - prometheus/deployment.yaml
   - grafana/configmap.yaml
+  - grafana/admin-secret.yaml
   - grafana/pvc.yaml
   - grafana/service.yaml
   - grafana/deployment.yaml

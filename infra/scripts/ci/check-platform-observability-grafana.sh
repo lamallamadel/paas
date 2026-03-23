@@ -3,6 +3,13 @@ set -euo pipefail
 
 KUBECONFIG_PATH="${KUBECONFIG:-$HOME/.kube/config}"
 NS="platform-observability"
+GRAFANA_ADMIN_USER="${GRAFANA_ADMIN_USER:-}"
+GRAFANA_ADMIN_PASSWORD="${GRAFANA_ADMIN_PASSWORD:-}"
+
+if [[ -z "$GRAFANA_ADMIN_USER" || -z "$GRAFANA_ADMIN_PASSWORD" ]]; then
+  echo "ERROR: GRAFANA_ADMIN_USER and GRAFANA_ADMIN_PASSWORD must be set for Grafana smoke auth" >&2
+  exit 1
+fi
 
 echo "== ensure grafana service exists =="
 kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" get svc grafana >/dev/null
@@ -14,13 +21,19 @@ kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" port-forward svc/grafana 13000:
 PF_PID=$!
 trap 'kill $PF_PID >/dev/null 2>&1 || true' EXIT
 
+export GRAFANA_ADMIN_USER
+export GRAFANA_ADMIN_PASSWORD
+
 python3 - <<'PY'
 import base64
 import json
+import os
 import time
 import urllib.request
 
-AUTH = base64.b64encode(b"admin:dev-grafana-admin-2026").decode()
+user = os.environ["GRAFANA_ADMIN_USER"]
+password = os.environ["GRAFANA_ADMIN_PASSWORD"]
+AUTH = base64.b64encode(f"{user}:{password}".encode()).decode()
 
 def get_json(path, attempts=20, auth=False):
     last = None

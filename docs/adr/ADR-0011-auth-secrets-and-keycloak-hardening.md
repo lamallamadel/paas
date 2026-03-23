@@ -226,3 +226,18 @@ This ADR is considered implemented when:
 - the dashboard fails closed when auth is required and OIDC config is missing
 - documentation accurately describes the runtime lifecycle and invariants
 
+
+## Alignment decision
+
+Current enforced direction:
+
+- dashboard auth mode target is `AUTH_MODE=required`
+- auth configuration must be explicit and fail-closed
+- required dashboard auth inputs are:
+  - `KEYCLOAK_ISSUER`
+  - `KEYCLOAK_CLIENT_ID`
+  - `KEYCLOAK_CLIENT_SECRET`
+  - `NEXTAUTH_SECRET`
+- repository manifests may contain placeholders only
+- placeholder-only secret manifests are scaffolding, not proof of deployable auth readiness
+- no fallback doctrine should describe missing auth inputs as an accepted no-auth runtime for the in-cluster dashboard target

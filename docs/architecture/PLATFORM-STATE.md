@@ -124,3 +124,10 @@ Ce document doit rester synchronisé avec :
 - REPO-STATUS.md
 
 Si un composant change d’état, ce fichier doit être mis à jour.
+
+
+## Auth convergence note
+
+- Current dashboard target posture is `AUTH_MODE=required`.
+- Live readiness additionally requires external provisioning of `KEYCLOAK_ISSUER`, `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET`, and `NEXTAUTH_SECRET`.
+- Placeholder-only secret manifests are scaffolding, not proof of runnable auth readiness.
