@@ -18,7 +18,8 @@ type RoleSession = Session & {
   roles?: string[];
 };
 
-const issuer = process.env.KEYCLOAK_ISSUER;
+const issuer =
+  process.env.KEYCLOAK_INTERNAL_ISSUER || process.env.KEYCLOAK_ISSUER;
 
 const keycloakProvider = () =>
   KeycloakProvider({
