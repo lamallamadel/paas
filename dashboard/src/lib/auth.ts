@@ -1,6 +1,5 @@
 import type { NextAuthOptions, Session } from "next-auth";
 import type { JWT } from "next-auth/jwt";
-import KeycloakProvider from "next-auth/providers/keycloak";
 import { authEnabled } from "./auth-enabled";
 
 type KeycloakToken = {
@@ -21,19 +20,29 @@ type RoleSession = Session & {
 const externalIssuer = process.env.KEYCLOAK_ISSUER!;
 const internalIssuer = process.env.KEYCLOAK_INTERNAL_ISSUER || externalIssuer;
 
-const keycloakProvider = () =>
-  KeycloakProvider({
-    issuer: externalIssuer,
-    clientId: process.env.KEYCLOAK_CLIENT_ID!,
-    clientSecret: process.env.KEYCLOAK_CLIENT_SECRET!,
-    wellKnown: `${internalIssuer}/.well-known/openid-configuration`,
-    authorization: {
-      url: `${externalIssuer}/protocol/openid-connect/auth`,
-      params: { scope: "openid email profile" },
-    },
-    token: `${internalIssuer}/protocol/openid-connect/token`,
-    userinfo: `${internalIssuer}/protocol/openid-connect/userinfo`,
-  });
+const keycloakProvider = () => ({
+  id: "keycloak",
+  name: "Keycloak",
+  type: "oauth" as const,
+  clientId: process.env.KEYCLOAK_CLIENT_ID!,
+  clientSecret: process.env.KEYCLOAK_CLIENT_SECRET!,
+  authorization: {
+    url: `${externalIssuer}/protocol/openid-connect/auth`,
+    params: { scope: "openid email profile" },
+  },
+  token: `${internalIssuer}/protocol/openid-connect/token`,
+  userinfo: `${internalIssuer}/protocol/openid-connect/userinfo`,
+  issuer: externalIssuer,
+  idToken: true,
+  checks: ["pkce", "state"] as ("pkce" | "state")[],
+  profile(profile: { sub: string; name?: string; email?: string; preferred_username?: string }) {
+    return {
+      id: profile.sub,
+      name: profile.name ?? profile.preferred_username,
+      email: profile.email,
+    };
+  },
+});
 
 export const authOptions: NextAuthOptions = {
   providers: authEnabled ? [keycloakProvider()] : [],
