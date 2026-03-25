@@ -20,6 +20,7 @@
   "clients": [
     {
       "clientId": "paas-dashboard",
+      "secret": "__PAAS_DASHBOARD_CLIENT_SECRET__",
       "name": "PaaS Dashboard",
       "enabled": true,
       "protocol": "openid-connect",

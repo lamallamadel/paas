@@ -39,7 +39,10 @@ spec:
                 --password "$KEYCLOAK_ADMIN_PASSWORD"
 
               echo "== render realm template =="
-              sed "s|__PAAS_ADMIN_PASSWORD__|$PAAS_ADMIN_PASSWORD|g" /config/realm-paas.json > "$RENDERED_REALM"
+              sed \
+                -e "s|__PAAS_ADMIN_PASSWORD__|$PAAS_ADMIN_PASSWORD|g" \
+                -e "s|__PAAS_DASHBOARD_CLIENT_SECRET__|$PAAS_DASHBOARD_CLIENT_SECRET|g" \
+                /config/realm-paas.json > "$RENDERED_REALM"
 
               echo "== check realm =="
               if "$KCADM" get realms/paas --config "$KCADM_CONFIG" >/dev/null 2>&1; then
@@ -68,6 +71,11 @@ spec:
                 secretKeyRef:
                   name: auth-secret
                   key: PAAS_ADMIN_PASSWORD
+            - name: PAAS_DASHBOARD_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: auth-secret
+                  key: PAAS_DASHBOARD_CLIENT_SECRET
 
           volumeMounts:
             - name: realm-config

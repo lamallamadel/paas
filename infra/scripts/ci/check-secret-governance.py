@@ -31,6 +31,7 @@ PLACEHOLDER_MARKERS = [
     "example",
     "placeholder",
     "__PAAS_ADMIN_PASSWORD__",
+    "__PAAS_DASHBOARD_CLIENT_SECRET__",
 ]
 
 def tracked_project_dirs(root: Path):
