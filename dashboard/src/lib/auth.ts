@@ -32,6 +32,7 @@ const keycloakProvider = () => ({
   },
   token: `${internalIssuer}/protocol/openid-connect/token`,
   userinfo: `${internalIssuer}/protocol/openid-connect/userinfo`,
+  jwks_endpoint: `${internalIssuer}/protocol/openid-connect/certs`,
   issuer: externalIssuer,
   idToken: true,
   checks: ["pkce", "state"] as ("pkce" | "state")[],
