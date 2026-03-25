@@ -24,6 +24,7 @@ resources:
   - auth/realm-paas-configmap.yaml
   - auth/job-provision-realm.yaml
   - auth/networkpolicy-allow-traefik.yaml
+  - networkpolicy-allow-dashboard-to-auth.yaml
   - event-bus/configmap.yaml
   - event-bus/service.yaml
   - event-bus/deployment.yaml
