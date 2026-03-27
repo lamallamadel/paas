@@ -49,13 +49,13 @@ export function HeaderShell({
           <div className="hidden items-center gap-3 md:flex">
             <nav className="flex items-center gap-4 text-sm text-[var(--color-text-muted)]">
               <Link href="/" className="hover:text-[var(--color-text)] transition-colors">
-                Overview
+                Home
               </Link>
-              <Link href="/" className="hover:text-[var(--color-text)] transition-colors">
+              <Link href="/apps" className="hover:text-[var(--color-text)] transition-colors">
+                Apps
+              </Link>
+              <Link href="/infrastructure" className="hover:text-[var(--color-text)] transition-colors">
                 Infrastructure
-              </Link>
-              <Link href="/" className="hover:text-[var(--color-text)] transition-colors">
-                Control Plane
               </Link>
               {!readOnly && (
                 <Link
@@ -92,21 +92,21 @@ export function HeaderShell({
                 className="rounded px-2 py-2 hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
                 onClick={() => setMobileOpen(false)}
               >
-                Overview
+                Home
               </Link>
               <Link
-                href="/"
+                href="/apps"
+                className="rounded px-2 py-2 hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
+                onClick={() => setMobileOpen(false)}
+              >
+                Apps
+              </Link>
+              <Link
+                href="/infrastructure"
                 className="rounded px-2 py-2 hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
                 onClick={() => setMobileOpen(false)}
               >
                 Infrastructure
-              </Link>
-              <Link
-                href="/"
-                className="rounded px-2 py-2 hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
-                onClick={() => setMobileOpen(false)}
-              >
-                Control Plane
               </Link>
               {!readOnly && (
                 <Link

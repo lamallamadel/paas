@@ -8,7 +8,7 @@ export default function NewAppPage() {
       <div>
         <div className="flex items-center gap-2 text-sm text-[var(--color-text-muted)] mb-4">
           <Link
-            href="/"
+            href="/apps"
             className="hover:text-[var(--color-text)] transition-colors"
           >
             Apps

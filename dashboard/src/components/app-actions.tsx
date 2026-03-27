@@ -87,7 +87,7 @@ export function AppActions({
         description: appName,
       });
 
-      router.push("/");
+      router.push("/apps");
       router.refresh();
     } catch (err) {
       const message = err instanceof Error ? err.message : "Delete failed";

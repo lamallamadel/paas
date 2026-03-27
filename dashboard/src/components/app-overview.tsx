@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import type { AppInfo } from "@/lib/types";
 import { StatusBadge } from "./status-badge";
 import { AppActions } from "./app-actions";
@@ -50,23 +49,8 @@ export function AppOverview({
     };
   }, [app.name]);
 
-  const sections = [
-    { label: "Overview", href: `/apps/${app.name}`, active: true },
-    { label: "Logs", href: `/apps/${app.name}/logs`, active: false },
-    { label: "Events", href: `/apps/${app.name}/events`, active: false },
-    { label: "Manifests", href: `/apps/${app.name}/manifests`, active: false },
-  ];
-
   return (
     <div>
-      <div className="flex items-center gap-2 text-sm text-[var(--color-text-muted)] mb-4">
-        <Link href="/" className="hover:text-[var(--color-text)] transition-colors">
-          Apps
-        </Link>
-        <span>/</span>
-        <span className="text-[var(--color-text)]">{app.name}</span>
-      </div>
-
       <div className="flex items-start justify-between gap-4 mb-6">
         <div>
           <div className="flex items-center gap-3">
@@ -80,22 +64,6 @@ export function AppOverview({
         <div className="text-xs text-[var(--color-text-muted)]">
           {loading ? "Refreshing..." : "Auto-refresh every 10s"}
         </div>
-      </div>
-
-      <div className="flex gap-1 border-b border-[var(--color-border)] mb-6">
-        {sections.map((section) => (
-          <Link
-            key={section.label}
-            href={section.href}
-            className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
-              section.active
-                ? "border-[var(--color-accent)] text-[var(--color-text)]"
-                : "border-transparent text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
-            }`}
-          >
-            {section.label}
-          </Link>
-        ))}
       </div>
 
       {(error || app.warnings.length > 0) && (

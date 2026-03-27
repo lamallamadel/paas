@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import type { AppEvent } from "@/lib/types";
 
@@ -49,28 +48,6 @@ export default function EventsPage() {
 
   return (
     <div>
-      <div className="flex items-center gap-2 text-sm text-[var(--color-text-muted)] mb-4">
-        <Link href="/" className="hover:text-[var(--color-text)] transition-colors">
-          Apps
-        </Link>
-        <span>/</span>
-        <Link
-          href={`/apps/${name}`}
-          className="hover:text-[var(--color-text)] transition-colors"
-        >
-          {name}
-        </Link>
-        <span>/</span>
-        <span className="text-[var(--color-text)]">Events</span>
-      </div>
-
-      <div className="flex gap-1 border-b border-[var(--color-border)] mb-6">
-        <Tab href={`/apps/${name}`} label="Overview" />
-        <Tab href={`/apps/${name}/logs`} label="Logs" />
-        <Tab href={`/apps/${name}/events`} label="Events" active />
-        <Tab href={`/apps/${name}/manifests`} label="Manifests" />
-      </div>
-
       {error && (
         <div className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
           {error}
@@ -144,28 +121,5 @@ export default function EventsPage() {
         </div>
       </div>
     </div>
-  );
-}
-
-function Tab({
-  href,
-  label,
-  active,
-}: {
-  href: string;
-  label: string;
-  active?: boolean;
-}) {
-  return (
-    <Link
-      href={href}
-      className={`px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
-        active
-          ? "border-[var(--color-accent)] text-[var(--color-text)]"
-          : "border-transparent text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
-      }`}
-    >
-      {label}
-    </Link>
   );
 }

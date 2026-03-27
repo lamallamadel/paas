@@ -1,13 +1,8 @@
 import Link from "next/link";
 import { listApps } from "@/lib/paas-cli";
-import { AppsList } from "@/components/apps-list";
-import { DatabaseModule } from "@/components/modules/database-module";
-import { CacheModule } from "@/components/modules/cache-module";
-import { StorageModule } from "@/components/modules/storage-module";
-import { EdgeModule } from "@/components/modules/edge-module";
-import { ObservabilityModule } from "@/components/modules/observability-module";
-import { GlobalHealth } from "@/components/global-health";
 import { isReadOnlyMode } from "@/lib/runtime-config";
+import { HealthStrip } from "@/components/health-strip";
+import { AttentionList } from "@/components/attention-list";
 
 export const dynamic = "force-dynamic";
 
@@ -16,76 +11,65 @@ export default function HomePage() {
   const readOnly = isReadOnlyMode;
 
   const riskSignals = apps.filter((app) => app.warnings.length > 0).length;
-  const exposedApps = apps.filter((app) => Boolean(app.ingress?.host)).length;
+  const errorApps = apps.filter((app) => app.status === "error").length;
+  const runningApps = apps.filter((app) => app.status === "running").length;
 
   return (
     <div className="space-y-8">
+      <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
+        <h1 className="text-2xl font-bold">Command Center</h1>
+        <p className="mt-1 text-sm text-[var(--color-text-muted)]">
+          Platform overview at a glance
+        </p>
 
-      {/* HEADER */}
-      <section className="rounded-xl border bg-[var(--color-surface)] p-6">
-        <div className="flex justify-between items-start">
-          <div>
-            <h1 className="text-3xl font-semibold">PaaS Operational Reality</h1>
-            <p className="text-sm opacity-70 mt-2">
-              Federated control surface. Read → Understand → Act.
-            </p>
-          </div>
+        <div className="mt-4">
+          <HealthStrip />
+        </div>
 
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6">
+          <Metric label="Total Apps" value={apps.length} />
+          <Metric label="Running" value={runningApps} />
+          <Metric label="Errors" value={errorApps} />
+          <Metric label="Warnings" value={riskSignals} />
+        </div>
+      </section>
+
+      <section>
+        <h2 className="text-lg font-semibold mb-3">Needs Attention</h2>
+        <AttentionList apps={apps} />
+      </section>
+
+      <section>
+        <h2 className="text-lg font-semibold mb-3">Quick Links</h2>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <QuickLink href="/apps" label="All Applications" description={`${apps.length} apps deployed`} />
+          <QuickLink href="/infrastructure" label="Infrastructure" description="Health & modules" />
           {!readOnly && (
-            <Link
-              href="/apps/new"
-              className="bg-[var(--color-accent)] text-white px-4 py-2 rounded-lg"
-            >
-              + Create App
-            </Link>
+            <QuickLink href="/apps/new" label="Create App" description="Deploy a new application" />
           )}
         </div>
-
-        <div className="grid grid-cols-4 gap-3 mt-6">
-          <Metric label="Apps" value={apps.length} />
-          <Metric label="Exposed" value={exposedApps} />
-          <Metric label="Risk" value={riskSignals} />
-          <Metric label="Mode" value={readOnly ? "RO" : "RW"} />
-        </div>
       </section>
-
-      {/* CORE INFRA */}
-      
-      <GlobalHealth />
-
-<section id="infrastructure">
-        <h2 className="text-xl font-semibold mb-4">Core Infrastructure</h2>
-        <div className="grid gap-4 md:grid-cols-2">
-          <DatabaseModule />
-          <CacheModule />
-          <StorageModule />
-        </div>
-      </section>
-
-      {/* EDGE + OBS */}
-      <section id="control-plane">
-        <h2 className="text-xl font-semibold mb-4">Traffic & Observability</h2>
-        <div className="grid gap-4 md:grid-cols-2">
-          <EdgeModule />
-          <ObservabilityModule />
-        </div>
-      </section>
-
-      {/* APPS */}
-      <section id="applications">
-        <h2 className="text-xl font-semibold mb-4">Applications</h2>
-        <AppsList initialApps={apps} />
-      </section>
-
     </div>
   );
 }
 
-function Metric({ label, value }: { label: string; value: string | number }) {
+function Metric({ label, value }: { label: string; value: number }) {
   return (
-    <div className="border rounded-lg p-4 text-center">
-      <div className="text-xs opacity-60">{label}</div>
-      <div className="text-xl font-semibold">{value}</div>
+    <div className="rounded-lg border border-[var(--color-border)] p-4 text-center">
+      <div className="text-xs text-[var(--color-text-muted)]">{label}</div>
+      <div className="mt-1 text-xl font-semibold">{value}</div>
     </div>
+  );
+}
+
+function QuickLink({ href, label, description }: { href: string; label: string; description: string }) {
+  return (
+    <Link
+      href={href}
+      className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4 hover:bg-[var(--color-surface-hover)] transition-colors"
+    >
+      <div className="font-medium text-sm">{label}</div>
+      <div className="mt-1 text-xs text-[var(--color-text-muted)]">{description}</div>
+    </Link>
   );
 }
