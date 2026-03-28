@@ -27,3 +27,4 @@ data:
   PAAS_CONTRACTS_DIR: "/platform/infra/platform-contract/examples"
   PAAS_KUBECONFIG_PATH: "/platform/.kube/incluster-kubeconfig"
   PAAS_AUDIT_DIR: "/platform/.paas/audit"
+  NEXTAUTH_URL: "http://dashboard.dev.local"

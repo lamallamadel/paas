@@ -8,7 +8,7 @@ export default function LoginPage() {
 
   async function handleLogin() {
     setLoading(true);
-    await signIn("keycloak");
+    await signIn("keycloak", { callbackUrl: "/" });
   }
 
   return (
