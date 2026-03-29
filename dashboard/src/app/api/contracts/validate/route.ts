@@ -4,10 +4,11 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { buildContractYaml, type ContractDraftInput } from "@/lib/contract-draft";
+import { repoRoot } from "@/lib/runtime-config";
 
 export const dynamic = "force-dynamic";
 
-const REPO_ROOT = path.resolve(process.cwd(), "..");
+const REPO_ROOT = repoRoot;
 const VALIDATOR = path.join(
   REPO_ROOT,
   "infra/scripts/platform/validate-app-contract.py"
