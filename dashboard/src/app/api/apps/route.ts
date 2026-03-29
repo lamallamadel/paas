@@ -1,15 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
-import { listApps } from "@/lib/paas-cli";
-import { spawnSync } from "child_process";
-import path from "path";
+import { listApps, createApp, deployApp } from "@/lib/paas-cli";
 import { readOnlyErrorResponse } from "@/lib/read-only";
-import {
-  isReadOnlyMode,
-  kubeconfigPath,
-  paasScriptPath,
-  repoRoot,
-} from "@/lib/runtime-config";
+import { isReadOnlyMode } from "@/lib/runtime-config";
 import {
   auditAction,
   canPerformAction,
@@ -20,10 +13,6 @@ import {
 import { authEnabled } from "@/lib/auth-enabled";
 
 export const dynamic = "force-dynamic";
-
-const REPO_ROOT = repoRoot;
-const PAAS_SCRIPT = paasScriptPath;
-const DEFAULT_KUBECONFIG = kubeconfigPath;
 
 export async function GET() {
   return NextResponse.json(listApps());
@@ -128,7 +117,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const args = ["create", name];
+  const args = [name];
   if (profile && profile !== "default") args.push("--profile", profile);
   if (image) args.push("--image", image);
   if (port) args.push("--port", String(port));
@@ -139,19 +128,12 @@ export async function POST(request: NextRequest) {
   if (memoryRequest) args.push("--memory-request", String(memoryRequest));
   if (memoryLimit) args.push("--memory-limit", String(memoryLimit));
 
-  const result = spawnSync("bash", [PAAS_SCRIPT, ...args], {
-    cwd: REPO_ROOT,
-    encoding: "utf-8",
-    timeout: 10000,
-    env: {
-      ...process.env,
-      PATH: `${process.env.HOME}/bin:${process.env.PATH}`,
-    },
-  });
-
-  if ((result.status ?? 1) !== 0) {
+  let result;
+  try {
+    result = createApp(args);
+  } catch (error) {
     const errorMessage =
-      result.stderr?.trim() || result.stdout?.trim() || "Failed to create app";
+      error instanceof Error ? error.message : "Failed to create app";
     auditAction({
       action: "create",
       appName: name,
@@ -162,33 +144,29 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: errorMessage }, { status: 500 });
   }
 
-  const contractPath = path.join(
-    REPO_ROOT,
-    "infra/platform-contract/examples",
-    `${name}.app.yaml`
-  );
-
   if (deploy) {
-    const deployArgs = [PAAS_SCRIPT, "deploy", contractPath];
-    if (DEFAULT_KUBECONFIG) {
-      deployArgs.push(DEFAULT_KUBECONFIG);
-    }
+    try {
+      const deployOutput = deployApp(name);
 
-    const deployResult = spawnSync("bash", deployArgs, {
-      cwd: REPO_ROOT,
-      encoding: "utf-8",
-      timeout: 30000,
-      env: {
-        ...process.env,
-        PATH: `${process.env.HOME}/bin:${process.env.PATH}`,
-      },
-    });
+      auditAction({
+        action: "create",
+        appName: name,
+        requesterId,
+        outcome: "success",
+        detail: "created=true deployed=true",
+      });
 
-    if ((deployResult.status ?? 1) !== 0) {
+      return NextResponse.json({
+        success: true,
+        name,
+        created: true,
+        deployed: true,
+        message: result.stdout,
+        deployOutput,
+      });
+    } catch (error) {
       const warning =
-        deployResult.stderr?.trim() ||
-        deployResult.stdout?.trim() ||
-        "App created but deploy failed";
+        error instanceof Error ? error.message : "App created but deploy failed";
 
       auditAction({
         action: "create",
@@ -203,27 +181,10 @@ export async function POST(request: NextRequest) {
         name,
         created: true,
         deployed: false,
-        message: result.stdout.trim(),
+        message: result.stdout,
         warning,
       });
     }
-
-    auditAction({
-      action: "create",
-      appName: name,
-      requesterId,
-      outcome: "success",
-      detail: "created=true deployed=true",
-    });
-
-    return NextResponse.json({
-      success: true,
-      name,
-      created: true,
-      deployed: true,
-      message: result.stdout.trim(),
-      deployOutput: deployResult.stdout.trim(),
-    });
   }
 
   auditAction({
@@ -238,7 +199,7 @@ export async function POST(request: NextRequest) {
     success: true,
     created: true,
     deployed: false,
-    message: result.stdout.trim(),
+    message: result.stdout,
     name,
   });
 }

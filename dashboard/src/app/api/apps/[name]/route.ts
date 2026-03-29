@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { deleteApp, getAppInfo } from "@/lib/paas-cli";
+import { invalidAppNameResponse } from "@/lib/validate-name";
 import {
   auditAction,
   canPerformAction,
@@ -19,6 +20,8 @@ export async function GET(
   { params }: { params: Promise<{ name: string }> }
 ) {
   const { name } = await params;
+  const bad = invalidAppNameResponse(name);
+  if (bad) return bad;
   try {
     return NextResponse.json(getAppInfo(name));
   } catch {
@@ -31,6 +34,8 @@ export async function DELETE(
   { params }: { params: Promise<{ name: string }> }
 ) {
   const { name } = await params;
+  const bad = invalidAppNameResponse(name);
+  if (bad) return bad;
   const requesterId = getRequesterId(request.headers);
 
   if (authEnabled) {

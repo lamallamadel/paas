@@ -25,8 +25,7 @@ export const kubeconfigPath =
     ? explicitKubeconfigPath
     : kubernetesAuthMode === "incluster"
     ? ""
-    : process.env.PAAS_KUBECONFIG_PATH ||
-      path.join(repoRoot, ".kube/paas-dev-k3s.yaml");
+    : path.join(repoRoot, ".kube/paas-dev-k3s.yaml");
 
 export const auditDir =
   process.env.PAAS_AUDIT_DIR ||

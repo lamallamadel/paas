@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAppDoctor } from "@/lib/paas-cli";
+import { invalidAppNameResponse } from "@/lib/validate-name";
 
 export const dynamic = "force-dynamic";
 
@@ -8,6 +9,8 @@ export async function GET(
   { params }: { params: Promise<{ name: string }> }
 ) {
   const { name } = await params;
+  const bad = invalidAppNameResponse(name);
+  if (bad) return bad;
   try {
     return NextResponse.json(getAppDoctor(name));
   } catch {

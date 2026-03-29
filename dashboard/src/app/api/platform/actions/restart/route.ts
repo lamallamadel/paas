@@ -1,45 +1,67 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
+import { getToken } from "next-auth/jwt";
 import { readOnlyErrorResponse } from "@/lib/read-only";
-import { isReadOnlyMode, repoRoot, kubeconfigPath } from "@/lib/runtime-config";
-import { spawnSync } from "child_process";
-import { canRestartModule } from "@/lib/execution-guard";
+import { isReadOnlyMode } from "@/lib/runtime-config";
+import { kubectlJson } from "@/lib/kubectl";
 import { writeAuditLog } from "@/lib/audit-log";
+import {
+  canPerformAction,
+  forbiddenActionResponse,
+  getRequesterId,
+  checkRateLimit,
+  auditAction,
+} from "@/lib/action-guard";
+import { authEnabled } from "@/lib/auth-enabled";
 
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
+  const requesterId = getRequesterId(req.headers);
+
+  if (authEnabled) {
+    const token = await getToken({
+      req,
+      secret: process.env.NEXTAUTH_SECRET,
+    });
+
+    if (!token) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    if (!canPerformAction("restart", token.roles)) {
+      auditAction({
+        action: "platform-restart",
+        appName: "<platform>",
+        requesterId,
+        outcome: "forbidden",
+        detail: JSON.stringify(forbiddenActionResponse("restart", token.roles)),
+      });
+      return NextResponse.json(forbiddenActionResponse("restart", token.roles), {
+        status: 403,
+      });
+    }
+  }
+
   if (isReadOnlyMode) {
     return NextResponse.json(readOnlyErrorResponse(), { status: 409 });
   }
 
+  if (!checkRateLimit("restart", requesterId)) {
+    auditAction({
+      action: "platform-restart",
+      appName: "<platform>",
+      requesterId,
+      outcome: "rate_limited",
+    });
+    return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
+  }
+
   const body = await req.json();
-  
-const name = body?.name;
-const dryRun = body?.dryRun === true;
+  const name = body?.name;
+  const dryRun = body?.dryRun === true;
 
-
-  
-if (!name) {
-
-    
-writeAuditLog({
-  action: "restart",
-  target: name,
-  status: "success",
-});
-
-return NextResponse.json({
- error: "missing name" }, { status: 400 });
+  if (!name || typeof name !== "string") {
+    return NextResponse.json({ error: "missing name" }, { status: 400 });
   }
 
-  
-  const guard = canRestartModule(name);
-  if (!guard.allowed) {
-    return NextResponse.json(
-      { error: "forbidden", detail: guard.reason },
-      { status: 403 }
-    );
-  }
-
-  
   if (dryRun) {
     return NextResponse.json({
       status: "ok",
@@ -47,43 +69,36 @@ return NextResponse.json({
     });
   }
 
-  const args = kubeconfigPath
-    ? ["--kubeconfig", kubeconfigPath, "rollout", "restart", "deployment", name]
-    : ["rollout", "restart", "deployment", name];
-
-  const result = spawnSync("kubectl", args, {
-    cwd: repoRoot,
-    encoding: "utf-8",
-    timeout: 10000,
-  });
-
-  
-if ((result.status ?? 1) !== 0) {
+  try {
+    kubectlJson<unknown>([
+      "rollout",
+      "restart",
+      "deployment",
+      name,
+      "-o",
+      "json",
+    ]);
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
     writeAuditLog({
       action: "restart",
       target: name,
       status: "failure",
-      detail: result.stderr,
+      detail,
     });
-
     return NextResponse.json(
-      {
-        error: "restart failed",
-        detail: result.stderr || result.stdout || "kubectl failed",
-      },
+      { error: "restart failed", detail },
       { status: 500 }
     );
   }
 
-  
-writeAuditLog({
-  action: "restart",
-  target: name,
-  status: "success",
-});
+  writeAuditLog({
+    action: "restart",
+    target: name,
+    status: "success",
+  });
 
-return NextResponse.json({
-
+  return NextResponse.json({
     status: "ok",
     message: `restart triggered for ${name}`,
   });

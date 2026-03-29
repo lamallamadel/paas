@@ -14,7 +14,14 @@ export function listContracts(): ContractReference[] {
   return files.flatMap((file) => {
     const filePath = path.join(contractsDir, file);
     const raw = fs.readFileSync(filePath, "utf-8");
-    const contract = yaml.load(raw) as { name?: string } | null;
+
+    let contract: { name?: string } | null;
+    try {
+      contract = yaml.load(raw) as { name?: string } | null;
+    } catch (err) {
+      console.error(`[contracts] Failed to parse ${file}: ${err}`);
+      return [];
+    }
 
     if (!contract?.name) {
       return [];

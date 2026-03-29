@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { renderContract } from "@/lib/paas-cli";
+import { invalidAppNameResponse } from "@/lib/validate-name";
 import fs from "fs";
 import path from "path";
 
@@ -10,6 +11,8 @@ export async function GET(
   { params }: { params: Promise<{ name: string }> }
 ) {
   const { name } = await params;
+  const bad = invalidAppNameResponse(name);
+  if (bad) return bad;
   let result;
   try {
     result = renderContract(name);

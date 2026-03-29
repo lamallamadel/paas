@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { spawn } from "child_process";
 import path from "path";
 import { getAppLogs, getDefaultKubeconfig } from "@/lib/paas-cli";
+import { invalidAppNameResponse } from "@/lib/validate-name";
 import { getContractPath } from "@/lib/contracts";
 import { paasScriptPath, repoRoot } from "@/lib/runtime-config";
 
@@ -16,6 +17,8 @@ export async function GET(
   { params }: { params: Promise<{ name: string }> }
 ) {
   const { name } = await params;
+  const bad = invalidAppNameResponse(name);
+  if (bad) return bad;
   const url = new URL(request.url);
   const follow = url.searchParams.get("follow") === "true";
   const previous = url.searchParams.get("previous") === "true";

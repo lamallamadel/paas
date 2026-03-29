@@ -10,6 +10,7 @@ import type {
   ContractReference,
 } from "./types";
 import {
+  contractsDir,
   kubeconfigPath,
   paasScriptPath,
   repoRoot,
@@ -99,16 +100,24 @@ function withKubernetesContext(
 }
 
 function resolveContractPath(contractOrName: string): string {
+  let absPath: string;
+
   if (contractOrName.endsWith(".yaml") || contractOrName.endsWith(".yml")) {
-    return path.resolve(repoRoot, contractOrName);
+    absPath = path.resolve(repoRoot, contractOrName);
+  } else {
+    const contractPath = getContractPath(contractOrName);
+    if (!contractPath) {
+      throw new Error(`App not found: ${contractOrName}`);
+    }
+    absPath = path.resolve(repoRoot, contractPath);
   }
 
-  const contractPath = getContractPath(contractOrName);
-  if (!contractPath) {
-    throw new Error(`App not found: ${contractOrName}`);
+  const resolvedContractsDir = path.resolve(contractsDir);
+  if (!absPath.startsWith(resolvedContractsDir + path.sep) && absPath !== resolvedContractsDir) {
+    throw new Error("Contract path escapes the contracts directory");
   }
 
-  return path.resolve(repoRoot, contractPath);
+  return absPath;
 }
 
 export function validateContract(contractPath: string): {
@@ -226,6 +235,10 @@ function fallbackAppInfo(contract: ContractReference): AppInfo {
       pvcs: [],
     },
   };
+}
+
+export function createApp(args: string[]): ExecResult {
+  return execText(["create", ...args], [0]);
 }
 
 export function infoJson(contractPath: string): AppInfo | null {

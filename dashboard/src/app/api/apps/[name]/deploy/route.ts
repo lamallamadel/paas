@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { deployApp } from "@/lib/paas-cli";
+import { invalidAppNameResponse } from "@/lib/validate-name";
 import {
   auditAction,
   canPerformAction,
@@ -19,6 +20,8 @@ export async function POST(
   { params }: { params: Promise<{ name: string }> }
 ) {
   const { name } = await params;
+  const bad = invalidAppNameResponse(name);
+  if (bad) return bad;
   const requesterId = getRequesterId(request.headers);
 
   if (authEnabled) {
