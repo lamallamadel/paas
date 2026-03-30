@@ -48,6 +48,7 @@ export const ACTION_PERMISSIONS: Record<string, PlatformPermission> = {
   validate: "apps:diagnose",
   create: "apps:create",
   deploy: "apps:deploy",
+  refresh: "apps:deploy",
   restart: "apps:restart",
   delete: "apps:delete",
 };

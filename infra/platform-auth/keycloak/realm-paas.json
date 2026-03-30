@@ -68,6 +68,60 @@
       "realmRoles": [
         "platform-admin"
       ]
+    },
+    {
+      "username": "paas-operator",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "PaaS",
+      "lastName": "Operator",
+      "email": "paas-operator@local.dev",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "__PAAS_OPERATOR_PASSWORD__",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "operator"
+      ]
+    },
+    {
+      "username": "paas-auditor",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "PaaS",
+      "lastName": "Auditor",
+      "email": "paas-auditor@local.dev",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "__PAAS_AUDITOR_PASSWORD__",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "auditor"
+      ]
+    },
+    {
+      "username": "paas-viewer",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "PaaS",
+      "lastName": "Viewer",
+      "email": "paas-viewer@local.dev",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "__PAAS_VIEWER_PASSWORD__",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "viewer"
+      ]
     }
   ]
 }
