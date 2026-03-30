@@ -63,7 +63,13 @@ export async function POST(request: NextRequest) {
   const {
     name,
     profile,
+    sourceType,
     image,
+    repo,
+    ref,
+    dockerfile,
+    context,
+    registry,
     port,
     host,
     replicas,
@@ -119,7 +125,16 @@ export async function POST(request: NextRequest) {
 
   const args = [name];
   if (profile && profile !== "default") args.push("--profile", profile);
-  if (image) args.push("--image", image);
+  if (sourceType && sourceType !== "image") args.push("--source", sourceType);
+  if (sourceType === "git") {
+    if (repo) args.push("--repo", repo);
+    if (ref) args.push("--ref", ref);
+    if (dockerfile) args.push("--dockerfile", dockerfile);
+    if (context) args.push("--context", context);
+    if (registry) args.push("--registry", registry);
+  } else {
+    if (image) args.push("--image", image);
+  }
   if (port) args.push("--port", String(port));
   if (host) args.push("--host", host);
   if (replicas) args.push("--replicas", String(replicas));

@@ -7,7 +7,8 @@ cd "$ROOT_DIR"
 usage() {
   cat <<'EOF'
 usage:
-  bash infra/scripts/paas/paas.sh create  <app-name> [--profile nginx] [--image <image>] [--port <port>] [--host <host>] [--replicas <n>] [--cpu-request <cpu>] [--cpu-limit <cpu>] [--memory-request <mem>] [--memory-limit <mem>]
+  bash infra/scripts/paas/paas.sh create  <app-name> [--profile nginx] [--image <image>] [--port <port>] [--host <host>] [--replicas <n>] [--cpu-request <cpu>] [--cpu-limit <cpu>] [--memory-request <mem>] [--memory-limit <mem>] [--source image|git|local] [--repo <url>] [--ref <branch>] [--dockerfile <path>] [--context <path>] [--registry <prefix>]
+  bash infra/scripts/paas/paas.sh build   <app-contract.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh ps      [kubeconfig-path]
   bash infra/scripts/paas/paas.sh info    <app-contract.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh rm      <app-contract.yaml> [kubeconfig-path] [--purge]
@@ -215,6 +216,12 @@ if [[ "$CMD" == "create" ]]; then
   CPU_LIMIT="500m"
   MEMORY_REQUEST="128Mi"
   MEMORY_LIMIT="512Mi"
+  SOURCE_TYPE="image"
+  SOURCE_REPO=""
+  SOURCE_REF="main"
+  SOURCE_DOCKERFILE="Dockerfile"
+  SOURCE_CONTEXT="."
+  SOURCE_REGISTRY="${PAAS_REGISTRY:-}"
 
   shift 2
   while [[ $# -gt 0 ]]; do
@@ -264,6 +271,36 @@ if [[ "$CMD" == "create" ]]; then
         [[ -n "$MEMORY_LIMIT" ]] || { echo "ERROR: missing value for --memory-limit" >&2; exit 1; }
         shift 2
         ;;
+      --source)
+        SOURCE_TYPE="${2:-}"
+        [[ -n "$SOURCE_TYPE" ]] || { echo "ERROR: missing value for --source" >&2; exit 1; }
+        shift 2
+        ;;
+      --repo)
+        SOURCE_REPO="${2:-}"
+        [[ -n "$SOURCE_REPO" ]] || { echo "ERROR: missing value for --repo" >&2; exit 1; }
+        shift 2
+        ;;
+      --ref)
+        SOURCE_REF="${2:-}"
+        [[ -n "$SOURCE_REF" ]] || { echo "ERROR: missing value for --ref" >&2; exit 1; }
+        shift 2
+        ;;
+      --dockerfile)
+        SOURCE_DOCKERFILE="${2:-}"
+        [[ -n "$SOURCE_DOCKERFILE" ]] || { echo "ERROR: missing value for --dockerfile" >&2; exit 1; }
+        shift 2
+        ;;
+      --context)
+        SOURCE_CONTEXT="${2:-}"
+        [[ -n "$SOURCE_CONTEXT" ]] || { echo "ERROR: missing value for --context" >&2; exit 1; }
+        shift 2
+        ;;
+      --registry)
+        SOURCE_REGISTRY="${2:-}"
+        [[ -n "$SOURCE_REGISTRY" ]] || { echo "ERROR: missing value for --registry" >&2; exit 1; }
+        shift 2
+        ;;
       *)
         echo "ERROR: unsupported option: $1" >&2
         usage
@@ -271,6 +308,31 @@ if [[ "$CMD" == "create" ]]; then
         ;;
     esac
   done
+
+  case "$SOURCE_TYPE" in
+    image|git|local) ;;
+    *)
+      echo "ERROR: unsupported source type: $SOURCE_TYPE" >&2
+      echo "supported types: image, git, local" >&2
+      exit 1
+      ;;
+  esac
+
+  if [[ "$SOURCE_TYPE" == "git" ]]; then
+    if [[ -z "$SOURCE_REPO" ]]; then
+      echo "ERROR: --repo is required when --source is git" >&2
+      exit 1
+    fi
+    if [[ -z "$SOURCE_REGISTRY" ]]; then
+      echo "ERROR: --registry is required when --source is git (or set PAAS_REGISTRY)" >&2
+      exit 1
+    fi
+    IMAGE="<will-be-set-by-build>"
+  fi
+
+  if [[ "$SOURCE_TYPE" == "local" && -n "$SOURCE_REGISTRY" && -z "$IMAGE" ]]; then
+    IMAGE="<will-be-set-by-build>"
+  fi
 
   if ! [[ "$NEW_APP_NAME" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]]; then
     echo "ERROR: invalid app name: $NEW_APP_NAME" >&2
@@ -312,6 +374,27 @@ if [[ "$CMD" == "create" ]]; then
     exit 1
   fi
 
+  # Build the optional source block
+  SOURCE_BLOCK=""
+  if [[ "$SOURCE_TYPE" == "git" ]]; then
+    SOURCE_BLOCK="
+source:
+  type: git
+  repo: $SOURCE_REPO
+  ref: $SOURCE_REF
+  dockerfile: $SOURCE_DOCKERFILE
+  context: $SOURCE_CONTEXT
+  registry: $SOURCE_REGISTRY"
+  elif [[ "$SOURCE_TYPE" == "local" ]]; then
+    SOURCE_BLOCK="
+source:
+  type: local"
+    [[ -n "$SOURCE_DOCKERFILE" && "$SOURCE_DOCKERFILE" != "Dockerfile" ]] && SOURCE_BLOCK+="
+  dockerfile: $SOURCE_DOCKERFILE"
+    [[ -n "$SOURCE_REGISTRY" ]] && SOURCE_BLOCK+="
+  registry: $SOURCE_REGISTRY"
+  fi
+
   if [[ "$PROFILE" == "nginx" ]]; then
     cat > "$TARGET_PATH" <<EOF
 name: $NEW_APP_NAME
@@ -319,7 +402,8 @@ namespace: project-$NEW_APP_NAME
 scope: project
 image: $IMAGE
 replicas: $REPLICAS
-
+${SOURCE_BLOCK:+$SOURCE_BLOCK
+}
 containerName: app
 port: $PORT
 
@@ -369,7 +453,8 @@ namespace: project-$NEW_APP_NAME
 scope: project
 image: $IMAGE
 replicas: $REPLICAS
-
+${SOURCE_BLOCK:+$SOURCE_BLOCK
+}
 containerName: app
 port: $PORT
 
@@ -404,6 +489,17 @@ EOF
 
   echo "created: $TARGET_PATH"
   exit 0
+fi
+
+if [[ "$CMD" == "build" ]]; then
+  if [[ $# -lt 2 ]]; then
+    usage
+    exit 1
+  fi
+  BUILD_SCRIPT="$ROOT_DIR/infra/scripts/paas/build.sh"
+  need_file "$BUILD_SCRIPT"
+  KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
+  exec bash "$BUILD_SCRIPT" "$2" "$KUBECONFIG_PATH" "$ROOT_DIR"
 fi
 
 if [[ $# -lt 2 ]]; then
@@ -641,6 +737,32 @@ print(json.dumps({'outputDir': '$OUT_DIR', 'files': files}))
   deploy)
     KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
     need_kubeconfig "$KUBECONFIG_PATH"
+
+    # Auto-build if source.type is git or local and image is a placeholder
+    APP_SOURCE_TYPE="$(python3 - <<PY
+from pathlib import Path
+import yaml
+doc = yaml.safe_load(Path(r'''$APP_ABS''').read_text())
+source = doc.get("source") or {}
+print(source.get("type", ""))
+PY
+)"
+    APP_IMAGE_VAL="$(python3 - <<PY
+from pathlib import Path
+import yaml
+doc = yaml.safe_load(Path(r'''$APP_ABS''').read_text())
+print(doc.get("image", ""))
+PY
+)"
+
+    if [[ "$APP_SOURCE_TYPE" == "git" || "$APP_SOURCE_TYPE" == "local" ]] && [[ "$APP_IMAGE_VAL" == "<will-be-set-by-build>" || "$APP_IMAGE_VAL" == "" ]]; then
+      echo "== auto-build (source: $APP_SOURCE_TYPE) =="
+      BUILD_SCRIPT="$ROOT_DIR/infra/scripts/paas/build.sh"
+      need_file "$BUILD_SCRIPT"
+      bash "$BUILD_SCRIPT" "$APP_ABS" "$KUBECONFIG_PATH" "$ROOT_DIR"
+      echo
+    fi
+
     OUT_DIR="$OUT_DIR_DEFAULT"
     render_bundle "$OUT_DIR"
     KUBECONFIG="$KUBECONFIG_PATH" kubectl kustomize "$OUT_DIR" >/dev/null

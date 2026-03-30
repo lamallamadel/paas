@@ -1,9 +1,17 @@
 import yaml from "js-yaml";
 
+export type SourceType = "image" | "git" | "local";
+
 export interface ContractDraftInput {
   name: string;
   profile: "default" | "nginx";
+  sourceType?: SourceType;
   image: string;
+  repo?: string;
+  ref?: string;
+  dockerfile?: string;
+  context?: string;
+  registry?: string;
   port?: string;
   host?: string;
   replicas?: string;
@@ -20,11 +28,15 @@ export function buildContractDraft(input: ContractDraftInput) {
   const host = input.host || `${name}.dev.local`;
   const replicas = Number(input.replicas || "1");
 
+  const sourceType = input.sourceType || "image";
+  const imageValue =
+    sourceType === "git" ? "<will-be-set-by-build>" : input.image || "nginx:1.27";
+
   const draft: Record<string, unknown> = {
     name,
     namespace: `project-${name}`,
     scope: "project",
-    image: input.image || "nginx:1.27",
+    image: imageValue,
     replicas,
     containerName: "app",
     port,
@@ -59,6 +71,24 @@ export function buildContractDraft(input: ContractDraftInput) {
       className: "traefik",
     },
   };
+
+  if (sourceType === "git") {
+    const source: Record<string, string> = {
+      type: "git",
+      repo: input.repo || "",
+      ref: input.ref || "main",
+      dockerfile: input.dockerfile || "Dockerfile",
+      context: input.context || ".",
+      registry: input.registry || "",
+    };
+    draft.source = source;
+  } else if (sourceType === "local") {
+    const source: Record<string, string> = { type: "local" };
+    if (input.dockerfile && input.dockerfile !== "Dockerfile")
+      source.dockerfile = input.dockerfile;
+    if (input.registry) source.registry = input.registry;
+    draft.source = source;
+  }
 
   if (profile === "nginx") {
     draft.extraVolumes = [

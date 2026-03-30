@@ -2,14 +2,20 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { buildContractYaml } from "@/lib/contract-draft";
+import { buildContractYaml, type SourceType } from "@/lib/contract-draft";
 import { ContractPreview } from "./contract-preview";
 import { useToast } from "./toast-provider";
 
 interface FormData {
   name: string;
   profile: "default" | "nginx";
+  sourceType: SourceType;
   image: string;
+  repo: string;
+  ref: string;
+  dockerfile: string;
+  context: string;
+  registry: string;
   port: string;
   host: string;
   replicas: string;
@@ -31,7 +37,13 @@ export function CreateAppForm() {
   const [form, setForm] = useState<FormData>({
     name: "",
     profile: "default",
+    sourceType: "image",
     image: "nginx:1.27",
+    repo: "",
+    ref: "main",
+    dockerfile: "Dockerfile",
+    context: ".",
+    registry: "",
     port: "",
     host: "",
     replicas: "1",
@@ -53,7 +65,10 @@ export function CreateAppForm() {
   const isValidName = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(form.name);
   const canProceed =
     step === 1
-      ? form.name.length > 0 && isValidName
+      ? form.name.length > 0 &&
+        isValidName &&
+        form.sourceType !== "local" &&
+        (form.sourceType === "image" || (form.repo.length > 0 && form.registry.length > 0))
       : step === 2
       ? Boolean(form.port || defaultPort)
       : Boolean(form.replicas);
@@ -104,7 +119,13 @@ export function CreateAppForm() {
         body: JSON.stringify({
           name: form.name,
           profile: form.profile,
-          image: form.image || undefined,
+          sourceType: form.sourceType,
+          image: form.sourceType === "image" ? form.image || undefined : undefined,
+          repo: form.sourceType === "git" ? form.repo || undefined : undefined,
+          ref: form.sourceType === "git" ? form.ref || undefined : undefined,
+          dockerfile: form.sourceType === "git" ? form.dockerfile || undefined : undefined,
+          context: form.sourceType === "git" ? form.context || undefined : undefined,
+          registry: form.sourceType === "git" ? form.registry || undefined : undefined,
           port: form.port || undefined,
           host: form.host || undefined,
           replicas: form.replicas || undefined,
@@ -192,6 +213,26 @@ export function CreateAppForm() {
             />
             <div>
               <label className="block text-sm text-[var(--color-text-muted)] mb-2">
+                Source Type
+              </label>
+              <div className="flex gap-3">
+                {(["image", "git", "local"] as const).map((s) => (
+                  <button
+                    key={s}
+                    onClick={() => update("sourceType", s)}
+                    className={`flex-1 px-4 py-2 rounded-lg border text-sm font-medium transition-colors ${
+                      form.sourceType === s
+                        ? "border-[var(--color-accent)] bg-[var(--color-accent)]/15 text-[var(--color-accent)]"
+                        : "border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-[var(--color-text-muted)]"
+                    }`}
+                  >
+                    {s === "image" ? "Image" : s === "git" ? "Git Repo" : "Local"}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <label className="block text-sm text-[var(--color-text-muted)] mb-2">
                 Profile
               </label>
               <div className="flex gap-3">
@@ -210,12 +251,52 @@ export function CreateAppForm() {
                 ))}
               </div>
             </div>
-            <Field
-              label="Image"
-              value={form.image}
-              onChange={(v) => update("image", v)}
-              placeholder="nginx:1.27"
-            />
+            {form.sourceType === "image" && (
+              <Field
+                label="Image"
+                value={form.image}
+                onChange={(v) => update("image", v)}
+                placeholder="nginx:1.27"
+              />
+            )}
+            {form.sourceType === "git" && (
+              <div className="space-y-4">
+                <Field
+                  label="Repository URL"
+                  value={form.repo}
+                  onChange={(v) => update("repo", v)}
+                  placeholder="https://github.com/user/app.git"
+                />
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field
+                    label="Branch / Ref"
+                    value={form.ref}
+                    onChange={(v) => update("ref", v)}
+                    placeholder="main"
+                  />
+                  <Field
+                    label="Dockerfile"
+                    value={form.dockerfile}
+                    onChange={(v) => update("dockerfile", v)}
+                    placeholder="Dockerfile"
+                  />
+                </div>
+                <Field
+                  label="Registry"
+                  value={form.registry}
+                  onChange={(v) => update("registry", v)}
+                  placeholder="ghcr.io/your-org"
+                />
+              </div>
+            )}
+            {form.sourceType === "local" && (
+              <div className="p-3 rounded-lg bg-[var(--color-surface-hover)] border border-[var(--color-border)] text-sm text-[var(--color-text-muted)]">
+                Local builds are CLI-only. Use:{" "}
+                <code className="text-[var(--color-text)] bg-[var(--color-bg)] px-1.5 py-0.5 rounded text-xs">
+                  paas.sh create --source local ...
+                </code>
+              </div>
+            )}
           </div>
         )}
 
