@@ -78,6 +78,7 @@ export const authOptions: NextAuthOptions = {
         }
 
         roleToken.roles = Array.from(new Set([...realmRoles, ...resourceRoles]));
+        console.log("[RBAC DEBUG] jwt callback: realmRoles =", realmRoles, "resourceRoles =", resourceRoles, "final =", roleToken.roles, "profile.realm_access =", kc?.realm_access, "had id_token =", !!account.id_token);
       }
 
       return roleToken;
