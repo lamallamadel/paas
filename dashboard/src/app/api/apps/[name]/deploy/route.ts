@@ -12,6 +12,7 @@ import {
 import { readOnlyErrorResponse } from "@/lib/read-only";
 import { isReadOnlyMode } from "@/lib/runtime-config";
 import { authEnabled } from "@/lib/auth-enabled";
+import { DASHBOARD_APP_NAME, selfDeployErrorResponse } from "@/lib/self-deploy-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +23,11 @@ export async function POST(
   const { name } = await params;
   const bad = invalidAppNameResponse(name);
   if (bad) return bad;
+
+  if (name === DASHBOARD_APP_NAME) {
+    return NextResponse.json(selfDeployErrorResponse("deploy"), { status: 409 });
+  }
+
   const requesterId = getRequesterId(request.headers);
 
   if (authEnabled) {

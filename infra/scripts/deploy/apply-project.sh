@@ -4,8 +4,18 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 cd "$ROOT_DIR"
 
+FORCE=false
+POSITIONAL=()
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --force) FORCE=true; shift ;;
+    *)       POSITIONAL+=("$1"); shift ;;
+  esac
+done
+set -- "${POSITIONAL[@]}"
+
 if [[ $# -lt 1 ]]; then
-  echo "Usage: bash infra/scripts/deploy/apply-project.sh <project-dir-name> [kubeconfig-path]" >&2
+  echo "Usage: bash infra/scripts/deploy/apply-project.sh <project-dir-name> [kubeconfig-path] [--force]" >&2
   exit 1
 fi
 
@@ -37,3 +47,20 @@ KUBECONFIG="$KUBECONFIG_PATH" kubectl apply -k "$PROJECT_DIR"
 
 echo
 echo "==> Applied $PROJECT_NAME"
+
+if [[ "$FORCE" == "true" ]]; then
+  NS="$PROJECT_NAME"
+  DEPLOYMENTS="$(KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$NS" get deploy -o name 2>/dev/null || true)"
+
+  if [[ -z "$DEPLOYMENTS" ]]; then
+    echo "==> No deployments found in namespace $NS — skipping rollout restart"
+  else
+    echo
+    echo "==> Force-restarting deployments in $NS"
+    KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$NS" rollout restart $DEPLOYMENTS
+    for dep in $DEPLOYMENTS; do
+      KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$NS" rollout status "$dep" --timeout=120s
+    done
+    echo "==> Force-restart complete"
+  fi
+fi

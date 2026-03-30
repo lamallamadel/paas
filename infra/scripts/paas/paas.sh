@@ -25,6 +25,7 @@ usage:
   bash infra/scripts/paas/paas.sh status   <app-contract.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh logs     <app-contract.yaml> [kubeconfig-path] [--follow] [--previous]
   bash infra/scripts/paas/paas.sh restart  <app-contract.yaml> [kubeconfig-path]
+  bash infra/scripts/paas/paas.sh refresh  <app-contract.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh url      <app-contract.yaml>
   bash infra/scripts/paas/paas.sh open     <app-contract.yaml>
 EOF
@@ -1056,6 +1057,47 @@ PY
   restart)
     KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
     need_kubeconfig "$KUBECONFIG_PATH"
+    KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" rollout restart deployment/"$APP_NAME"
+    KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" rollout status deployment/"$APP_NAME" --timeout=180s
+    ;;
+
+  refresh)
+    KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
+    need_kubeconfig "$KUBECONFIG_PATH"
+
+    # Full deploy flow (validate → render → apply)
+    APP_SOURCE_TYPE="$(python3 - <<PY
+from pathlib import Path
+import yaml
+doc = yaml.safe_load(Path(r'''$APP_ABS''').read_text())
+source = doc.get("source") or {}
+print(source.get("type", ""))
+PY
+)"
+    APP_IMAGE_VAL="$(python3 - <<PY
+from pathlib import Path
+import yaml
+doc = yaml.safe_load(Path(r'''$APP_ABS''').read_text())
+print(doc.get("image", ""))
+PY
+)"
+
+    if [[ "$APP_SOURCE_TYPE" == "git" || "$APP_SOURCE_TYPE" == "local" ]] && [[ "$APP_IMAGE_VAL" == "<will-be-set-by-build>" || "$APP_IMAGE_VAL" == "" ]]; then
+      echo "== auto-build (source: $APP_SOURCE_TYPE) =="
+      BUILD_SCRIPT="$ROOT_DIR/infra/scripts/paas/build.sh"
+      need_file "$BUILD_SCRIPT"
+      bash "$BUILD_SCRIPT" "$APP_ABS" "$KUBECONFIG_PATH" "$ROOT_DIR"
+      echo
+    fi
+
+    OUT_DIR="$OUT_DIR_DEFAULT"
+    render_bundle "$OUT_DIR"
+    KUBECONFIG="$KUBECONFIG_PATH" kubectl kustomize "$OUT_DIR" >/dev/null
+    KUBECONFIG="$KUBECONFIG_PATH" kubectl apply -k "$OUT_DIR"
+
+    # Rollout restart + wait
+    echo
+    echo "==> Restarting deployment/$APP_NAME"
     KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" rollout restart deployment/"$APP_NAME"
     KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" rollout status deployment/"$APP_NAME" --timeout=180s
     ;;
