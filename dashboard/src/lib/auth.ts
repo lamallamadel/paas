@@ -70,11 +70,12 @@ export const authOptions: NextAuthOptions = {
             const payload = JSON.parse(
               Buffer.from(account.id_token.split(".")[1], "base64url").toString()
             ) as KeycloakToken;
+            console.log("[RBAC DEBUG] id_token payload keys:", Object.keys(payload), "realm_access:", JSON.stringify(payload.realm_access));
             realmRoles = payload.realm_access?.roles ?? [];
             resourceRoles = Object.values(payload.resource_access ?? {}).flatMap(
               (r) => r.roles ?? []
             );
-          } catch { /* ignore malformed token */ }
+          } catch (err) { console.log("[RBAC DEBUG] id_token decode error:", err); }
         }
 
         roleToken.roles = Array.from(new Set([...realmRoles, ...resourceRoles]));
