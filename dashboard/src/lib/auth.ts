@@ -56,13 +56,26 @@ export const authOptions: NextAuthOptions = {
     async jwt({ token, account, profile }) {
       const roleToken = token as RoleJWT;
 
-      if (account && profile) {
-        const kc = profile as KeycloakToken;
-
-        const realmRoles = kc.realm_access?.roles ?? [];
-        const resourceRoles = Object.values(kc.resource_access ?? {}).flatMap(
+      if (account) {
+        // Try profile (userinfo) first, then fall back to decoded ID token
+        const kc = profile as KeycloakToken | undefined;
+        let realmRoles = kc?.realm_access?.roles ?? [];
+        let resourceRoles = Object.values(kc?.resource_access ?? {}).flatMap(
           (r) => r.roles ?? []
         );
+
+        // Keycloak puts realm_access in the ID token, not always in userinfo
+        if (realmRoles.length === 0 && account.id_token) {
+          try {
+            const payload = JSON.parse(
+              Buffer.from(account.id_token.split(".")[1], "base64url").toString()
+            ) as KeycloakToken;
+            realmRoles = payload.realm_access?.roles ?? [];
+            resourceRoles = Object.values(payload.resource_access ?? {}).flatMap(
+              (r) => r.roles ?? []
+            );
+          } catch { /* ignore malformed token */ }
+        }
 
         roleToken.roles = Array.from(new Set([...realmRoles, ...resourceRoles]));
       }
