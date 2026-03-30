@@ -41,13 +41,19 @@ spec:
               echo "== render realm template =="
               sed \
                 -e "s|__PAAS_ADMIN_PASSWORD__|$PAAS_ADMIN_PASSWORD|g" \
+                -e "s|__PAAS_OPERATOR_PASSWORD__|$PAAS_OPERATOR_PASSWORD|g" \
+                -e "s|__PAAS_AUDITOR_PASSWORD__|$PAAS_AUDITOR_PASSWORD|g" \
+                -e "s|__PAAS_VIEWER_PASSWORD__|$PAAS_VIEWER_PASSWORD|g" \
                 -e "s|__PAAS_DASHBOARD_CLIENT_SECRET__|$PAAS_DASHBOARD_CLIENT_SECRET|g" \
                 /config/realm-paas.json > "$RENDERED_REALM"
 
               echo "== check realm =="
               if "$KCADM" get realms/paas --config "$KCADM_CONFIG" >/dev/null 2>&1; then
-                echo "realm exists -> update"
-                "$KCADM" update realms/paas --config "$KCADM_CONFIG" -f "$RENDERED_REALM"
+                echo "realm exists -> partialImport (overwrite)"
+                "$KCADM" create partialImport -r paas \
+                  --config "$KCADM_CONFIG" \
+                  -s ifResourceExists=OVERWRITE \
+                  -f "$RENDERED_REALM"
               else
                 echo "create realm"
                 "$KCADM" create realms --config "$KCADM_CONFIG" -f "$RENDERED_REALM"
@@ -71,6 +77,21 @@ spec:
                 secretKeyRef:
                   name: auth-secret
                   key: PAAS_ADMIN_PASSWORD
+            - name: PAAS_OPERATOR_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: auth-secret
+                  key: PAAS_OPERATOR_PASSWORD
+            - name: PAAS_AUDITOR_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: auth-secret
+                  key: PAAS_AUDITOR_PASSWORD
+            - name: PAAS_VIEWER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: auth-secret
+                  key: PAAS_VIEWER_PASSWORD
             - name: PAAS_DASHBOARD_CLIENT_SECRET
               valueFrom:
                 secretKeyRef:
