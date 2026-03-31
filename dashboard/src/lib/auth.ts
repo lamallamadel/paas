@@ -65,6 +65,7 @@ export const authOptions: NextAuthOptions = {
         );
 
         // Keycloak puts realm_access in the ID token, not always in userinfo
+        console.log("[RBAC DEBUG] account.id_token type:", typeof account.id_token, "first100:", String(account.id_token).substring(0, 100), "dots:", String(account.id_token).split(".").length);
         if (realmRoles.length === 0 && account.id_token) {
           try {
             const payload = JSON.parse(
