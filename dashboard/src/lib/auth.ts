@@ -65,22 +65,19 @@ export const authOptions: NextAuthOptions = {
         );
 
         // Keycloak puts realm_access in the ID token, not always in userinfo
-        console.log("[RBAC DEBUG] account.id_token type:", typeof account.id_token, "first100:", String(account.id_token).substring(0, 100), "dots:", String(account.id_token).split(".").length);
         if (realmRoles.length === 0 && account.id_token) {
           try {
             const payload = JSON.parse(
               Buffer.from(account.id_token.split(".")[1], "base64url").toString()
             ) as KeycloakToken;
-            console.log("[RBAC DEBUG] id_token payload:", JSON.stringify(Object.keys(payload)), "realm_access:", JSON.stringify(payload.realm_access), "resource_access:", JSON.stringify(payload.resource_access));
             realmRoles = payload.realm_access?.roles ?? [];
             resourceRoles = Object.values(payload.resource_access ?? {}).flatMap(
               (r) => r.roles ?? []
             );
-          } catch (err) { console.log("[RBAC DEBUG] id_token decode error:", err); }
+          } catch { /* ignore malformed token */ }
         }
 
         roleToken.roles = Array.from(new Set([...realmRoles, ...resourceRoles]));
-        console.log("[RBAC DEBUG] jwt callback: realmRoles =", realmRoles, "resourceRoles =", resourceRoles, "final =", roleToken.roles, "profile.realm_access =", kc?.realm_access, "had id_token =", !!account.id_token);
       }
 
       return roleToken;

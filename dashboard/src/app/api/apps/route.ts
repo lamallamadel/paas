@@ -31,7 +31,6 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    console.log("[RBAC DEBUG] create: token.roles =", JSON.stringify(token.roles), "token.name =", token.name);
     if (!canPerformAction("create", token.roles)) {
       auditAction({
         action: "create",
