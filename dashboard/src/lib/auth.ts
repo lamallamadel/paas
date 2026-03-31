@@ -71,7 +71,7 @@ export const authOptions: NextAuthOptions = {
             const payload = JSON.parse(
               Buffer.from(account.id_token.split(".")[1], "base64url").toString()
             ) as KeycloakToken;
-            console.log("[RBAC DEBUG] id_token payload keys:", Object.keys(payload), "realm_access:", JSON.stringify(payload.realm_access));
+            console.log("[RBAC DEBUG] id_token payload:", JSON.stringify(Object.keys(payload)), "realm_access:", JSON.stringify(payload.realm_access), "resource_access:", JSON.stringify(payload.resource_access));
             realmRoles = payload.realm_access?.roles ?? [];
             resourceRoles = Object.values(payload.resource_access ?? {}).flatMap(
               (r) => r.roles ?? []
