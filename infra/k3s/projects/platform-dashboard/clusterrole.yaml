@@ -6,9 +6,15 @@ rules:
   - apiGroups: [""]
     resources:
       - namespaces
+    verbs:
+      - get
+      - list
+      - watch
+      - create
+  - apiGroups: [""]
+    resources:
       - pods
       - pods/log
-      - services
       - endpoints
       - events
       - persistentvolumeclaims
@@ -17,6 +23,18 @@ rules:
       - get
       - list
       - watch
+  - apiGroups: [""]
+    resources:
+      - services
+      - resourcequotas
+      - limitranges
+    verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
   - apiGroups: ["apps"]
     resources:
       - deployments
@@ -25,10 +43,17 @@ rules:
       - get
       - list
       - watch
+      - create
+      - update
+      - patch
   - apiGroups: ["networking.k8s.io"]
     resources:
       - ingresses
+      - networkpolicies
     verbs:
       - get
       - list
       - watch
+      - create
+      - update
+      - patch
