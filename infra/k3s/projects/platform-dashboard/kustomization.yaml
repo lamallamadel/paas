@@ -45,6 +45,9 @@ configMapGenerator:
   - name: platform-dashboard-runtime-contracts
     files:
       - app-contract.schema.json=runtime/platform-contract/app-contract.schema.json
+  - name: platform-dashboard-runtime-templates
+    files:
+      - kaniko-build-job.yaml=runtime/platform-contract/templates/kaniko-build-job.yaml
   - name: platform-dashboard-runtime-contract-examples
     files:
       - ghost-deployments.app.yaml=runtime/platform-contract/examples/ghost-deployments.app.yaml
