@@ -46,6 +46,17 @@ rules:
       - create
       - update
       - patch
+  - apiGroups: ["batch"]
+    resources:
+      - jobs
+    verbs:
+      - get
+      - list
+      - watch
+      - create
+      - update
+      - patch
+      - delete
   - apiGroups: ["networking.k8s.io"]
     resources:
       - ingresses
