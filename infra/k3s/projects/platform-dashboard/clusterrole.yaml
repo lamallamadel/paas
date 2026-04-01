@@ -19,10 +19,14 @@ rules:
       - events
       - persistentvolumeclaims
       - configmaps
+      - secrets
     verbs:
       - get
       - list
       - watch
+      - create
+      - update
+      - patch
   - apiGroups: [""]
     resources:
       - services
