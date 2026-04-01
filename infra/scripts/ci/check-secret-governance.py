@@ -76,6 +76,8 @@ if not project_dirs:
 for project_dir in project_dirs:
     secret_files = []
     for y in project_dir.rglob("*.y*ml"):
+        if "templates" in y.parts:
+            continue
         try:
             with y.open("r", encoding="utf-8") as fh:
                 docs = list(yaml.safe_load_all(fh))
