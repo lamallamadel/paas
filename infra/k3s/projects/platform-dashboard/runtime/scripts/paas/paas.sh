@@ -42,6 +42,26 @@ need_kubeconfig() {
   [[ -f "$f" ]] || { echo "ERROR: kubeconfig not found: $f" >&2; exit 1; }
 }
 
+maybe_auto_build() {
+  local contract="$1" kubeconfig="$2" root="$3"
+  eval "$(python3 - <<PY
+from pathlib import Path
+import yaml, shlex
+doc = yaml.safe_load(Path(r'''$contract''').read_text())
+source = doc.get("source") or {}
+print(f"_SOURCE_TYPE={shlex.quote(source.get('type', ''))}")
+print(f"_IMAGE_VAL={shlex.quote(doc.get('image', ''))}")
+PY
+)"
+  if [[ "$_SOURCE_TYPE" == "git" || "$_SOURCE_TYPE" == "local" ]] && [[ "$_IMAGE_VAL" == "<will-be-set-by-build>" || "$_IMAGE_VAL" == "" ]]; then
+    echo "== auto-build (source: $_SOURCE_TYPE) =="
+    local build_script="$root/infra/scripts/paas/build.sh"
+    need_file "$build_script"
+    bash "$build_script" "$contract" "$kubeconfig" "$root"
+    echo
+  fi
+}
+
 OUTPUT_FORMAT="text"
 
 parse_global_flags() {
@@ -739,30 +759,7 @@ print(json.dumps({'outputDir': '$OUT_DIR', 'files': files}))
     KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
     need_kubeconfig "$KUBECONFIG_PATH"
 
-    # Auto-build if source.type is git or local and image is a placeholder
-    APP_SOURCE_TYPE="$(python3 - <<PY
-from pathlib import Path
-import yaml
-doc = yaml.safe_load(Path(r'''$APP_ABS''').read_text())
-source = doc.get("source") or {}
-print(source.get("type", ""))
-PY
-)"
-    APP_IMAGE_VAL="$(python3 - <<PY
-from pathlib import Path
-import yaml
-doc = yaml.safe_load(Path(r'''$APP_ABS''').read_text())
-print(doc.get("image", ""))
-PY
-)"
-
-    if [[ "$APP_SOURCE_TYPE" == "git" || "$APP_SOURCE_TYPE" == "local" ]] && [[ "$APP_IMAGE_VAL" == "<will-be-set-by-build>" || "$APP_IMAGE_VAL" == "" ]]; then
-      echo "== auto-build (source: $APP_SOURCE_TYPE) =="
-      BUILD_SCRIPT="$ROOT_DIR/infra/scripts/paas/build.sh"
-      need_file "$BUILD_SCRIPT"
-      bash "$BUILD_SCRIPT" "$APP_ABS" "$KUBECONFIG_PATH" "$ROOT_DIR"
-      echo
-    fi
+    maybe_auto_build "$APP_ABS" "$KUBECONFIG_PATH" "$ROOT_DIR"
 
     OUT_DIR="$OUT_DIR_DEFAULT"
     render_bundle "$OUT_DIR"
@@ -1065,30 +1062,7 @@ PY
     KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
     need_kubeconfig "$KUBECONFIG_PATH"
 
-    # Full deploy flow (validate → render → apply)
-    APP_SOURCE_TYPE="$(python3 - <<PY
-from pathlib import Path
-import yaml
-doc = yaml.safe_load(Path(r'''$APP_ABS''').read_text())
-source = doc.get("source") or {}
-print(source.get("type", ""))
-PY
-)"
-    APP_IMAGE_VAL="$(python3 - <<PY
-from pathlib import Path
-import yaml
-doc = yaml.safe_load(Path(r'''$APP_ABS''').read_text())
-print(doc.get("image", ""))
-PY
-)"
-
-    if [[ "$APP_SOURCE_TYPE" == "git" || "$APP_SOURCE_TYPE" == "local" ]] && [[ "$APP_IMAGE_VAL" == "<will-be-set-by-build>" || "$APP_IMAGE_VAL" == "" ]]; then
-      echo "== auto-build (source: $APP_SOURCE_TYPE) =="
-      BUILD_SCRIPT="$ROOT_DIR/infra/scripts/paas/build.sh"
-      need_file "$BUILD_SCRIPT"
-      bash "$BUILD_SCRIPT" "$APP_ABS" "$KUBECONFIG_PATH" "$ROOT_DIR"
-      echo
-    fi
+    maybe_auto_build "$APP_ABS" "$KUBECONFIG_PATH" "$ROOT_DIR"
 
     OUT_DIR="$OUT_DIR_DEFAULT"
     render_bundle "$OUT_DIR"

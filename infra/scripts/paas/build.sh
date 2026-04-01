@@ -49,11 +49,6 @@ KUBECTL_ARGS=()
 if [[ "$SOURCE_TYPE" == "git" ]]; then
   echo "== building $APP_NAME from git ($SOURCE_REPO@$SOURCE_REF) =="
 
-  if [[ ! -f "$TEMPLATE" ]]; then
-    echo "ERROR: Kaniko template not found: $TEMPLATE" >&2
-    exit 1
-  fi
-
   TIMESTAMP="$(date +%s)"
   JOB_NAME="build-${APP_NAME}-${TIMESTAMP}"
 
