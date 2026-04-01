@@ -60,6 +60,16 @@ if [[ "$SOURCE_TYPE" == "git" ]]; then
   # Ensure target namespace exists
   kubectl "${KUBECTL_ARGS[@]}" create namespace "$APP_NAMESPACE" --dry-run=client -o yaml | kubectl "${KUBECTL_ARGS[@]}" apply -f -
 
+  # Ensure ghcr-push-secret exists in target namespace for Kaniko to push images
+  if [[ -n "${GHCR_PUSH_TOKEN:-}" ]]; then
+    GHCR_USER="${GHCR_PUSH_USER:-lamallamadel}"
+    kubectl "${KUBECTL_ARGS[@]}" -n "$APP_NAMESPACE" create secret docker-registry ghcr-push-secret \
+      --docker-server=ghcr.io \
+      --docker-username="$GHCR_USER" \
+      --docker-password="$GHCR_PUSH_TOKEN" \
+      --dry-run=client -o yaml | kubectl "${KUBECTL_ARGS[@]}" apply -f -
+  fi
+
   # Render the Kaniko Job manifest
   JOB_MANIFEST="$(sed \
     -e "s|{{NAME}}|$APP_NAME|g" \
