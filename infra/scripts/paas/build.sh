@@ -57,6 +57,9 @@ if [[ "$SOURCE_TYPE" == "git" ]]; then
   TIMESTAMP="$(date +%s)"
   JOB_NAME="build-${APP_NAME}-${TIMESTAMP}"
 
+  # Ensure target namespace exists
+  kubectl "${KUBECTL_ARGS[@]}" create namespace "$APP_NAMESPACE" --dry-run=client -o yaml | kubectl "${KUBECTL_ARGS[@]}" apply -f -
+
   # Render the Kaniko Job manifest
   JOB_MANIFEST="$(sed \
     -e "s|{{NAME}}|$APP_NAME|g" \
