@@ -13,6 +13,8 @@ def should_skip(path: Path) -> bool:
     parts = set(path.parts)
     if ".git" in parts:
         return True
+    if "templates" in parts:
+        return True
     return False
 
 for root in ROOTS:
