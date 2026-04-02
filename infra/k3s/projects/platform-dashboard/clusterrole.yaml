@@ -6,6 +6,11 @@ rules:
   - apiGroups: [""]
     resources:
       - namespaces
+      - services
+      - resourcequotas
+      - limitranges
+      - secrets
+      - configmaps
     verbs:
       - get
       - list
@@ -13,6 +18,7 @@ rules:
       - create
       - update
       - patch
+      - delete
   - apiGroups: [""]
     resources:
       - pods
@@ -20,27 +26,10 @@ rules:
       - endpoints
       - events
       - persistentvolumeclaims
-      - configmaps
-      - secrets
     verbs:
       - get
       - list
       - watch
-      - create
-      - update
-      - patch
-  - apiGroups: [""]
-    resources:
-      - services
-      - resourcequotas
-      - limitranges
-    verbs:
-      - get
-      - list
-      - watch
-      - create
-      - update
-      - patch
   - apiGroups: ["apps"]
     resources:
       - deployments
@@ -52,6 +41,7 @@ rules:
       - create
       - update
       - patch
+      - delete
   - apiGroups: ["batch"]
     resources:
       - jobs
@@ -74,3 +64,4 @@ rules:
       - create
       - update
       - patch
+      - delete
