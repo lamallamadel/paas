@@ -21,7 +21,7 @@ spec:
           image: gcr.io/kaniko-project/executor:latest
           args:
             - --dockerfile={{DOCKERFILE}}
-            - --context=git://{{REPO}}#refs/heads/{{REF}}
+            - --context={{REPO}}#refs/heads/{{REF}}
             - --destination={{REGISTRY}}/{{NAME}}:{{TAG}}
             - --cache=true
             - --log-format=text
