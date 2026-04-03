@@ -1,10 +1,18 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { buildContractYaml, type SourceType } from "@/lib/contract-draft";
 import { ContractPreview } from "./contract-preview";
 import { useToast } from "./toast-provider";
+
+interface GitHubRepo {
+  full_name: string;
+  html_url: string;
+  default_branch: string;
+  private: boolean;
+  description: string | null;
+}
 
 interface FormData {
   name: string;
@@ -52,6 +60,55 @@ export function CreateAppForm() {
     memoryRequest: "128Mi",
     memoryLimit: "512Mi",
   });
+
+  const [githubRepos, setGithubRepos] = useState<GitHubRepo[]>([]);
+  const [githubConfigured, setGithubConfigured] = useState(false);
+  const [githubLoading, setGithubLoading] = useState(false);
+  const [repoMode, setRepoMode] = useState<"select" | "manual">("select");
+  const [repoSearch, setRepoSearch] = useState("");
+  const [detectingBranch, setDetectingBranch] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setGithubLoading(true);
+    fetch("/api/github/repos")
+      .then((r) => r.json())
+      .then((data) => {
+        if (!active) return;
+        setGithubRepos(data.repos ?? []);
+        setGithubConfigured(Boolean(data.configured));
+        if (!data.configured) setRepoMode("manual");
+      })
+      .catch(() => {
+        if (active) setRepoMode("manual");
+      })
+      .finally(() => {
+        if (active) setGithubLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
+
+  const detectBranch = useCallback(async (repoUrl: string) => {
+    if (!repoUrl) return;
+    setDetectingBranch(true);
+    try {
+      const res = await fetch(`/api/github/branch?repo=${encodeURIComponent(repoUrl)}`);
+      const data = await res.json();
+      if (data.default_branch) {
+        setForm((prev) => ({ ...prev, ref: data.default_branch }));
+      }
+    } catch {
+      // keep current ref value
+    } finally {
+      setDetectingBranch(false);
+    }
+  }, []);
+
+  const filteredRepos = useMemo(() => {
+    if (!repoSearch) return githubRepos;
+    const q = repoSearch.toLowerCase();
+    return githubRepos.filter((r) => r.full_name.toLowerCase().includes(q));
+  }, [githubRepos, repoSearch]);
 
   const update = (key: keyof FormData, value: string) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -261,15 +318,77 @@ export function CreateAppForm() {
             )}
             {form.sourceType === "git" && (
               <div className="space-y-4">
-                <Field
-                  label="Repository URL"
-                  value={form.repo}
-                  onChange={(v) => update("repo", v)}
-                  placeholder="https://github.com/user/app.git"
-                />
+                {githubConfigured && (
+                  <div className="flex gap-2">
+                    {(["select", "manual"] as const).map((m) => (
+                      <button
+                        key={m}
+                        onClick={() => setRepoMode(m)}
+                        className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
+                          repoMode === m
+                            ? "border-[var(--color-accent)] bg-[var(--color-accent)]/15 text-[var(--color-accent)]"
+                            : "border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-[var(--color-text-muted)]"
+                        }`}
+                      >
+                        {m === "select" ? "Select from GitHub" : "Enter URL manually"}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {repoMode === "select" && githubConfigured ? (
+                  <div>
+                    <label className="block text-sm text-[var(--color-text-muted)] mb-1.5">
+                      Repository
+                    </label>
+                    <input
+                      type="text"
+                      value={repoSearch}
+                      onChange={(e) => setRepoSearch(e.target.value)}
+                      placeholder={githubLoading ? "Loading repos…" : "Search repositories…"}
+                      className="w-full px-3 py-2 rounded-lg bg-[var(--color-bg)] border border-[var(--color-border)] text-sm text-[var(--color-text)] placeholder-[var(--color-text-muted)]/50 focus:outline-none focus:border-[var(--color-accent)] transition-colors"
+                    />
+                    <div className="mt-1 max-h-48 overflow-y-auto rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)]">
+                      {filteredRepos.length === 0 && !githubLoading && (
+                        <div className="px-3 py-2 text-xs text-[var(--color-text-muted)]">
+                          No repos found
+                        </div>
+                      )}
+                      {filteredRepos.map((r) => (
+                        <button
+                          key={r.full_name}
+                          onClick={() => {
+                            update("repo", r.html_url);
+                            update("ref", r.default_branch);
+                            setRepoSearch(r.full_name);
+                          }}
+                          className={`w-full text-left px-3 py-2 text-sm hover:bg-[var(--color-surface-hover)] transition-colors flex items-center justify-between ${
+                            form.repo === r.html_url
+                              ? "bg-[var(--color-accent)]/10 text-[var(--color-accent)]"
+                              : "text-[var(--color-text)]"
+                          }`}
+                        >
+                          <span className="truncate">{r.full_name}</span>
+                          <span className="text-xs text-[var(--color-text-muted)] ml-2 shrink-0">
+                            {r.private ? "private" : "public"} · {r.default_branch}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <Field
+                    label="Repository URL"
+                    value={form.repo}
+                    onChange={(v) => update("repo", v)}
+                    onBlur={() => detectBranch(form.repo)}
+                    placeholder="https://github.com/user/app.git"
+                  />
+                )}
+
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field
-                    label="Branch / Ref"
+                    label={detectingBranch ? "Branch / Ref (detecting…)" : "Branch / Ref"}
                     value={form.ref}
                     onChange={(v) => update("ref", v)}
                     placeholder="main"
@@ -425,6 +544,7 @@ function Field({
   label,
   value,
   onChange,
+  onBlur,
   placeholder,
   type = "text",
   error,
@@ -432,6 +552,7 @@ function Field({
   label: string;
   value: string;
   onChange: (v: string) => void;
+  onBlur?: () => void;
   placeholder?: string;
   type?: string;
   error?: string;
@@ -445,6 +566,7 @@ function Field({
         type={type}
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        onBlur={onBlur}
         placeholder={placeholder}
         className={`w-full px-3 py-2 rounded-lg bg-[var(--color-bg)] border text-sm text-[var(--color-text)] placeholder-[var(--color-text-muted)]/50 focus:outline-none focus:border-[var(--color-accent)] transition-colors ${
           error ? "border-red-500/50" : "border-[var(--color-border)]"
