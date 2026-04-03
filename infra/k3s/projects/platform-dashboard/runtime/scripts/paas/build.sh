@@ -65,6 +65,11 @@ if [[ "$SOURCE_TYPE" == "git" ]]; then
       --dry-run=client -o yaml | kubectl "${KUBECTL_ARGS[@]}" apply -f -
   fi
 
+  # Strip protocol from repo URL — Kaniko template prepends git://
+  SOURCE_REPO="${SOURCE_REPO#https://}"
+  SOURCE_REPO="${SOURCE_REPO#http://}"
+  SOURCE_REPO="${SOURCE_REPO#git://}"
+
   # Render the Kaniko Job manifest
   JOB_MANIFEST="$(sed \
     -e "s|{{NAME}}|$APP_NAME|g" \
