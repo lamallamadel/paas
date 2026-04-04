@@ -508,7 +508,19 @@ ingress:
 EOF
   fi
 
-  echo "created: $TARGET_PATH"
+  if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+    python3 -c "
+import json
+print(json.dumps({
+    'name': '''$NEW_APP_NAME''',
+    'contractPath': '''$TARGET_PATH''',
+    'profile': '''$PROFILE''',
+    'source': '''$SOURCE_TYPE''',
+}, indent=2))
+"
+  else
+    echo "created: $TARGET_PATH"
+  fi
   exit 0
 fi
 
@@ -517,9 +529,18 @@ if [[ "$CMD" == "build" ]]; then
     usage
     exit 1
   fi
+  KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
+  if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+    APP_BUILD_ABS="$(python3 - <<PYB
+from pathlib import Path
+print(Path(r'''$2''').resolve())
+PYB
+)"
+    python3 "$JSON_HELPER" build --app "$APP_BUILD_ABS" --kubeconfig "$KUBECONFIG_PATH" --root "$ROOT_DIR"
+    exit $?
+  fi
   BUILD_SCRIPT="$ROOT_DIR/infra/scripts/paas/build.sh"
   need_file "$BUILD_SCRIPT"
-  KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
   exec bash "$BUILD_SCRIPT" "$2" "$KUBECONFIG_PATH" "$ROOT_DIR"
 fi
 
@@ -607,6 +628,20 @@ select_any_app_pod() {
 
 case "$CMD" in
   rm)
+    if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+      KUBECONFIG_PATH="$DEFAULT_KUBECONFIG"
+      PURGE_FLAG=""
+      if [[ $# -ge 3 ]]; then
+        if [[ "$3" == "--purge" ]]; then PURGE_FLAG="--purge"
+        elif [[ "$3" != --* ]]; then KUBECONFIG_PATH="$3"
+        fi
+      fi
+      if [[ $# -ge 4 && "$4" == "--purge" ]]; then PURGE_FLAG="--purge"
+      fi
+      python3 "$JSON_HELPER" rm --app "$APP_ABS" --kubeconfig "$KUBECONFIG_PATH" --root "$ROOT_DIR" $PURGE_FLAG
+      exit $?
+    fi
+
     KUBECONFIG_PATH="$DEFAULT_KUBECONFIG"
     PURGE_FLAG=""
 
@@ -757,6 +792,10 @@ print(json.dumps({'outputDir': '$OUT_DIR', 'files': files}))
 
   deploy)
     KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
+    if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+      python3 "$JSON_HELPER" deploy --app "$APP_ABS" --kubeconfig "$KUBECONFIG_PATH" --root "$ROOT_DIR"
+      exit $?
+    fi
     need_kubeconfig "$KUBECONFIG_PATH"
 
     maybe_auto_build "$APP_ABS" "$KUBECONFIG_PATH" "$ROOT_DIR"
@@ -789,6 +828,10 @@ print(json.dumps({'outputDir': '$OUT_DIR', 'files': files}))
 
   pod)
     KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
+    if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+      python3 "$JSON_HELPER" pod --app "$APP_ABS" --kubeconfig "$KUBECONFIG_PATH"
+      exit $?
+    fi
     need_kubeconfig "$KUBECONFIG_PATH"
 
     PODS="$(
@@ -886,6 +929,10 @@ print(json.dumps({'outputDir': '$OUT_DIR', 'files': files}))
 
   describe)
     KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
+    if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+      python3 "$JSON_HELPER" describe --app "$APP_ABS" --kubeconfig "$KUBECONFIG_PATH"
+      exit $?
+    fi
     need_kubeconfig "$KUBECONFIG_PATH"
 
     POD_NAME="$(select_app_pod "$KUBECONFIG_PATH")"
@@ -965,6 +1012,19 @@ print(json.dumps({'outputDir': '$OUT_DIR', 'files': files}))
     ;;
 
   logs)
+    if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+      KUBECONFIG_PATH="$DEFAULT_KUBECONFIG"
+      PREVIOUS_FLAG=""
+      if [[ $# -ge 3 ]]; then
+        if [[ "$3" != --* ]]; then KUBECONFIG_PATH="$3"; fi
+      fi
+      for arg in "${@:3}"; do
+        if [[ "$arg" == "--previous" ]]; then PREVIOUS_FLAG="--previous"; fi
+      done
+      python3 "$JSON_HELPER" logs --app "$APP_ABS" --kubeconfig "$KUBECONFIG_PATH" $PREVIOUS_FLAG
+      exit $?
+    fi
+
     KUBECONFIG_PATH="$DEFAULT_KUBECONFIG"
     FOLLOW_FLAG=""
     PREVIOUS_FLAG=""
@@ -1053,6 +1113,10 @@ print(json.dumps({'outputDir': '$OUT_DIR', 'files': files}))
 
   restart)
     KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
+    if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+      python3 "$JSON_HELPER" restart --app "$APP_ABS" --kubeconfig "$KUBECONFIG_PATH"
+      exit $?
+    fi
     need_kubeconfig "$KUBECONFIG_PATH"
     KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" rollout restart deployment/"$APP_NAME"
     KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" rollout status deployment/"$APP_NAME" --timeout=180s
@@ -1060,6 +1124,10 @@ print(json.dumps({'outputDir': '$OUT_DIR', 'files': files}))
 
   refresh)
     KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
+    if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+      python3 "$JSON_HELPER" refresh --app "$APP_ABS" --kubeconfig "$KUBECONFIG_PATH" --root "$ROOT_DIR"
+      exit $?
+    fi
     need_kubeconfig "$KUBECONFIG_PATH"
 
     maybe_auto_build "$APP_ABS" "$KUBECONFIG_PATH" "$ROOT_DIR"
@@ -1077,6 +1145,10 @@ print(json.dumps({'outputDir': '$OUT_DIR', 'files': files}))
     ;;
 
   url)
+    if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+      python3 "$JSON_HELPER" url --app "$APP_ABS"
+      exit $?
+    fi
     if [[ -z "$APP_HOST" ]]; then
       echo "ERROR: no ingress.host defined in contract" >&2
       exit 1

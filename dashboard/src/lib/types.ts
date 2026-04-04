@@ -182,3 +182,55 @@ export interface ContractReference {
   name: string;
   contractPath: string;
 }
+
+export interface ActionResult {
+  name: string;
+  namespace: string;
+  success: boolean;
+  output: string;
+}
+
+export interface RmResult extends ActionResult {
+  purged: boolean;
+}
+
+export interface CreateResult {
+  name: string;
+  contractPath: string;
+  profile: string;
+  source: string;
+}
+
+export interface BuildResult {
+  name: string;
+  namespace: string;
+  success: boolean;
+  output: string;
+  image: string | null;
+}
+
+export interface LogsPayload {
+  name: string;
+  namespace: string;
+  pod: string | null;
+  container: string | null;
+  lines: string[];
+}
+
+export interface PodResult {
+  name: string;
+  namespace: string;
+  pod: string | null;
+}
+
+export interface DescribeResult {
+  name: string;
+  namespace: string;
+  pod: string | null;
+  description: string;
+}
+
+export interface UrlResult {
+  name: string;
+  url: string | null;
+}

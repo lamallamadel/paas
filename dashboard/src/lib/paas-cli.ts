@@ -2,12 +2,20 @@ import { spawnSync } from "child_process";
 import path from "path";
 import { getContractPath, listContracts } from "./contracts";
 import type {
+  ActionResult,
   AppDiffPayload,
   AppDoctorPayload,
   AppEventsPayload,
   AppInfo,
   AppStatusPayload,
+  BuildResult,
   ContractReference,
+  CreateResult,
+  DescribeResult,
+  LogsPayload,
+  PodResult,
+  RmResult,
+  UrlResult,
 } from "./types";
 import {
   contractsDir,
@@ -167,12 +175,18 @@ export function getAppEvents(contractOrName: string): AppEventsPayload {
 export function getAppLogs(
   contractOrName: string,
   options: { follow?: boolean; previous?: boolean } = {}
-): string {
+): LogsPayload | string {
   const absPath = resolveContractPath(contractOrName);
+  if (options.follow) {
+    // Follow mode stays text-based (streaming)
+    const args = withKubernetesContext(["logs", absPath]);
+    args.push("--follow");
+    if (options.previous) args.push("--previous");
+    return execText(args, [0]).stdout;
+  }
   const args = withKubernetesContext(["logs", absPath]);
-  if (options.follow) args.push("--follow");
   if (options.previous) args.push("--previous");
-  return execText(args, [0]).stdout;
+  return execJson<LogsPayload>(withOutputJson(args));
 }
 
 export function getDefaultKubeconfig(): string {
@@ -195,29 +209,35 @@ export function getAppDoctor(contractOrName: string): AppDoctorPayload {
   );
 }
 
-export function deployApp(contractOrName: string): string {
+export function deployApp(contractOrName: string): ActionResult {
   const absPath = resolveContractPath(contractOrName);
-  return execText(withKubernetesContext(["deploy", absPath]), [0]).stdout;
+  return execJson<ActionResult>(
+    withOutputJson(withKubernetesContext(["deploy", absPath]))
+  );
 }
 
-export function restartApp(contractOrName: string): string {
+export function restartApp(contractOrName: string): ActionResult {
   const absPath = resolveContractPath(contractOrName);
-  return execText(withKubernetesContext(["restart", absPath]), [0]).stdout;
+  return execJson<ActionResult>(
+    withOutputJson(withKubernetesContext(["restart", absPath]))
+  );
 }
 
-export function refreshApp(contractOrName: string): string {
+export function refreshApp(contractOrName: string): ActionResult {
   const absPath = resolveContractPath(contractOrName);
-  return execText(withKubernetesContext(["refresh", absPath]), [0]).stdout;
+  return execJson<ActionResult>(
+    withOutputJson(withKubernetesContext(["refresh", absPath]))
+  );
 }
 
 export function deleteApp(
   contractOrName: string,
   options: { purge?: boolean } = {}
-): string {
+): RmResult {
   const absPath = resolveContractPath(contractOrName);
   const args = withKubernetesContext(["rm", absPath]);
   if (options.purge) args.push("--purge");
-  return execText(args, [0]).stdout;
+  return execJson<RmResult>(withOutputJson(args));
 }
 
 function fallbackAppInfo(contract: ContractReference): AppInfo {
@@ -242,8 +262,35 @@ function fallbackAppInfo(contract: ContractReference): AppInfo {
   };
 }
 
-export function createApp(args: string[]): ExecResult {
-  return execText(["create", ...args], [0]);
+export function createApp(args: string[]): CreateResult {
+  return execJson<CreateResult>(withOutputJson(["create", ...args]));
+}
+
+export function getAppPod(contractOrName: string): PodResult {
+  const absPath = resolveContractPath(contractOrName);
+  return execJson<PodResult>(
+    withOutputJson(withKubernetesContext(["pod", absPath]))
+  );
+}
+
+export function getAppDescribe(contractOrName: string): DescribeResult {
+  const absPath = resolveContractPath(contractOrName);
+  return execJson<DescribeResult>(
+    withOutputJson(withKubernetesContext(["describe", absPath]))
+  );
+}
+
+export function getAppUrl(contractOrName: string): UrlResult {
+  const absPath = resolveContractPath(contractOrName);
+  return execJson<UrlResult>(withOutputJson(["url", absPath]));
+}
+
+export function buildApp(contractOrName: string): BuildResult {
+  const absPath = resolveContractPath(contractOrName);
+  return execJson<BuildResult>(
+    withOutputJson(withKubernetesContext(["build", absPath])),
+    [0, 1]
+  );
 }
 
 export function infoJson(contractPath: string): AppInfo | null {

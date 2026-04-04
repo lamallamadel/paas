@@ -69,15 +69,18 @@ export async function POST(
   }
 
   try {
-    const output = deployApp(name);
+    const result = deployApp(name);
     auditAction({
       action: "deploy",
       appName: name,
       requesterId,
-      outcome: "success",
-      detail: output.split("\n").slice(-3).join(" | "),
+      outcome: result.success ? "success" : "error",
+      detail: result.output.split("\n").slice(-3).join(" | "),
     });
-    return NextResponse.json({ success: true, output });
+    if (!result.success) {
+      return NextResponse.json(result, { status: 500 });
+    }
+    return NextResponse.json(result);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Deploy failed";
     auditAction({

@@ -143,9 +143,9 @@ export async function POST(request: NextRequest) {
   if (memoryRequest) args.push("--memory-request", String(memoryRequest));
   if (memoryLimit) args.push("--memory-limit", String(memoryLimit));
 
-  let result;
+  let createResult;
   try {
-    result = createApp(args);
+    createResult = createApp(args);
   } catch (error) {
     const errorMessage =
       error instanceof Error ? error.message : "Failed to create app";
@@ -161,7 +161,7 @@ export async function POST(request: NextRequest) {
 
   if (deploy) {
     try {
-      const deployOutput = deployApp(name);
+      const deployResult = deployApp(name);
 
       auditAction({
         action: "create",
@@ -175,9 +175,9 @@ export async function POST(request: NextRequest) {
         success: true,
         name,
         created: true,
-        deployed: true,
-        message: result.stdout,
-        deployOutput,
+        deployed: deployResult.success,
+        contractPath: createResult.contractPath,
+        deployOutput: deployResult.output,
       });
     } catch (error) {
       const warning =
@@ -196,7 +196,7 @@ export async function POST(request: NextRequest) {
         name,
         created: true,
         deployed: false,
-        message: result.stdout,
+        contractPath: createResult.contractPath,
         warning,
       });
     }
@@ -214,7 +214,7 @@ export async function POST(request: NextRequest) {
     success: true,
     created: true,
     deployed: false,
-    message: result.stdout,
+    contractPath: createResult.contractPath,
     name,
   });
 }

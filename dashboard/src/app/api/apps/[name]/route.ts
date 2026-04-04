@@ -85,15 +85,18 @@ export async function DELETE(
   }
 
   try {
-    const output = deleteApp(name, { purge: body.purge === true });
+    const result = deleteApp(name, { purge: body.purge === true });
     auditAction({
       action: "delete",
       appName: name,
       requesterId,
-      outcome: "success",
-      detail: output.split("\n").slice(-3).join(" | "),
+      outcome: result.success ? "success" : "error",
+      detail: result.output.split("\n").slice(-3).join(" | "),
     });
-    return NextResponse.json({ success: true, output });
+    if (!result.success) {
+      return NextResponse.json(result, { status: 500 });
+    }
+    return NextResponse.json(result);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Delete failed";
     auditAction({

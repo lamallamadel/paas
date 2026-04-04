@@ -32,7 +32,7 @@ Commandes principales :
 
 ## Sorties structurées (`--output json`)
 
-Les commandes suivantes acceptent `--output json` :
+Toutes les commandes non-interactives acceptent `--output json` :
 
 - `ps`
 - `info`
@@ -42,6 +42,16 @@ Les commandes suivantes acceptent `--output json` :
 - `events`
 - `doctor`
 - `diff`
+- `deploy`
+- `rm`
+- `restart`
+- `refresh`
+- `create`
+- `build`
+- `logs` (non-follow uniquement)
+- `pod`
+- `describe`
+- `url`
 
 Exemples :
 
@@ -59,6 +69,16 @@ Contrats JSON attendus :
 - `events` → `{ "name": "...", "events": [...], "warnings": [...] }`
 - `doctor` → `{ "overallStatus": "ok|warn|error", "steps": [...] }`
 - `diff` → `{ "hasChanges": true|false, "diff": "...", "warnings": [...] }`
+- `deploy` → `{ "name": "...", "namespace": "...", "success": true|false, "output": "..." }`
+- `rm` → `{ "name": "...", "namespace": "...", "success": true|false, "output": "...", "purged": true|false }`
+- `restart` → `{ "name": "...", "namespace": "...", "success": true|false, "output": "..." }`
+- `refresh` → `{ "name": "...", "namespace": "...", "success": true|false, "output": "..." }`
+- `create` → `{ "name": "...", "contractPath": "...", "profile": "...", "source": "..." }`
+- `build` → `{ "name": "...", "namespace": "...", "success": true|false, "output": "...", "image": "..." }`
+- `logs` → `{ "name": "...", "namespace": "...", "pod": "...", "container": "...", "lines": [...] }`
+- `pod` → `{ "name": "...", "namespace": "...", "pod": "..." }`
+- `describe` → `{ "name": "...", "namespace": "...", "pod": "...", "description": "..." }`
+- `url` → `{ "name": "...", "url": "..." }`
 
 ## Codes de sortie CLI
 

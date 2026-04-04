@@ -14,9 +14,10 @@ Avant toute implémentation du dashboard, ces éléments doivent être livrés s
 
 | Pré-requis | Raison | Statut |
 |---|---|---|
-| Ajouter `--output json` à `paas.sh` | Le backend doit parser du JSON structuré, pas du texte libre | planned |
-| Documenter les codes de sortie CLI | Le backend doit distinguer erreur vs succès vs avertissement | planned |
-| Stabiliser le format de `paas ps` et `paas info` | Contrat d'interface entre CLI et API | planned |
+| Ajouter `--output json` à `paas.sh` | Le backend doit parser du JSON structuré, pas du texte libre | done |
+| Documenter les codes de sortie CLI | Le backend doit distinguer erreur vs succès vs avertissement | done |
+| Stabiliser le format de `paas ps` et `paas info` | Contrat d'interface entre CLI et API | done |
+| `--output json` pour toutes les commandes action (deploy, rm, restart, etc.) | Le dashboard a besoin de réponses structurées pour toutes les opérations | done |
 
 ---
 
@@ -31,14 +32,14 @@ Avant toute implémentation du dashboard, ces éléments doivent être livrés s
 | Frontend : App Overview | Page de détail d'une application (info + status live) |
 | Dockerfile | Image container du dashboard |
 | Contrat PaaS | `app-contract.yaml` pour le dashboard lui-même |
-| CI | Build + lint du dashboard dans le workflow existant |
+| CI | Build + lint + test du dashboard dans le workflow existant |
 
 **Critères de sortie** :
 - Le dashboard est accessible via `dashboard.dev.local`
 - On voit les 3 apps existantes (pilot, ghost-registry, ghost-deployments) avec leur état live
 - Le dashboard se déploie via `paas deploy`
 
-**Statut** : planned
+**Statut** : done
 
 ---
 
@@ -58,7 +59,7 @@ Avant toute implémentation du dashboard, ces éléments doivent être livrés s
 - On peut voir les events K8s et les manifests générés
 - L'expérience est comparable à `heroku logs --tail`
 
-**Statut** : planned
+**Statut** : done
 
 ---
 
@@ -80,7 +81,7 @@ Avant toute implémentation du dashboard, ces éléments doivent être livrés s
 - On peut supprimer une app avec confirmation
 - Le doctor affiche un diagnostic clair (OK / WARN / ERROR)
 
-**Statut** : planned
+**Statut** : done
 
 ---
 
@@ -101,7 +102,7 @@ Avant toute implémentation du dashboard, ces éléments doivent être livrés s
 - La validation empêche la soumission de contrats invalides
 - L'expérience est comparable à `heroku create`
 
-**Statut** : planned
+**Statut** : done
 
 ---
 
@@ -109,34 +110,40 @@ Avant toute implémentation du dashboard, ces éléments doivent être livrés s
 
 **Objectif** : expérience utilisateur Heroku-grade.
 
-| Livrable | Description |
-|---|---|
-| Notifications temps réel | Toasts pour deploy en cours, terminé, erreur |
-| Thème clair/sombre | Toggle de thème persisté |
-| Responsive mobile | Navigation et lecture sur mobile |
-| Auth Keycloak | Intégration OIDC avec le Keycloak de `platform-shared` |
-| Favoris / pinning | Épingler des apps en haut de la liste |
-| Search / filter | Filtrer les apps par nom, namespace, état |
+| Livrable | Description | Statut |
+|---|---|---|
+| Notifications temps réel | Toasts pour deploy en cours, terminé, erreur | done |
+| Thème clair/sombre | Toggle de thème persisté | done |
+| Responsive mobile | Navigation et lecture sur mobile | done |
+| Auth Keycloak | Intégration OIDC avec le Keycloak de `platform-shared` | done |
+| RBAC | Contrôle d'accès par rôle (admin, operator, auditor, viewer) | done |
+| Search / filter | Filtrer les apps par nom, namespace, état | done |
+| Tests unitaires | Vitest — paas-cli, contracts, validate-name, action-guard | done |
+| Tests E2E | Playwright — scaffold health, app-list, app-detail | done |
+| Favoris / pinning | Épingler des apps en haut de la liste | planned |
+| Raccourcis clavier | K pour search, R pour refresh | planned |
+| Tests d'accessibilité | axe-core | planned |
+| Documentation API | OpenAPI/Swagger auto-généré | planned |
 
 **Critères de sortie** :
 - L'accès au dashboard est protégé par auth Keycloak
 - L'UI est utilisable sur mobile
 - L'UX est fluide et cohérente
 
-**Statut** : planned
+**Statut** : in progress — core features done, remaining items are nice-to-have
 
 ---
 
 ## Estimation d'effort
 
-| Phase | Composants touchés | Complexité |
-|---|---|---|
-| Phase 0 — Pré-requis | `paas.sh` (ajout `--output json`) | Faible |
-| Phase 1 — Lecture | Backend (3 routes), Frontend (2 pages), Docker | Faible |
-| Phase 2 — Logs | WebSocket server, Log viewer, Events viewer | Moyenne |
-| Phase 3 — Actions | Backend (4 routes), UI boutons + confirmations | Faible |
-| Phase 4 — Wizard | Formulaire multi-step, validation live, YAML preview | Moyenne |
-| Phase 5 — Polish | Auth, notifications, responsive, thème | Moyenne |
+| Phase | Composants touchés | Complexité | Statut |
+|---|---|---|---|
+| Phase 0 — Pré-requis | `paas.sh` + `paas_json.py` (ajout `--output json` pour 18 commandes) | Faible | done |
+| Phase 1 — Lecture | Backend (3 routes), Frontend (2 pages), Docker | Faible | done |
+| Phase 2 — Logs | WebSocket server, Log viewer, Events viewer | Moyenne | done |
+| Phase 3 — Actions | Backend (5 routes), UI boutons + confirmations | Faible | done |
+| Phase 4 — Wizard | Formulaire multi-step, validation live, YAML preview | Moyenne | done |
+| Phase 5 — Polish | Auth, notifications, responsive, thème, tests | Moyenne | in progress |
 
 ---
 
@@ -144,11 +151,11 @@ Avant toute implémentation du dashboard, ces éléments doivent être livrés s
 
 | Risque | Impact | Probabilité | Mitigation |
 |---|---|---|---|
-| Wrapper CLI fragile (parsing stdout) | Les changements CLI cassent l'API | Haute si pas de `--json` | Phase 0 : ajouter `--output json` |
-| Permissions cluster trop larges | Faille de sécurité | Moyenne | RBAC strict pour le ServiceAccount |
+| Wrapper CLI fragile (parsing stdout) | Les changements CLI cassent l'API | ~~Haute~~ Basse | Résolu : `--output json` sur toutes les commandes |
+| Permissions cluster trop larges | Faille de sécurité | Moyenne | RBAC strict pour le ServiceAccount + RBAC dashboard |
 | Dashboard devient un SPOF | Plus d'accès au PaaS si le dashboard tombe | Faible | La CLI reste en fallback permanent |
 | Complexité prématurée | Surcharge de développement | Moyenne | Livraison par phases, Phase 1 read-only |
-| Dérive contrat CLI ↔ API | L'API et la CLI divergent | Moyenne | Tests d'intégration, contrat d'interface |
+| Dérive contrat CLI ↔ API | L'API et la CLI divergent | ~~Moyenne~~ Basse | Tests unitaires Vitest + contrat d'interface JSON |
 
 ---
 

@@ -56,6 +56,9 @@ jobs:
       - name: Lint dashboard
         run: npm --prefix dashboard run lint
 
+      - name: Test dashboard
+        run: npm --prefix dashboard run test
+
       - name: Check projects structure
         run: python infra/scripts/ci/check-projects-structure.py
 

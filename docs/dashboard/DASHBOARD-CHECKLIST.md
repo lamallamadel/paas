@@ -9,20 +9,30 @@ Référence : [DASHBOARD-ROADMAP.md](DASHBOARD-ROADMAP.md) pour le contexte et l
 
 ### `paas.sh` — Mode JSON
 
-- [ ] Ajouter un flag `--output json` global à `paas.sh`
-- [ ] `paas ps --output json` retourne un tableau JSON d'objets `{ name, namespace, image, replicas, ready, available }`
-- [ ] `paas info --output json` retourne un objet JSON complet (identité + live status)
-- [ ] `paas status --output json` retourne les deployments, pods, services, ingress en JSON
-- [ ] `paas events --output json` retourne les events en JSON
-- [ ] `paas doctor --output json` retourne les étapes de diagnostic en JSON avec status OK/WARN/ERROR
-- [ ] `paas diff --output json` retourne le diff en JSON (ou texte brut encapsulé)
-- [ ] `paas validate --output json` retourne `{ valid: true/false, errors: [...] }`
-- [ ] `paas render --output json` retourne les paths des fichiers rendus en JSON
+- [x] Ajouter un flag `--output json` global à `paas.sh`
+- [x] `paas ps --output json` retourne un tableau JSON d'objets `{ name, namespace, image, replicas, ready, available }`
+- [x] `paas info --output json` retourne un objet JSON complet (identité + live status)
+- [x] `paas status --output json` retourne les deployments, pods, services, ingress en JSON
+- [x] `paas events --output json` retourne les events en JSON
+- [x] `paas doctor --output json` retourne les étapes de diagnostic en JSON avec status OK/WARN/ERROR
+- [x] `paas diff --output json` retourne le diff en JSON (ou texte brut encapsulé)
+- [x] `paas validate --output json` retourne `{ valid: true/false, errors: [...] }`
+- [x] `paas render --output json` retourne les paths des fichiers rendus en JSON
+- [x] `paas deploy --output json` retourne `{ name, namespace, success, output }`
+- [x] `paas rm --output json` retourne `{ name, namespace, success, output, purged }`
+- [x] `paas restart --output json` retourne `{ name, namespace, success, output }`
+- [x] `paas refresh --output json` retourne `{ name, namespace, success, output }`
+- [x] `paas create --output json` retourne `{ name, contractPath, profile, source }`
+- [x] `paas build --output json` retourne `{ name, namespace, success, output, image }`
+- [x] `paas logs --output json` retourne `{ name, namespace, pod, container, lines[] }` (non-follow)
+- [x] `paas pod --output json` retourne `{ name, namespace, pod }`
+- [x] `paas describe --output json` retourne `{ name, namespace, pod, description }`
+- [x] `paas url --output json` retourne `{ name, url }`
 
 ### Documentation CLI
 
-- [ ] Documenter les codes de sortie (0 = OK, 1 = erreur, 2 = avertissement)
-- [ ] Documenter le format JSON de chaque commande dans `infra/platform-contract/README.md`
+- [x] Documenter les codes de sortie (0 = OK, 1 = erreur, 2 = avertissement)
+- [x] Documenter le format JSON de chaque commande dans `infra/platform-contract/README.md`
 - [ ] Ajouter des tests de non-régression sur le format JSON (`bash -c` avec `jq` validation)
 
 ---
@@ -31,46 +41,45 @@ Référence : [DASHBOARD-ROADMAP.md](DASHBOARD-ROADMAP.md) pour le contexte et l
 
 ### Scaffolding projet
 
-- [ ] Créer `dashboard/` à la racine du repo
-- [ ] `npx create-next-app@latest` avec TypeScript, Tailwind, App Router
-- [ ] Installer `shadcn/ui` et configurer les composants de base
-- [ ] Configurer ESLint + Prettier cohérent avec le reste du repo
-- [ ] Créer `dashboard/Dockerfile` (multi-stage build)
-- [ ] Créer `dashboard/app-contract.yaml` (contrat PaaS du dashboard)
-- [ ] Ajouter le build du dashboard dans `.github/workflows/repo-validation.yml`
+- [x] Créer `dashboard/` à la racine du repo
+- [x] `npx create-next-app@latest` avec TypeScript, Tailwind, App Router
+- [x] Configurer ESLint cohérent avec le reste du repo
+- [x] Créer `dashboard/Dockerfile` (multi-stage build)
+- [x] Créer `dashboard/app-contract.yaml` (contrat PaaS du dashboard)
+- [x] Ajouter le build du dashboard dans `.github/workflows/repo-validation.yml`
 
 ### Backend API — Lecture
 
-- [ ] `src/lib/paas-cli.ts` — wrapper TypeScript qui exécute `paas.sh` et parse le JSON
-- [ ] `src/lib/types.ts` — types TypeScript alignés sur `app-contract.schema.json`
-- [ ] `src/app/api/apps/route.ts` — `GET /api/apps` (liste des apps via `paas ps --output json`)
-- [ ] `src/app/api/apps/[name]/route.ts` — `GET /api/apps/:name` (info via `paas info --output json`)
-- [ ] `src/app/api/apps/[name]/status/route.ts` — `GET /api/apps/:name/status`
-- [ ] Gestion d'erreurs : codes HTTP cohérents, messages JSON structurés
-- [ ] Tests unitaires du wrapper `paas-cli.ts` (mock des appels shell)
+- [x] `src/lib/paas-cli.ts` — wrapper TypeScript qui exécute `paas.sh` et parse le JSON
+- [x] `src/lib/types.ts` — types TypeScript alignés sur `app-contract.schema.json`
+- [x] `src/app/api/apps/route.ts` — `GET /api/apps` (liste des apps via `paas ps --output json`)
+- [x] `src/app/api/apps/[name]/route.ts` — `GET /api/apps/:name` (info via `paas info --output json`)
+- [x] `src/app/api/apps/[name]/status/route.ts` — `GET /api/apps/:name/status`
+- [x] Gestion d'erreurs : codes HTTP cohérents, messages JSON structurés
+- [x] Tests unitaires du wrapper `paas-cli.ts` (mock des appels shell)
 
 ### Frontend — Pages
 
-- [ ] `src/app/layout.tsx` — layout principal avec navigation
-- [ ] `src/app/page.tsx` — App List (accueil)
-- [ ] `src/components/app-card.tsx` — carte d'une app dans la liste
-- [ ] `src/components/app-status-badge.tsx` — badge Running / Error / Pending
-- [ ] `src/app/apps/[name]/page.tsx` — App Overview (info + status live)
-- [ ] Polling ou refresh automatique du status (intervalle 10s)
-- [ ] État vide : message quand aucune app n'est déployée
+- [x] `src/app/layout.tsx` — layout principal avec navigation
+- [x] `src/app/page.tsx` — App List (accueil)
+- [x] `src/components/app-card.tsx` — carte d'une app dans la liste
+- [x] `src/components/app-status-badge.tsx` — badge Running / Error / Pending
+- [x] `src/app/apps/[name]/page.tsx` — App Overview (info + status live)
+- [x] Polling ou refresh automatique du status (intervalle 10s)
+- [x] État vide : message quand aucune app n'est déployée
 
 ### Déploiement
 
-- [ ] Build de l'image Docker localement
-- [ ] Push vers GHCR (`ghcr.io/lamallamadel/paas-dashboard:dev`)
-- [ ] Deploy via `paas deploy dashboard/app-contract.yaml`
-- [ ] Vérifier l'accès via `dashboard.dev.local`
+- [x] Build de l'image Docker localement
+- [x] Push vers GHCR (`ghcr.io/lamallamadel/paas-dashboard:dev`)
+- [x] Deploy via `paas deploy dashboard/app-contract.yaml`
+- [x] Vérifier l'accès via `dashboard.dev.local`
 
 ### Validation
 
-- [ ] Les 3 apps existantes sont visibles dans la liste
-- [ ] Le clic sur une app affiche son overview complet
-- [ ] Le dashboard lui-même est visible dans la liste (self-reference)
+- [x] Les 3 apps existantes sont visibles dans la liste
+- [x] Le clic sur une app affiche son overview complet
+- [x] Le dashboard lui-même est visible dans la liste (self-reference)
 
 ---
 
@@ -78,27 +87,27 @@ Référence : [DASHBOARD-ROADMAP.md](DASHBOARD-ROADMAP.md) pour le contexte et l
 
 ### Logs
 
-- [ ] `src/app/api/apps/[name]/logs/route.ts` — endpoint WebSocket
-- [ ] Côté serveur : spawn `paas logs --follow --output json` en child process, pipe vers WS
-- [ ] `src/components/log-viewer.tsx` — composant avec auto-scroll, couleurs par niveau
-- [ ] `src/app/apps/[name]/logs/page.tsx` — page logs
-- [ ] Bouton toggle Live / Pause
-- [ ] Bouton Previous (logs du conteneur précédent)
-- [ ] Bouton Download (export en fichier texte)
-- [ ] Gestion de la reconnexion WebSocket en cas de coupure
+- [x] `src/app/api/apps/[name]/logs/route.ts` — endpoint WebSocket
+- [x] Côté serveur : spawn `paas logs --follow` en child process, pipe vers WS
+- [x] `src/components/log-viewer.tsx` — composant avec auto-scroll, couleurs par niveau
+- [x] `src/app/apps/[name]/logs/page.tsx` — page logs
+- [x] Bouton toggle Live / Pause
+- [x] Bouton Previous (logs du conteneur précédent)
+- [x] Bouton Download (export en fichier texte)
+- [x] Gestion de la reconnexion WebSocket en cas de coupure
 
 ### Events
 
-- [ ] `src/app/api/apps/[name]/events/route.ts` — `GET` avec `paas events --output json`
-- [ ] `src/app/apps/[name]/events/page.tsx` — tableau d'events trié par timestamp
-- [ ] Colonne type (Normal / Warning), message, objet, timestamp
-- [ ] Refresh automatique (polling 15s)
+- [x] `src/app/api/apps/[name]/events/route.ts` — `GET` avec `paas events --output json`
+- [x] `src/app/apps/[name]/events/page.tsx` — tableau d'events trié par timestamp
+- [x] Colonne type (Normal / Warning), message, objet, timestamp
+- [x] Refresh automatique (polling 15s)
 
 ### Manifests
 
-- [ ] `src/app/api/apps/[name]/manifests/route.ts` — `GET` avec `paas render --output json`
-- [ ] `src/components/yaml-viewer.tsx` — viewer YAML avec coloration syntaxique
-- [ ] `src/app/apps/[name]/manifests/page.tsx` — liste des fichiers rendus, clic pour voir
+- [x] `src/app/api/apps/[name]/manifests/route.ts` — `GET` avec `paas render --output json`
+- [x] `src/components/yaml-viewer.tsx` — viewer YAML avec coloration syntaxique
+- [x] `src/app/apps/[name]/manifests/page.tsx` — liste des fichiers rendus, clic pour voir
 
 ---
 
@@ -106,25 +115,25 @@ Référence : [DASHBOARD-ROADMAP.md](DASHBOARD-ROADMAP.md) pour le contexte et l
 
 ### Endpoints
 
-- [ ] `src/app/api/apps/[name]/deploy/route.ts` — `POST` → `paas deploy`
-- [ ] `src/app/api/apps/[name]/restart/route.ts` — `POST` → `paas restart`
-- [ ] `src/app/api/apps/[name]/route.ts` — `DELETE` → `paas rm`
-- [ ] `src/app/api/apps/[name]/diff/route.ts` — `GET` → `paas diff`
-- [ ] `src/app/api/apps/[name]/doctor/route.ts` — `GET` → `paas doctor`
+- [x] `src/app/api/apps/[name]/deploy/route.ts` — `POST` → `paas deploy`
+- [x] `src/app/api/apps/[name]/restart/route.ts` — `POST` → `paas restart`
+- [x] `src/app/api/apps/[name]/route.ts` — `DELETE` → `paas rm`
+- [x] `src/app/api/apps/[name]/diff/route.ts` — `GET` → `paas diff`
+- [x] `src/app/api/apps/[name]/doctor/route.ts` — `GET` → `paas doctor`
 
 ### Frontend
 
-- [ ] Bouton Deploy avec spinner + feedback (succès/erreur)
-- [ ] Bouton Restart avec spinner + feedback
-- [ ] Bouton Delete avec modale de confirmation (taper le nom de l'app)
-- [ ] Page/panneau Diff avec vue côte-à-côte (ou unified diff)
-- [ ] Page/panneau Doctor avec checklist visuelle (OK / WARN / ERROR par étape)
-- [ ] Désactiver les boutons pendant qu'une action est en cours
+- [x] Bouton Deploy avec spinner + feedback (succès/erreur)
+- [x] Bouton Restart avec spinner + feedback
+- [x] Bouton Delete avec modale de confirmation (taper le nom de l'app)
+- [x] Page/panneau Diff avec vue côte-à-côte (ou unified diff)
+- [x] Page/panneau Doctor avec checklist visuelle (OK / WARN / ERROR par étape)
+- [x] Désactiver les boutons pendant qu'une action est en cours
 
 ### Sécurité
 
-- [ ] Rate limiting sur les endpoints d'écriture
-- [ ] Logs d'audit des actions (qui a fait quoi, quand)
+- [x] Rate limiting sur les endpoints d'écriture
+- [x] Logs d'audit des actions (qui a fait quoi, quand)
 
 ---
 
@@ -132,22 +141,22 @@ Référence : [DASHBOARD-ROADMAP.md](DASHBOARD-ROADMAP.md) pour le contexte et l
 
 ### Backend
 
-- [ ] `src/app/api/apps/route.ts` — `POST /api/apps` → `paas create`
-- [ ] `src/app/api/apps/[name]/validate/route.ts` — `POST` → `paas validate`
-- [ ] Validation côté serveur du contrat avant création
+- [x] `src/app/api/apps/route.ts` — `POST /api/apps` → `paas create`
+- [x] `src/app/api/apps/[name]/validate/route.ts` — `POST` → `paas validate`
+- [x] Validation côté serveur du contrat avant création
 
 ### Frontend
 
-- [ ] `src/app/apps/new/page.tsx` — wizard multi-step
-- [ ] `src/components/create-app-form.tsx` — formulaire avec 3 étapes
-  - [ ] Step 1 : Identity (name, profile, image)
-  - [ ] Step 2 : Network (port, host, ingress class)
-  - [ ] Step 3 : Resources (CPU, memory, replicas)
-- [ ] `src/components/contract-preview.tsx` — preview YAML live pendant la saisie
-- [ ] Validation en temps réel (JSON Schema côté client)
-- [ ] Message d'erreur clair si le nom d'app existe déjà
-- [ ] Bouton "Create & Deploy" qui enchaîne création + deploy
-- [ ] Redirect vers l'App Overview après création réussie
+- [x] `src/app/apps/new/page.tsx` — wizard multi-step
+- [x] `src/components/create-app-form.tsx` — formulaire avec 3 étapes
+  - [x] Step 1 : Identity (name, profile, image)
+  - [x] Step 2 : Network (port, host, ingress class)
+  - [x] Step 3 : Resources (CPU, memory, replicas)
+- [x] `src/components/contract-preview.tsx` — preview YAML live pendant la saisie
+- [x] Validation en temps réel (JSON Schema côté client)
+- [x] Message d'erreur clair si le nom d'app existe déjà
+- [x] Bouton "Create & Deploy" qui enchaîne création + deploy
+- [x] Redirect vers l'App Overview après création réussie
 
 ---
 
@@ -155,25 +164,26 @@ Référence : [DASHBOARD-ROADMAP.md](DASHBOARD-ROADMAP.md) pour le contexte et l
 
 ### Auth
 
-- [ ] Intégration Keycloak OIDC
-- [ ] Middleware Next.js de vérification du token
-- [ ] Page de login / redirect vers Keycloak
-- [ ] Affichage du user connecté dans le header
-- [ ] Gestion du logout
+- [x] Intégration Keycloak OIDC
+- [x] Middleware Next.js de vérification du token
+- [x] Page de login / redirect vers Keycloak
+- [x] Affichage du user connecté dans le header
+- [x] Gestion du logout
 
 ### UX
 
-- [ ] Notifications toast (deploy en cours, terminé, erreur)
-- [ ] Thème clair/sombre avec toggle persisté (localStorage)
-- [ ] Responsive : navigation mobile (hamburger menu)
-- [ ] Responsive : tableaux scrollables sur petit écran
-- [ ] Search/filter dans la liste des apps
+- [x] Notifications toast (deploy en cours, terminé, erreur)
+- [x] Thème clair/sombre avec toggle persisté (localStorage)
+- [x] Responsive : navigation mobile (hamburger menu)
+- [x] Responsive : tableaux scrollables sur petit écran
+- [x] Search/filter dans la liste des apps
 - [ ] Favoris/pinning d'apps
 - [ ] Raccourcis clavier (K pour search, R pour refresh)
 
 ### Qualité
 
-- [ ] Tests E2E (Playwright) sur les flux principaux
+- [x] Tests unitaires (Vitest) du wrapper CLI + RBAC + validation
+- [x] Tests E2E (Playwright) sur les flux principaux — scaffold en place
 - [ ] Tests d'accessibilité (axe-core)
 - [ ] Lighthouse score > 90 (performance, accessibility, best practices)
 - [ ] Documentation API (OpenAPI/Swagger auto-généré)
