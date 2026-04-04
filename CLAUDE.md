@@ -5,6 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Project Overview
 
 Self-hosted PaaS platform: Hetzner + K3s + Traefik, with contract-driven app deployment. Two main surfaces:
+
 - **Infrastructure/IaC** (`infra/`, `.github/`, `docs/`) — Terraform, Kubernetes manifests, deployment scripts
 - **Dashboard UI** (`dashboard/`) — Next.js 15 / React 19 / Tailwind CSS application with NextAuth + Keycloak OIDC
 
@@ -64,6 +65,7 @@ bash infra/scripts/deploy/reconcile-dev.sh          # full cluster reconciliatio
 ## Architecture
 
 ### Infrastructure (`infra/`)
+
 - `terraform/environments/dev/` — Hetzner IaC (control plane, workers, networking)
 - `k3s/base/` — platform primitives (policies, resource limits)
 - `k3s/projects/` — per-project Kubernetes manifests (8 projects: platform-shared, platform-observability, platform-dashboard, project-pilot, project-ghost-registry, project-ghost-deployments, ghost-gateway, _template)
@@ -76,6 +78,7 @@ bash infra/scripts/deploy/reconcile-dev.sh          # full cluster reconciliatio
 - `secrets/` — Infisical catalog and sync scripts (secrets are never in-repo)
 
 ### Dashboard (`dashboard/`)
+
 - Next.js 15 App Router with ~30 API routes wrapping the `paas.sh` CLI
 - Auth: NextAuth 4.24 + Keycloak OIDC (required mode)
 - Pages: app list, app detail, logs (WebSocket streaming), status, manifests, doctor, events, diff, create wizard
@@ -84,6 +87,7 @@ bash infra/scripts/deploy/reconcile-dev.sh          # full cluster reconciliatio
 - Docs: `docs/dashboard/README.md`, `docs/dashboard/DASHBOARD-ROADMAP.md`, `docs/dashboard/DASHBOARD-CHECKLIST.md`
 
 ### Key Design Principles
+
 - **Contract-driven deployment**: apps are defined by YAML contracts, rendered to K8s manifests
 - **Repo as source of truth**: all infra state is committed (except secrets and local env files)
 - **Infisical as secret authority**: secrets never stored in repo, synced via catalog
