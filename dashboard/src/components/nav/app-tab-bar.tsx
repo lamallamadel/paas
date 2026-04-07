@@ -2,15 +2,17 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { appTabs, getAppTabHref } from "@/lib/navigation";
+import { appTabs, getAppTabHref, getProjectAppTabHref } from "@/lib/navigation";
 
-export function AppTabBar({ appName }: { appName: string }) {
+export function AppTabBar({ appName, projectName }: { appName: string; projectName?: string }) {
   const pathname = usePathname();
 
   return (
     <div className="flex gap-1 border-b border-[var(--color-border)] mb-6">
       {appTabs.map((tab) => {
-        const href = getAppTabHref(appName, tab);
+        const href = projectName
+          ? getProjectAppTabHref(projectName, appName, tab)
+          : getAppTabHref(appName, tab);
         const active = pathname === href;
         return (
           <Link

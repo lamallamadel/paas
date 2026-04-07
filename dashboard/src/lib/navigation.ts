@@ -38,3 +38,11 @@ export function getProjectTabHref(
 ): string {
   return `/projects/${projectName}${tab.href}`;
 }
+
+export function getProjectAppTabHref(
+  projectName: string,
+  appName: string,
+  tab: NavItem
+): string {
+  return `/projects/${projectName}/apps/${appName}${tab.href}`;
+}
