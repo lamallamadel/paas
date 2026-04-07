@@ -1,6 +1,6 @@
 import { spawnSync } from "child_process";
 import path from "path";
-import { getContractPath, listContracts } from "./contracts";
+import { getContractPath, getProjectContractPath, listContracts } from "./contracts";
 import type {
   ActionResult,
   AppDiffPayload,
@@ -14,6 +14,9 @@ import type {
   DescribeResult,
   LogsPayload,
   PodResult,
+  ProjectInfo,
+  ProjectListPayload,
+  ProjectStatusPayload,
   RmResult,
   UrlResult,
 } from "./types";
@@ -299,4 +302,96 @@ export function infoJson(contractPath: string): AppInfo | null {
   } catch {
     return null;
   }
+}
+
+// ── Project commands ───────────────────────────────────────────────────
+
+function resolveProjectPath(contractOrName: string): string {
+  let absPath: string;
+
+  if (contractOrName.endsWith(".yaml") || contractOrName.endsWith(".yml")) {
+    absPath = path.resolve(repoRoot, contractOrName);
+  } else {
+    const contractPath = getProjectContractPath(contractOrName);
+    if (!contractPath) {
+      throw new Error(`Project not found: ${contractOrName}`);
+    }
+    absPath = path.resolve(repoRoot, contractPath);
+  }
+
+  const resolvedContractsDir = path.resolve(contractsDir);
+  if (
+    !absPath.startsWith(resolvedContractsDir + path.sep) &&
+    absPath !== resolvedContractsDir
+  ) {
+    throw new Error("Contract path escapes the contracts directory");
+  }
+
+  return absPath;
+}
+
+export function listProjects(): ProjectListPayload {
+  return execJson<ProjectListPayload>(
+    withOutputJson(withKubernetesContext(["project", "list"]))
+  );
+}
+
+export function getProjectInfo(contractOrName: string): ProjectInfo {
+  const absPath = resolveProjectPath(contractOrName);
+  return execJson<ProjectInfo>(
+    withOutputJson(withKubernetesContext(["project", "info", absPath]))
+  );
+}
+
+export function getProjectStatus(contractOrName: string): ProjectStatusPayload {
+  const absPath = resolveProjectPath(contractOrName);
+  return execJson<ProjectStatusPayload>(
+    withOutputJson(withKubernetesContext(["project", "status", absPath]))
+  );
+}
+
+export function getProjectEvents(
+  contractOrName: string
+): AppEventsPayload {
+  const absPath = resolveProjectPath(contractOrName);
+  return execJson<AppEventsPayload>(
+    withOutputJson(withKubernetesContext(["project", "events", absPath]))
+  );
+}
+
+export function getProjectDoctor(
+  contractOrName: string
+): AppDoctorPayload {
+  const absPath = resolveProjectPath(contractOrName);
+  return execJson<AppDoctorPayload>(
+    withOutputJson(withKubernetesContext(["project", "doctor", absPath])),
+    [0, 1, 2]
+  );
+}
+
+export function getProjectDiff(
+  contractOrName: string
+): AppDiffPayload {
+  const absPath = resolveProjectPath(contractOrName);
+  return execJson<AppDiffPayload>(
+    withOutputJson(withKubernetesContext(["project", "diff", absPath])),
+    [0, 1, 2]
+  );
+}
+
+export function deployProject(contractOrName: string): ActionResult {
+  const absPath = resolveProjectPath(contractOrName);
+  return execJson<ActionResult>(
+    withOutputJson(withKubernetesContext(["project", "deploy", absPath]))
+  );
+}
+
+export function deleteProject(
+  contractOrName: string,
+  options: { purge?: boolean } = {}
+): RmResult {
+  const absPath = resolveProjectPath(contractOrName);
+  const args = withKubernetesContext(["project", "rm", absPath]);
+  if (options.purge) args.push("--purge");
+  return execJson<RmResult>(withOutputJson(args));
 }

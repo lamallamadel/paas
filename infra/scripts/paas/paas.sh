@@ -28,6 +28,19 @@ usage:
   bash infra/scripts/paas/paas.sh refresh  <app-contract.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh url      <app-contract.yaml>
   bash infra/scripts/paas/paas.sh open     <app-contract.yaml>
+
+project commands:
+  bash infra/scripts/paas/paas.sh project create   <name> [--profile default|web|api]
+  bash infra/scripts/paas/paas.sh project list     [kubeconfig-path]
+  bash infra/scripts/paas/paas.sh project info     <project.yaml> [kubeconfig-path]
+  bash infra/scripts/paas/paas.sh project validate <project.yaml>
+  bash infra/scripts/paas/paas.sh project render   <project.yaml> [output-dir]
+  bash infra/scripts/paas/paas.sh project deploy   <project.yaml> [kubeconfig-path]
+  bash infra/scripts/paas/paas.sh project status   <project.yaml> [kubeconfig-path]
+  bash infra/scripts/paas/paas.sh project doctor   <project.yaml> [kubeconfig-path]
+  bash infra/scripts/paas/paas.sh project diff     <project.yaml> [kubeconfig-path]
+  bash infra/scripts/paas/paas.sh project rm       <project.yaml> [kubeconfig-path] [--purge]
+  bash infra/scripts/paas/paas.sh project events   <project.yaml> [kubeconfig-path]
 EOF
 }
 
@@ -92,11 +105,385 @@ fi
 CMD="$1"
 
 VALIDATOR="infra/scripts/platform/validate-app-contract.py"
+PROJECT_VALIDATOR="infra/scripts/platform/validate-project-contract.py"
 BUNDLER="infra/scripts/platform/render-app-bundle.py"
+PROJECT_BUNDLER="infra/scripts/platform/render-project-bundle.py"
 JSON_HELPER="infra/scripts/paas/paas_json.py"
 DEFAULT_KUBECONFIG="${KUBECONFIG:-}"
 if [[ -z "$DEFAULT_KUBECONFIG" && -f "$HOME/.kube/config" ]]; then
   DEFAULT_KUBECONFIG="$HOME/.kube/config"
+fi
+
+## ── project command group ──────────────────────────────────────────────
+if [[ "$CMD" == "project" ]]; then
+  if [[ $# -lt 2 ]]; then
+    cat <<'EOF'
+usage:
+  bash infra/scripts/paas/paas.sh project create   <name> [--profile default|web|api]
+  bash infra/scripts/paas/paas.sh project list     [kubeconfig-path]
+  bash infra/scripts/paas/paas.sh project info     <project.yaml> [kubeconfig-path]
+  bash infra/scripts/paas/paas.sh project validate <project.yaml>
+  bash infra/scripts/paas/paas.sh project render   <project.yaml> [output-dir]
+  bash infra/scripts/paas/paas.sh project deploy   <project.yaml> [kubeconfig-path]
+  bash infra/scripts/paas/paas.sh project status   <project.yaml> [kubeconfig-path]
+  bash infra/scripts/paas/paas.sh project doctor   <project.yaml> [kubeconfig-path]
+  bash infra/scripts/paas/paas.sh project diff     <project.yaml> [kubeconfig-path]
+  bash infra/scripts/paas/paas.sh project rm       <project.yaml> [kubeconfig-path] [--purge]
+  bash infra/scripts/paas/paas.sh project events   <project.yaml> [kubeconfig-path]
+EOF
+    exit 1
+  fi
+
+  PROJECT_SUB="$2"
+
+  # -- project list (no contract needed) --
+  if [[ "$PROJECT_SUB" == "list" ]]; then
+    KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
+    if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+      python3 "$JSON_HELPER" project_list --kubeconfig "$KUBECONFIG_PATH"
+      exit $?
+    fi
+    need_kubeconfig "$KUBECONFIG_PATH"
+    KUBECONFIG="$KUBECONFIG_PATH" kubectl get namespaces \
+      -l platform.scope \
+      -o custom-columns='NAME:.metadata.name,SCOPE:.metadata.labels.platform\.scope,AGE:.metadata.creationTimestamp' \
+      --no-headers | sort || true
+    exit 0
+  fi
+
+  # -- project create (no contract needed) --
+  if [[ "$PROJECT_SUB" == "create" ]]; then
+    if [[ $# -lt 3 ]]; then
+      echo "ERROR: project name required" >&2; exit 1
+    fi
+    NEW_PROJECT_NAME="$3"
+    PROFILE="default"
+
+    if ! [[ "$NEW_PROJECT_NAME" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]]; then
+      echo "ERROR: invalid project name: $NEW_PROJECT_NAME" >&2
+      exit 1
+    fi
+
+    shift 3
+    while [[ $# -gt 0 ]]; do
+      case "$1" in
+        --profile) PROFILE="${2:-default}"; shift 2 ;;
+        *) echo "ERROR: unsupported option: $1" >&2; exit 1 ;;
+      esac
+    done
+
+    TARGET_PATH="infra/platform-contract/examples/${NEW_PROJECT_NAME}.project.yaml"
+    if [[ -e "$TARGET_PATH" ]]; then
+      echo "ERROR: project contract already exists: $TARGET_PATH" >&2
+      exit 1
+    fi
+
+    cat > "$TARGET_PATH" <<PROJEOF
+name: $NEW_PROJECT_NAME
+displayName: ${NEW_PROJECT_NAME^} Project
+description: ""
+
+scope: project
+
+quotas:
+  requests.cpu: "1"
+  requests.memory: 1Gi
+  limits.cpu: "2"
+  limits.memory: 2Gi
+  pods: "10"
+  services: "5"
+  persistentvolumeclaims: "5"
+
+limits:
+  defaultRequest:
+    cpu: "100m"
+    memory: "128Mi"
+  default:
+    cpu: "500m"
+    memory: "512Mi"
+
+networkPolicies:
+  denyAll: true
+  allowDns: true
+  allowFromTraefik: true
+
+telemetry:
+  metrics: true
+  logs: true
+
+apps: []
+PROJEOF
+
+    if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+      python3 -c "
+import json
+print(json.dumps({
+    'name': '''$NEW_PROJECT_NAME''',
+    'contractPath': '''$TARGET_PATH''',
+    'profile': '''$PROFILE''',
+}, indent=2))
+"
+    else
+      echo "created: $TARGET_PATH"
+    fi
+    exit 0
+  fi
+
+  # -- all other project subcommands require a contract file --
+  if [[ $# -lt 3 ]]; then
+    echo "ERROR: project contract path required" >&2; exit 1
+  fi
+
+  PROJECT_PATH="$3"
+  PROJECT_ABS="$(python3 - <<PY
+from pathlib import Path
+print(Path(r'''$PROJECT_PATH''').resolve())
+PY
+)"
+  need_file "$PROJECT_ABS"
+
+  PROJECT_NAME="$(python3 - <<PY
+from pathlib import Path
+import yaml
+doc = yaml.safe_load(Path(r'''$PROJECT_ABS''').read_text())
+print(doc["name"])
+PY
+)"
+
+  PROJECT_SCOPE="$(python3 - <<PY
+from pathlib import Path
+import yaml
+doc = yaml.safe_load(Path(r'''$PROJECT_ABS''').read_text())
+print(doc.get("scope", "project"))
+PY
+)"
+
+  if [[ "$PROJECT_SCOPE" == "platform" ]]; then
+    PROJECT_NAMESPACE="${PROJECT_SCOPE}-${PROJECT_NAME}"
+  else
+    PROJECT_NAMESPACE="project-${PROJECT_NAME}"
+  fi
+
+  # Check for namespace override
+  NS_OVERRIDE="$(python3 - <<PY
+from pathlib import Path
+import yaml
+doc = yaml.safe_load(Path(r'''$PROJECT_ABS''').read_text())
+ns = doc.get("namespace") or {}
+print(ns.get("name", ""))
+PY
+)"
+  if [[ -n "$NS_OVERRIDE" ]]; then
+    PROJECT_NAMESPACE="$NS_OVERRIDE"
+  fi
+
+  PROJECT_OUT_DIR="$ROOT_DIR/.paas/rendered/project-${PROJECT_NAME}"
+
+  case "$PROJECT_SUB" in
+    validate)
+      if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+        set +e
+        VALIDATE_OUTPUT="$(python3 "$PROJECT_VALIDATOR" "$PROJECT_ABS" 2>&1)"
+        VALIDATE_STATUS=$?
+        set -e
+        if [[ $VALIDATE_STATUS -eq 0 ]]; then
+          printf '{"valid":true,"errors":[]}\n'
+        else
+          python3 -c "import json; print(json.dumps({'valid':False,'errors':'''$VALIDATE_OUTPUT'''.strip().split(chr(10))}))"
+        fi
+      else
+        python3 "$PROJECT_VALIDATOR" "$PROJECT_ABS"
+      fi
+      ;;
+
+    render)
+      OUT_DIR="${4:-$PROJECT_OUT_DIR}"
+      python3 "$PROJECT_VALIDATOR" "$PROJECT_ABS"
+      python3 "$PROJECT_BUNDLER" "$PROJECT_ABS" "$OUT_DIR"
+      if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+        python3 -c "
+import json, os
+files = sorted(os.listdir('$OUT_DIR'))
+print(json.dumps({'outputDir': '$OUT_DIR', 'files': files}))
+"
+      else
+        echo
+        echo "Bundle rendered in: $OUT_DIR"
+      fi
+      ;;
+
+    deploy)
+      KUBECONFIG_PATH="${4:-$DEFAULT_KUBECONFIG}"
+      if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+        python3 "$JSON_HELPER" project_deploy --app "$PROJECT_ABS" --kubeconfig "$KUBECONFIG_PATH" --root "$ROOT_DIR"
+        exit $?
+      fi
+      need_kubeconfig "$KUBECONFIG_PATH"
+      OUT_DIR="$PROJECT_OUT_DIR"
+      python3 "$PROJECT_VALIDATOR" "$PROJECT_ABS"
+      python3 "$PROJECT_BUNDLER" "$PROJECT_ABS" "$OUT_DIR"
+      KUBECONFIG="$KUBECONFIG_PATH" kubectl kustomize "$OUT_DIR" >/dev/null
+      KUBECONFIG="$KUBECONFIG_PATH" kubectl apply -k "$OUT_DIR"
+      ;;
+
+    status)
+      KUBECONFIG_PATH="${4:-$DEFAULT_KUBECONFIG}"
+      if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+        python3 "$JSON_HELPER" project_status --app "$PROJECT_ABS" --kubeconfig "$KUBECONFIG_PATH" --root "$ROOT_DIR"
+        exit $?
+      fi
+      need_kubeconfig "$KUBECONFIG_PATH"
+      echo "project:    $PROJECT_NAME"
+      echo "namespace:  $PROJECT_NAMESPACE"
+      echo
+      echo "== deployments =="
+      KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$PROJECT_NAMESPACE" get deploy || true
+      echo
+      echo "== pods =="
+      KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$PROJECT_NAMESPACE" get pods -o wide || true
+      echo
+      echo "== services =="
+      KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$PROJECT_NAMESPACE" get svc || true
+      echo
+      echo "== ingresses =="
+      KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$PROJECT_NAMESPACE" get ingress || true
+      echo
+      echo "== pvcs =="
+      KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$PROJECT_NAMESPACE" get pvc || true
+      ;;
+
+    info)
+      KUBECONFIG_PATH="${4:-$DEFAULT_KUBECONFIG}"
+      if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+        python3 "$JSON_HELPER" project_info --app "$PROJECT_ABS" --kubeconfig "$KUBECONFIG_PATH" --root "$ROOT_DIR"
+        exit $?
+      fi
+      echo "name:       $PROJECT_NAME"
+      echo "namespace:  $PROJECT_NAMESPACE"
+      echo "scope:      $PROJECT_SCOPE"
+      echo "contract:   $PROJECT_ABS"
+      APP_COUNT="$(python3 - <<PY
+from pathlib import Path
+import yaml
+doc = yaml.safe_load(Path(r'''$PROJECT_ABS''').read_text())
+print(len(doc.get("apps") or []))
+PY
+)"
+      echo "apps:       $APP_COUNT"
+      ;;
+
+    doctor)
+      KUBECONFIG_PATH="${4:-$DEFAULT_KUBECONFIG}"
+      if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+        python3 "$JSON_HELPER" project_doctor --app "$PROJECT_ABS" --kubeconfig "$KUBECONFIG_PATH" --root "$ROOT_DIR"
+        exit $?
+      fi
+      echo "== project =="
+      echo "name:       $PROJECT_NAME"
+      echo "namespace:  $PROJECT_NAMESPACE"
+      echo "contract:   $PROJECT_ABS"
+      echo "rendered:   $PROJECT_OUT_DIR"
+      echo
+      echo "== validate =="
+      python3 "$PROJECT_VALIDATOR" "$PROJECT_ABS"
+      echo
+      echo "== render =="
+      python3 "$PROJECT_BUNDLER" "$PROJECT_ABS" "$PROJECT_OUT_DIR"
+      echo
+      echo "== kustomize =="
+      kubectl kustomize "$PROJECT_OUT_DIR" >/dev/null
+      echo "OK"
+      echo
+      echo "== kubeconfig =="
+      if [[ -f "$KUBECONFIG_PATH" ]]; then
+        echo "OK: $KUBECONFIG_PATH"
+      else
+        echo "WARN: kubeconfig not found: $KUBECONFIG_PATH"
+        exit 0
+      fi
+      echo
+      echo "== cluster =="
+      if KUBECONFIG="$KUBECONFIG_PATH" kubectl cluster-info >/dev/null 2>&1; then
+        echo "OK"
+      else
+        echo "WARN: cannot reach cluster"
+        exit 0
+      fi
+      echo
+      echo "== namespace =="
+      KUBECONFIG="$KUBECONFIG_PATH" kubectl get namespace "$PROJECT_NAMESPACE" >/dev/null 2>&1 && echo "present" || echo "absent"
+      echo
+      echo "== deployments =="
+      KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$PROJECT_NAMESPACE" get deploy || true
+      echo
+      echo "== pods =="
+      KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$PROJECT_NAMESPACE" get pods -o wide || true
+      ;;
+
+    diff)
+      KUBECONFIG_PATH="${4:-$DEFAULT_KUBECONFIG}"
+      if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+        python3 "$JSON_HELPER" project_diff --app "$PROJECT_ABS" --kubeconfig "$KUBECONFIG_PATH" --root "$ROOT_DIR"
+        exit $?
+      fi
+      need_kubeconfig "$KUBECONFIG_PATH"
+      OUT_DIR="$PROJECT_OUT_DIR"
+      python3 "$PROJECT_VALIDATOR" "$PROJECT_ABS"
+      python3 "$PROJECT_BUNDLER" "$PROJECT_ABS" "$OUT_DIR"
+      KUBECONFIG="$KUBECONFIG_PATH" kubectl diff -k "$OUT_DIR" || true
+      ;;
+
+    events)
+      KUBECONFIG_PATH="${4:-$DEFAULT_KUBECONFIG}"
+      if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+        python3 "$JSON_HELPER" project_events --app "$PROJECT_ABS" --kubeconfig "$KUBECONFIG_PATH" --root "$ROOT_DIR"
+        exit $?
+      fi
+      need_kubeconfig "$KUBECONFIG_PATH"
+      echo "project:    $PROJECT_NAME"
+      echo "namespace:  $PROJECT_NAMESPACE"
+      echo
+      KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$PROJECT_NAMESPACE" get events --sort-by=.lastTimestamp || true
+      ;;
+
+    rm)
+      KUBECONFIG_PATH="$DEFAULT_KUBECONFIG"
+      PURGE_FLAG=""
+      if [[ $# -ge 4 ]]; then
+        if [[ "$4" == "--purge" ]]; then PURGE_FLAG="--purge"
+        elif [[ "$4" != --* ]]; then KUBECONFIG_PATH="$4"
+        fi
+      fi
+      if [[ $# -ge 5 && "$5" == "--purge" ]]; then PURGE_FLAG="--purge"; fi
+
+      if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+        python3 "$JSON_HELPER" project_rm --app "$PROJECT_ABS" --kubeconfig "$KUBECONFIG_PATH" --root "$ROOT_DIR" $PURGE_FLAG
+        exit $?
+      fi
+
+      need_kubeconfig "$KUBECONFIG_PATH"
+      echo "== delete cluster resources =="
+      python3 "$PROJECT_VALIDATOR" "$PROJECT_ABS"
+      python3 "$PROJECT_BUNDLER" "$PROJECT_ABS" "$PROJECT_OUT_DIR"
+      KUBECONFIG="$KUBECONFIG_PATH" kubectl delete -k "$PROJECT_OUT_DIR" || true
+      echo
+      echo "== cleanup rendered bundle =="
+      rm -rf "$PROJECT_OUT_DIR"
+      echo "removed: $PROJECT_OUT_DIR"
+      if [[ "$PURGE_FLAG" == "--purge" ]]; then
+        echo
+        echo "== purge contract =="
+        rm -f "$PROJECT_ABS"
+        echo "removed: $PROJECT_ABS"
+      fi
+      ;;
+
+    *)
+      echo "ERROR: unknown project subcommand: $PROJECT_SUB" >&2
+      exit 1
+      ;;
+  esac
+  exit 0
 fi
 
 if [[ "$CMD" == "ps" ]]; then

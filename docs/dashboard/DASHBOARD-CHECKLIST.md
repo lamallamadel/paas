@@ -190,6 +190,73 @@ Référence : [DASHBOARD-ROADMAP.md](DASHBOARD-ROADMAP.md) pour le contexte et l
 
 ---
 
+## Phase 6 — Projects
+
+### Schema + Validation
+
+- [x] `infra/platform-contract/project-contract.schema.json` — project contract JSON Schema
+- [x] `infra/scripts/platform/validate-project-contract.py` — schema validator
+- [x] Example contracts: `project-pilot.project.yaml`, `project-ghost.project.yaml`, `project-dashboard.project.yaml`
+
+### Renderers
+
+- [x] `infra/scripts/platform/render-project-bundle.py` — orchestrator (namespace, quota, limits, netpol, services, apps, telemetry, kustomization)
+- [x] `infra/scripts/platform/renderers/render-service-postgres.py` — shared/dedicated postgres
+- [x] `infra/scripts/platform/renderers/render-service-redis.py` — shared/dedicated redis
+- [x] `infra/scripts/platform/renderers/render-service-minio.py` — shared/dedicated minio
+- [x] `infra/scripts/platform/renderers/render-service-nats.py` — shared/dedicated nats
+- [x] `infra/scripts/platform/renderers/render-telemetry.py` — ServiceMonitor rendering
+- [x] `--skip-namespace-resources` flag on `render-app-bundle.py` for project-level rendering
+
+### CLI
+
+- [x] `paas project create` — scaffold a new project.yaml
+- [x] `paas project list` — list all project contracts
+- [x] `paas project info <name>` — project details + live status
+- [x] `paas project validate <contract>` — validate project contract
+- [x] `paas project render <contract>` — render project bundle
+- [x] `paas project deploy <contract>` — validate + render + apply
+- [x] `paas project status <name>` — live cluster status
+- [x] `paas project doctor <name>` — health check
+- [x] `paas project diff <name>` — local vs cluster diff
+- [x] `paas project events <name>` — namespace events
+- [x] `paas project rm <name>` — delete project namespace
+- [x] All commands support `--output json`
+
+### Dashboard API
+
+- [x] `GET /api/projects` — list projects
+- [x] `POST /api/projects` — create project
+- [x] `GET /api/projects/:name` — project info
+- [x] `DELETE /api/projects/:name` — delete project
+- [x] `GET /api/projects/:name/status` — live status
+- [x] `POST /api/projects/:name/deploy` — deploy project
+- [x] `GET /api/projects/:name/doctor` — health check
+- [x] `GET /api/projects/:name/diff` — diff
+- [x] `GET /api/projects/:name/events` — events
+
+### Dashboard Frontend
+
+- [x] Project list page with ProjectCard components
+- [x] Project overview page (identity, quotas, apps, services, pods)
+- [x] Project apps page (linked to app detail pages)
+- [x] Project services page (mode badges, live status)
+- [x] Project status page (deployments, pods, services, ingresses, PVCs)
+- [x] Project events page (auto-refresh 15s)
+- [x] Project diff page
+- [x] Project doctor page (StatusChip ok/warn/error)
+- [x] Project create page (name input + validation)
+- [x] ProjectTabBar navigation component
+- [x] "Projects" link in global navigation
+
+### Migration + Deployment
+
+- [x] `apply-project.sh` accepts `.project.yaml` contracts (validate → render → apply)
+- [x] `reconcile-dev.sh` iterates over project contracts after legacy applies
+- [x] Legacy kustomize project dirs remain fully functional
+
+---
+
 ## Hors scope (explicitement exclu)
 
 - [ ] ~~Gestion multi-cluster~~

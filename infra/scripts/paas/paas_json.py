@@ -1031,11 +1031,436 @@ def command_diff(app_path: str, kubeconfig_path: str | None, root_dir: str) -> i
     return EXIT_ERROR
 
 
+## ── Project helpers ─────────────────────────────────────────────────────
+
+
+def load_project(path: str) -> tuple[dict[str, Any], Path]:
+    project_path = Path(path).resolve()
+    doc = yaml.safe_load(project_path.read_text())
+    if not isinstance(doc, dict):
+        raise SystemExit(f"Invalid project contract: {project_path}")
+    return doc, project_path
+
+
+def resolve_project_namespace(doc: dict[str, Any]) -> str:
+    ns_override = (doc.get("namespace") or {}).get("name")
+    if ns_override:
+        return ns_override
+    scope = doc.get("scope", "project")
+    name = doc["name"]
+    return f"platform-{name}" if scope == "platform" else f"project-{name}"
+
+
+def project_app_names(doc: dict[str, Any]) -> list[str]:
+    apps = doc.get("apps") or []
+    names = []
+    for app in apps:
+        if isinstance(app, dict):
+            if "name" in app:
+                names.append(app["name"])
+            elif "ref" in app:
+                ref_path = Path(app["ref"])
+                if ref_path.exists():
+                    ref_doc = yaml.safe_load(ref_path.read_text())
+                    if isinstance(ref_doc, dict):
+                        names.append(ref_doc.get("name", "unknown"))
+    return names
+
+
+def build_project_status(
+    project_path: str, kubeconfig_path: str | None
+) -> tuple[dict[str, Any], int]:
+    doc, contract_path = load_project(project_path)
+    namespace = resolve_project_namespace(doc)
+    app_names = project_app_names(doc)
+
+    payload: dict[str, Any] = {
+        "name": doc["name"],
+        "namespace": namespace,
+        "scope": doc.get("scope", "project"),
+        "contract": str(contract_path),
+        "apps": [],
+        "warnings": [],
+        "deployments": [],
+        "pods": [],
+        "services": [],
+        "ingresses": [],
+        "pvcs": [],
+        "status": "unknown",
+    }
+
+    reachable, warnings = kubeconfig_state(kubeconfig_path)
+    if not reachable:
+        payload["warnings"] = warnings
+        return payload, EXIT_WARN
+
+    queries = {
+        "deployments": ["-n", namespace, "get", "deploy"],
+        "pods": ["-n", namespace, "get", "pods"],
+        "services": ["-n", namespace, "get", "svc"],
+        "ingresses": ["-n", namespace, "get", "ingress"],
+        "pvcs": ["-n", namespace, "get", "pvc"],
+    }
+
+    mapping = {
+        "deployments": map_deployments,
+        "pods": map_pods,
+        "services": map_services,
+        "ingresses": map_ingresses,
+        "pvcs": map_pvcs,
+    }
+
+    for key, args in queries.items():
+        result, error = kubectl_json(kubeconfig_path, args)
+        if error:
+            payload["warnings"].append(f"{key}: {error}")
+            continue
+        payload[key] = mapping[key](result or {})
+
+    payload["status"] = summarize_status(payload["deployments"], payload["pods"])
+    payload["apps"] = app_names
+    exit_code = EXIT_WARN if payload["warnings"] else EXIT_OK
+    return payload, exit_code
+
+
+def command_project_list(kubeconfig_path: str | None) -> int:
+    payload: dict[str, Any] = {
+        "items": [],
+        "warnings": [],
+    }
+
+    reachable, warnings = kubeconfig_state(kubeconfig_path)
+    if not reachable:
+        payload["warnings"] = warnings
+        print_json(payload)
+        return EXIT_WARN
+
+    doc, error = kubectl_json(
+        kubeconfig_path,
+        ["get", "namespaces", "-l", "platform.scope"],
+    )
+    if error:
+        payload["warnings"] = [error]
+        print_json(payload)
+        return EXIT_WARN
+
+    for item in (doc or {}).get("items", []):
+        meta = item.get("metadata", {})
+        labels = meta.get("labels", {})
+        payload["items"].append({
+            "name": meta.get("name"),
+            "scope": labels.get("platform.scope"),
+            "projectName": labels.get("project.name"),
+            "creationTimestamp": meta.get("creationTimestamp"),
+        })
+
+    payload["items"].sort(key=lambda x: x.get("name") or "")
+    print_json(payload)
+    return EXIT_OK
+
+
+def command_project_info(project_path: str, kubeconfig_path: str | None) -> int:
+    doc, contract_path = load_project(project_path)
+    status_payload, status_code = build_project_status(project_path, kubeconfig_path)
+
+    result = {
+        "name": doc["name"],
+        "displayName": doc.get("displayName"),
+        "description": doc.get("description"),
+        "namespace": resolve_project_namespace(doc),
+        "scope": doc.get("scope", "project"),
+        "contract": str(contract_path),
+        "apps": project_app_names(doc),
+        "services": {
+            svc: cfg.get("mode", "none")
+            for svc, cfg in (doc.get("services") or {}).items()
+        },
+        "quotas": doc.get("quotas"),
+        "telemetry": doc.get("telemetry"),
+        "warnings": status_payload.get("warnings", []),
+        "status": status_payload.get("status", "unknown"),
+        "live": {
+            "deployments": status_payload.get("deployments", []),
+            "pods": status_payload.get("pods", []),
+            "services": status_payload.get("services", []),
+            "ingresses": status_payload.get("ingresses", []),
+            "pvcs": status_payload.get("pvcs", []),
+        },
+    }
+    print_json(result)
+    return status_code
+
+
+def command_project_status(project_path: str, kubeconfig_path: str | None) -> int:
+    payload, code = build_project_status(project_path, kubeconfig_path)
+    print_json(payload)
+    return code
+
+
+def command_project_events(project_path: str, kubeconfig_path: str | None) -> int:
+    doc, _ = load_project(project_path)
+    namespace = resolve_project_namespace(doc)
+    payload = {
+        "name": doc["name"],
+        "namespace": namespace,
+        "warnings": [],
+        "events": [],
+    }
+
+    reachable, warnings = kubeconfig_state(kubeconfig_path)
+    if not reachable:
+        payload["warnings"] = warnings
+        print_json(payload)
+        return EXIT_WARN
+
+    result, error = kubectl_json(
+        kubeconfig_path,
+        ["-n", namespace, "get", "events", "--sort-by=.lastTimestamp"],
+    )
+    if error:
+        payload["warnings"] = [error]
+        print_json(payload)
+        return EXIT_WARN
+
+    payload["events"] = map_events(result or {})
+    print_json(payload)
+    return EXIT_OK
+
+
+def command_project_doctor(
+    project_path: str, kubeconfig_path: str | None, root_dir: str
+) -> int:
+    doc, contract_path = load_project(project_path)
+    root = Path(root_dir).resolve()
+    validator = root / "infra/scripts/platform/validate-project-contract.py"
+    bundler = root / "infra/scripts/platform/render-project-bundle.py"
+    namespace = resolve_project_namespace(doc)
+    out_dir = root / ".paas/rendered" / f"project-{doc['name']}"
+
+    steps: list[dict[str, Any]] = []
+
+    validate_run = run(["python3", str(validator), str(contract_path)], env=shell_env())
+    if validate_run.returncode == 0:
+        steps.append({"name": "Contract validation", "status": "ok", "message": "Contract is valid"})
+    else:
+        steps.append({
+            "name": "Contract validation",
+            "status": "error",
+            "message": (validate_run.stderr.strip() or validate_run.stdout.strip() or "Validation failed"),
+        })
+
+    if validate_run.returncode == 0:
+        out_dir.parent.mkdir(parents=True, exist_ok=True)
+        render_run = run(["python3", str(bundler), str(contract_path), str(out_dir)], env=shell_env())
+        if render_run.returncode == 0:
+            steps.append({"name": "Bundle render", "status": "ok", "message": "Render succeeded"})
+            kustomize = run(["kubectl", "kustomize", str(out_dir)], env=shell_env())
+            if kustomize.returncode == 0:
+                steps.append({"name": "Kustomize build", "status": "ok", "message": "Build succeeded"})
+            else:
+                steps.append({
+                    "name": "Kustomize build",
+                    "status": "error",
+                    "message": (kustomize.stderr.strip() or kustomize.stdout.strip() or "Build failed"),
+                })
+        else:
+            steps.append({
+                "name": "Bundle render",
+                "status": "error",
+                "message": (render_run.stderr.strip() or render_run.stdout.strip() or "Render failed"),
+            })
+
+    reachable, warnings = kubeconfig_state(kubeconfig_path)
+    if not reachable:
+        steps.append({"name": "Cluster connectivity", "status": "warn", "message": "; ".join(warnings)})
+    else:
+        steps.append({"name": "Cluster connectivity", "status": "ok", "message": f"Cluster reachable via {auth_label(kubeconfig_path)}"})
+        status_payload, _ = build_project_status(project_path, kubeconfig_path)
+        if status_payload["deployments"] or status_payload["pods"]:
+            steps.append({
+                "name": "Live resources",
+                "status": "ok",
+                "message": f"{len(status_payload['deployments'])} deployment(s), {len(status_payload['pods'])} pod(s)",
+            })
+        else:
+            steps.append({
+                "name": "Live resources",
+                "status": "warn",
+                "message": "No live resources found in cluster for this project",
+            })
+
+    statuses = {step["status"] for step in steps}
+    if "error" in statuses:
+        overall = "error"
+        exit_code = EXIT_ERROR
+    elif "warn" in statuses:
+        overall = "warn"
+        exit_code = EXIT_WARN
+    else:
+        overall = "ok"
+        exit_code = EXIT_OK
+
+    payload = {
+        "name": doc["name"],
+        "namespace": namespace,
+        "contract": str(contract_path),
+        "rendered": str(out_dir),
+        "overallStatus": overall,
+        "steps": steps,
+    }
+    print_json(payload)
+    return exit_code
+
+
+def command_project_deploy(
+    project_path: str, kubeconfig_path: str | None, root_dir: str
+) -> int:
+    doc, contract_path = load_project(project_path)
+    root = Path(root_dir).resolve()
+    validator = root / "infra/scripts/platform/validate-project-contract.py"
+    bundler = root / "infra/scripts/platform/render-project-bundle.py"
+    out_dir = root / ".paas/rendered" / f"project-{doc['name']}"
+
+    payload: dict[str, Any] = {
+        "name": doc["name"],
+        "namespace": resolve_project_namespace(doc),
+        "success": False,
+        "output": "",
+    }
+
+    validate_run = run(["python3", str(validator), str(contract_path)], env=shell_env())
+    if validate_run.returncode != 0:
+        payload["output"] = validate_run.stderr.strip() or validate_run.stdout.strip() or "Validation failed"
+        print_json(payload)
+        return EXIT_ERROR
+
+    out_dir.parent.mkdir(parents=True, exist_ok=True)
+    render_run = run(["python3", str(bundler), str(contract_path), str(out_dir)], env=shell_env())
+    if render_run.returncode != 0:
+        payload["output"] = render_run.stderr.strip() or render_run.stdout.strip() or "Render failed"
+        print_json(payload)
+        return EXIT_ERROR
+
+    kustomize = run(["kubectl", "kustomize", str(out_dir)], env=shell_env())
+    if kustomize.returncode != 0:
+        payload["output"] = kustomize.stderr.strip() or "Kustomize build failed"
+        print_json(payload)
+        return EXIT_ERROR
+
+    apply_run = run(["kubectl", "apply", "-k", str(out_dir)], env=shell_env(kubeconfig_path))
+    payload["output"] = (apply_run.stdout.strip() + "\n" + apply_run.stderr.strip()).strip()
+    if apply_run.returncode != 0:
+        print_json(payload)
+        return EXIT_ERROR
+
+    payload["success"] = True
+    print_json(payload)
+    return EXIT_OK
+
+
+def command_project_diff(
+    project_path: str, kubeconfig_path: str | None, root_dir: str
+) -> int:
+    doc, contract_path = load_project(project_path)
+    root = Path(root_dir).resolve()
+    validator = root / "infra/scripts/platform/validate-project-contract.py"
+    bundler = root / "infra/scripts/platform/render-project-bundle.py"
+    namespace = resolve_project_namespace(doc)
+    out_dir = root / ".paas/rendered" / f"project-{doc['name']}"
+
+    payload = {
+        "name": doc["name"],
+        "namespace": namespace,
+        "contract": str(contract_path),
+        "rendered": str(out_dir),
+        "warnings": [],
+        "hasChanges": False,
+        "diff": "",
+    }
+
+    validate_run = run(["python3", str(validator), str(contract_path)], env=shell_env())
+    if validate_run.returncode != 0:
+        payload["warnings"] = [(validate_run.stderr.strip() or "Validation failed")]
+        print_json(payload)
+        return EXIT_ERROR
+
+    out_dir.parent.mkdir(parents=True, exist_ok=True)
+    render_run = run(["python3", str(bundler), str(contract_path), str(out_dir)], env=shell_env())
+    if render_run.returncode != 0:
+        payload["warnings"] = [(render_run.stderr.strip() or "Render failed")]
+        print_json(payload)
+        return EXIT_ERROR
+
+    reachable, warnings = kubeconfig_state(kubeconfig_path)
+    if not reachable:
+        payload["warnings"] = warnings
+        print_json(payload)
+        return EXIT_WARN
+
+    diff_run = run(["kubectl", "diff", "-k", str(out_dir)], env=shell_env(kubeconfig_path))
+    diff_output = "\n".join(part for part in [diff_run.stdout.strip(), diff_run.stderr.strip()] if part).strip()
+    payload["diff"] = diff_output
+    if diff_run.returncode == 0:
+        payload["hasChanges"] = False
+        print_json(payload)
+        return EXIT_OK
+    if diff_run.returncode == 1:
+        payload["hasChanges"] = True
+        print_json(payload)
+        return EXIT_OK
+
+    payload["warnings"] = [diff_output or "kubectl diff failed"]
+    print_json(payload)
+    return EXIT_ERROR
+
+
+def command_project_rm(
+    project_path: str, kubeconfig_path: str | None, root_dir: str, *, purge: bool = False
+) -> int:
+    doc, contract_path = load_project(project_path)
+    root = Path(root_dir).resolve()
+    validator = root / "infra/scripts/platform/validate-project-contract.py"
+    bundler = root / "infra/scripts/platform/render-project-bundle.py"
+    out_dir = root / ".paas/rendered" / f"project-{doc['name']}"
+
+    payload: dict[str, Any] = {
+        "name": doc["name"],
+        "namespace": resolve_project_namespace(doc),
+        "success": False,
+        "output": "",
+        "purged": False,
+    }
+
+    run(["python3", str(validator), str(contract_path)], env=shell_env())
+    out_dir.parent.mkdir(parents=True, exist_ok=True)
+    run(["python3", str(bundler), str(contract_path), str(out_dir)], env=shell_env())
+
+    delete_run = run(["kubectl", "delete", "-k", str(out_dir)], env=shell_env(kubeconfig_path))
+    output_parts = [delete_run.stdout.strip(), delete_run.stderr.strip()]
+    combined = "\n".join(p for p in output_parts if p).strip()
+
+    import shutil
+    if out_dir.exists():
+        shutil.rmtree(out_dir)
+
+    if purge:
+        contract_path.unlink(missing_ok=True)
+        payload["purged"] = True
+        combined += f"\nremoved: {contract_path}"
+
+    payload["output"] = combined
+    payload["success"] = True
+    print_json(payload)
+    return EXIT_OK
+
+
 def main() -> int:
     commands = [
         "ps", "info", "status", "events", "doctor", "diff",
         "deploy", "rm", "restart", "refresh",
         "build", "logs", "pod", "describe", "url",
+        "project_list", "project_info", "project_status", "project_events",
+        "project_doctor", "project_deploy", "project_diff", "project_rm",
     ]
     parser = argparse.ArgumentParser()
     parser.add_argument("command", choices=commands)
@@ -1081,6 +1506,29 @@ def main() -> int:
         return command_describe(args.app, kubeconfig)
     if args.command == "url":
         return command_url(args.app)
+    # Project commands
+    if args.command == "project_list":
+        return command_project_list(kubeconfig)
+    if args.command in (
+        "project_info", "project_status", "project_events",
+        "project_doctor", "project_deploy", "project_diff", "project_rm",
+    ):
+        if not args.app:
+            raise SystemExit("--app is required for project commands")
+    if args.command == "project_info":
+        return command_project_info(args.app, kubeconfig)
+    if args.command == "project_status":
+        return command_project_status(args.app, kubeconfig)
+    if args.command == "project_events":
+        return command_project_events(args.app, kubeconfig)
+    if args.command == "project_doctor":
+        return command_project_doctor(args.app, kubeconfig, args.root)
+    if args.command == "project_deploy":
+        return command_project_deploy(args.app, kubeconfig, args.root)
+    if args.command == "project_diff":
+        return command_project_diff(args.app, kubeconfig, args.root)
+    if args.command == "project_rm":
+        return command_project_rm(args.app, kubeconfig, args.root, purge=args.purge)
     raise SystemExit(f"Unsupported command: {args.command}")
 
 

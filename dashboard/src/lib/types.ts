@@ -234,3 +234,57 @@ export interface UrlResult {
   name: string;
   url: string | null;
 }
+
+// ── Project types ──────────────────────────────────────────────────────
+
+export interface ProjectServiceMode {
+  mode: "shared" | "dedicated" | "none";
+}
+
+export interface ProjectInfo {
+  name: string;
+  displayName?: string | null;
+  description?: string | null;
+  namespace: string;
+  scope: "project" | "platform";
+  contract: string;
+  apps: string[];
+  services: Record<string, string>;
+  quotas?: Record<string, string> | null;
+  telemetry?: { metrics?: boolean; logs?: boolean; tracing?: boolean } | null;
+  warnings: string[];
+  status: AppStatus;
+  live: LiveResources;
+}
+
+export interface ProjectStatusPayload {
+  name: string;
+  namespace: string;
+  scope: string;
+  contract: string;
+  apps: string[];
+  warnings: string[];
+  deployments: LiveDeployment[];
+  pods: LivePod[];
+  services: LiveService[];
+  ingresses: LiveIngress[];
+  pvcs: LivePvc[];
+  status: AppStatus;
+}
+
+export interface ProjectListItem {
+  name: string;
+  scope?: string | null;
+  projectName?: string | null;
+  creationTimestamp?: string | null;
+}
+
+export interface ProjectListPayload {
+  items: ProjectListItem[];
+  warnings: string[];
+}
+
+export interface ProjectContractReference {
+  name: string;
+  contractPath: string;
+}

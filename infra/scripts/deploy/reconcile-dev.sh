@@ -11,8 +11,23 @@ if [[ ! -f "$KUBECONFIG_PATH" ]]; then
   exit 1
 fi
 
-echo "==> APPLY ALL"
+echo "==> APPLY ALL (legacy kustomize projects)"
 bash infra/scripts/deploy/apply-all-projects.sh "$KUBECONFIG_PATH"
+
+# Apply project contracts if any exist
+CONTRACTS_DIR="infra/platform-contract/examples"
+mapfile -t CONTRACTS < <(find "$CONTRACTS_DIR" -maxdepth 1 -name '*.project.yaml' -type f 2>/dev/null | sort)
+if [[ ${#CONTRACTS[@]} -gt 0 ]]; then
+  echo
+  echo "==> APPLY PROJECT CONTRACTS"
+  for contract in "${CONTRACTS[@]}"; do
+    echo
+    echo "##################################################"
+    echo "APPLY CONTRACT $(basename "$contract")"
+    echo "##################################################"
+    bash infra/scripts/deploy/apply-project.sh "$contract" "$KUBECONFIG_PATH" || true
+  done
+fi
 
 echo
 echo "==> VALIDATE ALL"

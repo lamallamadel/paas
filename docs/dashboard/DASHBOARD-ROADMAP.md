@@ -134,6 +134,29 @@ Avant toute implémentation du dashboard, ces éléments doivent être livrés s
 
 ---
 
+## Phase 6 — Projects
+
+**Objectif** : faire du Projet le concept de premier ordre, regroupant apps, services, et infrastructure.
+
+| Livrable | Description | Statut |
+|---|---|---|
+| Project contract schema | `project-contract.schema.json` — schéma de définition de projet | done |
+| Project renderers | Renderers Python pour namespace, quotas, limits, netpol, services (postgres/redis/minio/nats), telemetry | done |
+| CLI `paas project` | Groupe de commandes projet (create, list, info, validate, render, deploy, status, doctor, diff, events, rm) | done |
+| Dashboard API routes | 7 routes API `/api/projects/...` (list, info, status, deploy, doctor, diff, events) | done |
+| Dashboard frontend | Pages projet (liste, overview, apps, services, status, events, diff, doctor) + navigation | done |
+| Contract migration | Contracts projet pour pilot, ghost, dashboard — `apply-project.sh` accepte `.project.yaml` | done |
+
+**Critères de sortie** :
+- Le CLI `paas project` fonctionne pour toutes les opérations
+- Le dashboard affiche les projets avec navigation complète
+- Les contracts existants (pilot, ghost) sont migrés vers `project.yaml`
+- `apply-project.sh` et `reconcile-dev.sh` supportent les deux modes (legacy kustomize + contract)
+
+**Statut** : done
+
+---
+
 ## Estimation d'effort
 
 | Phase | Composants touchés | Complexité | Statut |
@@ -144,6 +167,7 @@ Avant toute implémentation du dashboard, ces éléments doivent être livrés s
 | Phase 3 — Actions | Backend (5 routes), UI boutons + confirmations | Faible | done |
 | Phase 4 — Wizard | Formulaire multi-step, validation live, YAML preview | Moyenne | done |
 | Phase 5 — Polish | Auth, notifications, responsive, thème, tests | Moyenne | in progress |
+| Phase 6 — Projects | Schema, renderers, CLI, API, frontend, migration | Élevée | done |
 
 ---
 
