@@ -53,7 +53,7 @@ export default async function ProjectAppsPage({
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
           {apps.map((app) => (
-            <AppCard key={app.name} app={app} />
+            <AppCard key={app.name} app={app} href={`/apps/${app.name}`} />
           ))}
         </div>
       )}

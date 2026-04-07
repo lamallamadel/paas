@@ -8,10 +8,12 @@ export function AppCard({
   app,
   pinned = false,
   onTogglePin,
+  href,
 }: {
   app: AppInfo;
   pinned?: boolean;
   onTogglePin?: () => void;
+  href?: string;
 }) {
   const primaryDeployment = app.live.deployments[0];
   const readyText = primaryDeployment
@@ -20,7 +22,7 @@ export function AppCard({
 
   return (
     <Link
-      href={`/apps/${app.name}`}
+      href={href ?? `/apps/${app.name}`}
       className="block rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4 hover:bg-[var(--color-surface-hover)] hover:border-[var(--color-accent)]/40 transition-all"
     >
       <div className="flex items-start justify-between gap-3">
