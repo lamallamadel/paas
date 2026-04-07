@@ -1,0 +1,41 @@
+name: dashboard
+displayName: PaaS Dashboard
+description: Platform dashboard for managing apps and projects
+
+scope: platform
+namespace:
+  name: platform-dashboard
+
+quotas:
+  requests.cpu: "2"
+  requests.memory: 4Gi
+  limits.cpu: "4"
+  limits.memory: 8Gi
+  pods: "20"
+  services: "10"
+  persistentvolumeclaims: "5"
+
+limits:
+  defaultRequest:
+    cpu: "100m"
+    memory: "128Mi"
+  default:
+    cpu: "500m"
+    memory: "512Mi"
+
+networkPolicies:
+  denyAll: true
+  allowDns: true
+  allowFromTraefik: true
+
+services:
+  keycloak:
+    realm: paas
+    clientId: paas-dashboard
+
+telemetry:
+  metrics: true
+  logs: true
+
+apps:
+  - ref: dashboard/app-contract.yaml

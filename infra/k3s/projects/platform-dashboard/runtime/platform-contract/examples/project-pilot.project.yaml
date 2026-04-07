@@ -1,0 +1,77 @@
+name: pilot
+displayName: Pilot Project
+description: Simple demo project with one web app and shared postgres
+
+scope: project
+
+quotas:
+  requests.cpu: "2"
+  requests.memory: 4Gi
+  limits.cpu: "4"
+  limits.memory: 8Gi
+  pods: "20"
+  services: "10"
+  persistentvolumeclaims: "5"
+
+limits:
+  defaultRequest:
+    cpu: "100m"
+    memory: "128Mi"
+  default:
+    cpu: "500m"
+    memory: "512Mi"
+
+networkPolicies:
+  denyAll: true
+  allowDns: true
+  allowFromTraefik: true
+
+services:
+  postgres:
+    mode: shared
+    shared:
+      host: postgres.platform-shared.svc
+      database: pilot
+      secretName: pilot-db-credentials
+
+telemetry:
+  metrics: true
+  logs: true
+
+apps:
+  - name: pilot-app
+    image: nginxdemos/hello:plain-text
+    port: 80
+    healthPath: /
+    replicas: 1
+    configMapName: pilot-app-config
+    configMapData:
+      APP_ENV: "dev"
+      APP_NAME: "pilot-app"
+      APP_VERSION: "0.1.0"
+      LOG_LEVEL: "info"
+      HTTP_PORT: "8080"
+    resources:
+      requests:
+        cpu: "100m"
+        memory: "128Mi"
+      limits:
+        cpu: "300m"
+        memory: "256Mi"
+    readinessProbe:
+      httpGet:
+        path: /
+        port: http
+      initialDelaySeconds: 3
+      periodSeconds: 10
+    livenessProbe:
+      httpGet:
+        path: /
+        port: http
+      initialDelaySeconds: 10
+      periodSeconds: 20
+    service:
+      port: 80
+    ingress:
+      host: pilot.dev.local
+      className: traefik

@@ -6,7 +6,6 @@ export type NavItem = {
 export const globalNav: NavItem[] = [
   { label: "Home", href: "/" },
   { label: "Projects", href: "/projects" },
-  { label: "Apps", href: "/apps" },
   { label: "Infrastructure", href: "/infrastructure" },
 ];
 

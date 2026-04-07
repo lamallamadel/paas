@@ -51,6 +51,12 @@ spec:
         - name: runtime-contract-examples
           configMap:
             name: platform-dashboard-runtime-contract-examples
+        - name: runtime-project-renderers
+          configMap:
+            name: platform-dashboard-runtime-project-renderers
+        - name: runtime-project-examples
+          configMap:
+            name: platform-dashboard-runtime-project-examples
         - name: runtime-templates
           configMap:
             name: platform-dashboard-runtime-templates
@@ -68,14 +74,17 @@ spec:
               set -euo pipefail
               mkdir -p /platform/infra/scripts/paas
               mkdir -p /platform/infra/scripts/platform
+              mkdir -p /platform/infra/scripts/platform/renderers
               mkdir -p /platform/infra/platform-contract/examples
               mkdir -p /platform/infra/platform-contract/templates
               mkdir -p /platform/.paas/audit
               mkdir -p /platform/.kube
               cp /runtime-src/paas/* /platform/infra/scripts/paas/
               cp /runtime-src/platform/* /platform/infra/scripts/platform/
+              cp /runtime-src/project-renderers/* /platform/infra/scripts/platform/renderers/
               cp /runtime-src/contracts/* /platform/infra/platform-contract/
               cp /runtime-src/contracts-examples/* /platform/infra/platform-contract/examples/
+              cp /runtime-src/project-examples/* /platform/infra/platform-contract/examples/
               cp /runtime-src/templates/* /platform/infra/platform-contract/templates/
           volumeMounts:
             - name: platform-repo
@@ -88,6 +97,10 @@ spec:
               mountPath: /runtime-src/contracts
             - name: runtime-contract-examples
               mountPath: /runtime-src/contracts-examples
+            - name: runtime-project-renderers
+              mountPath: /runtime-src/project-renderers
+            - name: runtime-project-examples
+              mountPath: /runtime-src/project-examples
             - name: runtime-templates
               mountPath: /runtime-src/templates
       containers:

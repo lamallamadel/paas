@@ -1,0 +1,124 @@
+name: ghost
+displayName: Ghost Platform
+description: Ghost registry and deployments services with dedicated redis
+
+scope: project
+
+quotas:
+  requests.cpu: "4"
+  requests.memory: 8Gi
+  limits.cpu: "8"
+  limits.memory: 16Gi
+  pods: "20"
+  services: "10"
+  persistentvolumeclaims: "10"
+
+limits:
+  defaultRequest:
+    cpu: "100m"
+    memory: "128Mi"
+  default:
+    cpu: "500m"
+    memory: "512Mi"
+
+networkPolicies:
+  denyAll: true
+  allowDns: true
+  allowFromTraefik: true
+
+services:
+  redis:
+    mode: dedicated
+    dedicated:
+      image: redis:7.4-alpine
+      storage: 2Gi
+      resources:
+        requests:
+          cpu: "100m"
+          memory: "128Mi"
+        limits:
+          cpu: "500m"
+          memory: "512Mi"
+
+telemetry:
+  metrics: true
+  logs: true
+
+apps:
+  - name: ghost-registry
+    image: ghcr.io/lamallamadel/ghost-registry:dev
+    port: 3000
+    healthPath: /health
+    replicas: 1
+    deploymentStrategy:
+      type: Recreate
+    configMapName: ghost-registry-config
+    configMapData:
+      NODE_ENV: "production"
+      PORT: "3000"
+      DB_PATH: "/data/registry.db"
+    secretName: ghost-registry-secret
+    serviceAccountName: ghost-registry
+    serviceAccount:
+      automountServiceAccountToken: false
+    imagePullSecretName: ghcr-pull-secret
+    pvcMounts:
+      - name: registry-data
+        claimName: ghost-registry-data
+        size: 2Gi
+        accessModes:
+          - ReadWriteOnce
+        mountPath: /data
+      - name: registry-packages
+        claimName: ghost-registry-packages
+        size: 5Gi
+        accessModes:
+          - ReadWriteOnce
+        mountPath: /app/packages
+    service:
+      port: 3000
+    ingress:
+      host: ghost-registry.dev.local
+      className: traefik
+      middleware: ghost-gateway-ghost-zerotrust-chain@kubernetescrd
+
+  - name: ghost-deployments
+    image: ghcr.io/lamallamadel/ghost-marketplace:dev
+    port: 3000
+    healthPath: /api/health
+    replicas: 1
+    deploymentStrategy:
+      type: Recreate
+    command:
+      - node
+      - cli.js
+      - --port
+      - "3000"
+      - --db
+      - /data/marketplace.db
+    configMapName: ghost-deployments-config
+    configMapData:
+      NODE_ENV: "staging"
+    secretName: ghost-deployments-secret
+    serviceAccountName: ghost-deployments
+    serviceAccount:
+      automountServiceAccountToken: false
+    pvcMounts:
+      - name: marketplace-data
+        claimName: ghost-deployments-data
+        size: 2Gi
+        accessModes:
+          - ReadWriteOnce
+        mountPath: /data
+      - name: marketplace-uploads
+        claimName: ghost-deployments-uploads
+        size: 5Gi
+        accessModes:
+          - ReadWriteOnce
+        mountPath: /app/uploads
+    service:
+      port: 3000
+    ingress:
+      host: ghost-deployments.dev.local
+      className: traefik
+      middleware: ghost-gateway-ghost-zerotrust-chain@kubernetescrd

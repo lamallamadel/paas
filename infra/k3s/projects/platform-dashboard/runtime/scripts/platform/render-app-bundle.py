@@ -9,12 +9,15 @@ except Exception as e:
     print(f"Missing dependency: {e}", file=sys.stderr)
     sys.exit(2)
 
-if len(sys.argv) != 3:
-    print("usage: render-app-bundle.py <app.yaml> <output-dir>", file=sys.stderr)
+skip_ns_resources = "--skip-namespace-resources" in sys.argv
+positional = [a for a in sys.argv[1:] if a != "--skip-namespace-resources"]
+
+if len(positional) != 2:
+    print("usage: render-app-bundle.py <app.yaml> <output-dir> [--skip-namespace-resources]", file=sys.stderr)
     sys.exit(2)
 
-app_path = Path(sys.argv[1]).resolve()
-out_dir = Path(sys.argv[2]).resolve()
+app_path = Path(positional[0]).resolve()
+out_dir = Path(positional[1]).resolve()
 
 root = Path(__file__).resolve().parents[2]
 
@@ -48,25 +51,26 @@ def write_if_real(filename: str, content: str):
     if not content.lstrip().startswith("# no "):
         (out_dir / filename).write_text(content)
 
-write_if_real("namespace.yaml", run_renderer(renderers["namespace.yaml"]))
-write_if_real("resourcequota.yaml", run_renderer(renderers["resourcequota.yaml"]))
-write_if_real("limitrange.yaml", run_renderer(renderers["limitrange.yaml"]))
+if not skip_ns_resources:
+    write_if_real("namespace.yaml", run_renderer(renderers["namespace.yaml"]))
+    write_if_real("resourcequota.yaml", run_renderer(renderers["resourcequota.yaml"]))
+    write_if_real("limitrange.yaml", run_renderer(renderers["limitrange.yaml"]))
 
-network_out = run_renderer(renderers["networkpolicies.yaml"])
-if not network_out.lstrip().startswith("# no "):
-    docs = list(yaml.safe_load_all(network_out))
-    mapping = {
-        "deny-all": "networkpolicy-deny-all.yaml",
-        "allow-dns-egress": "networkpolicy-allow-dns.yaml",
-        "allow-ingress-from-traefik": "networkpolicy-allow-from-traefik.yaml",
-    }
-    for doc in docs:
-        if not doc:
-            continue
-        name = doc["metadata"]["name"]
-        target = mapping.get(name)
-        if target:
-            (out_dir / target).write_text(yaml.safe_dump(doc, sort_keys=False))
+    network_out = run_renderer(renderers["networkpolicies.yaml"])
+    if not network_out.lstrip().startswith("# no "):
+        docs = list(yaml.safe_load_all(network_out))
+        mapping = {
+            "deny-all": "networkpolicy-deny-all.yaml",
+            "allow-dns-egress": "networkpolicy-allow-dns.yaml",
+            "allow-ingress-from-traefik": "networkpolicy-allow-from-traefik.yaml",
+        }
+        for doc in docs:
+            if not doc:
+                continue
+            name = doc["metadata"]["name"]
+            target = mapping.get(name)
+            if target:
+                (out_dir / target).write_text(yaml.safe_dump(doc, sort_keys=False))
 
 configmap_out = run_renderer(renderers["configmap.yaml"])
 write_if_real("configmap.yaml", configmap_out)
@@ -93,7 +97,33 @@ if not pvc_out.lstrip().startswith("# no "):
 ingress_out = run_renderer(renderers["ingress.yaml"])
 write_if_real("ingress.yaml", ingress_out)
 
-(out_dir / "kustomization.yaml").write_text(run_renderer(renderers["kustomization.yaml"]))
+if skip_ns_resources:
+    # Build kustomization for app-only resources (no namespace/quota/limits/netpol)
+    resources = []
+    if app.get("pvcMounts"):
+        for pvc in app["pvcMounts"]:
+            claim_name = pvc["claimName"]
+            suffix = claim_name
+            prefix = f'{app["name"]}-'
+            if suffix.startswith(prefix):
+                suffix = suffix[len(prefix):]
+            resources.append(f"pvc-{suffix}.yaml")
+    if app.get("configMapName"):
+        resources.append("configmap.yaml")
+    if app.get("serviceAccountName"):
+        resources.append("serviceaccount.yaml")
+    resources.extend(["deployment.yaml", "service.yaml"])
+    if app.get("ingress"):
+        resources.append("ingress.yaml")
+
+    kust_doc = {
+        "apiVersion": "kustomize.config.k8s.io/v1beta1",
+        "kind": "Kustomization",
+        "resources": resources,
+    }
+    (out_dir / "kustomization.yaml").write_text(yaml.safe_dump(kust_doc, sort_keys=False))
+else:
+    (out_dir / "kustomization.yaml").write_text(run_renderer(renderers["kustomization.yaml"]))
 
 print(f"rendered bundle: {out_dir}")
 for p in sorted(out_dir.glob("*.yaml")):
