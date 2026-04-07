@@ -13,6 +13,7 @@ export function ProjectOverview({
   readOnly: boolean;
 }) {
   const [project, setProject] = useState(initialProject);
+  const [deploying, setDeploying] = useState(false);
 
   useEffect(() => {
     const timer = setInterval(async () => {
@@ -33,11 +34,16 @@ export function ProjectOverview({
   const serviceEntries = Object.entries(project.services || {}).filter(
     ([, mode]) => mode !== "none"
   );
+  const appCount = project.apps?.length ?? 0;
+  const deployments = project.live?.deployments ?? [];
+  const pods = project.live?.pods ?? [];
+  const totalReady = deployments.reduce((s, d) => s + (d.readyReplicas ?? 0), 0);
+  const totalReplicas = deployments.reduce((s, d) => s + (d.replicas ?? 0), 0);
 
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-3">
             <h1 className="text-2xl font-bold">
@@ -50,26 +56,52 @@ export function ProjectOverview({
           </p>
         </div>
         {!readOnly && (
-          <div className="flex gap-2">
-            <button
-              onClick={async () => {
+          <button
+            onClick={async () => {
+              setDeploying(true);
+              try {
                 await fetch(`/api/projects/${project.name}/deploy`, {
                   method: "POST",
                 });
-              }}
-              className="px-3 py-1.5 text-sm rounded-lg bg-[var(--color-accent)] text-white hover:opacity-90 transition-opacity"
-            >
-              Deploy
-            </button>
-          </div>
+              } finally {
+                setDeploying(false);
+              }
+            }}
+            disabled={deploying}
+            className="px-4 py-2 text-sm rounded-lg bg-[var(--color-accent)] text-white hover:opacity-90 transition-opacity disabled:opacity-50"
+          >
+            {deploying ? "Deploying..." : "Deploy"}
+          </button>
         )}
+      </div>
+
+      {/* Stat Chips */}
+      <div className="flex items-center gap-3 flex-wrap">
+        <StatChip
+          label={`${appCount} App${appCount !== 1 ? "s" : ""}`}
+          variant="primary"
+        />
+        <StatChip
+          label={`${serviceEntries.length} Service${serviceEntries.length !== 1 ? "s" : ""}`}
+          variant="accent"
+        />
+        {totalReplicas > 0 && (
+          <StatChip
+            label={`${totalReady}/${totalReplicas} Ready`}
+            variant={totalReady === totalReplicas ? "success" : "warning"}
+          />
+        )}
+        <StatChip
+          label={`${pods.length} Pod${pods.length !== 1 ? "s" : ""}`}
+          variant="default"
+        />
       </div>
 
       {/* Warnings */}
       {project.warnings?.map((w) => (
         <div
           key={w}
-          className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-300"
+          className="rounded-lg border border-amber-500/30 bg-[var(--color-warning-highlight)] px-4 py-3 text-sm text-amber-300"
         >
           {w}
         </div>
@@ -77,72 +109,53 @@ export function ProjectOverview({
 
       <div className="grid gap-4 md:grid-cols-2">
         {/* Identity */}
-        <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
-          <h2 className="text-xs uppercase tracking-wide text-[var(--color-text-muted)] mb-3">
-            Identity
-          </h2>
+        <Card title="Identity">
           <dl className="space-y-2 text-sm">
             <Row label="Name" value={project.name} />
             <Row label="Namespace" value={project.namespace} />
             <Row label="Scope" value={project.scope} />
             <Row label="Contract" value={project.contract} mono />
           </dl>
-        </div>
+        </Card>
 
         {/* Quotas */}
         {project.quotas && (
-          <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
-            <h2 className="text-xs uppercase tracking-wide text-[var(--color-text-muted)] mb-3">
-              Quotas
-            </h2>
+          <Card title="Quotas">
             <dl className="space-y-2 text-sm">
               {Object.entries(project.quotas).map(([key, val]) => (
                 <Row key={key} label={key} value={val} />
               ))}
             </dl>
-          </div>
+          </Card>
         )}
 
         {/* Apps */}
-        <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
-          <h2 className="text-xs uppercase tracking-wide text-[var(--color-text-muted)] mb-3">
-            Apps ({project.apps?.length ?? 0})
-          </h2>
+        <Card title={`Apps (${appCount})`}>
           <div className="space-y-2">
             {project.apps?.map((appName) => (
               <Link
                 key={appName}
                 href={`/apps/${appName}`}
-                className="block rounded border border-[var(--color-border)] px-3 py-2 text-sm hover:bg-[var(--color-surface-hover)] transition-colors"
+                className="flex items-center gap-2 rounded-lg border border-[var(--color-border)] px-3 py-2.5 text-sm hover:bg-[var(--color-surface-hover)] transition-colors"
               >
-                {appName}
+                <span className="inline-block h-2 w-2 rounded-full bg-[var(--color-success)]" />
+                <span className="font-medium">{appName}</span>
               </Link>
             ))}
-            {(!project.apps || project.apps.length === 0) && (
+            {appCount === 0 && (
               <p className="text-sm text-[var(--color-text-muted)]">
                 No apps in this project.
               </p>
             )}
           </div>
-        </div>
+        </Card>
 
         {/* Services */}
-        <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
-          <h2 className="text-xs uppercase tracking-wide text-[var(--color-text-muted)] mb-3">
-            Services
-          </h2>
+        <Card title="Services">
           {serviceEntries.length > 0 ? (
             <div className="space-y-2">
               {serviceEntries.map(([svc, mode]) => (
-                <div
-                  key={svc}
-                  className="flex justify-between items-center rounded border border-[var(--color-border)] px-3 py-2 text-sm"
-                >
-                  <span className="font-medium capitalize">{svc}</span>
-                  <span className="px-2 py-0.5 rounded text-xs bg-[var(--color-accent)]/10 text-[var(--color-accent)] border border-[var(--color-accent)]/30">
-                    {mode}
-                  </span>
-                </div>
+                <ServiceCard key={svc} name={svc} mode={mode as string} />
               ))}
             </div>
           ) : (
@@ -150,57 +163,88 @@ export function ProjectOverview({
               No managed services configured.
             </p>
           )}
-        </div>
+        </Card>
 
-        {/* Live Deployments */}
-        <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
-          <h2 className="text-xs uppercase tracking-wide text-[var(--color-text-muted)] mb-3">
-            Deployments ({project.live?.deployments?.length ?? 0})
-          </h2>
-          {(project.live?.deployments ?? []).map((d) => (
-            <div
-              key={d.name}
-              className="flex justify-between items-center text-sm py-1"
-            >
-              <span className="font-mono text-xs">{d.name}</span>
-              <span className="text-[var(--color-text-muted)]">
-                {d.readyReplicas}/{d.replicas} ready
-              </span>
+        {/* Deployments */}
+        <Card title={`Deployments (${deployments.length})`}>
+          {deployments.length > 0 ? (
+            <div className="space-y-3">
+              {deployments.map((d) => (
+                <div key={d.name}>
+                  <div className="flex justify-between items-center text-sm mb-1">
+                    <span className="font-mono text-xs">{d.name}</span>
+                    <span className="text-[var(--color-text-muted)]">
+                      {d.readyReplicas}/{d.replicas}
+                    </span>
+                  </div>
+                  <div className="h-1.5 rounded-full bg-[var(--color-bg)] overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all ${
+                        d.readyReplicas === d.replicas
+                          ? "bg-[var(--color-success)]"
+                          : "bg-[var(--color-warning)]"
+                      }`}
+                      style={{
+                        width: `${d.replicas ? (d.readyReplicas / d.replicas) * 100 : 0}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
+          ) : (
+            <p className="text-sm text-[var(--color-text-muted)]">No deployments.</p>
+          )}
+        </Card>
 
-        {/* Live Pods */}
-        <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
-          <h2 className="text-xs uppercase tracking-wide text-[var(--color-text-muted)] mb-3">
-            Pods ({project.live?.pods?.length ?? 0})
-          </h2>
-          {(project.live?.pods ?? []).map((p) => (
-            <div
-              key={p.name}
-              className="flex justify-between items-center text-sm py-1"
-            >
-              <span className="font-mono text-xs truncate">{p.name}</span>
-              <span className="text-[var(--color-text-muted)] shrink-0 ml-2">
-                {p.phase} ({p.readyContainers}/{p.totalContainers})
-              </span>
+        {/* Pods */}
+        <Card title={`Pods (${pods.length})`}>
+          {pods.length > 0 ? (
+            <div className="space-y-2">
+              {pods.map((p) => (
+                <div
+                  key={p.name}
+                  className="flex justify-between items-center text-sm"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className={`inline-block h-2 w-2 shrink-0 rounded-full ${
+                        p.phase === "Running"
+                          ? "bg-[var(--color-success)]"
+                          : p.phase === "Pending"
+                            ? "bg-[var(--color-warning)]"
+                            : "bg-[var(--color-error)]"
+                      }`}
+                    />
+                    <span className="font-mono text-xs truncate">{p.name}</span>
+                  </div>
+                  <span className="text-[var(--color-text-muted)] shrink-0 ml-2 text-xs">
+                    {p.readyContainers}/{p.totalContainers}
+                  </span>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
+          ) : (
+            <p className="text-sm text-[var(--color-text-muted)]">No pods.</p>
+          )}
+        </Card>
       </div>
     </div>
   );
 }
 
-function Row({
-  label,
-  value,
-  mono,
-}: {
-  label: string;
-  value: string;
-  mono?: boolean;
-}) {
+function Card({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-sm)]">
+      <h2 className="text-xs uppercase tracking-wide text-[var(--color-text-muted)] mb-3">
+        {title}
+      </h2>
+      {children}
+    </div>
+  );
+}
+
+function Row({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return (
     <div className="flex justify-between gap-2">
       <dt className="text-[var(--color-text-muted)]">{label}</dt>
@@ -208,5 +252,65 @@ function Row({
         {value}
       </dd>
     </div>
+  );
+}
+
+const SERVICE_ICONS: Record<string, string> = {
+  postgres: "PG",
+  redis: "RD",
+  minio: "S3",
+  nats: "MQ",
+  keycloak: "KC",
+};
+
+function ServiceCard({ name, mode }: { name: string; mode: string }) {
+  return (
+    <div className="flex items-center gap-3 rounded-lg border border-[var(--color-border)] px-3 py-2.5 hover:bg-[var(--color-surface-hover)] transition-colors">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-[var(--color-accent)]/10 text-xs font-bold text-[var(--color-accent)]">
+        {SERVICE_ICONS[name] || name.slice(0, 2).toUpperCase()}
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="font-medium text-sm capitalize">{name}</div>
+      </div>
+      <span
+        className={`px-2 py-0.5 rounded-full text-xs font-medium border ${
+          mode === "dedicated"
+            ? "bg-[var(--color-primary-highlight)] text-[var(--color-primary)] border-[var(--color-primary)]/30"
+            : "bg-[var(--color-accent)]/10 text-[var(--color-accent)] border-[var(--color-accent)]/20"
+        }`}
+      >
+        {mode}
+      </span>
+    </div>
+  );
+}
+
+function StatChip({
+  label,
+  variant,
+}: {
+  label: string;
+  variant: "primary" | "accent" | "success" | "warning" | "default";
+}) {
+  const styles = {
+    primary:
+      "bg-[var(--color-primary-highlight)] text-[var(--color-primary)] border-[var(--color-primary)]/20",
+    accent:
+      "bg-[var(--color-accent)]/10 text-[var(--color-accent)] border-[var(--color-accent)]/20",
+    success:
+      "bg-[var(--color-success-highlight)] text-[var(--color-success)] border-[var(--color-success)]/20",
+    warning:
+      "bg-[var(--color-warning-highlight)] text-[var(--color-warning)] border-[var(--color-warning)]/20",
+    default:
+      "bg-[var(--color-bg)] text-[var(--color-text-muted)] border-[var(--color-border)]",
+  };
+
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${styles[variant]}`}
+    >
+      <span className="h-1.5 w-1.5 rounded-full bg-current" />
+      {label}
+    </span>
   );
 }

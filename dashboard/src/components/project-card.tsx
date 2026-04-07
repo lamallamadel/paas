@@ -2,7 +2,20 @@
 
 import Link from "next/link";
 import type { ProjectInfo } from "@/lib/types";
-import { StatusBadge } from "./status-badge";
+
+const statusBorder = {
+  running: "border-l-emerald-500",
+  pending: "border-l-amber-500",
+  error: "border-l-red-500",
+  unknown: "border-l-zinc-500",
+} as const;
+
+const statusDot = {
+  running: "bg-emerald-400",
+  pending: "bg-amber-400",
+  error: "bg-red-400",
+  unknown: "bg-zinc-400",
+} as const;
 
 export function ProjectCard({ project }: { project: ProjectInfo }) {
   const appCount = project.apps?.length ?? 0;
@@ -13,38 +26,51 @@ export function ProjectCard({ project }: { project: ProjectInfo }) {
   return (
     <Link
       href={`/projects/${project.name}`}
-      className="block rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4 hover:bg-[var(--color-surface-hover)] hover:border-[var(--color-accent)]/40 transition-all"
+      className={`block rounded-lg border border-[var(--color-border)] border-l-4 ${statusBorder[project.status] || statusBorder.unknown} bg-[var(--color-surface)] p-4 hover:bg-[var(--color-surface-hover)] hover:border-[var(--color-accent)]/40 hover:border-l-4 ${statusBorder[project.status] || statusBorder.unknown} transition-all shadow-[var(--shadow-sm)]`}
     >
+      {/* Header row */}
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
+            <span
+              className={`inline-block h-2 w-2 shrink-0 rounded-full ${statusDot[project.status] || statusDot.unknown} ${project.status === "running" ? "animate-pulse" : ""}`}
+            />
             <h3 className="text-base font-semibold truncate">
               {project.displayName || project.name}
             </h3>
-            <StatusBadge status={project.status} />
           </div>
-          <p className="mt-1 text-sm text-[var(--color-text-muted)]">
-            {project.namespace}
-          </p>
           {project.description && (
-            <p className="mt-1 text-xs text-[var(--color-text-muted)] truncate">
+            <p className="mt-1 text-xs text-[var(--color-text-muted)] truncate ml-4">
               {project.description}
             </p>
           )}
         </div>
-        <div className="text-right text-sm text-[var(--color-text-muted)] shrink-0">
-          <div>
-            {appCount} app{appCount !== 1 ? "s" : ""}
-          </div>
-          <div className="text-xs mt-0.5">{project.scope}</div>
-        </div>
+        <span className="text-xs text-[var(--color-text-faint)] uppercase tracking-wide shrink-0">
+          {project.scope}
+        </span>
       </div>
 
-      <div className="mt-3 flex items-center gap-2 flex-wrap">
+      {/* Stat chips */}
+      <div className="mt-3 flex items-center gap-2">
+        <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-primary-highlight)] px-2 py-0.5 text-xs font-medium text-[var(--color-primary)]">
+          {appCount} app{appCount !== 1 ? "s" : ""}
+        </span>
+        {serviceEntries.length > 0 && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-accent)]/10 px-2 py-0.5 text-xs font-medium text-[var(--color-accent)]">
+            {serviceEntries.length} service{serviceEntries.length !== 1 ? "s" : ""}
+          </span>
+        )}
+        <span className="text-xs text-[var(--color-text-faint)] font-mono ml-auto">
+          {project.namespace}
+        </span>
+      </div>
+
+      {/* Tags */}
+      <div className="mt-2.5 flex items-center gap-1.5 flex-wrap">
         {project.apps?.map((appName) => (
           <span
             key={appName}
-            className="px-2 py-0.5 rounded bg-[var(--color-bg)] text-xs text-[var(--color-text-muted)] border border-[var(--color-border)]"
+            className="px-1.5 py-0.5 rounded bg-[var(--color-bg)] text-xs text-[var(--color-text-muted)] border border-[var(--color-border)]"
           >
             {appName}
           </span>
@@ -52,9 +78,10 @@ export function ProjectCard({ project }: { project: ProjectInfo }) {
         {serviceEntries.map(([svc, mode]) => (
           <span
             key={svc}
-            className="px-2 py-0.5 rounded bg-[var(--color-accent)]/10 text-xs text-[var(--color-accent)] border border-[var(--color-accent)]/30"
+            className="px-1.5 py-0.5 rounded bg-[var(--color-accent)]/10 text-xs text-[var(--color-accent)] border border-[var(--color-accent)]/20"
           >
-            {svc}: {mode}
+            {svc}
+            <span className="ml-1 opacity-60">{mode}</span>
           </span>
         ))}
       </div>

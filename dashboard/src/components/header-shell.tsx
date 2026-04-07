@@ -51,20 +51,12 @@ export function HeaderShell({
               <Link href="/" className="hover:text-[var(--color-text)] transition-colors">
                 Home
               </Link>
-              <Link href="/apps" className="hover:text-[var(--color-text)] transition-colors">
-                Apps
+              <Link href="/projects" className="hover:text-[var(--color-text)] transition-colors">
+                Projects
               </Link>
               <Link href="/infrastructure" className="hover:text-[var(--color-text)] transition-colors">
                 Infrastructure
               </Link>
-              {!readOnly && (
-                <Link
-                  href="/apps/new"
-                  className="hover:text-[var(--color-text)] transition-colors"
-                >
-                  Create
-                </Link>
-              )}
             </nav>
 
             <div className="h-6 w-px bg-[var(--color-border)]" />
@@ -95,11 +87,11 @@ export function HeaderShell({
                 Home
               </Link>
               <Link
-                href="/apps"
+                href="/projects"
                 className="rounded px-2 py-2 hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
                 onClick={() => setMobileOpen(false)}
               >
-                Apps
+                Projects
               </Link>
               <Link
                 href="/infrastructure"
@@ -108,15 +100,6 @@ export function HeaderShell({
               >
                 Infrastructure
               </Link>
-              {!readOnly && (
-                <Link
-                  href="/apps/new"
-                  className="rounded px-2 py-2 hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
-                  onClick={() => setMobileOpen(false)}
-                >
-                  Create
-                </Link>
-              )}
             </nav>
 
             <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-3">

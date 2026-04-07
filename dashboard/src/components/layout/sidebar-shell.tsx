@@ -2,7 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { globalNav, appTabs, getAppTabHref } from "@/lib/navigation";
+import {
+  globalNav,
+  appTabs,
+  getAppTabHref,
+  projectTabs,
+  getProjectTabHref,
+} from "@/lib/navigation";
 
 export function SidebarShell({
   readOnly,
@@ -10,6 +16,10 @@ export function SidebarShell({
   readOnly: boolean;
 }) {
   const pathname = usePathname();
+
+  const projectMatch = pathname.match(/^\/projects\/([^/]+)/);
+  const isProjectContext = projectMatch && projectMatch[1] !== "new";
+  const projectName = isProjectContext ? projectMatch[1] : null;
 
   const appMatch = pathname.match(/^\/apps\/([^/]+)/);
   const isAppContext = appMatch && appMatch[1] !== "new";
@@ -40,7 +50,9 @@ export function SidebarShell({
       </div>
 
       <nav className="flex-1 p-4">
-        {isAppContext && appName ? (
+        {isProjectContext && projectName ? (
+          <ProjectContextNav pathname={pathname} projectName={projectName} />
+        ) : isAppContext && appName ? (
           <AppContextNav pathname={pathname} appName={appName} />
         ) : (
           <GlobalContextNav pathname={pathname} />
@@ -92,14 +104,57 @@ function GlobalContextNav({ pathname }: { pathname: string }) {
   );
 }
 
+function ProjectContextNav({ pathname, projectName }: { pathname: string; projectName: string }) {
+  return (
+    <div>
+      <Link
+        href="/projects"
+        className="flex items-center gap-1 text-sm text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-colors mb-4"
+      >
+        <span>&larr;</span> Back to Projects
+      </Link>
+
+      <div className="mb-1 px-3">
+        <div className="text-xs uppercase tracking-wide text-[var(--color-text-muted)]">
+          Project
+        </div>
+        <div className="mt-1 font-semibold text-sm truncate flex items-center gap-2">
+          <span className="inline-block h-2 w-2 rounded-full bg-[var(--color-success)] animate-pulse" />
+          {projectName}
+        </div>
+      </div>
+
+      <div className="mt-4 space-y-1">
+        {projectTabs.map((tab) => {
+          const href = getProjectTabHref(projectName, tab);
+          const active = pathname === href;
+          return (
+            <Link
+              key={tab.label}
+              href={href}
+              className={`block rounded-lg px-3 py-2 text-sm transition-colors ${
+                active
+                  ? "bg-[var(--color-accent)]/15 text-[var(--color-accent)]"
+                  : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
+              }`}
+            >
+              {tab.label}
+            </Link>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function AppContextNav({ pathname, appName }: { pathname: string; appName: string }) {
   return (
     <div>
       <Link
-        href="/apps"
+        href="/projects"
         className="flex items-center gap-1 text-sm text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-colors mb-4"
       >
-        <span>&larr;</span> Back to Apps
+        <span>&larr;</span> Back to Projects
       </Link>
 
       <div className="mb-4 px-3">
