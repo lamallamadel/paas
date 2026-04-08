@@ -11,6 +11,7 @@ export const globalNav: NavItem[] = [
 
 export const appTabs: NavItem[] = [
   { label: "Overview", href: "" },
+  { label: "Deployments", href: "/deployments" },
   { label: "Logs", href: "/logs" },
   { label: "Events", href: "/events" },
   { label: "Manifests", href: "/manifests" },

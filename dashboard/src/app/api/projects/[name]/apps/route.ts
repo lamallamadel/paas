@@ -4,8 +4,9 @@ import fs from "fs";
 import path from "path";
 import * as yaml from "js-yaml";
 import { getProjectContractPath } from "@/lib/contracts";
+import { createApp, deployApp } from "@/lib/paas-cli";
 import { readOnlyErrorResponse } from "@/lib/read-only";
-import { isReadOnlyMode, contractsDir, repoRoot } from "@/lib/runtime-config";
+import { isReadOnlyMode, repoRoot } from "@/lib/runtime-config";
 import {
   auditAction,
   canPerformAction,
@@ -56,7 +57,25 @@ export async function POST(
   }
 
   const body = await request.json();
-  const { name: appName, image, port, host, replicas, cpuRequest, cpuLimit, memoryRequest, memoryLimit, profile } = body;
+  const {
+    name: appName,
+    profile,
+    sourceType,
+    image,
+    repo,
+    ref,
+    dockerfile,
+    context,
+    registry,
+    port,
+    host,
+    replicas,
+    cpuRequest,
+    cpuLimit,
+    memoryRequest,
+    memoryLimit,
+    deploy,
+  } = body;
 
   if (!appName || typeof appName !== "string") {
     return NextResponse.json({ error: "name is required" }, { status: 400 });
@@ -99,48 +118,57 @@ export async function POST(
     );
   }
 
-  // Check for duplicate app name
+  // Check for duplicate app name in project
   const apps = (contract.apps as Array<Record<string, unknown>>) || [];
-  if (apps.some((a) => a.name === appName)) {
+  if (apps.some((a) => a.name === appName || (a.ref && String(a.ref).includes(`${appName}.app.yaml`)))) {
     return NextResponse.json(
       { error: `App "${appName}" already exists in project "${projectName}"` },
       { status: 409 }
     );
   }
 
-  // Build the new app entry
-  const effectivePort = port ? Number(port) : profile === "nginx" ? 80 : 8080;
-  const effectiveHost = host || `${appName}.dev.local`;
+  // Step 1: Create the standalone .app.yaml via paas.sh create
+  const createArgs = [appName];
+  if (profile && profile !== "default") createArgs.push("--profile", profile);
+  if (sourceType && sourceType !== "image") createArgs.push("--source", sourceType);
+  if (sourceType === "git") {
+    if (repo) createArgs.push("--repo", repo);
+    if (ref) createArgs.push("--ref", ref);
+    if (dockerfile) createArgs.push("--dockerfile", dockerfile);
+    if (context) createArgs.push("--context", context);
+    if (registry) createArgs.push("--registry", registry);
+  } else {
+    if (image) createArgs.push("--image", image);
+  }
+  if (port) createArgs.push("--port", String(port));
+  if (host) createArgs.push("--host", host);
+  if (replicas) createArgs.push("--replicas", String(replicas));
+  if (cpuRequest) createArgs.push("--cpu-request", String(cpuRequest));
+  if (cpuLimit) createArgs.push("--cpu-limit", String(cpuLimit));
+  if (memoryRequest) createArgs.push("--memory-request", String(memoryRequest));
+  if (memoryLimit) createArgs.push("--memory-limit", String(memoryLimit));
 
-  const appEntry: Record<string, unknown> = {
-    name: appName,
-    image: image || "nginx:1.27",
-    port: effectivePort,
-    healthPath: "/",
-    replicas: replicas ? Number(replicas) : 1,
-    resources: {
-      requests: {
-        cpu: cpuRequest || "100m",
-        memory: memoryRequest || "128Mi",
-      },
-      limits: {
-        cpu: cpuLimit || "500m",
-        memory: memoryLimit || "512Mi",
-      },
-    },
-    service: {
-      port: effectivePort,
-    },
-    ingress: {
-      host: effectiveHost,
-      className: "traefik",
-    },
-  };
+  let createResult;
+  try {
+    createResult = createApp(createArgs);
+  } catch (error) {
+    const errorMessage =
+      error instanceof Error ? error.message : "Failed to create app contract";
+    auditAction({
+      action: "project:create-app",
+      appName: `${projectName}/${appName}`,
+      requesterId,
+      outcome: "error",
+      detail: errorMessage,
+    });
+    return NextResponse.json({ error: errorMessage }, { status: 500 });
+  }
 
-  apps.push(appEntry);
+  // Step 2: Add ref to the project's .project.yaml
+  const appContractRelPath = `infra/platform-contract/examples/${appName}.app.yaml`;
+  apps.push({ ref: appContractRelPath });
   contract.apps = apps;
 
-  // Write back
   try {
     const newYaml = yaml.dump(contract, {
       lineWidth: -1,
@@ -150,9 +178,37 @@ export async function POST(
     fs.writeFileSync(absPath, newYaml, "utf-8");
   } catch {
     return NextResponse.json(
-      { error: "Failed to write project contract" },
+      { error: "App contract created but failed to update project contract" },
       { status: 500 }
     );
+  }
+
+  // Step 3: Deploy if requested
+  let deployed = false;
+  let deployWarning: string | undefined;
+  if (deploy) {
+    if (authEnabled) {
+      const token = await getToken({
+        req: request,
+        secret: process.env.NEXTAUTH_SECRET,
+      });
+      if (token && !canPerformAction("deploy", token.roles)) {
+        deployWarning = "App created but insufficient permissions to deploy";
+      }
+    }
+
+    if (!deployWarning) {
+      try {
+        const deployResult = deployApp(appName);
+        deployed = deployResult.success;
+        if (!deployResult.success) {
+          deployWarning = "App created but deploy returned errors";
+        }
+      } catch (error) {
+        deployWarning =
+          error instanceof Error ? error.message : "App created but deploy failed";
+      }
+    }
   }
 
   auditAction({
@@ -160,6 +216,7 @@ export async function POST(
     appName: `${projectName}/${appName}`,
     requesterId,
     outcome: "success",
+    detail: `created=true deployed=${deployed}`,
   });
 
   return NextResponse.json({
@@ -167,5 +224,8 @@ export async function POST(
     name: appName,
     project: projectName,
     created: true,
+    deployed,
+    contractPath: createResult.contractPath,
+    ...(deployWarning ? { warning: deployWarning } : {}),
   });
 }

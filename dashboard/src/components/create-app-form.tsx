@@ -193,7 +193,7 @@ export function CreateAppForm({ projectName }: { projectName?: string } = {}) {
           cpuLimit: form.cpuLimit || undefined,
           memoryRequest: form.memoryRequest || undefined,
           memoryLimit: form.memoryLimit || undefined,
-          deploy: projectName ? undefined : deploy,
+          deploy,
         }),
       });
       const data = await res.json();
@@ -220,9 +220,10 @@ export function CreateAppForm({ projectName }: { projectName?: string } = {}) {
           description: form.name,
         });
       }
-      const redirectUrl = projectName
+      const basePath = projectName
         ? `/projects/${projectName}/apps/${form.name}`
         : `/apps/${form.name}`;
+      const redirectUrl = deploy ? `${basePath}/deployments` : basePath;
       router.push(redirectUrl);
       router.refresh();
     } catch {
