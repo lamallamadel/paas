@@ -61,7 +61,7 @@ export default async function ProjectNewAppPage({
 
       <h1 className="text-2xl font-bold mb-6">Create New App</h1>
 
-      <CreateAppForm />
+      <CreateAppForm projectName={name} />
     </div>
   );
 }

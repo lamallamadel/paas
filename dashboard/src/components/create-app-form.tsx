@@ -33,7 +33,7 @@ interface FormData {
   memoryLimit: string;
 }
 
-export function CreateAppForm() {
+export function CreateAppForm({ projectName }: { projectName?: string } = {}) {
   const router = useRouter();
   const { pushToast } = useToast();
   const [step, setStep] = useState(1);
@@ -170,7 +170,10 @@ export function CreateAppForm() {
     setError(null);
     setWarning(null);
     try {
-      const res = await fetch("/api/apps", {
+      const apiUrl = projectName
+        ? `/api/projects/${projectName}/apps`
+        : "/api/apps";
+      const res = await fetch(apiUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -190,7 +193,7 @@ export function CreateAppForm() {
           cpuLimit: form.cpuLimit || undefined,
           memoryRequest: form.memoryRequest || undefined,
           memoryLimit: form.memoryLimit || undefined,
-          deploy,
+          deploy: projectName ? undefined : deploy,
         }),
       });
       const data = await res.json();
@@ -217,7 +220,10 @@ export function CreateAppForm() {
           description: form.name,
         });
       }
-      router.push(`/apps/${form.name}`);
+      const redirectUrl = projectName
+        ? `/projects/${projectName}/apps/${form.name}`
+        : `/apps/${form.name}`;
+      router.push(redirectUrl);
       router.refresh();
     } catch {
       setError("Network error");
