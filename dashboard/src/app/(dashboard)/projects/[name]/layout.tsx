@@ -11,6 +11,11 @@ export default function ProjectDetailLayout({
 }) {
   const params = useParams();
   const name = params.name as string;
+  const isAppDetail = Boolean(params.appName);
+
+  if (isAppDetail) {
+    return <>{children}</>;
+  }
 
   return (
     <div>
