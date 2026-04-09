@@ -4,7 +4,7 @@ import fs from "fs";
 import path from "path";
 import * as yaml from "js-yaml";
 import { getProjectContractPath } from "@/lib/contracts";
-import { createApp, deployApp } from "@/lib/paas-cli";
+import { createApp, buildApp, deployApp } from "@/lib/paas-cli";
 import { readOnlyErrorResponse } from "@/lib/read-only";
 import { isReadOnlyMode, repoRoot } from "@/lib/runtime-config";
 import {
@@ -181,12 +181,25 @@ export async function POST(
     );
   }
 
-  // Step 3: Deploy if requested
+  // Step 3: Build (if git source) and deploy if requested
   let deployed = false;
   let deployWarning: string | undefined;
   if (deploy) {
     if (authEnabled && token && !canPerformAction("deploy", token.roles)) {
       deployWarning = "App created but insufficient permissions to deploy";
+    }
+
+    // Build first for git-source apps (image is a placeholder until build runs)
+    if (!deployWarning && sourceType === "git") {
+      try {
+        const buildResult = buildApp(appName);
+        if (!buildResult.success) {
+          deployWarning = "App created but build failed: " + (buildResult.output || "unknown error");
+        }
+      } catch (error) {
+        deployWarning =
+          error instanceof Error ? error.message : "App created but build failed";
+      }
     }
 
     if (!deployWarning) {

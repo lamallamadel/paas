@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
-import { listApps, createApp, deployApp } from "@/lib/paas-cli";
+import { listApps, createApp, buildApp, deployApp } from "@/lib/paas-cli";
 import { readOnlyErrorResponse } from "@/lib/read-only";
 import { isReadOnlyMode } from "@/lib/runtime-config";
 import {
@@ -160,6 +160,48 @@ export async function POST(request: NextRequest) {
   }
 
   if (deploy) {
+    // Build first for git-source apps (image is a placeholder until build runs)
+    if (sourceType === "git") {
+      try {
+        const buildResult = buildApp(name);
+        if (!buildResult.success) {
+          auditAction({
+            action: "create",
+            appName: name,
+            requesterId,
+            outcome: "error",
+            detail: "created=true built=false deployed=false",
+          });
+          return NextResponse.json({
+            success: true,
+            name,
+            created: true,
+            deployed: false,
+            contractPath: createResult.contractPath,
+            warning: "App created but build failed: " + (buildResult.output || "unknown error"),
+          });
+        }
+      } catch (error) {
+        const warning =
+          error instanceof Error ? error.message : "App created but build failed";
+        auditAction({
+          action: "create",
+          appName: name,
+          requesterId,
+          outcome: "error",
+          detail: `created=true built=false deployed=false warning=${warning}`,
+        });
+        return NextResponse.json({
+          success: true,
+          name,
+          created: true,
+          deployed: false,
+          contractPath: createResult.contractPath,
+          warning,
+        });
+      }
+    }
+
     try {
       const deployResult = deployApp(name);
 
