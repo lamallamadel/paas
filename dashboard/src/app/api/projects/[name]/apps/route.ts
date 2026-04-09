@@ -25,12 +25,11 @@ export async function POST(
   const { name: projectName } = await params;
   const requesterId = getRequesterId(request.headers);
 
-  if (authEnabled) {
-    const token = await getToken({
-      req: request,
-      secret: process.env.NEXTAUTH_SECRET,
-    });
+  const token = authEnabled
+    ? await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET })
+    : null;
 
+  if (authEnabled) {
     if (!token) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -165,8 +164,7 @@ export async function POST(
   }
 
   // Step 2: Add ref to the project's .project.yaml
-  const appContractRelPath = `infra/platform-contract/examples/${appName}.app.yaml`;
-  apps.push({ ref: appContractRelPath });
+  apps.push({ ref: createResult.contractPath });
   contract.apps = apps;
 
   try {
@@ -187,14 +185,8 @@ export async function POST(
   let deployed = false;
   let deployWarning: string | undefined;
   if (deploy) {
-    if (authEnabled) {
-      const token = await getToken({
-        req: request,
-        secret: process.env.NEXTAUTH_SECRET,
-      });
-      if (token && !canPerformAction("deploy", token.roles)) {
-        deployWarning = "App created but insufficient permissions to deploy";
-      }
+    if (authEnabled && token && !canPerformAction("deploy", token.roles)) {
+      deployWarning = "App created but insufficient permissions to deploy";
     }
 
     if (!deployWarning) {

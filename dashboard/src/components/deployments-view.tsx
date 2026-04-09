@@ -1,23 +1,29 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { AppStatusPayload } from "@/lib/types";
 
 export function DeploymentsView({ appName }: { appName: string }) {
   const [status, setStatus] = useState<AppStatusPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const prevRef = useRef<string>("");
 
   useEffect(() => {
     let active = true;
 
     const refresh = async () => {
+      if (document.visibilityState === "hidden") return;
       try {
         const res = await fetch(`/api/apps/${appName}/status`, { cache: "no-store" });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Failed to load status");
         if (active) {
-          setStatus(data);
+          const json = JSON.stringify(data);
+          if (json !== prevRef.current) {
+            prevRef.current = json;
+            setStatus(data);
+          }
           setError(null);
         }
       } catch (err) {
