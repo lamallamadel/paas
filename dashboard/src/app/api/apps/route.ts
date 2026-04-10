@@ -160,88 +160,51 @@ export async function POST(request: NextRequest) {
   }
 
   if (deploy) {
+    let deployed = false;
+    let deployWarning: string | undefined;
+
     // Build first for git-source apps (image is a placeholder until build runs)
     if (sourceType === "git") {
       try {
         const buildResult = buildApp(name);
         if (!buildResult.success) {
-          auditAction({
-            action: "create",
-            appName: name,
-            requesterId,
-            outcome: "error",
-            detail: "created=true built=false deployed=false",
-          });
-          return NextResponse.json({
-            success: true,
-            name,
-            created: true,
-            deployed: false,
-            contractPath: createResult.contractPath,
-            warning: "App created but build failed: " + (buildResult.output || "unknown error"),
-          });
+          deployWarning = "App created but build failed: " + (buildResult.output || "unknown error");
         }
       } catch (error) {
-        const warning =
+        deployWarning =
           error instanceof Error ? error.message : "App created but build failed";
-        auditAction({
-          action: "create",
-          appName: name,
-          requesterId,
-          outcome: "error",
-          detail: `created=true built=false deployed=false warning=${warning}`,
-        });
-        return NextResponse.json({
-          success: true,
-          name,
-          created: true,
-          deployed: false,
-          contractPath: createResult.contractPath,
-          warning,
-        });
       }
     }
 
-    try {
-      const deployResult = deployApp(name);
-
-      auditAction({
-        action: "create",
-        appName: name,
-        requesterId,
-        outcome: "success",
-        detail: "created=true deployed=true",
-      });
-
-      return NextResponse.json({
-        success: true,
-        name,
-        created: true,
-        deployed: deployResult.success,
-        contractPath: createResult.contractPath,
-        deployOutput: deployResult.output,
-      });
-    } catch (error) {
-      const warning =
-        error instanceof Error ? error.message : "App created but deploy failed";
-
-      auditAction({
-        action: "create",
-        appName: name,
-        requesterId,
-        outcome: "error",
-        detail: `created=true deployed=false warning=${warning}`,
-      });
-
-      return NextResponse.json({
-        success: true,
-        name,
-        created: true,
-        deployed: false,
-        contractPath: createResult.contractPath,
-        warning,
-      });
+    if (!deployWarning) {
+      try {
+        const deployResult = deployApp(name);
+        deployed = deployResult.success;
+        if (!deployResult.success) {
+          deployWarning = "App created but deploy returned errors";
+        }
+      } catch (error) {
+        deployWarning =
+          error instanceof Error ? error.message : "App created but deploy failed";
+      }
     }
+
+    auditAction({
+      action: "create",
+      appName: name,
+      requesterId,
+      outcome: deployed ? "success" : "error",
+      detail: `created=true deployed=${deployed}`,
+    });
+
+    return NextResponse.json({
+      success: deployed,
+      name,
+      created: true,
+      deployed,
+      contractPath: createResult.contractPath,
+      ...(deployWarning ? { warning: deployWarning } : {}),
+    });
   }
 
   auditAction({

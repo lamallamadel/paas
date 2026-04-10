@@ -1,13 +1,27 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { AppStatusPayload } from "@/lib/types";
+import type { AppStatusPayload, LiveDeployment, LivePod } from "@/lib/types";
+import { DeploymentPipeline } from "./deployment-pipeline";
+import { BuildOutputPanel } from "./build-output-panel";
+
+type Tab = "cluster" | "output";
+
+interface BuildInfo {
+  buildRequired: boolean;
+  status: string;
+  jobName?: string;
+}
 
 export function DeploymentsView({ appName }: { appName: string }) {
   const [status, setStatus] = useState<AppStatusPayload | null>(null);
+  const [buildInfo, setBuildInfo] = useState<BuildInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const prevRef = useRef<string>("");
+  const [tab, setTab] = useState<Tab>("cluster");
+  const [buildOutput, setBuildOutput] = useState<string | null>(null);
+  const prevStatusRef = useRef("");
+  const prevBuildRef = useRef("");
 
   useEffect(() => {
     let active = true;
@@ -15,15 +29,33 @@ export function DeploymentsView({ appName }: { appName: string }) {
     const refresh = async () => {
       if (document.visibilityState === "hidden") return;
       try {
-        const res = await fetch(`/api/apps/${appName}/status`, { cache: "no-store" });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Failed to load status");
+        const [statusRes, buildRes] = await Promise.all([
+          fetch(`/api/apps/${appName}/status`, { cache: "no-store" }),
+          fetch(`/api/apps/${appName}/build`, { cache: "no-store" }),
+        ]);
+
+        const statusData = await statusRes.json();
+        const buildData = await buildRes.json();
+
+        if (!statusRes.ok) throw new Error(statusData.error || "Failed to load status");
+
         if (active) {
-          const json = JSON.stringify(data);
-          if (json !== prevRef.current) {
-            prevRef.current = json;
-            setStatus(data);
+          const statusJson = JSON.stringify(statusData);
+          if (statusJson !== prevStatusRef.current) {
+            prevStatusRef.current = statusJson;
+            setStatus(statusData);
           }
+
+          const buildJson = JSON.stringify(buildData);
+          if (buildJson !== prevBuildRef.current) {
+            prevBuildRef.current = buildJson;
+            setBuildInfo(buildData);
+          }
+
+          // Read cached deploy/build output
+          const cached = sessionStorage.getItem(`deploy-output:${appName}`);
+          setBuildOutput(cached);
+
           setError(null);
         }
       } catch (err) {
@@ -62,7 +94,74 @@ export function DeploymentsView({ appName }: { appName: string }) {
   const pods = status?.pods ?? [];
   const totalReady = deployments.reduce((s, d) => s + (d.readyReplicas ?? 0), 0);
   const totalReplicas = deployments.reduce((s, d) => s + (d.replicas ?? 0), 0);
+  const deployStatus = status?.status as "running" | "pending" | "error" | "unknown" ?? "unknown";
 
+  const tabs: { key: Tab; label: string }[] = [
+    { key: "cluster", label: "Cluster Status" },
+    { key: "output", label: "Build Output" },
+  ];
+
+  return (
+    <div className="space-y-6">
+      {/* Pipeline */}
+      <DeploymentPipeline
+        buildRequired={buildInfo?.buildRequired ?? false}
+        buildStatus={buildInfo?.status ?? "unknown"}
+        deployStatus={deployStatus}
+        totalReplicas={totalReplicas}
+        readyReplicas={totalReady}
+      />
+
+      {/* Warnings */}
+      {(status?.warnings ?? []).map((w) => (
+        <div
+          key={w}
+          className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-300"
+        >
+          {w}
+        </div>
+      ))}
+
+      {/* Tab bar */}
+      <div className="flex gap-1 border-b border-[var(--color-border)]">
+        {tabs.map((t) => (
+          <button
+            key={t.key}
+            onClick={() => setTab(t.key)}
+            className={`px-4 py-2.5 text-sm font-medium transition-colors ${
+              tab === t.key
+                ? "text-[var(--color-text)] border-b-2 border-[var(--color-accent)]"
+                : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Tab content */}
+      {tab === "cluster" ? (
+        <ClusterStatus deployments={deployments} pods={pods} totalReady={totalReady} totalReplicas={totalReplicas} />
+      ) : (
+        <BuildOutputPanel output={buildOutput} buildStatus={buildInfo?.status ?? "unknown"} />
+      )}
+    </div>
+  );
+}
+
+/* ---------- Cluster Status sub-view (extracted from old DeploymentsView) ---------- */
+
+function ClusterStatus({
+  deployments,
+  pods,
+  totalReady,
+  totalReplicas,
+}: {
+  deployments: LiveDeployment[];
+  pods: LivePod[];
+  totalReady: number;
+  totalReplicas: number;
+}) {
   return (
     <div className="space-y-6">
       {/* Summary */}
@@ -98,15 +197,6 @@ export function DeploymentsView({ appName }: { appName: string }) {
           Auto-refresh every 10s
         </p>
       </div>
-
-      {(status?.warnings ?? []).map((w) => (
-        <div
-          key={w}
-          className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-300"
-        >
-          {w}
-        </div>
-      ))}
 
       {/* Deployments */}
       <div className="space-y-4">

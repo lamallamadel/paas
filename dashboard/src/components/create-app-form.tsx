@@ -206,6 +206,11 @@ export function CreateAppForm({ projectName }: { projectName?: string } = {}) {
         });
         return;
       }
+      // Cache deploy output for the Deployments > Build Output tab
+      if (deploy && data.output) {
+        sessionStorage.setItem(`deploy-output:${form.name}`, data.output);
+      }
+
       if (data.warning) {
         setWarning(data.warning);
         pushToast({

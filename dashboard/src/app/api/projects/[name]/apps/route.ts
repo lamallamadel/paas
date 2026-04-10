@@ -181,7 +181,6 @@ export async function POST(
     );
   }
 
-  // Step 3: Build (if git source) and deploy if requested
   let deployed = false;
   let deployWarning: string | undefined;
   if (deploy) {
@@ -220,12 +219,12 @@ export async function POST(
     action: "project:create-app",
     appName: `${projectName}/${appName}`,
     requesterId,
-    outcome: "success",
+    outcome: deployed || !deploy ? "success" : "error",
     detail: `created=true deployed=${deployed}`,
   });
 
   return NextResponse.json({
-    success: true,
+    success: deployed || !deploy,
     name: appName,
     project: projectName,
     created: true,

@@ -43,6 +43,11 @@ export function AppActions({
         throw new Error(data.error || `${action} failed`);
       }
 
+      // Cache output for the Deployments > Build Output tab
+      if (data.output) {
+        sessionStorage.setItem(`deploy-output:${appName}`, data.output);
+      }
+
       pushToast({
         kind: "success",
         title: action === "deploy" ? "Deploy completed" : "Restart completed",
