@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useToast } from "./toast-provider";
 import { useSession } from "next-auth/react";
@@ -21,12 +20,9 @@ export function AppActions({
 
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const [confirmName, setConfirmName] = useState("");
 
   const canDeploy = canAccessUiAction("deploy", roles);
   const canRestart = canAccessUiAction("restart", roles);
-  const canDelete = canAccessUiAction("delete", roles);
 
   const runAction = async (action: "deploy" | "restart") => {
     setPendingAction(action);
@@ -69,47 +65,6 @@ export function AppActions({
     }
   };
 
-  const deleteApplication = async () => {
-    setPendingAction("delete");
-    setError(null);
-
-    try {
-      const response = await fetch(`/api/apps/${appName}`, {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ confirmName }),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.error || "Delete failed");
-      }
-
-      pushToast({
-        kind: "success",
-        title: "Application deleted",
-        description: appName,
-      });
-
-      router.refresh();
-      router.push("/apps");
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "Delete failed";
-      setError(message);
-
-      pushToast({
-        kind: "error",
-        title: "Delete failed",
-        description: message,
-      });
-    } finally {
-      setPendingAction(null);
-      setConfirmingDelete(false);
-      setConfirmName("");
-    }
-  };
-
   return (
     <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-5 lg:col-span-2">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -138,37 +93,12 @@ export function AppActions({
               onClick={() => runAction("restart")}
             />
           )}
-
-          <LinkButton href={`/apps/${appName}/diff`} label="Diff" />
-          <LinkButton href={`/apps/${appName}/doctor`} label="Doctor" />
-
-          {canDelete && (
-            <button
-              disabled={pendingAction !== null || readOnly}
-              onClick={() => setConfirmingDelete(true)}
-              className="px-3 py-2 rounded-lg border border-red-500/30 text-sm text-red-300 hover:bg-red-500/10"
-            >
-              Delete
-            </button>
-          )}
         </div>
       </div>
 
       {error && (
         <div className="mt-4 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
           {error}
-        </div>
-      )}
-
-      {confirmingDelete && (
-        <div className="mt-4">
-          <input
-            value={confirmName}
-            onChange={(e) => setConfirmName(e.target.value)}
-            className="w-full px-3 py-2 text-sm border rounded-lg"
-            placeholder={appName}
-          />
-          <button onClick={deleteApplication}>Confirm</button>
         </div>
       )}
     </div>
@@ -193,8 +123,4 @@ function ActionButton({
       {label}
     </button>
   );
-}
-
-function LinkButton({ href, label }: { href: string; label: string }) {
-  return <Link href={href}>{label}</Link>;
 }

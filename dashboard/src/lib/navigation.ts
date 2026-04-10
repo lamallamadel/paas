@@ -17,6 +17,7 @@ export const appTabs: NavItem[] = [
   { label: "Manifests", href: "/manifests" },
   { label: "Diff", href: "/diff" },
   { label: "Doctor", href: "/doctor" },
+  { label: "Settings", href: "/settings" },
 ];
 
 export function getAppTabHref(appName: string, tab: NavItem): string {
@@ -31,6 +32,7 @@ export const projectTabs: NavItem[] = [
   { label: "Events", href: "/events" },
   { label: "Diff", href: "/diff" },
   { label: "Doctor", href: "/doctor" },
+  { label: "Settings", href: "/settings" },
 ];
 
 export function getProjectTabHref(

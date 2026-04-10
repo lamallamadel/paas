@@ -363,6 +363,7 @@ def command_info(app_path: str, kubeconfig_path: str | None) -> int:
         "configMapData": doc.get("configMapData"),
         "pvcMounts": doc.get("pvcMounts"),
         "secretName": doc.get("secretName"),
+        "env": doc.get("env"),
         "deploymentStrategy": doc.get("deploymentStrategy"),
         "warnings": status_payload.get("warnings", []),
         "status": status_payload.get("status", "unknown"),

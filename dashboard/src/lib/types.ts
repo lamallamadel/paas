@@ -20,7 +20,16 @@ export interface AppContract {
   resources?: ResourceConfig;
   readinessProbe?: ProbeConfig;
   livenessProbe?: ProbeConfig;
+  env?: EnvVar[];
   deploymentStrategy?: { type: string };
+}
+
+export interface EnvVar {
+  name: string;
+  value?: string;
+  valueFrom?: {
+    secretKeyRef: { name: string; key: string };
+  };
 }
 
 export interface PvcMount {
