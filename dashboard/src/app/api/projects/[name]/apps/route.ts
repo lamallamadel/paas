@@ -183,6 +183,7 @@ export async function POST(
 
   let deployed = false;
   let deployWarning: string | undefined;
+  let output = "";
   if (deploy) {
     if (authEnabled && token && !canPerformAction("deploy", token.roles)) {
       deployWarning = "App created but insufficient permissions to deploy";
@@ -192,6 +193,7 @@ export async function POST(
     if (!deployWarning && sourceType === "git") {
       try {
         const buildResult = buildApp(appName);
+        output += buildResult.output || "";
         if (!buildResult.success) {
           deployWarning = "App created but build failed: " + (buildResult.output || "unknown error");
         }
@@ -205,6 +207,7 @@ export async function POST(
       try {
         const deployResult = deployApp(appName);
         deployed = deployResult.success;
+        if (deployResult.output) output += (output ? "\n" : "") + deployResult.output;
         if (!deployResult.success) {
           deployWarning = "App created but deploy returned errors";
         }
@@ -230,6 +233,7 @@ export async function POST(
     created: true,
     deployed,
     contractPath: createResult.contractPath,
+    ...(output ? { output } : {}),
     ...(deployWarning ? { warning: deployWarning } : {}),
   });
 }

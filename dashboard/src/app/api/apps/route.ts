@@ -162,11 +162,13 @@ export async function POST(request: NextRequest) {
   if (deploy) {
     let deployed = false;
     let deployWarning: string | undefined;
+    let output = "";
 
     // Build first for git-source apps (image is a placeholder until build runs)
     if (sourceType === "git") {
       try {
         const buildResult = buildApp(name);
+        output += buildResult.output || "";
         if (!buildResult.success) {
           deployWarning = "App created but build failed: " + (buildResult.output || "unknown error");
         }
@@ -180,6 +182,7 @@ export async function POST(request: NextRequest) {
       try {
         const deployResult = deployApp(name);
         deployed = deployResult.success;
+        if (deployResult.output) output += (output ? "\n" : "") + deployResult.output;
         if (!deployResult.success) {
           deployWarning = "App created but deploy returned errors";
         }
@@ -203,6 +206,7 @@ export async function POST(request: NextRequest) {
       created: true,
       deployed,
       contractPath: createResult.contractPath,
+      ...(output ? { output } : {}),
       ...(deployWarning ? { warning: deployWarning } : {}),
     });
   }
