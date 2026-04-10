@@ -26,9 +26,9 @@ function deriveSteps(props: PipelineProps): PipelineStep[] {
     const buildRunning = buildStatus === "running";
     const buildFailed = buildStatus === "failed";
 
-    const fetchStatus: StepStatus = buildDone || buildRunning
-      ? "completed"
-      : buildFailed ? "failed" : "pending";
+    const buildRanOrDone = buildDone || buildRunning || buildFailed;
+
+    const fetchStatus: StepStatus = buildRanOrDone ? "completed" : "pending";
 
     const buildStepStatus: StepStatus = buildDone
       ? "completed"
@@ -36,7 +36,7 @@ function deriveSteps(props: PipelineProps): PipelineStep[] {
 
     const pushStatus: StepStatus = buildDone
       ? "completed"
-      : buildRunning ? "pending" : buildFailed ? "failed" : "pending";
+      : "pending";
 
     const deployStepStatus: StepStatus = buildFailed
       ? "pending"
