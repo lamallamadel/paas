@@ -964,6 +964,245 @@ def command_describe(app_path: str, kubeconfig_path: str | None) -> int:
     return EXIT_OK
 
 
+def parse_cpu(value: str) -> float:
+    """Parse Kubernetes CPU value to millicores."""
+    if value.endswith("m"):
+        return float(value[:-1])
+    if value.endswith("n"):
+        return float(value[:-1]) / 1_000_000
+    return float(value) * 1000
+
+
+def parse_memory_mi(value: str) -> float:
+    """Parse Kubernetes memory value to MiB."""
+    if value.endswith("Mi"):
+        return float(value[:-2])
+    if value.endswith("Gi"):
+        return float(value[:-2]) * 1024
+    if value.endswith("Ki"):
+        return float(value[:-2]) / 1024
+    if value.endswith("M"):
+        return float(value[:-1]) * 1000000 / (1024 * 1024)
+    if value.endswith("G"):
+        return float(value[:-1]) * 1000000000 / (1024 * 1024)
+    return float(value) / (1024 * 1024)
+
+
+def command_metrics(app_path: str, kubeconfig_path: str | None) -> int:
+    doc, _ = load_contract(app_path)
+    name = doc["name"]
+    namespace = doc["namespace"]
+    env = shell_env(kubeconfig_path)
+
+    payload: dict[str, Any] = {
+        "name": name,
+        "namespace": namespace,
+        "warnings": [],
+        "pods": [],
+        "totals": {"cpu": "0m", "memory": "0Mi"},
+        "resources": {"requests": {}, "limits": {}},
+        "restarts": 0,
+        "uptime": None,
+    }
+
+    reachable, warnings = kubeconfig_state(kubeconfig_path)
+    if not reachable:
+        payload["warnings"] = warnings
+        print_json(payload)
+        return EXIT_WARN
+
+    label = f"app.kubernetes.io/name={name}"
+
+    # kubectl top pods for live CPU/memory
+    top_cmd = run(
+        ["kubectl", "-n", namespace, "top", "pods", "-l", label, "--no-headers"],
+        env=env,
+    )
+    if top_cmd.returncode == 0 and top_cmd.stdout.strip():
+        total_cpu = 0.0
+        total_mem = 0.0
+        for line in top_cmd.stdout.strip().splitlines():
+            parts = line.split()
+            if len(parts) >= 3:
+                pod_name = parts[0]
+                cpu_str = parts[1]
+                mem_str = parts[2]
+                cpu_val = parse_cpu(cpu_str)
+                mem_val = parse_memory_mi(mem_str)
+                total_cpu += cpu_val
+                total_mem += mem_val
+                payload["pods"].append({
+                    "name": pod_name,
+                    "cpu": cpu_str,
+                    "memory": mem_str,
+                })
+        payload["totals"] = {
+            "cpu": f"{int(total_cpu)}m",
+            "memory": f"{int(total_mem)}Mi",
+        }
+    else:
+        msg = top_cmd.stderr.strip() or "metrics-server may not be available"
+        payload["warnings"].append(f"kubectl top: {clean_kubectl_message(msg)}")
+
+    # kubectl get pods for restarts + uptime
+    pods_result, pods_error = kubectl_json(
+        kubeconfig_path,
+        ["-n", namespace, "get", "pods", "-l", label],
+    )
+    if pods_error:
+        payload["warnings"].append(f"pods: {pods_error}")
+    elif pods_result:
+        oldest_start = None
+        total_restarts = 0
+        for item in pods_result.get("items", []):
+            statuses = item.get("status", {}).get("containerStatuses") or []
+            total_restarts += sum(int(s.get("restartCount", 0) or 0) for s in statuses)
+            start_time = item.get("status", {}).get("startTime")
+            if start_time:
+                if oldest_start is None or start_time < oldest_start:
+                    oldest_start = start_time
+        payload["restarts"] = total_restarts
+        if oldest_start:
+            from datetime import datetime, timezone
+            try:
+                started = datetime.fromisoformat(oldest_start.replace("Z", "+00:00"))
+                delta = datetime.now(timezone.utc) - started
+                days = delta.days
+                hours = delta.seconds // 3600
+                if days > 0:
+                    payload["uptime"] = f"{days}d {hours}h"
+                elif hours > 0:
+                    payload["uptime"] = f"{hours}h {(delta.seconds % 3600) // 60}m"
+                else:
+                    payload["uptime"] = f"{delta.seconds // 60}m"
+            except (ValueError, TypeError):
+                pass
+
+    # kubectl get deployment for resource requests/limits
+    deploy_result, deploy_error = kubectl_json(
+        kubeconfig_path,
+        ["-n", namespace, "get", "deploy", "-l", label],
+    )
+    if deploy_error:
+        payload["warnings"].append(f"deployment: {deploy_error}")
+    elif deploy_result:
+        for item in deploy_result.get("items", []):
+            containers = (
+                item.get("spec", {})
+                .get("template", {})
+                .get("spec", {})
+                .get("containers", [])
+            )
+            if containers:
+                res = containers[0].get("resources", {})
+                payload["resources"] = {
+                    "requests": res.get("requests", {}),
+                    "limits": res.get("limits", {}),
+                }
+                break
+
+    exit_code = EXIT_WARN if payload["warnings"] else EXIT_OK
+    print_json(payload)
+    return exit_code
+
+
+def command_health(app_path: str, kubeconfig_path: str | None) -> int:
+    doc, _ = load_contract(app_path)
+    name = doc["name"]
+    namespace = doc["namespace"]
+    health_path = doc.get("healthPath", "/")
+
+    payload: dict[str, Any] = {
+        "name": name,
+        "namespace": namespace,
+        "healthPath": health_path,
+        "warnings": [],
+        "healthy": None,
+        "podConditions": [],
+        "probes": {
+            "readiness": None,
+            "liveness": None,
+        },
+    }
+
+    reachable, warnings = kubeconfig_state(kubeconfig_path)
+    if not reachable:
+        payload["warnings"] = warnings
+        print_json(payload)
+        return EXIT_WARN
+
+    label = f"app.kubernetes.io/name={name}"
+
+    pods_result, pods_error = kubectl_json(
+        kubeconfig_path,
+        ["-n", namespace, "get", "pods", "-l", label],
+    )
+    if pods_error:
+        payload["warnings"].append(f"pods: {pods_error}")
+        print_json(payload)
+        return EXIT_WARN
+
+    all_ready = True
+    any_pod = False
+    for item in (pods_result or {}).get("items", []):
+        any_pod = True
+        pod_name = item.get("metadata", {}).get("name", "")
+        phase = item.get("status", {}).get("phase", "Unknown")
+        conditions = item.get("status", {}).get("conditions", [])
+
+        ready_cond = next(
+            (c for c in conditions if c.get("type") == "Ready"),
+            None,
+        )
+        containers_ready_cond = next(
+            (c for c in conditions if c.get("type") == "ContainersReady"),
+            None,
+        )
+
+        is_ready = ready_cond and ready_cond.get("status") == "True"
+        if not is_ready:
+            all_ready = False
+
+        payload["podConditions"].append({
+            "pod": pod_name,
+            "phase": phase,
+            "ready": bool(is_ready),
+            "containersReady": bool(
+                containers_ready_cond
+                and containers_ready_cond.get("status") == "True"
+            ),
+            "message": ready_cond.get("message") if ready_cond else None,
+        })
+
+        # Extract probe config from first container spec
+        containers = (
+            item.get("spec", {}).get("containers", [])
+        )
+        if containers and payload["probes"]["readiness"] is None:
+            c = containers[0]
+            rp = c.get("readinessProbe")
+            lp = c.get("livenessProbe")
+            if rp:
+                http_get = rp.get("httpGet", {})
+                payload["probes"]["readiness"] = {
+                    "path": http_get.get("path"),
+                    "port": http_get.get("port"),
+                    "periodSeconds": rp.get("periodSeconds"),
+                }
+            if lp:
+                http_get = lp.get("httpGet", {})
+                payload["probes"]["liveness"] = {
+                    "path": http_get.get("path"),
+                    "port": http_get.get("port"),
+                    "periodSeconds": lp.get("periodSeconds"),
+                }
+
+    payload["healthy"] = all_ready and any_pod
+    exit_code = EXIT_OK if payload["healthy"] else EXIT_WARN
+    print_json(payload)
+    return exit_code
+
+
 def command_url(app_path: str) -> int:
     doc, _ = load_contract(app_path)
     host = (doc.get("ingress") or {}).get("host")
@@ -1459,7 +1698,7 @@ def main() -> int:
     commands = [
         "ps", "info", "status", "events", "doctor", "diff",
         "deploy", "rm", "restart", "refresh",
-        "build", "logs", "pod", "describe", "url",
+        "build", "logs", "pod", "describe", "url", "metrics", "health",
         "project_list", "project_info", "project_status", "project_events",
         "project_doctor", "project_deploy", "project_diff", "project_rm",
     ]
@@ -1507,6 +1746,10 @@ def main() -> int:
         return command_describe(args.app, kubeconfig)
     if args.command == "url":
         return command_url(args.app)
+    if args.command == "metrics":
+        return command_metrics(args.app, kubeconfig)
+    if args.command == "health":
+        return command_health(args.app, kubeconfig)
     # Project commands
     if args.command == "project_list":
         return command_project_list(kubeconfig)

@@ -297,3 +297,36 @@ export interface ProjectContractReference {
   name: string;
   contractPath: string;
 }
+
+export interface AppMetricsPayload {
+  name: string;
+  namespace: string;
+  warnings: string[];
+  pods: { name: string; cpu: string; memory: string }[];
+  totals: { cpu: string; memory: string };
+  resources: {
+    requests: Record<string, string>;
+    limits: Record<string, string>;
+  };
+  restarts: number;
+  uptime: string | null;
+}
+
+export interface AppHealthPayload {
+  name: string;
+  namespace: string;
+  healthPath: string;
+  warnings: string[];
+  healthy: boolean | null;
+  podConditions: {
+    pod: string;
+    phase: string;
+    ready: boolean;
+    containersReady: boolean;
+    message: string | null;
+  }[];
+  probes: {
+    readiness: { path?: string; port?: number; periodSeconds?: number } | null;
+    liveness: { path?: string; port?: number; periodSeconds?: number } | null;
+  };
+}

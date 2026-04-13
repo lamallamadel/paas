@@ -1531,6 +1531,30 @@ print(json.dumps({'outputDir': '$OUT_DIR', 'files': files}))
     KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" rollout status deployment/"$APP_NAME" --timeout=180s
     ;;
 
+  metrics)
+    KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
+    if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+      python3 "$JSON_HELPER" metrics --app "$APP_ABS" --kubeconfig "$KUBECONFIG_PATH"
+      exit $?
+    fi
+    need_kubeconfig "$KUBECONFIG_PATH"
+    echo "== pod resource usage =="
+    KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" top pods -l "app.kubernetes.io/name=$APP_NAME" || true
+    ;;
+
+  health)
+    KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
+    if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+      python3 "$JSON_HELPER" health --app "$APP_ABS" --kubeconfig "$KUBECONFIG_PATH"
+      exit $?
+    fi
+    need_kubeconfig "$KUBECONFIG_PATH"
+    echo "== pod health =="
+    KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" get pods -l "app.kubernetes.io/name=$APP_NAME" \
+      -o custom-columns='NAME:.metadata.name,READY:.status.conditions[?(@.type=="Ready")].status,PHASE:.status.phase' \
+      --no-headers || true
+    ;;
+
   url)
     if [[ "$OUTPUT_FORMAT" == "json" ]]; then
       python3 "$JSON_HELPER" url --app "$APP_ABS"

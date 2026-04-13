@@ -19,6 +19,8 @@ import type {
   ProjectStatusPayload,
   RmResult,
   UrlResult,
+  AppMetricsPayload,
+  AppHealthPayload,
 } from "./types";
 import {
   contractsDir,
@@ -155,6 +157,16 @@ export function getAppInfo(contractOrName: string): AppInfo {
 export function getAppStatus(contractOrName: string): AppStatusPayload {
   const absPath = resolveContractPath(contractOrName);
   return execJson<AppStatusPayload>(withOutputJson(withKubernetesContext(["status", absPath])));
+}
+
+export function getAppMetrics(contractOrName: string): AppMetricsPayload {
+  const absPath = resolveContractPath(contractOrName);
+  return execJson<AppMetricsPayload>(withOutputJson(withKubernetesContext(["metrics", absPath])));
+}
+
+export function getAppHealth(contractOrName: string): AppHealthPayload {
+  const absPath = resolveContractPath(contractOrName);
+  return execJson<AppHealthPayload>(withOutputJson(withKubernetesContext(["health", absPath])));
 }
 
 export function listApps(): AppInfo[] {
