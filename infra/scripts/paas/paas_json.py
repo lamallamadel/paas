@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from datetime import datetime, timezone
 from typing import Any
 
 import yaml
@@ -1063,7 +1064,6 @@ def command_metrics(app_path: str, kubeconfig_path: str | None) -> int:
                     oldest_start = start_time
         payload["restarts"] = total_restarts
         if oldest_start:
-            from datetime import datetime, timezone
             try:
                 started = datetime.fromisoformat(oldest_start.replace("Z", "+00:00"))
                 delta = datetime.now(timezone.utc) - started

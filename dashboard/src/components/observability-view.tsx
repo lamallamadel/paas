@@ -185,29 +185,21 @@ function MetricsCards({ metrics }: { metrics: AppMetricsPayload | null }) {
 function HealthStatus({ health }: { health: AppHealthPayload | null }) {
   if (!health) return null;
 
-  const statusColor =
-    health.healthy === true
-      ? "emerald"
-      : health.healthy === false
-        ? "red"
-        : "amber";
-
-  const statusLabel =
-    health.healthy === true
-      ? "Healthy"
-      : health.healthy === false
-        ? "Unhealthy"
-        : "Unknown";
+  const styles = health.healthy === true
+    ? { badge: "bg-emerald-500/10 text-emerald-300 border-emerald-500/20", dot: "bg-emerald-500", label: "Healthy" }
+    : health.healthy === false
+      ? { badge: "bg-red-500/10 text-red-300 border-red-500/20", dot: "bg-red-500", label: "Unhealthy" }
+      : { badge: "bg-amber-500/10 text-amber-300 border-amber-500/20", dot: "bg-amber-500", label: "Unknown" };
 
   return (
     <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] overflow-hidden">
       <div className="px-4 py-3 border-b border-[var(--color-border)] flex items-center justify-between">
         <h3 className="text-sm font-medium">Health Check</h3>
         <span
-          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium bg-${statusColor}-500/10 text-${statusColor}-300 border-${statusColor}-500/20`}
+          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${styles.badge}`}
         >
-          <span className={`h-1.5 w-1.5 rounded-full bg-${statusColor}-500 animate-pulse`} />
-          {statusLabel}
+          <span className={`h-1.5 w-1.5 rounded-full ${styles.dot} animate-pulse`} />
+          {styles.label}
         </span>
       </div>
       <div className="p-4 space-y-3">

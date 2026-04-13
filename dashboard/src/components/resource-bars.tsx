@@ -47,7 +47,7 @@ export function ResourceBars({ resources, actual }: ResourceBarsProps) {
           actual={cpuActual}
           request={cpuRequest}
           limit={cpuLimit}
-          unit="m"
+
           formatValue={(v) => `${Math.round(v)}m`}
         />
         <ResourceBar
@@ -55,7 +55,7 @@ export function ResourceBars({ resources, actual }: ResourceBarsProps) {
           actual={memActual}
           request={memRequest}
           limit={memLimit}
-          unit="Mi"
+
           formatValue={(v) => `${Math.round(v)}Mi`}
         />
       </div>
@@ -74,7 +74,6 @@ function ResourceBar({
   actual: number;
   request: number;
   limit: number;
-  unit: string;
   formatValue: (v: number) => string;
 }) {
   const maxVal = Math.max(actual, request, limit, 1);
