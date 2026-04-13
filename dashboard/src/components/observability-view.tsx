@@ -24,19 +24,22 @@ export function ObservabilityView({ appName }: { appName: string }) {
           fetch(`/api/apps/${appName}/health`, { cache: "no-store" }),
         ]);
 
-        const metricsData = await metricsRes.json();
-        const healthData = await healthRes.json();
-
         if (active) {
-          const mJson = JSON.stringify(metricsData);
-          if (mJson !== prevMetrics.current) {
-            prevMetrics.current = mJson;
-            setMetrics(metricsData);
+          if (metricsRes.ok) {
+            const metricsData = await metricsRes.json();
+            const mJson = JSON.stringify(metricsData);
+            if (mJson !== prevMetrics.current) {
+              prevMetrics.current = mJson;
+              setMetrics(metricsData);
+            }
           }
-          const hJson = JSON.stringify(healthData);
-          if (hJson !== prevHealth.current) {
-            prevHealth.current = hJson;
-            setHealth(healthData);
+          if (healthRes.ok) {
+            const healthData = await healthRes.json();
+            const hJson = JSON.stringify(healthData);
+            if (hJson !== prevHealth.current) {
+              prevHealth.current = hJson;
+              setHealth(healthData);
+            }
           }
           setError(null);
         }
@@ -120,8 +123,8 @@ function MetricsCards({ metrics }: { metrics: AppMetricsPayload | null }) {
   const cards = [
     {
       label: "CPU",
-      value: metrics?.totals.cpu ?? "—",
-      sub: `${metrics?.pods.length ?? 0} pod${(metrics?.pods.length ?? 0) !== 1 ? "s" : ""}`,
+      value: metrics?.totals?.cpu ?? "—",
+      sub: `${metrics?.pods?.length ?? 0} pod${(metrics?.pods?.length ?? 0) !== 1 ? "s" : ""}`,
       icon: (
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 3v1.5M4.5 8.25H3m18 0h-1.5M4.5 12H3m18 0h-1.5m-15 3.75H3m18 0h-1.5M8.25 19.5V21M12 3v1.5m0 15V21m3.75-18v1.5m0 15V21m-9-1.5h10.5a2.25 2.25 0 002.25-2.25V6.75a2.25 2.25 0 00-2.25-2.25H6.75A2.25 2.25 0 004.5 6.75v10.5a2.25 2.25 0 002.25 2.25z" />
@@ -130,7 +133,7 @@ function MetricsCards({ metrics }: { metrics: AppMetricsPayload | null }) {
     },
     {
       label: "Memory",
-      value: metrics?.totals.memory ?? "—",
+      value: metrics?.totals?.memory ?? "—",
       sub: "current usage",
       icon: (
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
