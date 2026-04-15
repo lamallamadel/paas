@@ -21,6 +21,8 @@ import type {
   UrlResult,
   AppMetricsPayload,
   AppHealthPayload,
+  ServiceInfoPayload,
+  ServiceActionResult,
 } from "./types";
 import {
   contractsDir,
@@ -406,4 +408,61 @@ export function deleteProject(
   const args = withKubernetesContext(["project", "rm", absPath]);
   if (options.purge) args.push("--purge");
   return execJson<RmResult>(withOutputJson(args));
+}
+
+// ── Service commands ──────────────────────────────────────────────────
+
+export function getServiceInfo(
+  projectContractOrName: string,
+  serviceType: string
+): ServiceInfoPayload {
+  const absPath = resolveProjectPath(projectContractOrName);
+  return execJson<ServiceInfoPayload>(
+    withOutputJson(withKubernetesContext(["project", "service-info", absPath, serviceType]))
+  );
+}
+
+export function addService(
+  projectContractOrName: string,
+  serviceType: string,
+  mode: string,
+  extraArgs: string[] = []
+): ServiceActionResult {
+  const absPath = resolveProjectPath(projectContractOrName);
+  return execJson<ServiceActionResult>(
+    withOutputJson(withKubernetesContext(["project", "service-add", absPath, serviceType, mode, ...extraArgs]))
+  );
+}
+
+export function removeService(
+  projectContractOrName: string,
+  serviceType: string
+): ServiceActionResult {
+  const absPath = resolveProjectPath(projectContractOrName);
+  return execJson<ServiceActionResult>(
+    withOutputJson(withKubernetesContext(["project", "service-remove", absPath, serviceType]))
+  );
+}
+
+export function attachService(
+  projectContractOrName: string,
+  serviceType: string,
+  appName: string,
+  alias?: string
+): ServiceActionResult {
+  const absPath = resolveProjectPath(projectContractOrName);
+  const args = withKubernetesContext(["project", "service-attach", absPath, serviceType, appName]);
+  if (alias) args.push(`--as=${alias}`);
+  return execJson<ServiceActionResult>(withOutputJson(args));
+}
+
+export function detachService(
+  projectContractOrName: string,
+  serviceType: string,
+  appName: string
+): ServiceActionResult {
+  const absPath = resolveProjectPath(projectContractOrName);
+  return execJson<ServiceActionResult>(
+    withOutputJson(withKubernetesContext(["project", "service-detach", absPath, serviceType, appName]))
+  );
 }

@@ -298,6 +298,64 @@ export interface ProjectContractReference {
   contractPath: string;
 }
 
+// ── Service types ─────────────────────────────────────────────────────
+
+export type ServiceCategory = "database" | "cache" | "storage" | "messaging" | "auth";
+
+export interface ServiceInfoPayload {
+  name: string;
+  projectName: string;
+  namespace: string;
+  category: ServiceCategory;
+  label: string;
+  icon: string;
+  mode: "shared" | "dedicated";
+  connectionVars: string[];
+  warnings: string[];
+  status: "running" | "degraded" | "not_deployed" | "configured" | "unknown";
+  connection: {
+    host?: string;
+    port?: number;
+    secretName?: string;
+    internalUrl?: string;
+    clusterIP?: string;
+    database?: string;
+    endpoint?: string;
+    bucket?: string;
+  };
+  config: Record<string, unknown>;
+  resources: {
+    requests?: { cpu?: string; memory?: string };
+    limits?: { cpu?: string; memory?: string };
+  };
+  storage: string | null;
+  image: string | null;
+  pods: {
+    name: string;
+    phase: string;
+    ready: boolean;
+    restarts: number;
+  }[];
+  attachedApps: string[];
+}
+
+export interface ServiceActionResult {
+  success: boolean;
+  error?: string;
+  service?: string;
+  project?: string;
+  app?: string;
+  alias?: string;
+  attachedApps?: string[];
+  contractPath?: string;
+  mode?: string;
+}
+
+export interface AttachedService {
+  service: string;
+  as?: string;
+}
+
 export interface AppMetricsPayload {
   name: string;
   namespace: string;

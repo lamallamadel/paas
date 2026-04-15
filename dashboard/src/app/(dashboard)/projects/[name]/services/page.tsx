@@ -1,5 +1,7 @@
+import Link from "next/link";
 import { getProjectInfo } from "@/lib/paas-cli";
 import { notFound } from "next/navigation";
+import { AddServiceButton } from "@/components/add-service-button";
 
 export const dynamic = "force-dynamic";
 
@@ -9,6 +11,14 @@ const SERVICE_ICONS: Record<string, string> = {
   minio: "S3",
   nats: "MQ",
   keycloak: "KC",
+};
+
+const SERVICE_LABELS: Record<string, string> = {
+  postgres: "PostgreSQL",
+  redis: "Redis",
+  minio: "MinIO",
+  nats: "NATS",
+  keycloak: "Keycloak",
 };
 
 const SERVICE_DESCRIPTIONS: Record<string, Record<string, string>> = {
@@ -34,6 +44,14 @@ const SERVICE_DESCRIPTIONS: Record<string, Record<string, string>> = {
   },
 };
 
+const CATEGORY_LABELS: Record<string, string> = {
+  postgres: "Database",
+  redis: "Cache",
+  minio: "Storage",
+  nats: "Messaging",
+  keycloak: "Auth",
+};
+
 export default async function ProjectServicesPage({
   params,
 }: {
@@ -49,16 +67,25 @@ export default async function ProjectServicesPage({
 
   const serviceEntries = Object.entries(project.services || {});
   const activeServices = serviceEntries.filter(([, mode]) => mode !== "none");
+  const configuredTypes = activeServices.map(([svc]) => svc);
 
   return (
     <div className="space-y-4">
-      <h2 className="text-lg font-semibold">
-        Services ({activeServices.length})
-      </h2>
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-semibold">
+          Services ({activeServices.length})
+        </h2>
+        <AddServiceButton projectName={name} existingServices={configuredTypes} />
+      </div>
 
       {activeServices.length === 0 ? (
-        <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-8 text-center text-[var(--color-text-muted)]">
-          No managed services configured for this project.
+        <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-8 text-center">
+          <p className="text-[var(--color-text-muted)]">
+            No managed services configured for this project.
+          </p>
+          <p className="mt-2 text-sm text-[var(--color-text-faint)]">
+            Add a database, cache, storage, or messaging service to get started.
+          </p>
         </div>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
@@ -69,30 +96,35 @@ export default async function ProjectServicesPage({
             const hasLive = liveServices && liveServices.length > 0;
 
             return (
-              <div
+              <Link
                 key={svc}
-                className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-sm)] hover:border-[var(--color-accent)]/30 transition-colors"
+                href={`/projects/${name}/services/${svc}`}
+                className="group rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-sm)] hover:border-[var(--color-accent)]/30 transition-colors"
               >
                 <div className="flex items-start gap-3">
-                  {/* Icon */}
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--color-accent)]/10 text-sm font-bold text-[var(--color-accent)]">
                     {SERVICE_ICONS[svc] || svc.slice(0, 2).toUpperCase()}
                   </span>
 
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-base font-semibold capitalize">
-                        {svc}
+                      <h3 className="text-base font-semibold group-hover:text-[var(--color-accent)] transition-colors">
+                        {SERVICE_LABELS[svc] || svc}
                       </h3>
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-xs font-medium border ${
-                          mode === "dedicated"
-                            ? "bg-[var(--color-primary-highlight)] text-[var(--color-primary)] border-[var(--color-primary)]/30"
-                            : "bg-[var(--color-accent)]/10 text-[var(--color-accent)] border-[var(--color-accent)]/20"
-                        }`}
-                      >
-                        {mode}
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="rounded-full bg-[var(--color-bg)] px-2 py-0.5 text-[10px] font-medium text-[var(--color-text-faint)] uppercase tracking-wide">
+                          {CATEGORY_LABELS[svc] || "Service"}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-xs font-medium border ${
+                            mode === "dedicated"
+                              ? "bg-violet-500/10 text-violet-300 border-violet-500/20"
+                              : "bg-sky-500/10 text-sky-300 border-sky-500/20"
+                          }`}
+                        >
+                          {mode}
+                        </span>
+                      </div>
                     </div>
                     <p className="mt-1 text-xs text-[var(--color-text-muted)]">
                       {SERVICE_DESCRIPTIONS[svc]?.[mode as string] ||
@@ -101,21 +133,24 @@ export default async function ProjectServicesPage({
                   </div>
                 </div>
 
-                {/* Status indicator */}
-                <div className="mt-3 flex items-center gap-2">
-                  <span
-                    className={`inline-block h-2 w-2 rounded-full ${
-                      hasLive
-                        ? "bg-[var(--color-success)] animate-pulse"
-                        : "bg-[var(--color-text-faint)]"
-                    }`}
-                  />
-                  <span className="text-xs text-[var(--color-text-muted)]">
-                    {hasLive ? "Active" : "Not deployed"}
+                <div className="mt-3 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`inline-block h-2 w-2 rounded-full ${
+                        hasLive
+                          ? "bg-emerald-500 animate-pulse"
+                          : "bg-zinc-500"
+                      }`}
+                    />
+                    <span className="text-xs text-[var(--color-text-muted)]">
+                      {hasLive ? "Active" : "Not deployed"}
+                    </span>
+                  </div>
+                  <span className="text-xs text-[var(--color-text-faint)] opacity-0 group-hover:opacity-100 transition-opacity">
+                    View details →
                   </span>
                 </div>
 
-                {/* Live details */}
                 {liveServices?.map((s) => (
                   <div
                     key={s.name}
@@ -135,7 +170,7 @@ export default async function ProjectServicesPage({
                     </div>
                   </div>
                 ))}
-              </div>
+              </Link>
             );
           })}
         </div>

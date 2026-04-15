@@ -478,6 +478,61 @@ PY
       fi
       ;;
 
+    service-info)
+      local SVC_TYPE="${4:-}"
+      if [[ -z "$SVC_TYPE" ]]; then echo "ERROR: service type required" >&2; exit 1; fi
+      if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+        python3 "$JSON_HELPER" service_info --app "$PROJECT_ABS" --kubeconfig "$KUBECONFIG_PATH" "$SVC_TYPE"
+        exit $?
+      fi
+      echo "Use --output json for service-info"
+      ;;
+
+    service-add)
+      local SVC_TYPE="${4:-}"
+      local SVC_MODE="${5:-}"
+      if [[ -z "$SVC_TYPE" || -z "$SVC_MODE" ]]; then echo "ERROR: service type and mode required" >&2; exit 1; fi
+      shift 5 2>/dev/null || true
+      if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+        python3 "$JSON_HELPER" service_add --app "$PROJECT_ABS" --kubeconfig "$KUBECONFIG_PATH" "$SVC_TYPE" "$SVC_MODE" "$@"
+        exit $?
+      fi
+      echo "Use --output json for service-add"
+      ;;
+
+    service-remove)
+      local SVC_TYPE="${4:-}"
+      if [[ -z "$SVC_TYPE" ]]; then echo "ERROR: service type required" >&2; exit 1; fi
+      if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+        python3 "$JSON_HELPER" service_remove --app "$PROJECT_ABS" --kubeconfig "$KUBECONFIG_PATH" "$SVC_TYPE"
+        exit $?
+      fi
+      echo "Use --output json for service-remove"
+      ;;
+
+    service-attach)
+      local SVC_TYPE="${4:-}"
+      local APP_NAME="${5:-}"
+      if [[ -z "$SVC_TYPE" || -z "$APP_NAME" ]]; then echo "ERROR: service type and app name required" >&2; exit 1; fi
+      shift 5 2>/dev/null || true
+      if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+        python3 "$JSON_HELPER" service_attach --app "$PROJECT_ABS" --kubeconfig "$KUBECONFIG_PATH" "$SVC_TYPE" "$APP_NAME" "$@"
+        exit $?
+      fi
+      echo "Use --output json for service-attach"
+      ;;
+
+    service-detach)
+      local SVC_TYPE="${4:-}"
+      local APP_NAME="${5:-}"
+      if [[ -z "$SVC_TYPE" || -z "$APP_NAME" ]]; then echo "ERROR: service type and app name required" >&2; exit 1; fi
+      if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+        python3 "$JSON_HELPER" service_detach --app "$PROJECT_ABS" --kubeconfig "$KUBECONFIG_PATH" "$SVC_TYPE" "$APP_NAME"
+        exit $?
+      fi
+      echo "Use --output json for service-detach"
+      ;;
+
     *)
       echo "ERROR: unknown project subcommand: $PROJECT_SUB" >&2
       exit 1
