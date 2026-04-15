@@ -337,6 +337,7 @@ export interface ServiceInfoPayload {
     restarts: number;
   }[];
   attachedApps: string[];
+  allApps: string[];
 }
 
 export interface ServiceActionResult {

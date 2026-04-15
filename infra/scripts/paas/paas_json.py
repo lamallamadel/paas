@@ -1770,6 +1770,7 @@ def command_service_info(
         "image": None,
         "pods": [],
         "attachedApps": [],
+        "allApps": project_app_names(doc),
     }
 
     if mode == "dedicated":
@@ -1778,7 +1779,6 @@ def command_service_info(
         payload["storage"] = ded.get("storage")
         payload["resources"] = ded.get("resources", {})
 
-    # Derive connection info
     svc_name = f"{project_name}-{service_type}"
     default_port = meta.get("defaultPort", 0)
     if mode == "shared":
@@ -1786,7 +1786,7 @@ def command_service_info(
         payload["connection"] = {
             "host": shared.get("host", f"{service_type}.platform-shared.svc.cluster.local"),
             "port": default_port,
-            "secretName": shared.get("secretName", f"{project_name}-{service_type}-credentials"),
+            "secretName": shared.get("secretName", f"{project_name}-db-credentials" if service_type == "postgres" else f"{project_name}-{service_type}-credentials"),
             "internalUrl": f"{shared.get('host', service_type + '.platform-shared.svc.cluster.local')}:{default_port}",
         }
         if service_type == "postgres":
@@ -1803,7 +1803,6 @@ def command_service_info(
             "internalUrl": f"{host}:{default_port}",
         }
 
-    # Find attached apps by scanning app contracts in the project
     apps_list = doc.get("apps") or []
     for app_entry in apps_list:
         if isinstance(app_entry, dict) and "ref" in app_entry:
@@ -1822,7 +1821,6 @@ def command_service_info(
                 except Exception:
                     pass
 
-    # Query live status from cluster
     reachable, warnings = kubeconfig_state(kubeconfig_path)
     if not reachable:
         payload["warnings"] = warnings
@@ -1830,7 +1828,6 @@ def command_service_info(
         return EXIT_WARN
 
     if mode == "dedicated":
-        # Get pods for this service
         result, error = kubectl_json(
             kubeconfig_path,
             ["-n", namespace, "get", "pods",
@@ -1864,7 +1861,6 @@ def command_service_info(
         elif error:
             payload["warnings"].append(error)
 
-        # Get the live service endpoint
         svc_result, svc_error = kubectl_json(
             kubeconfig_path,
             ["-n", namespace, "get", "svc", svc_name, "-o", "json"],
@@ -1874,7 +1870,6 @@ def command_service_info(
             if cluster_ip:
                 payload["connection"]["clusterIP"] = cluster_ip
     else:
-        # Shared mode — just check if the configmap exists
         cm_name = f"{project_name}-{service_type}-config"
         result, _ = kubectl_json(
             kubeconfig_path,
@@ -1907,7 +1902,6 @@ def command_service_add(
         print_json({"success": False, "error": f"Invalid mode: {mode}. Use 'shared' or 'dedicated'"})
         return EXIT_ERROR
 
-    # Parse extra args for configuration
     extra_cfg: dict[str, str] = {}
     for arg in extra_args:
         if "=" in arg:
@@ -1932,6 +1926,9 @@ def command_service_add(
         elif service_type == "nats":
             shared["host"] = extra_cfg.get("host", "nats.platform-shared.svc")
             shared["secretName"] = extra_cfg.get("secretName", f"{project_name}-nats-credentials")
+        elif service_type == "keycloak":
+            shared["realm"] = extra_cfg.get("realm", project_name)
+            shared["clientId"] = extra_cfg.get("clientId", f"{project_name}-app")
         svc_entry["shared"] = shared
     elif mode == "dedicated":
         defaults = {
@@ -1945,7 +1942,6 @@ def command_service_add(
             "image": extra_cfg.get("image", svc_defaults.get("image", "")),
             "storage": extra_cfg.get("storage", svc_defaults.get("storage", "5Gi")),
         }
-        # Resource presets
         preset = extra_cfg.get("preset", "small")
         presets = {
             "small": {"requests": {"cpu": "100m", "memory": "128Mi"}, "limits": {"cpu": "500m", "memory": "512Mi"}},
@@ -1980,7 +1976,6 @@ def command_service_remove(
         print_json({"success": False, "error": f"Service '{service_type}' is not configured"})
         return EXIT_ERROR
 
-    # Check for attached apps
     attached_apps: list[str] = []
     for app_entry in (doc.get("apps") or []):
         if isinstance(app_entry, dict) and "ref" in app_entry:
@@ -2026,15 +2021,14 @@ def command_service_attach(
     doc, contract_path = load_project(project_path)
     project_name = doc["name"]
 
-    # Verify service exists
     services = doc.get("services") or {}
     svc_cfg = services.get(service_type)
     if not svc_cfg or svc_cfg.get("mode", "none") == "none":
         print_json({"success": False, "error": f"Service '{service_type}' is not configured in project '{project_name}'"})
         return EXIT_ERROR
 
-    # Find the app contract
     app_contract_path: Path | None = None
+    app_doc: dict[str, Any] | None = None
     for app_entry in (doc.get("apps") or []):
         if isinstance(app_entry, dict) and "ref" in app_entry:
             ref_path = Path(app_entry["ref"])
@@ -2042,27 +2036,25 @@ def command_service_attach(
                 ref_path = contract_path.parent / ref_path
             if ref_path.exists():
                 try:
-                    app_doc = yaml.safe_load(ref_path.read_text())
-                    if isinstance(app_doc, dict) and app_doc.get("name") == app_name:
+                    candidate = yaml.safe_load(ref_path.read_text())
+                    if isinstance(candidate, dict) and candidate.get("name") == app_name:
                         app_contract_path = ref_path
+                        app_doc = candidate
                         break
                 except Exception:
                     pass
 
-    if not app_contract_path:
+    if not app_contract_path or not app_doc:
         print_json({"success": False, "error": f"App '{app_name}' not found in project '{project_name}'"})
         return EXIT_ERROR
 
-    app_doc = yaml.safe_load(app_contract_path.read_text())
     attached = app_doc.setdefault("attachedServices", [])
 
-    # Check if already attached
     for att in attached:
         if isinstance(att, dict) and att.get("service") == service_type:
             print_json({"success": False, "error": f"Service '{service_type}' is already attached to '{app_name}'"})
             return EXIT_ERROR
 
-    # Parse alias from extra args
     alias = None
     for arg in extra_args:
         if arg.startswith("--as="):
@@ -2092,8 +2084,8 @@ def command_service_detach(
     doc, contract_path = load_project(project_path)
     project_name = doc["name"]
 
-    # Find the app contract
     app_contract_path: Path | None = None
+    app_doc: dict[str, Any] | None = None
     for app_entry in (doc.get("apps") or []):
         if isinstance(app_entry, dict) and "ref" in app_entry:
             ref_path = Path(app_entry["ref"])
@@ -2101,18 +2093,18 @@ def command_service_detach(
                 ref_path = contract_path.parent / ref_path
             if ref_path.exists():
                 try:
-                    app_doc = yaml.safe_load(ref_path.read_text())
-                    if isinstance(app_doc, dict) and app_doc.get("name") == app_name:
+                    candidate = yaml.safe_load(ref_path.read_text())
+                    if isinstance(candidate, dict) and candidate.get("name") == app_name:
                         app_contract_path = ref_path
+                        app_doc = candidate
                         break
                 except Exception:
                     pass
 
-    if not app_contract_path:
+    if not app_contract_path or not app_doc:
         print_json({"success": False, "error": f"App '{app_name}' not found in project '{project_name}'"})
         return EXIT_ERROR
 
-    app_doc = yaml.safe_load(app_contract_path.read_text())
     attached = app_doc.get("attachedServices") or []
     new_attached = [a for a in attached if not (isinstance(a, dict) and a.get("service") == service_type)]
 

@@ -256,8 +256,8 @@ function Row({ label, value, mono }: { label: string; value: string; mono?: bool
 }
 
 const SERVICE_ICONS: Record<string, string> = {
-  postgres: "PG",
-  redis: "RD",
+  postgres: "DB",
+  redis: "CA",
   minio: "S3",
   nats: "MQ",
   keycloak: "KC",

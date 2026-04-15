@@ -43,8 +43,8 @@ export function ServiceDetailView({
   const [confirmName, setConfirmName] = useState("");
   const [deleting, setDeleting] = useState(false);
 
-  // Project apps for attach dropdown
-  const [projectApps, setProjectApps] = useState<string[]>([]);
+  // Action error (replaces alert())
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const prevRef = useRef("");
 
@@ -66,14 +66,6 @@ export function ServiceDetailView({
       setLoading(false);
     }
   }, [projectName, serviceType]);
-
-  // Fetch project info for app list
-  useEffect(() => {
-    fetch(`/api/projects/${projectName}`)
-      .then((r) => r.json())
-      .then((d) => setProjectApps(d.apps || []))
-      .catch(() => {});
-  }, [projectName]);
 
   useEffect(() => {
     fetchInfo();
@@ -100,9 +92,10 @@ export function ServiceDetailView({
       setShowAttach(false);
       setAttachApp("");
       setAttachAlias("");
+      setActionError(null);
       fetchInfo();
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Attach failed");
+      setActionError(err instanceof Error ? err.message : "Attach failed");
     } finally {
       setAttaching(false);
     }
@@ -121,9 +114,10 @@ export function ServiceDetailView({
       );
       const data = await res.json();
       if (!data.success) throw new Error(data.error);
+      setActionError(null);
       fetchInfo();
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Detach failed");
+      setActionError(err instanceof Error ? err.message : "Detach failed");
     } finally {
       setDetaching(null);
     }
@@ -140,7 +134,7 @@ export function ServiceDetailView({
       if (!data.success) throw new Error(data.error);
       router.push(`/projects/${projectName}/services`);
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Delete failed");
+      setActionError(err instanceof Error ? err.message : "Delete failed");
       setDeleting(false);
     }
   }
@@ -162,7 +156,7 @@ export function ServiceDetailView({
   }
 
   const status = STATUS_STYLES[info.status] || STATUS_STYLES.unknown;
-  const availableApps = projectApps.filter((a) => !info.attachedApps.includes(a));
+  const availableApps = (info.allApps || []).filter((a) => !info.attachedApps.includes(a));
 
   return (
     <div className="space-y-6">
@@ -196,6 +190,14 @@ export function ServiceDetailView({
           {info.warnings.map((w, i) => (
             <p key={i}>{w}</p>
           ))}
+        </div>
+      )}
+
+      {/* Action error banner */}
+      {actionError && (
+        <div className="flex items-center justify-between rounded-lg border border-red-500/30 bg-red-500/5 px-4 py-3 text-sm text-red-300">
+          <span>{actionError}</span>
+          <button onClick={() => setActionError(null)} className="ml-3 text-red-400 hover:text-red-300">&times;</button>
         </div>
       )}
 

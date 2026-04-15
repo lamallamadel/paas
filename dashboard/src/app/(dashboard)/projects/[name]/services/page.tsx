@@ -6,8 +6,8 @@ import { AddServiceButton } from "@/components/add-service-button";
 export const dynamic = "force-dynamic";
 
 const SERVICE_ICONS: Record<string, string> = {
-  postgres: "PG",
-  redis: "RD",
+  postgres: "DB",
+  redis: "CA",
   minio: "S3",
   nats: "MQ",
   keycloak: "KC",
