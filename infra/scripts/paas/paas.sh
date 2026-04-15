@@ -479,7 +479,8 @@ PY
       ;;
 
     service-info)
-      local SVC_TYPE="${4:-}"
+      KUBECONFIG_PATH="${5:-$DEFAULT_KUBECONFIG}"
+      SVC_TYPE="${4:-}"
       if [[ -z "$SVC_TYPE" ]]; then echo "ERROR: service type required" >&2; exit 1; fi
       if [[ "$OUTPUT_FORMAT" == "json" ]]; then
         python3 "$JSON_HELPER" service_info --app "$PROJECT_ABS" --kubeconfig "$KUBECONFIG_PATH" "$SVC_TYPE"
@@ -489,10 +490,11 @@ PY
       ;;
 
     service-add)
-      local SVC_TYPE="${4:-}"
-      local SVC_MODE="${5:-}"
+      SVC_TYPE="${4:-}"
+      SVC_MODE="${5:-}"
+      KUBECONFIG_PATH="${6:-$DEFAULT_KUBECONFIG}"
       if [[ -z "$SVC_TYPE" || -z "$SVC_MODE" ]]; then echo "ERROR: service type and mode required" >&2; exit 1; fi
-      shift 5 2>/dev/null || true
+      shift 6 2>/dev/null || true
       if [[ "$OUTPUT_FORMAT" == "json" ]]; then
         python3 "$JSON_HELPER" service_add --app "$PROJECT_ABS" --kubeconfig "$KUBECONFIG_PATH" "$SVC_TYPE" "$SVC_MODE" "$@"
         exit $?
@@ -501,7 +503,8 @@ PY
       ;;
 
     service-remove)
-      local SVC_TYPE="${4:-}"
+      KUBECONFIG_PATH="${5:-$DEFAULT_KUBECONFIG}"
+      SVC_TYPE="${4:-}"
       if [[ -z "$SVC_TYPE" ]]; then echo "ERROR: service type required" >&2; exit 1; fi
       if [[ "$OUTPUT_FORMAT" == "json" ]]; then
         python3 "$JSON_HELPER" service_remove --app "$PROJECT_ABS" --kubeconfig "$KUBECONFIG_PATH" "$SVC_TYPE"
@@ -511,10 +514,11 @@ PY
       ;;
 
     service-attach)
-      local SVC_TYPE="${4:-}"
-      local APP_NAME="${5:-}"
+      SVC_TYPE="${4:-}"
+      APP_NAME="${5:-}"
+      KUBECONFIG_PATH="${6:-$DEFAULT_KUBECONFIG}"
       if [[ -z "$SVC_TYPE" || -z "$APP_NAME" ]]; then echo "ERROR: service type and app name required" >&2; exit 1; fi
-      shift 5 2>/dev/null || true
+      shift 6 2>/dev/null || true
       if [[ "$OUTPUT_FORMAT" == "json" ]]; then
         python3 "$JSON_HELPER" service_attach --app "$PROJECT_ABS" --kubeconfig "$KUBECONFIG_PATH" "$SVC_TYPE" "$APP_NAME" "$@"
         exit $?
@@ -523,8 +527,9 @@ PY
       ;;
 
     service-detach)
-      local SVC_TYPE="${4:-}"
-      local APP_NAME="${5:-}"
+      SVC_TYPE="${4:-}"
+      APP_NAME="${5:-}"
+      KUBECONFIG_PATH="${6:-$DEFAULT_KUBECONFIG}"
       if [[ -z "$SVC_TYPE" || -z "$APP_NAME" ]]; then echo "ERROR: service type and app name required" >&2; exit 1; fi
       if [[ "$OUTPUT_FORMAT" == "json" ]]; then
         python3 "$JSON_HELPER" service_detach --app "$PROJECT_ABS" --kubeconfig "$KUBECONFIG_PATH" "$SVC_TYPE" "$APP_NAME"

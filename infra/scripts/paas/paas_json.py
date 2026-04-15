@@ -2154,8 +2154,8 @@ def main() -> int:
     parser.add_argument("--purge", action="store_true", help="Purge contract file (rm)")
     parser.add_argument("--previous", action="store_true", help="Previous container logs")
     parser.add_argument("--name", help="App name (create)")
-    parser.add_argument("extra", nargs="*", help="Extra arguments passed through")
-    args = parser.parse_args()
+    args, extra = parser.parse_known_args()
+    args.extra = extra
     kubeconfig = args.kubeconfig or None
 
     if args.command == "ps":
