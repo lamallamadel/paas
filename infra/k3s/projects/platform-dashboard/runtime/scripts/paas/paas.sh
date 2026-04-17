@@ -478,6 +478,66 @@ PY
       fi
       ;;
 
+    service-info)
+      KUBECONFIG_PATH="${5:-$DEFAULT_KUBECONFIG}"
+      SVC_TYPE="${4:-}"
+      if [[ -z "$SVC_TYPE" ]]; then echo "ERROR: service type required" >&2; exit 1; fi
+      if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+        python3 "$JSON_HELPER" service_info --app "$PROJECT_ABS" --kubeconfig "$KUBECONFIG_PATH" "$SVC_TYPE"
+        exit $?
+      fi
+      echo "Use --output json for service-info"
+      ;;
+
+    service-add)
+      SVC_TYPE="${4:-}"
+      SVC_MODE="${5:-}"
+      KUBECONFIG_PATH="${6:-$DEFAULT_KUBECONFIG}"
+      if [[ -z "$SVC_TYPE" || -z "$SVC_MODE" ]]; then echo "ERROR: service type and mode required" >&2; exit 1; fi
+      shift 6 2>/dev/null || true
+      if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+        python3 "$JSON_HELPER" service_add --app "$PROJECT_ABS" --kubeconfig "$KUBECONFIG_PATH" "$SVC_TYPE" "$SVC_MODE" "$@"
+        exit $?
+      fi
+      echo "Use --output json for service-add"
+      ;;
+
+    service-remove)
+      KUBECONFIG_PATH="${5:-$DEFAULT_KUBECONFIG}"
+      SVC_TYPE="${4:-}"
+      if [[ -z "$SVC_TYPE" ]]; then echo "ERROR: service type required" >&2; exit 1; fi
+      if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+        python3 "$JSON_HELPER" service_remove --app "$PROJECT_ABS" --kubeconfig "$KUBECONFIG_PATH" "$SVC_TYPE"
+        exit $?
+      fi
+      echo "Use --output json for service-remove"
+      ;;
+
+    service-attach)
+      SVC_TYPE="${4:-}"
+      APP_NAME="${5:-}"
+      KUBECONFIG_PATH="${6:-$DEFAULT_KUBECONFIG}"
+      if [[ -z "$SVC_TYPE" || -z "$APP_NAME" ]]; then echo "ERROR: service type and app name required" >&2; exit 1; fi
+      shift 6 2>/dev/null || true
+      if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+        python3 "$JSON_HELPER" service_attach --app "$PROJECT_ABS" --kubeconfig "$KUBECONFIG_PATH" "$SVC_TYPE" "$APP_NAME" "$@"
+        exit $?
+      fi
+      echo "Use --output json for service-attach"
+      ;;
+
+    service-detach)
+      SVC_TYPE="${4:-}"
+      APP_NAME="${5:-}"
+      KUBECONFIG_PATH="${6:-$DEFAULT_KUBECONFIG}"
+      if [[ -z "$SVC_TYPE" || -z "$APP_NAME" ]]; then echo "ERROR: service type and app name required" >&2; exit 1; fi
+      if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+        python3 "$JSON_HELPER" service_detach --app "$PROJECT_ABS" --kubeconfig "$KUBECONFIG_PATH" "$SVC_TYPE" "$APP_NAME"
+        exit $?
+      fi
+      echo "Use --output json for service-detach"
+      ;;
+
     *)
       echo "ERROR: unknown project subcommand: $PROJECT_SUB" >&2
       exit 1
@@ -1529,6 +1589,30 @@ print(json.dumps({'outputDir': '$OUT_DIR', 'files': files}))
     echo "==> Restarting deployment/$APP_NAME"
     KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" rollout restart deployment/"$APP_NAME"
     KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" rollout status deployment/"$APP_NAME" --timeout=180s
+    ;;
+
+  metrics)
+    KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
+    if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+      python3 "$JSON_HELPER" metrics --app "$APP_ABS" --kubeconfig "$KUBECONFIG_PATH"
+      exit $?
+    fi
+    need_kubeconfig "$KUBECONFIG_PATH"
+    echo "== pod resource usage =="
+    KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" top pods -l "app.kubernetes.io/name=$APP_NAME" || true
+    ;;
+
+  health)
+    KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
+    if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+      python3 "$JSON_HELPER" health --app "$APP_ABS" --kubeconfig "$KUBECONFIG_PATH"
+      exit $?
+    fi
+    need_kubeconfig "$KUBECONFIG_PATH"
+    echo "== pod health =="
+    KUBECONFIG="$KUBECONFIG_PATH" kubectl -n "$APP_NAMESPACE" get pods -l "app.kubernetes.io/name=$APP_NAME" \
+      -o custom-columns='NAME:.metadata.name,READY:.status.conditions[?(@.type=="Ready")].status,PHASE:.status.phase' \
+      --no-headers || true
     ;;
 
   url)

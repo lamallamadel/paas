@@ -662,6 +662,33 @@
           }
         }
       }
+    },
+    "attachedServices": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "service"
+        ],
+        "properties": {
+          "service": {
+            "type": "string",
+            "enum": [
+              "postgres",
+              "redis",
+              "minio",
+              "nats",
+              "keycloak"
+            ]
+          },
+          "as": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Custom env var prefix alias for this attachment"
+          }
+        }
+      }
     }
   }
 }

@@ -130,6 +130,31 @@ if config_map:
     env_from.append({"configMapRef": {"name": config_map}})
 if secret_name:
     env_from.append({"secretRef": {"name": secret_name}})
+
+# Inject envFrom for attached services
+attached_services = app.get("attachedServices", [])
+SERVICE_SECRET_NAMES = {
+    "postgres": "{project}-db-credentials",
+    "redis": "{project}-redis-credentials",
+    "minio": "{project}-minio-credentials",
+    "nats": "{project}-nats-credentials",
+    "keycloak": "{project}-keycloak-credentials",
+}
+SERVICE_CONFIGMAP_NAMES = {
+    "postgres": "{project}-postgres-config",
+    "redis": "{project}-redis-config",
+    "minio": "{project}-minio-config",
+    "nats": "{project}-nats-config",
+}
+for att in attached_services:
+    svc_type = att.get("service", "")
+    secret_tpl = SERVICE_SECRET_NAMES.get(svc_type)
+    if secret_tpl:
+        env_from.append({"secretRef": {"name": secret_tpl.format(project=part_of), "optional": True}})
+    cm_tpl = SERVICE_CONFIGMAP_NAMES.get(svc_type)
+    if cm_tpl:
+        env_from.append({"configMapRef": {"name": cm_tpl.format(project=part_of), "optional": True}})
+
 if env_from:
     container["envFrom"] = env_from
 
