@@ -1,0 +1,147 @@
+package internal
+
+import "fmt"
+
+// ShowHelp displays help at three levels: all topics, topic commands, or command detail.
+func ShowHelp(topic string) {
+	switch topic {
+	case "":
+		showTopics()
+	case "apps":
+		showAppsHelp()
+	case "projects":
+		showProjectsHelp()
+	case "services":
+		showServicesHelp()
+	case "config":
+		showConfigHelp()
+	case "context":
+		showContextHelp()
+	default:
+		fmt.Printf("Unknown help topic: %s\n\n", topic)
+		showTopics()
+	}
+}
+
+func showTopics() {
+	fmt.Print(`paas — self-hosted PaaS CLI
+
+Usage: paas <topic[:command]> [flags]
+
+Topics:
+  apps        manage apps (list, info, create, deploy, destroy)
+  projects    manage projects (list, info, create, deploy, destroy)
+  services    manage services/addons (add, remove, attach, detach)
+  config      manage app environment variables
+  context     manage CLI defaults (kubeconfig, project)
+  logs        stream app logs
+  ps          list running deployments
+  run         execute a command in an app container
+
+Shortcuts:
+  paas info <app>       → paas apps:info <app>
+  paas deploy <app>     → paas apps:deploy <app>
+  paas status <app>     → paas apps:status <app>
+  paas create <app>     → paas apps:create <app>
+  paas destroy <app>    → paas apps:destroy <app>
+
+Global flags:
+  -a, --app NAME        target app
+  -p, --project NAME    target project
+  -k, --kubeconfig PATH kubeconfig file
+  --json                output raw JSON
+  --no-color            disable colors
+
+Other:
+  paas version          show version info
+  paas doctor           check prerequisites
+  paas setup [--force]  initialize/reset environment
+  paas help <topic>     show topic help
+`)
+}
+
+func showAppsHelp() {
+	fmt.Print(`paas apps — manage apps
+
+Commands:
+  paas apps                      list all apps
+  paas apps:info <name>          show app details
+  paas apps:create <name>        create a new app contract
+  paas apps:deploy <name>        deploy app to cluster
+  paas apps:destroy <name>       delete app and purge contract
+  paas apps:status <name>        show deployment status
+  paas apps:restart <name>       restart app pods
+  paas apps:diff <name>          show pending changes
+  paas apps:doctor <name>        run health checks
+  paas apps:events <name>        show recent events
+  paas apps:validate <name>      validate contract schema
+  paas apps:render <name>        render kubernetes manifests
+  paas apps:url <name>           show app URL
+  paas apps:open <name>          open app in browser
+
+Flags:
+  --profile <name>      app profile (default, nginx)
+  --json                output raw JSON
+`)
+}
+
+func showProjectsHelp() {
+	fmt.Print(`paas projects — manage projects
+
+Commands:
+  paas projects                    list all projects
+  paas projects:info <name>        show project details
+  paas projects:create <name>      create a new project
+  paas projects:deploy <name>      deploy project to cluster
+  paas projects:destroy <name>     delete project and purge
+  paas projects:status <name>      show project status
+  paas projects:doctor <name>      run project health checks
+  paas projects:diff <name>        show pending changes
+  paas projects:events <name>      show recent events
+`)
+}
+
+func showServicesHelp() {
+	fmt.Print(`paas services — manage services (addons)
+
+Commands:
+  paas services -p <project>                      list services
+  paas services:info <svc> -p <project>            show service details
+  paas services:add <svc> -p <project>             add service to project
+  paas services:remove <svc> -p <project>          remove service
+  paas services:attach <svc> -a <app> -p <project> attach service to app
+  paas services:detach <svc> -a <app> -p <project> detach service from app
+
+Flags:
+  -p, --project NAME    target project (required)
+  -a, --app NAME        target app (for attach/detach)
+  --mode <shared|dedicated>  service mode (default: shared)
+  --as <alias>          env var prefix alias
+`)
+}
+
+func showConfigHelp() {
+	fmt.Print(`paas config — manage app environment variables
+
+Commands:
+  paas config -a <app>                list all config vars
+  paas config:get -a <app> KEY        get a single value
+  paas config:set -a <app> KEY=VALUE  set one or more vars
+  paas config:unset -a <app> KEY      remove one or more vars
+
+Flags:
+  -a, --app NAME    target app (required)
+  --json            output as JSON
+`)
+}
+
+func showContextHelp() {
+	fmt.Print(`paas context — manage CLI defaults
+
+Commands:
+  paas context                              show current defaults
+  paas context:set -k <kubeconfig>          set default kubeconfig
+  paas context:set -p <project>             set default project
+  paas context:set --contracts-dir <path>   set contracts directory
+`)
+}

@@ -2152,6 +2152,8 @@ def main() -> int:
 
     if args.command == "ps":
         return command_ps(kubeconfig)
+    if args.command == "project_list":
+        return command_project_list(kubeconfig)
     if not args.app:
         raise SystemExit("--app is required for this command")
     if args.command == "info":

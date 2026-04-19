@@ -1,0 +1,55 @@
+version: 2
+
+before:
+  hooks:
+    - make -C cli embed-sync
+
+builds:
+  - main: ./cli
+    binary: paas
+    ldflags:
+      - -s -w -X main.version={{.Version}} -X main.commit={{.ShortCommit}}
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    env:
+      - CGO_ENABLED=0
+
+archives:
+  - formats:
+      - tar.gz
+    format_overrides:
+      - goos: windows
+        formats:
+          - zip
+
+brews:
+  - repository:
+      owner: lamallamadel
+      name: homebrew-tap
+    homepage: https://github.com/lamallamadel/paas
+    description: Self-hosted PaaS CLI — contract-driven Kubernetes app deployment
+    install: |
+      bin.install "paas"
+    test: |
+      system "#{bin}/paas", "version"
+
+checksum:
+  name_template: checksums.txt
+
+release:
+  github:
+    owner: lamallamadel
+    name: paas
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^chore:"
