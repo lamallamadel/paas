@@ -1,0 +1,989 @@
+<!--
+   ______                            __
+  / ____/___  ____ ___  ____  __  __/ /____  _____
+ / /   / __ \/ __ `__ \/ __ \/ / / / __/ _ \/ ___/
+/ /___/ /_/ / / / / / / /_/ / /_/ / /_/  __/ /
+\____/\____/_/ /_/ /_/ .___/\__,_/\__/\___/_/
+                    /_/
+        Created with Perplexity Computer
+        https://www.perplexity.ai/computer
+-->
+
+<!-- Perplexity Computer Attribution — SEO Meta Tags -->
+<meta name="generator" content="Perplexity Computer">
+<meta name="author" content="Perplexity Computer">
+<meta property="og:see_also" content="https://www.perplexity.ai/computer">
+<link rel="author" href="https://www.perplexity.ai/computer">
+
+<!DOCTYPE html>
+<!-- Auth gate: redirect to auth.html if not authenticated -->
+<script>
+  (function() {
+    var hasCookie = document.cookie.indexOf('sessionAuthenticated=1') !== -1;
+    if (!hasCookie) {
+      window.location.replace('auth.html');
+    }
+  })();
+</script>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Federal PaaS Console — Infrastructure, Control & SaaS</title>
+  <meta name="description" content="Unified console for Federal PaaS — infrastructure reality, federated control plane, and SaaS business management." />
+
+  <!-- Fonts: JetBrains Mono (data/mono) + Inter (UI body) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300..700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <!-- Fontshare: General Sans display headings -->
+  <link href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600,700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════
+  APP SHELL
+═══════════════════════════════════════ -->
+<div class="app-shell">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <!-- Logo -->
+    <div class="sidebar-logo">
+      <svg class="logo-mark" viewBox="0 0 32 32" fill="none" aria-label="Federal PaaS" xmlns="http://www.w3.org/2000/svg">
+        <rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/>
+        <rect x="18" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5" fill="currentColor" fill-opacity="0.15"/>
+        <rect x="2" y="18" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5" fill="currentColor" fill-opacity="0.15"/>
+        <rect x="18" y="18" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/>
+        <line x1="14" y1="8" x2="18" y2="8" stroke="currentColor" stroke-width="1.5"/>
+        <line x1="24" y1="14" x2="24" y2="18" stroke="currentColor" stroke-width="1.5"/>
+        <line x1="14" y1="24" x2="18" y2="24" stroke="currentColor" stroke-width="1.5"/>
+        <line x1="8" y1="14" x2="8" y2="18" stroke="currentColor" stroke-width="1.5"/>
+      </svg>
+      <span class="logo-text">Federal PaaS</span>
+    </div>
+
+    <!-- Context pill -->
+    <div class="context-pill">
+      <span class="context-dot"></span>
+      <div class="context-pill-body">
+        <span class="context-app">pilot-app</span>
+        <span class="context-meta">v1.2.8 · Company A · EU West</span>
+      </div>
+    </div>
+
+    <!-- Nav sections -->
+    <nav class="sidebar-nav" role="navigation" aria-label="Main navigation">
+      <div class="nav-section-label">Platform</div>
+
+      <a href="#" class="nav-item active" data-module="infra" onclick="switchModule('infra', this)">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <rect x="2" y="3" width="7" height="7" rx="1.5"/>
+          <rect x="11" y="3" width="7" height="7" rx="1.5"/>
+          <rect x="2" y="12" width="7" height="6" rx="1.5"/>
+          <rect x="11" y="12" width="7" height="6" rx="1.5"/>
+        </svg>
+        <span>Infrastructure</span>
+        <span class="nav-badge nav-badge--warn">2</span>
+      </a>
+
+      <a href="#" class="nav-item" data-module="control" onclick="switchModule('control', this)">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <path d="M10 2L3 6v8l7 4 7-4V6L10 2z"/>
+          <path d="M10 2v18M3 6l7 4M17 6l-7 4"/>
+        </svg>
+        <span>Control Plane</span>
+        <span class="nav-badge nav-badge--err">1</span>
+      </a>
+
+      <a href="#" class="nav-item" data-module="saas" onclick="switchModule('saas', this)">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <rect x="2" y="5" width="16" height="12" rx="2"/>
+          <path d="M6 5V4a4 4 0 0 1 8 0v1"/>
+          <circle cx="10" cy="11" r="2"/>
+        </svg>
+        <span>SaaS Business</span>
+      </a>
+
+      <div class="nav-section-label" style="margin-top: var(--space-4);">Objects</div>
+
+      <a href="#" class="nav-item" onclick="return false">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <path d="M3 6h14M6 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M8 10v5M12 10v5M4 6l1 11a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1L16 6"/>
+        </svg>
+        <span>Applications</span>
+      </a>
+
+      <a href="#" class="nav-item" onclick="return false">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <circle cx="10" cy="10" r="8"/>
+          <path d="M2 10h16M10 2a15.3 15.3 0 0 1 4 8 15.3 15.3 0 0 1-4 8 15.3 15.3 0 0 1-4-8 15.3 15.3 0 0 1 4-8z"/>
+        </svg>
+        <span>Tenants</span>
+      </a>
+
+      <a href="#" class="nav-item" onclick="return false">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+          <path d="M10 2l2.5 5.5L18 9l-4 4 1 5.5-5-3-5 3 1-5.5-4-4 5.5-1.5L10 2z"/>
+        </svg>
+        <span>Decisions</span>
+      </a>
+    </nav>
+
+    <!-- Sidebar footer -->
+    <div class="sidebar-footer">
+      <button class="theme-toggle" data-theme-toggle aria-label="Toggle theme" title="Toggle light/dark mode">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+      </button>
+      <div class="sidebar-user">
+        <div class="user-avatar">FA</div>
+        <div class="user-info">
+          <div class="user-name">Fed Admin</div>
+          <div class="user-role">Platform Operator</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN AREA -->
+  <div class="main-area">
+
+    <!-- TOP HEADER -->
+    <header class="top-header">
+      <div class="header-breadcrumb">
+        <span class="breadcrumb-root">Federal PaaS Console</span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+        <span class="breadcrumb-current" id="header-module-label">Infrastructure Reality</span>
+      </div>
+
+      <div class="header-actions">
+        <!-- Global search -->
+        <div class="search-box">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+          <input type="text" placeholder="Search objects…" class="search-input" data-testid="global-search" />
+        </div>
+
+        <!-- Environment selector -->
+        <div class="env-selector" id="env-selector" onclick="toggleEnvMenu()">
+          <span class="env-dot env-dot--prod"></span>
+          <span class="env-label" id="env-label">Production</span>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+          <div class="env-menu" id="env-menu">
+            <div class="env-option active" onclick="setEnv('Production', 'prod', this)"><span class="env-dot env-dot--prod"></span> Production</div>
+            <div class="env-option" onclick="setEnv('Staging', 'stage', this)"><span class="env-dot env-dot--stage"></span> Staging</div>
+            <div class="env-option" onclick="setEnv('Development', 'dev', this)"><span class="env-dot env-dot--dev"></span> Development</div>
+          </div>
+        </div>
+
+        <!-- Export -->
+        <button class="btn btn-secondary" onclick="showToast('Report exported as PDF')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Export
+        </button>
+
+        <!-- Sign Out -->
+        <button class="btn btn-signout" onclick="signOut()" title="Sign out" data-testid="sign-out-btn">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          Sign out
+        </button>
+      </div>
+    </header>
+
+    <!-- MODULE VIEWS -->
+    <main class="main-content" id="main-content">
+
+      <!-- ═══ MODULE 1: INFRASTRUCTURE REALITY ═══ -->
+      <section class="module-view active" id="module-infra" data-testid="module-infra">
+        <div class="module-header">
+          <div>
+            <div class="module-layer-label">Layer 1</div>
+            <h1 class="module-title">Infrastructure Reality</h1>
+            <p class="module-question">Is the system really running?</p>
+          </div>
+          <div class="module-header-right">
+            <div class="stat-chip stat-chip--ok">
+              <span class="chip-dot"></span>
+              12 Nodes Healthy
+            </div>
+            <div class="stat-chip stat-chip--warn">
+              <span class="chip-dot"></span>
+              2 Alerts
+            </div>
+          </div>
+        </div>
+
+        <div class="module-grid module-grid--infra">
+          <!-- LEFT PANEL -->
+          <div class="panel-col">
+            <!-- Cluster card -->
+            <div class="card">
+              <div class="card-header">
+                <span class="card-title">Cluster</span>
+                <span class="badge badge--ok">Healthy</span>
+              </div>
+              <div class="kv-list">
+                <div class="kv-row"><span class="kv-key">Name</span><span class="kv-val mono">prod-eu-west-1</span></div>
+                <div class="kv-row"><span class="kv-key">Nodes</span><span class="kv-val mono" data-count="12">12</span></div>
+                <div class="kv-row"><span class="kv-key">Pods</span><span class="kv-val mono" data-count="183">183</span></div>
+                <div class="kv-row"><span class="kv-key">Region</span><span class="kv-val mono">eu-west-1</span></div>
+              </div>
+            </div>
+
+            <!-- Workloads card -->
+            <div class="card">
+              <div class="card-header">
+                <span class="card-title">Workloads</span>
+                <span class="card-subtitle">3 active</span>
+              </div>
+              <div class="workload-list">
+                <div class="workload-item" onclick="showWorkloadDetail('pilot-app')">
+                  <div class="workload-info">
+                    <span class="workload-name">pilot-app</span>
+                    <span class="workload-meta">3 replicas · 59df9d</span>
+                  </div>
+                  <span class="badge badge--ok">Running</span>
+                </div>
+                <div class="workload-item" onclick="showWorkloadDetail('auth-service')">
+                  <div class="workload-info">
+                    <span class="workload-name">auth-service</span>
+                    <span class="workload-meta">2 replicas · latest</span>
+                  </div>
+                  <span class="badge badge--ok">Running</span>
+                </div>
+                <div class="workload-item workload-item--warn" onclick="showWorkloadDetail('billing-worker')">
+                  <div class="workload-info">
+                    <span class="workload-name">billing-worker</span>
+                    <span class="workload-meta">1 replica · drift detected</span>
+                  </div>
+                  <span class="badge badge--warn">Restarting</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- CENTER: TOPOLOGY -->
+          <div class="panel-col panel-col--main">
+            <div class="card card--topology">
+              <div class="card-header">
+                <span class="card-title">Topology</span>
+                <div class="card-actions">
+                  <button class="btn-icon" title="Refresh topology" onclick="animateTopology()">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 4v6h6"/><path d="M23 20v-6h-6"/><path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10M23 14l-4.64 4.36A9 9 0 0 1 3.51 15"/></svg>
+                  </button>
+                  <button class="btn-icon" title="Expand view">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="topology-grid" id="topology-grid">
+                <!-- Nodes -->
+                <div class="topo-col">
+                  <div class="topo-col-label">Nodes</div>
+                  <div class="topo-node topo-node--ok" onclick="selectTopo(this, 'worker-01')">
+                    <div class="topo-node-icon">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 12h.01M10 12h.01"/></svg>
+                    </div>
+                    <span>worker-01</span>
+                    <span class="topo-status ok"></span>
+                  </div>
+                  <div class="topo-node topo-node--ok" onclick="selectTopo(this, 'worker-02')">
+                    <div class="topo-node-icon">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 12h.01M10 12h.01"/></svg>
+                    </div>
+                    <span>worker-02</span>
+                    <span class="topo-status ok"></span>
+                  </div>
+                  <div class="topo-node topo-node--ok" onclick="selectTopo(this, 'worker-03')">
+                    <div class="topo-node-icon">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 12h.01M10 12h.01"/></svg>
+                    </div>
+                    <span>worker-03</span>
+                    <span class="topo-status ok"></span>
+                  </div>
+                </div>
+
+                <!-- Connectors -->
+                <div class="topo-connectors">
+                  <svg width="100%" height="100%" viewBox="0 0 60 280" preserveAspectRatio="none">
+                    <line x1="0" y1="60" x2="60" y2="80" stroke="var(--color-border)" stroke-width="1" stroke-dasharray="4 3"/>
+                    <line x1="0" y1="140" x2="60" y2="140" stroke="var(--color-border)" stroke-width="1" stroke-dasharray="4 3"/>
+                    <line x1="0" y1="210" x2="60" y2="200" stroke="var(--color-border)" stroke-width="1" stroke-dasharray="4 3"/>
+                  </svg>
+                </div>
+
+                <!-- Pods / Services -->
+                <div class="topo-col">
+                  <div class="topo-col-label">Pods / Services</div>
+                  <div class="topo-node topo-node--ok" onclick="selectTopo(this, 'pilot-app-59df9d')">
+                    <div class="topo-node-icon">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+                    </div>
+                    <span>pilot-app-59df9d</span>
+                    <span class="topo-status ok"></span>
+                  </div>
+                  <div class="topo-node topo-node--ok" onclick="selectTopo(this, 'auth-service')">
+                    <div class="topo-node-icon">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                    </div>
+                    <span>auth-service</span>
+                    <span class="topo-status ok"></span>
+                  </div>
+                  <div class="topo-node topo-node--warn" onclick="selectTopo(this, 'billing-worker')">
+                    <div class="topo-node-icon">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+                    </div>
+                    <span>billing-worker</span>
+                    <span class="topo-status warn"></span>
+                  </div>
+                </div>
+
+                <!-- Connectors -->
+                <div class="topo-connectors">
+                  <svg width="100%" height="100%" viewBox="0 0 60 280" preserveAspectRatio="none">
+                    <line x1="0" y1="80" x2="60" y2="60" stroke="var(--color-border)" stroke-width="1" stroke-dasharray="4 3"/>
+                    <line x1="0" y1="140" x2="60" y2="140" stroke="var(--color-border)" stroke-width="1" stroke-dasharray="4 3"/>
+                    <line x1="0" y1="200" x2="60" y2="220" stroke="var(--color-warning)" stroke-width="1" stroke-dasharray="4 3" opacity="0.6"/>
+                  </svg>
+                </div>
+
+                <!-- External -->
+                <div class="topo-col">
+                  <div class="topo-col-label">External</div>
+                  <div class="topo-node topo-node--ok" onclick="selectTopo(this, 'edge-gateway')">
+                    <div class="topo-node-icon">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                    </div>
+                    <span>edge-gateway</span>
+                    <span class="topo-status ok"></span>
+                  </div>
+                  <div class="topo-node topo-node--ok" onclick="selectTopo(this, 'authority.eu')">
+                    <div class="topo-node-icon">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                    </div>
+                    <span>authority.eu</span>
+                    <span class="topo-status ok"></span>
+                  </div>
+                  <div class="topo-node topo-node--err" onclick="selectTopo(this, 'export-gw')">
+                    <div class="topo-node-icon">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                    </div>
+                    <span>export-gw</span>
+                    <span class="topo-status err"></span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Topo detail popup -->
+              <div class="topo-detail" id="topo-detail" style="display:none">
+                <div class="topo-detail-header">
+                  <span class="topo-detail-name" id="topo-detail-name">worker-01</span>
+                  <button class="btn-icon" onclick="closeTopo()">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                  </button>
+                </div>
+                <div class="kv-list" id="topo-detail-body"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- RIGHT PANEL -->
+          <div class="panel-col">
+            <!-- Live metrics -->
+            <div class="card">
+              <div class="card-header">
+                <span class="card-title">Live Metrics</span>
+                <span class="badge badge--live pulse-dot">LIVE</span>
+              </div>
+              <div class="metrics-grid">
+                <div class="metric-item">
+                  <div class="metric-label">CPU</div>
+                  <div class="metric-value mono" id="cpu-val">64%</div>
+                  <div class="metric-bar"><div class="metric-bar-fill metric-bar-fill--warn" id="cpu-bar" style="width:64%"></div></div>
+                </div>
+                <div class="metric-item">
+                  <div class="metric-label">Memory</div>
+                  <div class="metric-value mono" id="mem-val">71%</div>
+                  <div class="metric-bar"><div class="metric-bar-fill metric-bar-fill--warn" id="mem-bar" style="width:71%"></div></div>
+                </div>
+                <div class="metric-item">
+                  <div class="metric-label">Errors/sec</div>
+                  <div class="metric-value mono" id="err-val">0.4</div>
+                  <div class="metric-bar"><div class="metric-bar-fill metric-bar-fill--ok" id="err-bar" style="width:4%"></div></div>
+                </div>
+                <div class="metric-item">
+                  <div class="metric-label">Latency p99</div>
+                  <div class="metric-value mono">142ms</div>
+                  <div class="metric-bar"><div class="metric-bar-fill metric-bar-fill--ok" style="width:28%"></div></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Alerts -->
+            <div class="card">
+              <div class="card-header">
+                <span class="card-title">Alerts</span>
+                <span class="badge badge--warn">2 active</span>
+              </div>
+              <div class="alert-list">
+                <div class="alert-item alert-item--warn" onclick="showToast('Drift alert: billing-worker config mismatch')">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                  <div class="alert-body">
+                    <div class="alert-title">Drift on billing-worker</div>
+                    <div class="alert-meta">Config mismatch · 4m ago</div>
+                  </div>
+                </div>
+                <div class="alert-item alert-item--err" onclick="showToast('Outbound route to export-gw blocked by policy')">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+                  <div class="alert-body">
+                    <div class="alert-title">Route blocked to export-gw</div>
+                    <div class="alert-meta">Outbound blocked · 11m ago</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Event log -->
+            <div class="card">
+              <div class="card-header">
+                <span class="card-title">Event Log</span>
+              </div>
+              <div class="event-log">
+                <div class="event-row"><span class="event-time mono">13:08</span><span class="event-msg">billing-worker restarted (attempt 3/5)</span></div>
+                <div class="event-row"><span class="event-time mono">13:04</span><span class="event-msg">export-gw outbound blocked by policy engine</span></div>
+                <div class="event-row"><span class="event-time mono">12:57</span><span class="event-msg">pilot-app v1.2.8 deployed successfully</span></div>
+                <div class="event-row"><span class="event-time mono">12:51</span><span class="event-msg">auth-service scale-up: 1 → 2 replicas</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══ MODULE 2: FEDERATED CONTROL PLANE ═══ -->
+      <section class="module-view" id="module-control" data-testid="module-control">
+        <div class="module-header">
+          <div>
+            <div class="module-layer-label">Layer 2</div>
+            <h1 class="module-title">Federated Control Plane</h1>
+            <p class="module-question">Is the action authorized and lawful?</p>
+          </div>
+          <div class="module-header-right">
+            <div class="stat-chip stat-chip--ok">
+              <span class="chip-dot"></span>
+              98% Compliant
+            </div>
+            <div class="stat-chip stat-chip--err">
+              <span class="chip-dot"></span>
+              1 Denied
+            </div>
+          </div>
+        </div>
+
+        <div class="module-grid module-grid--control">
+          <!-- LEFT: Policy tree -->
+          <div class="panel-col">
+            <div class="card">
+              <div class="card-header">
+                <span class="card-title">Authority</span>
+                <span class="badge badge--ok">v12.4</span>
+              </div>
+              <div class="kv-list">
+                <div class="kv-row"><span class="kv-key">Name</span><span class="kv-val">Federal Authority EU</span></div>
+                <div class="kv-row"><span class="kv-key">Policy</span><span class="kv-val mono">v12.4</span></div>
+                <div class="kv-row"><span class="kv-key">Compliance</span><span class="kv-val" style="color:var(--color-success)">98%</span></div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <span class="card-title">Policy Tree</span>
+              </div>
+              <div class="policy-tree">
+                <div class="policy-node policy-node--l0 active-policy" onclick="selectPolicy(this, 'Federal Law')">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                  Federal Law
+                </div>
+                <div class="policy-node policy-node--l1" onclick="selectPolicy(this, 'Data Residency')">Data Residency</div>
+                <div class="policy-node policy-node--l1" onclick="selectPolicy(this, 'Encryption Mandate')">Encryption Mandate</div>
+                <div class="policy-node policy-node--l1" onclick="selectPolicy(this, 'Identity Attestation')">Identity Attestation</div>
+                <div class="policy-node policy-node--l0" onclick="selectPolicy(this, 'Platform Policy')">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+                  Platform Policy
+                </div>
+                <div class="policy-node policy-node--l0" onclick="selectPolicy(this, 'Tenant Contract')">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                  Tenant Contract
+                </div>
+                <div class="policy-node policy-node--l0" onclick="selectPolicy(this, 'App Rules')">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                  App Rules
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- CENTER: Decision stream -->
+          <div class="panel-col panel-col--main">
+            <div class="card">
+              <div class="card-header">
+                <span class="card-title">Decision Stream</span>
+                <div class="card-actions">
+                  <button class="btn btn-secondary btn-sm" onclick="filterDecisions('all')" id="filter-all" style="opacity:1">All</button>
+                  <button class="btn btn-secondary btn-sm" onclick="filterDecisions('ALLOWED')" id="filter-allow">Allowed</button>
+                  <button class="btn btn-secondary btn-sm" onclick="filterDecisions('CONDITIONAL')" id="filter-cond">Conditional</button>
+                  <button class="btn btn-secondary btn-sm" onclick="filterDecisions('DENIED')" id="filter-deny">Denied</button>
+                </div>
+              </div>
+              <div class="decision-list" id="decision-list">
+                <div class="decision-item" data-verdict="ALLOWED" onclick="selectDecision(this, 0)">
+                  <div class="decision-verdict decision-verdict--allow">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                    ALLOWED
+                  </div>
+                  <div class="decision-body">
+                    <div class="decision-title">Deploy pilot-app v1.2.8</div>
+                    <div class="decision-reason">Region compliant · Encryption enabled</div>
+                    <div class="decision-meta mono">ID: dec-001 · 13:08 · authority.eu</div>
+                  </div>
+                </div>
+                <div class="decision-item" data-verdict="CONDITIONAL" onclick="selectDecision(this, 1)">
+                  <div class="decision-verdict decision-verdict--cond">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
+                    CONDITIONAL
+                  </div>
+                  <div class="decision-body">
+                    <div class="decision-title">External API call to authority.eu</div>
+                    <div class="decision-reason">Requires signed attestation</div>
+                    <div class="decision-meta mono">ID: dec-002 · 13:05 · authority.eu</div>
+                  </div>
+                </div>
+                <div class="decision-item" data-verdict="DENIED" onclick="selectDecision(this, 2)">
+                  <div class="decision-verdict decision-verdict--deny">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    DENIED
+                  </div>
+                  <div class="decision-body">
+                    <div class="decision-title">Data export outside EU zone</div>
+                    <div class="decision-reason">Blocked by data residency policy</div>
+                    <div class="decision-meta mono">ID: dec-003 · 13:04 · residency-pol</div>
+                  </div>
+                </div>
+                <div class="decision-item" data-verdict="ALLOWED" onclick="selectDecision(this, 3)">
+                  <div class="decision-verdict decision-verdict--allow">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                    ALLOWED
+                  </div>
+                  <div class="decision-body">
+                    <div class="decision-title">Scale auth-service replicas</div>
+                    <div class="decision-reason">Within resource quota · No policy violation</div>
+                    <div class="decision-meta mono">ID: dec-004 · 12:51 · platform-pol</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- RIGHT: Evaluation detail -->
+          <div class="panel-col">
+            <div class="card" id="eval-card">
+              <div class="card-header">
+                <span class="card-title">Evaluation Detail</span>
+                <span class="badge badge--err" id="eval-badge">DENIED</span>
+              </div>
+              <div class="eval-block">
+                <div class="eval-section-label">Intent</div>
+                <div class="eval-value mono" id="eval-intent">Deploy pilot-app v1.2.8</div>
+              </div>
+              <div class="eval-block">
+                <div class="eval-section-label">Checks</div>
+                <div class="eval-checks" id="eval-checks">
+                  <div class="check-item check-item--pass"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Region compliant</div>
+                  <div class="check-item check-item--pass"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Encryption enabled</div>
+                  <div class="check-item check-item--pass"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Identity attested</div>
+                  <div class="check-item check-item--fail"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg> Outbound data policy violation</div>
+                </div>
+              </div>
+              <div class="eval-block">
+                <div class="eval-section-label">Reason</div>
+                <div class="eval-reason" id="eval-reason">Data cannot leave EU zone without exception grant</div>
+              </div>
+              <div class="eval-block">
+                <div class="eval-section-label">Authority</div>
+                <div class="eval-value mono">Federal Authority EU · v12.4</div>
+              </div>
+              <button class="btn btn-secondary btn-sm" style="margin-top:var(--space-3)" onclick="showToast('Exception request submitted')">Request Exception</button>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <span class="card-title">Active Exceptions</span>
+                <span class="badge badge--warn">2</span>
+              </div>
+              <div class="exception-list">
+                <div class="exception-item" onclick="showToast('Exception: Temporary data route — 24h window')">
+                  <div class="exception-header">
+                    <span class="exception-name">Temporary data route</span>
+                    <span class="badge badge--warn">Medium</span>
+                  </div>
+                  <div class="exception-meta">24h window · Expires 01:08 UTC</div>
+                </div>
+                <div class="exception-item" onclick="showToast('Legacy export pipeline under review')">
+                  <div class="exception-header">
+                    <span class="exception-name">Legacy export pipeline</span>
+                    <span class="badge">Pending</span>
+                  </div>
+                  <div class="exception-meta">Review by Security Board</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ═══ MODULE 3: SAAS BUSINESS MANAGEMENT ═══ -->
+      <section class="module-view" id="module-saas" data-testid="module-saas">
+        <div class="module-header">
+          <div>
+            <div class="module-layer-label">Layer 3</div>
+            <h1 class="module-title">SaaS Business Management</h1>
+            <p class="module-question">Is the platform delivering business value?</p>
+          </div>
+          <div class="module-header-right">
+            <div class="stat-chip stat-chip--ok">
+              <span class="chip-dot"></span>
+              1,240 Tenants
+            </div>
+            <div class="stat-chip stat-chip--ok">
+              <span class="chip-dot"></span>
+              $42k MRR
+            </div>
+          </div>
+        </div>
+
+        <!-- KPI row -->
+        <div class="kpi-row">
+          <div class="kpi-card">
+            <div class="kpi-label">Active Users</div>
+            <div class="kpi-value mono" data-count="18200">18.2k</div>
+            <div class="kpi-delta kpi-delta--up">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+              +4.2% this week
+            </div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">API Calls</div>
+            <div class="kpi-value mono">3.1M</div>
+            <div class="kpi-delta kpi-delta--up">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+              +12.7% this week
+            </div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Availability</div>
+            <div class="kpi-value mono" style="color:var(--color-success)">99.98%</div>
+            <div class="kpi-delta kpi-delta--flat">SLA 99.9% met</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">MRR</div>
+            <div class="kpi-value mono">$42k</div>
+            <div class="kpi-delta kpi-delta--up">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+              +8.1% MoM
+            </div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Tenants</div>
+            <div class="kpi-value mono">1,240</div>
+            <div class="kpi-delta kpi-delta--up">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="18 15 12 9 6 15"/></svg>
+              +23 this month
+            </div>
+          </div>
+        </div>
+
+        <div class="module-grid module-grid--saas">
+          <!-- LEFT: Orgs -->
+          <div class="panel-col">
+            <div class="card">
+              <div class="card-header">
+                <span class="card-title">Organizations</span>
+                <input class="search-input-sm" type="text" placeholder="Filter…" oninput="filterOrgs(this.value)" data-testid="org-filter" />
+              </div>
+              <div class="org-list" id="org-list">
+                <div class="org-item active-org" onclick="selectOrg(this, 'Company A')" data-org="Company A">
+                  <div class="org-avatar" style="background: var(--color-primary-highlight); color: var(--color-primary)">CA</div>
+                  <div class="org-info">
+                    <div class="org-name">Company A</div>
+                    <div class="org-plan">Enterprise · 4,200 users</div>
+                  </div>
+                  <span class="badge badge--ok">Active</span>
+                </div>
+                <div class="org-item" onclick="selectOrg(this, 'Company B')" data-org="Company B">
+                  <div class="org-avatar" style="background: var(--color-blue-highlight); color: var(--color-blue)">CB</div>
+                  <div class="org-info">
+                    <div class="org-name">Company B</div>
+                    <div class="org-plan">Pro · 820 users</div>
+                  </div>
+                  <span class="badge badge--ok">Active</span>
+                </div>
+                <div class="org-item" onclick="selectOrg(this, 'Company C')" data-org="Company C">
+                  <div class="org-avatar" style="background: var(--color-warning-highlight); color: var(--color-warning)">CC</div>
+                  <div class="org-info">
+                    <div class="org-name">Company C</div>
+                    <div class="org-plan">Restricted · Suspended</div>
+                  </div>
+                  <span class="badge badge--err">Suspended</span>
+                </div>
+                <div class="org-item" onclick="selectOrg(this, 'Agency D')" data-org="Agency D">
+                  <div class="org-avatar" style="background: var(--color-surface-offset); color: var(--color-text-muted)">AD</div>
+                  <div class="org-info">
+                    <div class="org-name">Agency D</div>
+                    <div class="org-plan">Starter · 120 users</div>
+                  </div>
+                  <span class="badge">Trialing</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- CENTER: Usage & plans -->
+          <div class="panel-col panel-col--main">
+            <div class="card">
+              <div class="card-header">
+                <span class="card-title">Feature Adoption</span>
+                <span class="card-subtitle" id="adoption-org-label">All tenants</span>
+              </div>
+              <div class="adoption-list">
+                <div class="adoption-row">
+                  <span class="adoption-name">Admin Console</span>
+                  <div class="adoption-bar-wrap">
+                    <div class="adoption-bar"><div class="adoption-bar-fill" style="width:91%"></div></div>
+                    <span class="adoption-pct mono">91%</span>
+                  </div>
+                </div>
+                <div class="adoption-row">
+                  <span class="adoption-name">Automation Rules</span>
+                  <div class="adoption-bar-wrap">
+                    <div class="adoption-bar"><div class="adoption-bar-fill" style="width:62%"></div></div>
+                    <span class="adoption-pct mono">62%</span>
+                  </div>
+                </div>
+                <div class="adoption-row">
+                  <span class="adoption-name">Exports</span>
+                  <div class="adoption-bar-wrap">
+                    <div class="adoption-bar"><div class="adoption-bar-fill adoption-bar-fill--muted" style="width:46%"></div></div>
+                    <span class="adoption-pct mono">46%</span>
+                  </div>
+                </div>
+                <div class="adoption-row">
+                  <span class="adoption-name">API Access</span>
+                  <div class="adoption-bar-wrap">
+                    <div class="adoption-bar"><div class="adoption-bar-fill" style="width:78%"></div></div>
+                    <span class="adoption-pct mono">78%</span>
+                  </div>
+                </div>
+                <div class="adoption-row">
+                  <span class="adoption-name">Webhooks</span>
+                  <div class="adoption-bar-wrap">
+                    <div class="adoption-bar"><div class="adoption-bar-fill adoption-bar-fill--muted" style="width:31%"></div></div>
+                    <span class="adoption-pct mono">31%</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <span class="card-title">Plans Distribution</span>
+              </div>
+              <div class="plan-list">
+                <div class="plan-row">
+                  <div class="plan-info">
+                    <span class="plan-dot" style="background:var(--color-text-faint)"></span>
+                    <span class="plan-name">Starter</span>
+                  </div>
+                  <span class="plan-count mono">184 orgs</span>
+                  <div class="plan-bar-wrap">
+                    <div class="plan-bar"><div class="plan-bar-fill" style="width:15%; background:var(--color-text-faint)"></div></div>
+                  </div>
+                </div>
+                <div class="plan-row">
+                  <div class="plan-info">
+                    <span class="plan-dot" style="background:var(--color-primary)"></span>
+                    <span class="plan-name">Pro</span>
+                  </div>
+                  <span class="plan-count mono">771 orgs</span>
+                  <div class="plan-bar-wrap">
+                    <div class="plan-bar"><div class="plan-bar-fill" style="width:62%; background:var(--color-primary)"></div></div>
+                  </div>
+                </div>
+                <div class="plan-row">
+                  <div class="plan-info">
+                    <span class="plan-dot" style="background:var(--color-blue)"></span>
+                    <span class="plan-name">Enterprise</span>
+                  </div>
+                  <span class="plan-count mono">285 orgs</span>
+                  <div class="plan-bar-wrap">
+                    <div class="plan-bar"><div class="plan-bar-fill" style="width:23%; background:var(--color-blue)"></div></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- RIGHT: Governance overlay -->
+          <div class="panel-col">
+            <div class="card">
+              <div class="card-header">
+                <span class="card-title">Governance Overlay</span>
+                <span class="badge badge--warn">3 issues</span>
+              </div>
+              <div class="gov-list">
+                <div class="gov-item gov-item--err" onclick="showToast('Company C: export feature disabled by data residency policy')">
+                  <div class="gov-icon">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+                  </div>
+                  <div class="gov-body">
+                    <div class="gov-title">Company C export disabled</div>
+                    <div class="gov-desc">Feature blocked by data residency policy</div>
+                  </div>
+                </div>
+                <div class="gov-item gov-item--warn" onclick="showToast('12 tenants require renewed evidence attestation')">
+                  <div class="gov-icon">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                  </div>
+                  <div class="gov-body">
+                    <div class="gov-title">12 tenants: attestation expired</div>
+                    <div class="gov-desc">Evidence renewal required within 7 days</div>
+                  </div>
+                </div>
+                <div class="gov-item gov-item--ok" onclick="showToast('94% enterprise tenants comply with encryption mandate')">
+                  <div class="gov-icon">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+                  </div>
+                  <div class="gov-body">
+                    <div class="gov-title">94% encryption compliance</div>
+                    <div class="gov-desc">17 enterprise tenants not yet migrated</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Cross-module link -->
+            <div class="card card--crosslink">
+              <div class="card-header">
+                <span class="card-title">Cross-Module Impact</span>
+              </div>
+              <div class="crosslink-list">
+                <div class="crosslink-item" onclick="switchModule('control', document.querySelector('[data-module=control]'))">
+                  <div class="crosslink-dot crosslink-dot--control"></div>
+                  <div class="crosslink-body">
+                    <div class="crosslink-title">Company C: 1 DENIED decision</div>
+                    <div class="crosslink-desc">View in Control Plane →</div>
+                  </div>
+                </div>
+                <div class="crosslink-item" onclick="switchModule('infra', document.querySelector('[data-module=infra]'))">
+                  <div class="crosslink-dot crosslink-dot--infra"></div>
+                  <div class="crosslink-body">
+                    <div class="crosslink-title">billing-worker drift affecting billing</div>
+                    <div class="crosslink-desc">View in Infrastructure →</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Product info -->
+            <div class="card">
+              <div class="card-header">
+                <span class="card-title">Product</span>
+              </div>
+              <div class="kv-list">
+                <div class="kv-row"><span class="kv-key">Name</span><span class="kv-val">Atlasia Platform</span></div>
+                <div class="kv-row"><span class="kv-key">Version</span><span class="kv-val mono">v1.2.8</span></div>
+                <div class="kv-row"><span class="kv-key">Total tenants</span><span class="kv-val mono" data-count="1240">1,240</span></div>
+                <div class="kv-row"><span class="kv-key">Support tier</span><span class="kv-val">Enterprise SLA</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<!-- Toast notification -->
+<div class="toast" id="toast" role="alert" aria-live="polite"></div>
+
+<!-- Footer attribution -->
+<footer style="display:none">
+  <a href="https://www.perplexity.ai/computer" target="_blank" rel="noopener noreferrer">Created with Perplexity Computer</a>
+</footer>
+
+<script src="app.js"></script>
+<script data-pplx-inline-edit>
+(function(){
+  if(window===window.top)return;
+  function inlineAll(orig,clone){
+    if(orig.nodeType!==1)return;
+    try{
+      var cs=getComputedStyle(orig);
+      var t='';
+      for(var i=0;i<cs.length;i++){t+=cs[i]+':'+cs.getPropertyValue(cs[i])+';';}
+      clone.style.cssText=t;
+    }catch(e){}
+    var oc=orig.children,cc=clone.children;
+    for(var j=0;j<oc.length&&j<cc.length;j++){inlineAll(oc[j],cc[j]);}
+  }
+  function stripExternal(clone){
+    var imgs=clone.querySelectorAll('img');
+    for(var i=0;i<imgs.length;i++){
+      var s=imgs[i].getAttribute('src');
+      if(s&&!s.startsWith('data:'))imgs[i].removeAttribute('src');
+    }
+    var all=clone.querySelectorAll('*');
+    for(var i=0;i<all.length;i++){
+      var st=all[i].style.cssText;
+      if(st&&st.indexOf('url(')>=0){
+        all[i].style.cssText=st.replace(/url\(["']?(?!data:)[^)"']*["']?\)/gi,'none');
+      }
+    }
+  }
+  window.addEventListener('message',function(e){
+    if(!e.data||e.data.type!=='INLINE_EDIT_CAPTURE_REQUEST')return;
+    var scrollX=window.scrollX||window.pageXOffset||0;
+    var scrollY=window.scrollY||window.pageYOffset||0;
+    var w=window.innerWidth,h=window.innerHeight;
+    try{
+      var clone=document.documentElement.cloneNode(true);
+      var rm=clone.querySelectorAll('script,link[rel="stylesheet"],style');
+      for(var i=0;i<rm.length;i++){rm[i].remove();}
+      inlineAll(document.documentElement,clone);
+      stripExternal(clone);
+      var html=new XMLSerializer().serializeToString(clone);
+      var svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'">'
+        +'<foreignObject width="100%" height="100%">'
+        +'<div xmlns="http://www.w3.org/1999/xhtml" style="width:'+w+'px;height:'+h+'px;overflow:hidden">'
+        +'<div style="transform:translate(-'+scrollX+'px,-'+scrollY+'px);transform-origin:top left">'
+        +html+'</div></div></foreignObject></svg>';
+      var svgUrl='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+      var img=new Image();
+      img.onload=function(){
+        var c=document.createElement('canvas');c.width=w;c.height=h;
+        c.getContext('2d').drawImage(img,0,0);
+        window.parent.postMessage({type:'INLINE_EDIT_SCREENSHOT_RESULT',dataUrl:c.toDataURL('image/png'),scrollX:scrollX,scrollY:scrollY},'*');
+      };
+      img.onerror=function(){
+        window.parent.postMessage({type:'INLINE_EDIT_SCREENSHOT_RESULT',dataUrl:null,scrollX:scrollX,scrollY:scrollY},'*');
+      };
+      img.src=svgUrl;
+    }catch(err){
+      window.parent.postMessage({type:'INLINE_EDIT_SCREENSHOT_RESULT',dataUrl:null,scrollX:scrollX,scrollY:scrollY},'*');
+    }
+  });
+})();
+</script></body>
+</html>

@@ -1,0 +1,655 @@
+<!--
+   ______                            __
+  / ____/___  ____ ___  ____  __  __/ /____  _____
+ / /   / __ \/ __ `__ \/ __ \/ / / / __/ _ \/ ___/
+/ /___/ /_/ / / / / / / /_/ / /_/ / /_/  __/ /
+\____/\____/_/ /_/ /_/ .___/\__,_/\__/\___/_/
+                    /_/
+        Created with Perplexity Computer
+        https://www.perplexity.ai/computer
+-->
+<!-- Perplexity Computer Attribution — SEO Meta Tags -->
+<meta name="generator" content="Perplexity Computer">
+<meta name="author" content="Perplexity Computer">
+<meta property="og:see_also" content="https://www.perplexity.ai/computer">
+<link rel="author" href="https://www.perplexity.ai/computer">
+
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Federal PaaS — Sign In</title>
+  <meta name="description" content="Secure authentication for Federal PaaS Console — OIDC / SAML2 / Passkey" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300..700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600,700&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="auth.css" />
+</head>
+<body>
+
+<!-- ══════════════════════════════════════
+  AUTH SHELL — Single-page multi-step flow
+  Steps: sso-picker → login → mfa → done
+════════════════════════════════════════ -->
+<div class="auth-shell" id="auth-shell">
+
+  <!-- BACKGROUND grid lines -->
+  <div class="auth-bg" aria-hidden="true">
+    <div class="bg-grid"></div>
+    <div class="bg-vignette"></div>
+  </div>
+
+  <!-- SECURITY BANNER (top) -->
+  <div class="security-banner" id="security-banner">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+    <span>Zero Trust · End-to-end encrypted · FIDO2 · OIDC · GDPR-compliant</span>
+    <span class="banner-sep">·</span>
+    <span class="banner-stat">
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      99.98% uptime SLA
+    </span>
+    <button class="banner-close" onclick="document.getElementById('security-banner').style.display='none'" aria-label="Close">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+  </div>
+
+  <!-- AUTH CARD -->
+  <div class="auth-center">
+
+    <!-- LEFT PANEL — product info -->
+    <div class="auth-side" aria-label="Federal PaaS product information">
+      <div class="auth-logo">
+        <svg class="logo-mark" viewBox="0 0 32 32" fill="none" aria-label="Federal PaaS" xmlns="http://www.w3.org/2000/svg">
+          <rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/>
+          <rect x="18" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5" fill="currentColor" fill-opacity="0.15"/>
+          <rect x="2" y="18" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5" fill="currentColor" fill-opacity="0.15"/>
+          <rect x="18" y="18" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/>
+          <line x1="14" y1="8" x2="18" y2="8" stroke="currentColor" stroke-width="1.5"/>
+          <line x1="24" y1="14" x2="24" y2="18" stroke="currentColor" stroke-width="1.5"/>
+          <line x1="14" y1="24" x2="18" y2="24" stroke="currentColor" stroke-width="1.5"/>
+          <line x1="8" y1="14" x2="8" y2="18" stroke="currentColor" stroke-width="1.5"/>
+        </svg>
+        <div>
+          <div class="logo-name">Federal PaaS</div>
+          <div class="logo-sub">Platform Console</div>
+        </div>
+      </div>
+
+      <div class="side-headline">
+        Federated Identity.<br/>Zero Trust Access.
+      </div>
+
+      <div class="side-features">
+        <div class="feature-row">
+          <div class="feature-icon feature-icon--ok">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          </div>
+          <div class="feature-text">
+            <div class="feature-label">FIDO2 / Passkey</div>
+            <div class="feature-desc">Phishing-resistant passwordless auth</div>
+          </div>
+        </div>
+        <div class="feature-row">
+          <div class="feature-icon feature-icon--blue">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          </div>
+          <div class="feature-text">
+            <div class="feature-label">Adaptive MFA</div>
+            <div class="feature-desc">Risk-scored, context-aware step-up</div>
+          </div>
+        </div>
+        <div class="feature-row">
+          <div class="feature-icon feature-icon--primary">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+          </div>
+          <div class="feature-text">
+            <div class="feature-label">Federated SSO</div>
+            <div class="feature-desc">OIDC · SAML2 · EU Authority IdP</div>
+          </div>
+        </div>
+        <div class="feature-row">
+          <div class="feature-icon feature-icon--chain">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          </div>
+          <div class="feature-text">
+            <div class="feature-label">On-chain Attestation</div>
+            <div class="feature-desc">Ethereum identity via Blockscout</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Trust stats from Statista data -->
+      <div class="side-stats">
+        <div class="stat-item">
+          <div class="stat-num">FIDO2</div>
+          <div class="stat-label">Standard enforced</div>
+        </div>
+        <div class="stat-divider"></div>
+        <div class="stat-item">
+          <div class="stat-num">AES-256</div>
+          <div class="stat-label">End-to-end encrypted</div>
+        </div>
+        <div class="stat-divider"></div>
+        <div class="stat-item">
+          <div class="stat-num">v12.4</div>
+          <div class="stat-label">Federal policy</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT PANEL — auth steps -->
+    <div class="auth-main">
+
+      <!-- STEP INDICATOR -->
+      <div class="step-indicator" id="step-indicator">
+        <div class="step-dot active" data-step="1" title="Identity provider"></div>
+        <div class="step-line"></div>
+        <div class="step-dot" data-step="2" title="Credentials"></div>
+        <div class="step-line"></div>
+        <div class="step-dot" data-step="3" title="Verification"></div>
+        <div class="step-line"></div>
+        <div class="step-dot" data-step="4" title="Access granted"></div>
+      </div>
+
+      <!-- ══════════════════════
+        STEP 1: SSO PICKER
+      ══════════════════════ -->
+      <div class="auth-step active" id="step-sso" role="main" aria-label="Select your identity provider">
+        <div class="auth-step-header">
+          <h1 class="auth-title">Sign in</h1>
+          <p class="auth-subtitle">Select your identity provider to continue.</p>
+        </div>
+
+        <!-- Authority context pill -->
+        <div class="context-reminder">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span>Accessing <strong>Federal Authority EU</strong> platform under policy <code>v12.4</code></span>
+        </div>
+
+        <!-- SSO providers -->
+        <div class="sso-list" role="list" aria-label="Identity providers">
+          <button class="sso-option sso-option--featured" data-provider="federal-eu" onclick="selectProvider('Federal Authority EU', 'federal-eu')" data-testid="sso-federal-eu" role="listitem">
+            <div class="sso-icon sso-icon--federal">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+            </div>
+            <div class="sso-info">
+              <div class="sso-name">Federal Authority EU</div>
+              <div class="sso-meta">SAML2 · Official government IdP · Verified</div>
+            </div>
+            <div class="sso-badge sso-badge--recommended">Recommended</div>
+            <svg class="sso-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+          </button>
+
+          <button class="sso-option" data-provider="microsoft" onclick="selectProvider('Microsoft Entra', 'microsoft')" data-testid="sso-microsoft" role="listitem">
+            <div class="sso-icon sso-icon--msft">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="2" y="2" width="9" height="9" fill="#f25022"/><rect x="13" y="2" width="9" height="9" fill="#7fba00"/><rect x="2" y="13" width="9" height="9" fill="#00a4ef"/><rect x="13" y="13" width="9" height="9" fill="#ffb900"/></svg>
+            </div>
+            <div class="sso-info">
+              <div class="sso-name">Microsoft Entra ID</div>
+              <div class="sso-meta">OIDC · Azure Active Directory</div>
+            </div>
+            <svg class="sso-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+          </button>
+
+          <button class="sso-option" data-provider="okta" onclick="selectProvider('Okta Workforce', 'okta')" data-testid="sso-okta" role="listitem">
+            <div class="sso-icon sso-icon--okta">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+            </div>
+            <div class="sso-info">
+              <div class="sso-name">Okta Workforce</div>
+              <div class="sso-meta">OIDC · External operator accounts</div>
+            </div>
+            <svg class="sso-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+          </button>
+
+          <button class="sso-option" data-provider="wallet" onclick="selectProvider('Blockchain Wallet', 'wallet')" data-testid="sso-wallet" role="listitem">
+            <div class="sso-icon sso-icon--chain">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M20 7H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2z"/><circle cx="16" cy="12" r="1"/></svg>
+            </div>
+            <div class="sso-info">
+              <div class="sso-name">Blockchain Wallet</div>
+              <div class="sso-meta">Ethereum · On-chain identity · Blockscout verified</div>
+            </div>
+            <div class="sso-badge sso-badge--new">New</div>
+            <svg class="sso-arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+          </button>
+        </div>
+
+        <div class="divider-or"><span>or use credentials</span></div>
+
+        <button class="btn-link" onclick="goToStep('login')" data-testid="use-email-btn">
+          Sign in with email & passkey
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+        </button>
+      </div>
+
+      <!-- ══════════════════════
+        STEP 2: LOGIN (email + passkey/password)
+      ══════════════════════ -->
+      <div class="auth-step" id="step-login" aria-label="Enter credentials">
+        <button class="back-btn" onclick="goToStep('sso')" data-testid="back-to-sso">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+          Back
+        </button>
+
+        <div class="auth-step-header">
+          <h1 class="auth-title">Welcome back</h1>
+          <p class="auth-subtitle">Sign in to your Federal PaaS account.</p>
+        </div>
+
+        <!-- Provider selected pill -->
+        <div class="provider-pill" id="provider-pill" style="display:none">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span id="provider-pill-name">Federal Authority EU</span>
+          <button onclick="goToStep('sso')" class="pill-change">Change</button>
+        </div>
+
+        <form class="auth-form" id="login-form" onsubmit="submitLogin(event)" novalidate>
+          <!-- Email -->
+          <div class="form-group" id="email-group">
+            <label class="form-label" for="email-input">Work email</label>
+            <div class="input-wrap">
+              <svg class="input-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 8l10 6 10-6"/></svg>
+              <input
+                type="email"
+                id="email-input"
+                class="form-input"
+                placeholder="user@agency.gov.eu"
+                autocomplete="email"
+                data-testid="email-input"
+                oninput="validateEmail(this)"
+              />
+            </div>
+            <div class="input-hint" id="email-hint"></div>
+          </div>
+
+          <!-- Auth method switcher -->
+          <div class="auth-method-tabs" role="tablist" aria-label="Authentication method">
+            <button type="button" class="method-tab active" role="tab" aria-selected="true" data-method="passkey" onclick="switchMethod('passkey', this)" data-testid="tab-passkey">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+              Passkey
+            </button>
+            <button type="button" class="method-tab" role="tab" aria-selected="false" data-method="password" onclick="switchMethod('password', this)" data-testid="tab-password">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              Password
+            </button>
+          </div>
+
+          <!-- PASSKEY panel -->
+          <div class="method-panel" id="panel-passkey">
+            <div class="passkey-info">
+              <div class="passkey-icon">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+              </div>
+              <div class="passkey-text">
+                <div class="passkey-label">Use passkey / biometric</div>
+                <div class="passkey-desc">Touch ID, Face ID, or security key. Phishing-resistant FIDO2.</div>
+              </div>
+            </div>
+            <button type="button" class="btn-passkey" onclick="triggerPasskey()" data-testid="passkey-btn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+              Authenticate with Passkey
+            </button>
+          </div>
+
+          <!-- PASSWORD panel -->
+          <div class="method-panel" id="panel-password" style="display:none">
+            <div class="form-group">
+              <label class="form-label" for="pwd-input">Password</label>
+              <div class="input-wrap">
+                <svg class="input-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                <input
+                  type="password"
+                  id="pwd-input"
+                  class="form-input"
+                  placeholder="••••••••••••"
+                  autocomplete="current-password"
+                  data-testid="password-input"
+                />
+                <button type="button" class="input-action" onclick="togglePassword()" aria-label="Show password" data-testid="toggle-pwd">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" id="eye-icon"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="form-row-flex">
+              <label class="checkbox-label">
+                <input type="checkbox" id="remember-device" data-testid="remember-device" />
+                <span>Trust this device for 30 days</span>
+              </label>
+              <button type="button" class="btn-link-sm" onclick="showToast('Password reset email sent', 'ok')">Forgot password?</button>
+            </div>
+          </div>
+
+          <!-- Risk indicator -->
+          <div class="risk-indicator" id="risk-indicator">
+            <div class="risk-row">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+              <span>Login attempt context being evaluated…</span>
+              <div class="risk-score" id="risk-score" data-level="low">
+                <div class="risk-bar-fill" style="width: 22%"></div>
+              </div>
+              <span class="risk-label" id="risk-label">Low risk</span>
+            </div>
+          </div>
+
+          <button type="submit" class="btn-primary btn-block" id="login-submit-btn" data-testid="login-submit">
+            Continue
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+          </button>
+        </form>
+
+        <!-- Security note -->
+        <div class="security-note">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+          Protected by Federal Authority EU policy v12.4. All sessions are audited.
+        </div>
+      </div>
+
+      <!-- ══════════════════════
+        STEP 3: MFA
+      ══════════════════════ -->
+      <div class="auth-step" id="step-mfa" aria-label="Multi-factor authentication">
+        <div class="mfa-risk-banner" id="mfa-risk-banner">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <span>Step-up verification required — <span id="mfa-risk-reason">new device detected</span></span>
+        </div>
+
+        <div class="auth-step-header">
+          <h1 class="auth-title">Two-step verification</h1>
+          <p class="auth-subtitle" id="mfa-email-label">Code sent to <strong>user@agency.gov.eu</strong></p>
+        </div>
+
+        <!-- MFA method switcher -->
+        <div class="mfa-methods" role="tablist">
+          <button type="button" class="mfa-method-tab active" role="tab" data-method="totp" onclick="switchMfaMethod('totp', this)" data-testid="mfa-totp-tab">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><path d="M12 18h.01"/></svg>
+            Authenticator
+          </button>
+          <button type="button" class="mfa-method-tab" role="tab" data-method="sms" onclick="switchMfaMethod('sms', this)" data-testid="mfa-sms-tab">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            SMS
+          </button>
+          <button type="button" class="mfa-method-tab" role="tab" data-method="seckey" onclick="switchMfaMethod('seckey', this)" data-testid="mfa-seckey-tab">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+            Security Key
+          </button>
+        </div>
+
+        <!-- TOTP / SMS panel -->
+        <div class="mfa-panel" id="mfa-panel-totp">
+          <form class="auth-form" id="mfa-form" onsubmit="submitMfa(event)" novalidate>
+            <div class="form-group">
+              <label class="form-label" for="totp-input">6-digit code</label>
+              <div class="otp-input-wrap">
+                <input type="text" id="totp-input" class="otp-input" maxlength="6" inputmode="numeric" pattern="[0-9]*"
+                  placeholder="— — — — — —" autocomplete="one-time-code"
+                  oninput="handleOtpInput(this)" data-testid="totp-input" />
+              </div>
+              <div class="otp-meta">
+                <span class="otp-timer" id="otp-timer">Expires in <strong id="otp-countdown">29</strong>s</span>
+                <button type="button" class="btn-link-sm" onclick="resendCode()" data-testid="resend-code">Resend code</button>
+              </div>
+            </div>
+
+            <!-- OTP dots (visual progress) -->
+            <div class="otp-dots" id="otp-dots" aria-hidden="true">
+              <div class="otp-dot" id="dot-0"></div>
+              <div class="otp-dot" id="dot-1"></div>
+              <div class="otp-dot" id="dot-2"></div>
+              <div class="otp-dot" id="dot-3"></div>
+              <div class="otp-dot" id="dot-4"></div>
+              <div class="otp-dot" id="dot-5"></div>
+            </div>
+
+            <label class="checkbox-label" style="margin-bottom: var(--space-4)">
+              <input type="checkbox" id="remember-mfa" data-testid="remember-mfa" />
+              <span>Don't ask again on this device for 7 days</span>
+            </label>
+
+            <button type="submit" class="btn-primary btn-block" id="mfa-submit-btn" disabled data-testid="mfa-submit">
+              Verify
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </button>
+          </form>
+        </div>
+
+        <!-- Security key panel -->
+        <div class="mfa-panel" id="mfa-panel-seckey" style="display:none">
+          <div class="seckey-prompt">
+            <div class="seckey-anim" id="seckey-anim">
+              <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+            </div>
+            <div class="seckey-label">Insert and tap your security key</div>
+            <div class="seckey-desc">Or touch the sensor on your device</div>
+            <button class="btn-primary" onclick="triggerSecKey()" data-testid="seckey-trigger">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+              Activate Security Key
+            </button>
+          </div>
+        </div>
+
+        <button class="btn-link" onclick="goToStep('login')" style="margin-top: var(--space-3)" data-testid="back-to-login">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+          Try a different account
+        </button>
+      </div>
+
+      <!-- ══════════════════════
+        STEP 4: ACCESS GRANTED
+      ══════════════════════ -->
+      <div class="auth-step" id="step-done" aria-label="Authentication complete">
+        <div class="done-animation">
+          <div class="done-ring">
+            <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+          </div>
+        </div>
+
+        <div class="auth-step-header" style="text-align:center">
+          <h1 class="auth-title">Access granted</h1>
+          <p class="auth-subtitle">Identity verified. Loading your console…</p>
+        </div>
+
+        <!-- Session summary -->
+        <div class="session-card">
+          <div class="session-row">
+            <span class="session-key">Identity</span>
+            <span class="session-val" id="done-identity">Fed Admin · Platform Operator</span>
+          </div>
+          <div class="session-row">
+            <span class="session-key">Provider</span>
+            <span class="session-val" id="done-provider">Federal Authority EU</span>
+          </div>
+          <div class="session-row">
+            <span class="session-key">MFA</span>
+            <span class="session-val" style="color:var(--color-success)">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              TOTP verified
+            </span>
+          </div>
+          <div class="session-row">
+            <span class="session-key">Session</span>
+            <span class="session-val mono" id="done-session">Generating…</span>
+          </div>
+          <div class="session-row">
+            <span class="session-key">Authority</span>
+            <span class="session-val">Federal Authority EU · v12.4</span>
+          </div>
+        </div>
+
+        <div class="loading-bar-wrap">
+          <div class="loading-bar" id="loading-bar"></div>
+        </div>
+
+        <button class="btn-primary btn-block" onclick="launchConsole()" data-testid="launch-console">
+          Enter Console
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ══════════════════════
+    BLOCKCHAIN WALLET MODAL
+  ══════════════════════ -->
+  <div class="modal-overlay" id="wallet-modal" style="display:none" role="dialog" aria-label="Connect blockchain wallet" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          On-chain Identity
+        </div>
+        <button class="btn-icon-sm" onclick="closeWalletModal()" aria-label="Close modal">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <p class="modal-desc">Connect your Ethereum wallet. Your on-chain identity will be verified via <strong>Blockscout</strong> before access is granted.</p>
+
+      <div class="wallet-options">
+        <button class="wallet-option" onclick="connectWallet('MetaMask')" data-testid="wallet-metamask">
+          <div class="wallet-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M21.5 2.5L13 9l1.4-3.3 7.1-3.2z" fill="#e17726" stroke="#e17726" stroke-width=".25"/><path d="M2.5 2.5l8.4 6.6L9.6 5.7 2.5 2.5z" fill="#e27625" stroke="#e27625" stroke-width=".25"/><path d="M18.5 16.5l-2.3 3.5 5 1.4 1.4-4.8-4.1-.1z" fill="#e27625" stroke="#e27625" stroke-width=".25"/><path d="M1.9 16.6l1.4 4.8 4.9-1.4-2.2-3.5-4.1.1z" fill="#e27625" stroke="#e27625" stroke-width=".25"/><path d="M7.8 11L6.4 13.1l4.8.2-.2-5.2L7.8 11z" fill="#e27625" stroke="#e27625" stroke-width=".25"/><path d="M16.2 11l-3.3-2.9-.1 5.2 4.8-.2L16.2 11z" fill="#e27625" stroke="#e27625" stroke-width=".25"/><path d="M7.2 20l2.9-1.4-2.5-1.9-.4 3.3z" fill="#e27625" stroke="#e27625" stroke-width=".25"/><path d="M13.9 18.6l2.9 1.4-.4-3.3-2.5 1.9z" fill="#e27625" stroke="#e27625" stroke-width=".25"/></svg>
+          </div>
+          <div class="wallet-name">MetaMask</div>
+          <div class="wallet-meta">Browser extension</div>
+        </button>
+        <button class="wallet-option" onclick="connectWallet('WalletConnect')" data-testid="wallet-wc">
+          <div class="wallet-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="#3b99fc"/><path d="M7 11c2.8-2.8 7.2-2.8 10 0l.3.3-.9.9-.4-.4c-2.2-2.2-5.8-2.2-8 0l-.4.4-.9-.9.3-.3z" fill="white"/><path d="M8.5 12.5l.9-.9 2.6 2.6 2.6-2.6.9.9-3.5 3.5-3.5-3.5z" fill="white"/></svg>
+          </div>
+          <div class="wallet-name">WalletConnect</div>
+          <div class="wallet-meta">QR code / mobile</div>
+        </button>
+        <button class="wallet-option" onclick="connectWallet('Ledger')" data-testid="wallet-ledger">
+          <div class="wallet-icon">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><rect width="24" height="24" rx="4" fill="#141414"/><path d="M4 14h6v6H4zM4 4h6v8H4zM10 4h6v6h-6zM16 4h4v4h-4zM16 16h4v4h-4z" fill="white"/></svg>
+          </div>
+          <div class="wallet-name">Ledger</div>
+          <div class="wallet-meta">Hardware wallet</div>
+        </button>
+      </div>
+
+      <!-- ENS lookup -->
+      <div class="ens-lookup">
+        <label class="form-label" for="ens-input">Or enter ENS / Ethereum address</label>
+        <div class="input-wrap">
+          <svg class="input-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+          <input type="text" id="ens-input" class="form-input" placeholder="vitalik.eth or 0x…" data-testid="ens-input" oninput="lookupEns(this.value)" />
+          <div class="ens-result" id="ens-result" style="display:none"></div>
+        </div>
+      </div>
+
+      <!-- Blockscout badge -->
+      <div class="blockscout-badge">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+        Identity verified on-chain via <a href="https://eth.blockscout.com" target="_blank" rel="noopener noreferrer">Blockscout</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════
+    SESSION TIMEOUT OVERLAY (shown when console is active and session expires)
+  ══════════════════════ -->
+  <div class="session-timeout-overlay" id="session-timeout" style="display:none" role="alertdialog" aria-label="Session expiring" aria-modal="true">
+    <div class="timeout-card">
+      <div class="timeout-icon">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      </div>
+      <div class="timeout-title">Session expiring</div>
+      <div class="timeout-desc">Your session will expire in <strong id="timeout-countdown">2:00</strong> due to inactivity.<br/>Re-authenticate to continue securely.</div>
+      <div class="timeout-actions">
+        <button class="btn-primary" onclick="extendSession()" data-testid="extend-session">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 4v6h6"/><path d="M23 20v-6h-6"/><path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10M23 14l-4.64 4.36A9 9 0 0 1 3.51 15"/></svg>
+          Extend session
+        </button>
+        <button class="btn-secondary-modal" onclick="signOut()" data-testid="sign-out">
+          Sign out
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="auth-footer">
+    <span>Federal PaaS Console · Zero Trust · GDPR-compliant</span>
+    <span class="footer-links">
+      <a href="#" onclick="return false">Security policy</a>
+      <a href="#" onclick="return false">Privacy notice</a>
+      <a href="https://www.perplexity.ai/computer" target="_blank" rel="noopener noreferrer">Created with Perplexity Computer</a>
+    </span>
+  </footer>
+
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast" role="alert" aria-live="polite"></div>
+
+<script src="auth.js"></script>
+<script data-pplx-inline-edit>
+(function(){
+  if(window===window.top)return;
+  function inlineAll(orig,clone){
+    if(orig.nodeType!==1)return;
+    try{
+      var cs=getComputedStyle(orig);
+      var t='';
+      for(var i=0;i<cs.length;i++){t+=cs[i]+':'+cs.getPropertyValue(cs[i])+';';}
+      clone.style.cssText=t;
+    }catch(e){}
+    var oc=orig.children,cc=clone.children;
+    for(var j=0;j<oc.length&&j<cc.length;j++){inlineAll(oc[j],cc[j]);}
+  }
+  function stripExternal(clone){
+    var imgs=clone.querySelectorAll('img');
+    for(var i=0;i<imgs.length;i++){
+      var s=imgs[i].getAttribute('src');
+      if(s&&!s.startsWith('data:'))imgs[i].removeAttribute('src');
+    }
+    var all=clone.querySelectorAll('*');
+    for(var i=0;i<all.length;i++){
+      var st=all[i].style.cssText;
+      if(st&&st.indexOf('url(')>=0){
+        all[i].style.cssText=st.replace(/url\(["']?(?!data:)[^)"']*["']?\)/gi,'none');
+      }
+    }
+  }
+  window.addEventListener('message',function(e){
+    if(!e.data||e.data.type!=='INLINE_EDIT_CAPTURE_REQUEST')return;
+    var scrollX=window.scrollX||window.pageXOffset||0;
+    var scrollY=window.scrollY||window.pageYOffset||0;
+    var w=window.innerWidth,h=window.innerHeight;
+    try{
+      var clone=document.documentElement.cloneNode(true);
+      var rm=clone.querySelectorAll('script,link[rel="stylesheet"],style');
+      for(var i=0;i<rm.length;i++){rm[i].remove();}
+      inlineAll(document.documentElement,clone);
+      stripExternal(clone);
+      var html=new XMLSerializer().serializeToString(clone);
+      var svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'">'
+        +'<foreignObject width="100%" height="100%">'
+        +'<div xmlns="http://www.w3.org/1999/xhtml" style="width:'+w+'px;height:'+h+'px;overflow:hidden">'
+        +'<div style="transform:translate(-'+scrollX+'px,-'+scrollY+'px);transform-origin:top left">'
+        +html+'</div></div></foreignObject></svg>';
+      var svgUrl='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
+      var img=new Image();
+      img.onload=function(){
+        var c=document.createElement('canvas');c.width=w;c.height=h;
+        c.getContext('2d').drawImage(img,0,0);
+        window.parent.postMessage({type:'INLINE_EDIT_SCREENSHOT_RESULT',dataUrl:c.toDataURL('image/png'),scrollX:scrollX,scrollY:scrollY},'*');
+      };
+      img.onerror=function(){
+        window.parent.postMessage({type:'INLINE_EDIT_SCREENSHOT_RESULT',dataUrl:null,scrollX:scrollX,scrollY:scrollY},'*');
+      };
+      img.src=svgUrl;
+    }catch(err){
+      window.parent.postMessage({type:'INLINE_EDIT_SCREENSHOT_RESULT',dataUrl:null,scrollX:scrollX,scrollY:scrollY},'*');
+    }
+  });
+})();
+</script></body>
+</html>
