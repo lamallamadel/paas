@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
 import {
   globalNav,
   appTabs,
@@ -9,6 +10,8 @@ import {
   projectTabs,
   getProjectTabHref,
 } from "@/lib/navigation";
+import { ThemeToggle } from "../theme-toggle";
+import { LogoMark } from "../logo-mark";
 
 export function SidebarShell({
   readOnly,
@@ -28,9 +31,9 @@ export function SidebarShell({
   return (
     <aside className="hidden xl:flex xl:w-72 xl:shrink-0 xl:flex-col xl:border-r xl:border-[var(--color-border)] xl:bg-[var(--color-surface)]">
       <div className="border-b border-[var(--color-border)] p-5">
-        <Link href="/" className="flex items-center gap-2 text-lg font-semibold">
-          <span className="inline-block h-3 w-3 rounded-full bg-[var(--color-accent)]" />
-          Federal PaaS Console
+        <Link href="/" className="flex items-center gap-2 font-semibold" style={{ fontFamily: 'var(--font-display)' }}>
+          <LogoMark size={22} className="text-[var(--color-primary)] shrink-0" />
+          <span className="text-sm tracking-tight">Federal PaaS</span>
         </Link>
 
         <div className="mt-3 flex flex-wrap gap-2 text-xs text-[var(--color-text-muted)]">
@@ -49,7 +52,7 @@ export function SidebarShell({
         </div>
       </div>
 
-      <nav className="flex-1 p-4">
+      <nav className="flex-1 overflow-y-auto p-4">
         {isProjectContext && projectName ? (
           <ProjectContextNav pathname={pathname} projectName={projectName} />
         ) : isAppContext && appName ? (
@@ -60,13 +63,17 @@ export function SidebarShell({
       </nav>
 
       <div className="border-t border-[var(--color-border)] p-4">
-        <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] p-3">
-          <div className="text-xs uppercase tracking-wide text-[var(--color-text-muted)]">
-            Operator surface
+        <div className="flex items-center gap-3">
+          <ThemeToggle />
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--color-accent)] text-xs font-semibold text-white">
+              FA
+            </div>
+            <div className="min-w-0">
+              <div className="text-sm font-medium truncate">Fed Admin</div>
+              <div className="text-xs text-[var(--color-text-muted)] truncate">Platform Operator</div>
+            </div>
           </div>
-          <p className="mt-2 text-sm text-[var(--color-text-muted)]">
-            Read platform reality, understand risk, and execute governed actions.
-          </p>
         </div>
       </div>
     </aside>
@@ -89,12 +96,13 @@ function GlobalContextNav({ pathname }: { pathname: string }) {
             <Link
               key={item.label}
               href={item.href}
-              className={`block rounded-lg px-3 py-2 text-sm transition-colors ${
+              className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors ${
                 active
                   ? "bg-[var(--color-accent)]/15 text-[var(--color-accent)]"
                   : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
               }`}
             >
+              {item.icon && <item.icon size={16} />}
               {item.label}
             </Link>
           );
@@ -109,9 +117,9 @@ function ProjectContextNav({ pathname, projectName }: { pathname: string; projec
     <div>
       <Link
         href="/projects"
-        className="flex items-center gap-1 text-sm text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-colors mb-4"
+        className="flex items-center gap-1.5 text-sm text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-colors mb-4"
       >
-        <span>&larr;</span> Back to Projects
+        <ArrowLeft size={14} /> Back to Projects
       </Link>
 
       <div className="mb-1 px-3">
@@ -132,12 +140,13 @@ function ProjectContextNav({ pathname, projectName }: { pathname: string; projec
             <Link
               key={tab.label}
               href={href}
-              className={`block rounded-lg px-3 py-2 text-sm transition-colors ${
+              className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors ${
                 active
                   ? "bg-[var(--color-accent)]/15 text-[var(--color-accent)]"
                   : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
               }`}
             >
+              {tab.icon && <tab.icon size={16} />}
               {tab.label}
             </Link>
           );
@@ -152,13 +161,16 @@ function AppContextNav({ pathname, appName }: { pathname: string; appName: strin
     <div>
       <Link
         href="/projects"
-        className="flex items-center gap-1 text-sm text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-colors mb-4"
+        className="flex items-center gap-1.5 text-sm text-[var(--color-text-muted)] hover:text-[var(--color-text)] transition-colors mb-4"
       >
-        <span>&larr;</span> Back to Projects
+        <ArrowLeft size={14} /> Back to Projects
       </Link>
 
       <div className="mb-4 px-3">
-        <div className="font-semibold text-sm truncate">{appName}</div>
+        <div className="text-xs uppercase tracking-wide text-[var(--color-text-muted)]">
+          Application
+        </div>
+        <div className="mt-1 font-semibold text-sm truncate">{appName}</div>
       </div>
 
       <div className="space-y-1">
@@ -169,12 +181,13 @@ function AppContextNav({ pathname, appName }: { pathname: string; appName: strin
             <Link
               key={tab.label}
               href={href}
-              className={`block rounded-lg px-3 py-2 text-sm transition-colors ${
+              className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors ${
                 active
                   ? "bg-[var(--color-accent)]/15 text-[var(--color-accent)]"
                   : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
               }`}
             >
+              {tab.icon && <tab.icon size={16} />}
               {tab.label}
             </Link>
           );

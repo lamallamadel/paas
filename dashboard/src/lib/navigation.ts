@@ -1,23 +1,41 @@
+import type { LucideIcon } from "lucide-react";
+import {
+  Home,
+  FolderKanban,
+  Server,
+  Eye,
+  Rocket,
+  Activity,
+  CalendarDays,
+  FileCode,
+  GitCompare,
+  Stethoscope,
+  Settings,
+  Box,
+  Database,
+} from "lucide-react";
+
 export type NavItem = {
   label: string;
   href: string;
+  icon?: LucideIcon;
 };
 
 export const globalNav: NavItem[] = [
-  { label: "Home", href: "/" },
-  { label: "Projects", href: "/projects" },
-  { label: "Infrastructure", href: "/infrastructure" },
+  { label: "Home", href: "/", icon: Home },
+  { label: "Projects", href: "/projects", icon: FolderKanban },
+  { label: "Infrastructure", href: "/infrastructure", icon: Server },
 ];
 
 export const appTabs: NavItem[] = [
-  { label: "Overview", href: "" },
-  { label: "Deployments", href: "/deployments" },
-  { label: "Observability", href: "/observability" },
-  { label: "Events", href: "/events" },
-  { label: "Manifests", href: "/manifests" },
-  { label: "Diff", href: "/diff" },
-  { label: "Doctor", href: "/doctor" },
-  { label: "Settings", href: "/settings" },
+  { label: "Overview", href: "", icon: Eye },
+  { label: "Deployments", href: "/deployments", icon: Rocket },
+  { label: "Observability", href: "/observability", icon: Activity },
+  { label: "Events", href: "/events", icon: CalendarDays },
+  { label: "Manifests", href: "/manifests", icon: FileCode },
+  { label: "Diff", href: "/diff", icon: GitCompare },
+  { label: "Doctor", href: "/doctor", icon: Stethoscope },
+  { label: "Settings", href: "/settings", icon: Settings },
 ];
 
 export function getAppTabHref(appName: string, tab: NavItem): string {
@@ -25,14 +43,14 @@ export function getAppTabHref(appName: string, tab: NavItem): string {
 }
 
 export const projectTabs: NavItem[] = [
-  { label: "Overview", href: "" },
-  { label: "Apps", href: "/apps" },
-  { label: "Services", href: "/services" },
-  { label: "Status", href: "/status" },
-  { label: "Events", href: "/events" },
-  { label: "Diff", href: "/diff" },
-  { label: "Doctor", href: "/doctor" },
-  { label: "Settings", href: "/settings" },
+  { label: "Overview", href: "", icon: Eye },
+  { label: "Apps", href: "/apps", icon: Box },
+  { label: "Services", href: "/services", icon: Database },
+  { label: "Status", href: "/status", icon: Activity },
+  { label: "Events", href: "/events", icon: CalendarDays },
+  { label: "Diff", href: "/diff", icon: GitCompare },
+  { label: "Doctor", href: "/doctor", icon: Stethoscope },
+  { label: "Settings", href: "/settings", icon: Settings },
 ];
 
 export function getProjectTabHref(

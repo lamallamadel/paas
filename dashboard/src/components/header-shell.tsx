@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { Search, Menu, X } from "lucide-react";
 import { AuthStatus } from "./auth-status";
 import { ThemeToggle } from "./theme-toggle";
+import { LogoMark } from "./logo-mark";
 
 export function HeaderShell({
   authEnabled,
@@ -19,9 +21,9 @@ export function HeaderShell({
       <div className="mx-auto max-w-7xl px-4 py-3">
         <div className="flex items-center justify-between gap-4">
           <div className="min-w-0">
-            <Link href="/" className="flex items-center gap-2 text-lg font-semibold">
-              <span className="inline-block h-3 w-3 rounded-full bg-[var(--color-accent)]" />
-              Federal PaaS Console
+            <Link href="/" className="flex items-center gap-2 font-semibold" style={{ fontFamily: 'var(--font-display)' }}>
+              <LogoMark size={22} className="text-[var(--color-primary)] shrink-0" />
+              <span className="text-base">Federal PaaS</span>
             </Link>
 
             <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[var(--color-text-muted)]">
@@ -47,6 +49,17 @@ export function HeaderShell({
           </div>
 
           <div className="hidden items-center gap-3 md:flex">
+            <div className="flex items-center gap-2 rounded-lg border border-[var(--color-border)] bg-transparent px-3 py-1.5">
+              <Search size={14} className="text-[var(--color-text-muted)]" />
+              <input
+                type="text"
+                placeholder="Search objects..."
+                className="w-36 bg-transparent text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] outline-none"
+              />
+            </div>
+
+            <div className="h-6 w-px bg-[var(--color-border)]" />
+
             <nav className="flex items-center gap-4 text-sm text-[var(--color-text-muted)]">
               <Link href="/" className="hover:text-[var(--color-text)] transition-colors">
                 Home
@@ -68,16 +81,25 @@ export function HeaderShell({
           <button
             type="button"
             onClick={() => setMobileOpen((value) => !value)}
-            className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm text-[var(--color-text-muted)] md:hidden"
+            className="rounded-lg border border-[var(--color-border)] p-2 text-[var(--color-text-muted)] md:hidden"
             aria-expanded={mobileOpen}
             aria-label="Toggle navigation"
           >
-            {mobileOpen ? "Close" : "Menu"}
+            {mobileOpen ? <X size={18} /> : <Menu size={18} />}
           </button>
         </div>
 
         {mobileOpen && (
           <div className="mt-3 space-y-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] p-3 md:hidden">
+            <div className="flex items-center gap-2 rounded-lg border border-[var(--color-border)] bg-transparent px-3 py-1.5">
+              <Search size={14} className="text-[var(--color-text-muted)]" />
+              <input
+                type="text"
+                placeholder="Search objects..."
+                className="w-full bg-transparent text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] outline-none"
+              />
+            </div>
+
             <nav className="flex flex-col gap-2 text-sm text-[var(--color-text-muted)]">
               <Link
                 href="/"
