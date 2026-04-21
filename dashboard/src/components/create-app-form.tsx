@@ -64,6 +64,7 @@ export function CreateAppForm({ projectName }: { projectName?: string } = {}) {
   const [githubRepos, setGithubRepos] = useState<GitHubRepo[]>([]);
   const [githubConfigured, setGithubConfigured] = useState(false);
   const [githubLoading, setGithubLoading] = useState(false);
+  const [githubError, setGithubError] = useState<string | null>(null);
   const [repoMode, setRepoMode] = useState<"select" | "manual">("select");
   const [repoSearch, setRepoSearch] = useState("");
   const [detectingBranch, setDetectingBranch] = useState(false);
@@ -71,16 +72,26 @@ export function CreateAppForm({ projectName }: { projectName?: string } = {}) {
   useEffect(() => {
     let active = true;
     setGithubLoading(true);
+    setGithubError(null);
     fetch("/api/github/repos")
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) {
+          return r.json().then((data) => {
+            throw new Error(data.error || `GitHub API error (${r.status})`);
+          });
+        }
+        return r.json();
+      })
       .then((data) => {
         if (!active) return;
         setGithubRepos(data.repos ?? []);
         setGithubConfigured(Boolean(data.configured));
         if (!data.configured) setRepoMode("manual");
       })
-      .catch(() => {
-        if (active) setRepoMode("manual");
+      .catch((err) => {
+        if (!active) return;
+        setGithubError(err instanceof Error ? err.message : "Failed to fetch repositories");
+        setRepoMode("manual");
       })
       .finally(() => {
         if (active) setGithubLoading(false);
@@ -330,6 +341,14 @@ export function CreateAppForm({ projectName }: { projectName?: string } = {}) {
             )}
             {form.sourceType === "git" && (
               <div className="space-y-4">
+                {githubError && (
+                  <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-sm text-amber-300">
+                    GitHub integration unavailable: {githubError}.
+                    <span className="block mt-1 text-xs text-[var(--color-text-muted)]">
+                      You can still enter a repository URL manually below. Check that the GITHUB_TOKEN secret is valid and synced.
+                    </span>
+                  </div>
+                )}
                 {githubConfigured && (
                   <div className="flex gap-2">
                     {(["select", "manual"] as const).map((m) => (
