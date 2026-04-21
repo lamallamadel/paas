@@ -28,6 +28,8 @@ spec:
         platform.scope: project
         project.name: ghost-deployments
         environment: dev
+      annotations:
+        secrets.infisical.com/auto-reload: "true"
     spec:
       serviceAccountName: ghost-deployments
       securityContext:

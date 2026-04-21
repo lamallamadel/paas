@@ -14,6 +14,8 @@ spec:
     metadata:
       labels:
         app.kubernetes.io/name: auth
+      annotations:
+        secrets.infisical.com/auto-reload: "true"
     spec:
       containers:
         - name: keycloak

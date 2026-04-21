@@ -26,6 +26,8 @@ spec:
         platform.scope: shared
         project.name: platform-dashboard
         environment: dev
+      annotations:
+        secrets.infisical.com/auto-reload: "true"
     spec:
       serviceAccountName: platform-dashboard
       imagePullSecrets:

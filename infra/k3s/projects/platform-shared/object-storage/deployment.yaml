@@ -18,6 +18,8 @@ spec:
         app.kubernetes.io/name: object-storage
         app.kubernetes.io/part-of: platform-shared
         platform.scope: shared
+      annotations:
+        secrets.infisical.com/auto-reload: "true"
     spec:
       containers:
         - name: minio
