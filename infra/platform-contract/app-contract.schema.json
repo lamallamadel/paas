@@ -663,6 +663,20 @@
         }
       }
     },
+    "dependsOn": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "description": "Names of other apps in the same project this app depends on"
+    },
+    "exposure": {
+      "type": "string",
+      "enum": ["public", "internal", "none"],
+      "default": "internal",
+      "description": "public = Traefik ingress, internal = ClusterIP only, none = no Service"
+    },
     "attachedServices": {
       "type": "array",
       "items": {

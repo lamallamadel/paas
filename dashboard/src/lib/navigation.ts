@@ -13,6 +13,7 @@ import {
   Settings,
   Box,
   Database,
+  Network,
 } from "lucide-react";
 
 export type NavItem = {
@@ -44,6 +45,7 @@ export function getAppTabHref(appName: string, tab: NavItem): string {
 
 export const projectTabs: NavItem[] = [
   { label: "Overview", href: "", icon: Eye },
+  { label: "Topology", href: "/topology", icon: Network },
   { label: "Apps", href: "/apps", icon: Box },
   { label: "Services", href: "/services", icon: Database },
   { label: "Status", href: "/status", icon: Activity },

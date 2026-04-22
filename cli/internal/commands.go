@@ -1,6 +1,7 @@
 package internal
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"strings"
@@ -269,6 +270,52 @@ func dispatchProjects(action string, args []string, flags Flags) int {
 		return projectCommandFmt("diff", args, flags, kube, cdir, FormatDiff)
 	case "events":
 		return projectCommandFmt("events", args, flags, kube, cdir, FormatEvents)
+
+	case "topology":
+		name := firstOrFlag(args, flags.Project)
+		if name == "" {
+			fmt.Fprintln(os.Stderr, "Usage: paas projects:topology <name>")
+			return 1
+		}
+		path, err := ResolveProject(name, cdir)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		topo, err := ParseProjectTopology(path)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Failed to parse project contract: %v\n", err)
+			return 1
+		}
+		if flags.JSON {
+			printTopologyJSON(topo)
+		} else {
+			fmt.Print(FormatTopology(topo))
+		}
+		return 0
+
+	case "env":
+		name := firstOrFlag(args, flags.Project)
+		if name == "" {
+			fmt.Fprintln(os.Stderr, "Usage: paas projects:env <name>")
+			return 1
+		}
+		path, err := ResolveProject(name, cdir)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			return 1
+		}
+		topo, err := ParseProjectTopology(path)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Failed to parse project contract: %v\n", err)
+			return 1
+		}
+		if flags.JSON {
+			printEnvJSON(topo)
+		} else {
+			fmt.Print(FormatProjectEnv(topo))
+		}
+		return 0
 
 	default:
 		fmt.Fprintf(os.Stderr, "Unknown projects command: %s\n", action)
@@ -592,6 +639,76 @@ func firstOrFlag(args []string, flag string) string {
 		return args[0]
 	}
 	return flag
+}
+
+func printTopologyJSON(topo *ProjectTopology) {
+	type jsonApp struct {
+		Name             string   `json:"name"`
+		Exposure         string   `json:"exposure"`
+		Ingress          string   `json:"ingress,omitempty"`
+		Port             string   `json:"port,omitempty"`
+		AttachedServices []string `json:"attachedServices,omitempty"`
+		DependsOn        []string `json:"dependsOn,omitempty"`
+	}
+	type jsonService struct {
+		Name string `json:"name"`
+		Mode string `json:"mode"`
+	}
+	type jsonTopo struct {
+		Name      string        `json:"name"`
+		Namespace string        `json:"namespace"`
+		Apps      []jsonApp     `json:"apps"`
+		Services  []jsonService `json:"services"`
+	}
+
+	out := jsonTopo{Name: topo.Name, Namespace: topo.Namespace}
+	for _, a := range topo.Apps {
+		out.Apps = append(out.Apps, jsonApp{
+			Name: a.Name, Exposure: a.Exposure, Ingress: a.Ingress,
+			Port: a.Port, AttachedServices: a.AttachedServices, DependsOn: a.DependsOn,
+		})
+	}
+	for _, s := range topo.Services {
+		out.Services = append(out.Services, jsonService{Name: s.Name, Mode: s.Mode})
+	}
+	data, _ := json.MarshalIndent(out, "", "  ")
+	fmt.Println(string(data))
+}
+
+func printEnvJSON(topo *ProjectTopology) {
+	wiring := BuildEnvWiring(topo)
+	type jsonVar struct {
+		Var    string `json:"var"`
+		Hint   string `json:"connection"`
+		Source string `json:"source"`
+	}
+	type jsonAppEnv struct {
+		App  string    `json:"app"`
+		Vars []jsonVar `json:"vars"`
+	}
+
+	appMap := make(map[string]*jsonAppEnv)
+	var order []string
+	for _, w := range wiring {
+		ae, ok := appMap[w.AppName]
+		if !ok {
+			ae = &jsonAppEnv{App: w.AppName}
+			appMap[w.AppName] = ae
+			order = append(order, w.AppName)
+		}
+		hint := ServiceConnectionHint(w.Service, w.Mode, topo.Namespace)
+		source := w.Service + "/" + w.Mode
+		for _, v := range w.Vars {
+			ae.Vars = append(ae.Vars, jsonVar{Var: v, Hint: hint, Source: source})
+		}
+	}
+
+	var out []jsonAppEnv
+	for _, name := range order {
+		out = append(out, *appMap[name])
+	}
+	data, _ := json.MarshalIndent(out, "", "  ")
+	fmt.Println(string(data))
 }
 
 func printConfigJSON(vars []EnvVar) {

@@ -1,0 +1,130 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getAppInfo } from "@/lib/paas-cli";
+import { invalidAppNameResponse } from "@/lib/validate-name";
+
+export const dynamic = "force-dynamic";
+
+const LOKI_URL =
+  process.env.LOKI_URL ||
+  "http://loki.platform-observability.svc:3100";
+
+type LokiStream = {
+  stream: Record<string, string>;
+  values: [string, string][];
+};
+
+type LokiResponse = {
+  status: string;
+  data?: {
+    resultType: string;
+    result: LokiStream[];
+  };
+};
+
+const RANGE_SECONDS: Record<string, number> = {
+  "15m": 900,
+  "1h": 3600,
+  "6h": 21600,
+  "24h": 86400,
+  "7d": 604800,
+};
+
+export async function GET(
+  request: NextRequest,
+  { params }: { params: Promise<{ name: string }> }
+) {
+  const { name } = await params;
+  const bad = invalidAppNameResponse(name);
+  if (bad) return bad;
+
+  const range = request.nextUrl.searchParams.get("range") || "1h";
+  const filter = request.nextUrl.searchParams.get("filter") || "";
+  const level = request.nextUrl.searchParams.get("level") || "";
+  const limit = Math.min(
+    Number(request.nextUrl.searchParams.get("limit")) || 500,
+    2000
+  );
+
+  let namespace: string;
+  try {
+    const info = getAppInfo(name);
+    namespace = info.namespace;
+  } catch {
+    return NextResponse.json({ error: "App not found" }, { status: 404 });
+  }
+
+  try {
+    // Build LogQL query
+    let logql = `{namespace="${namespace}",pod=~"${name}.*"}`;
+
+    if (level) {
+      logql += ` | json | level=~"${level}"`;
+    }
+
+    if (filter) {
+      // Escape regex special chars for line filter
+      const escaped = filter.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      logql += ` |= "${escaped}"`;
+    }
+
+    const now = Date.now();
+    const seconds = RANGE_SECONDS[range] || 3600;
+    const start = (now - seconds * 1000) * 1_000_000; // nanoseconds
+    const end = now * 1_000_000;
+
+    const url = new URL(`${LOKI_URL}/loki/api/v1/query_range`);
+    url.searchParams.set("query", logql);
+    url.searchParams.set("start", String(start));
+    url.searchParams.set("end", String(end));
+    url.searchParams.set("limit", String(limit));
+    url.searchParams.set("direction", "backward");
+
+    const res = await fetch(url.toString(), {
+      signal: AbortSignal.timeout(15_000),
+    });
+
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      return NextResponse.json(
+        { error: "Loki query failed", detail: text },
+        { status: 502 }
+      );
+    }
+
+    const data: LokiResponse = await res.json();
+
+    // Flatten streams into sorted entries
+    const entries: { ts: string; line: string; labels: Record<string, string> }[] = [];
+
+    for (const stream of data.data?.result ?? []) {
+      for (const [tsNano, line] of stream.values) {
+        entries.push({
+          ts: new Date(Number(tsNano) / 1_000_000).toISOString(),
+          line,
+          labels: stream.stream,
+        });
+      }
+    }
+
+    // Sort newest first
+    entries.sort((a, b) => b.ts.localeCompare(a.ts));
+
+    return NextResponse.json({
+      name,
+      namespace,
+      range,
+      filter,
+      level,
+      total: entries.length,
+      entries: entries.slice(0, limit),
+    });
+  } catch (err) {
+    return NextResponse.json(
+      {
+        error: "Log search failed",
+        detail: err instanceof Error ? err.message : String(err),
+      },
+      { status: 502 }
+    );
+  }
+}

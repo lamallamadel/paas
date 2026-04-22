@@ -1,27 +1,36 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import type { AppMetricsPayload, AppHealthPayload } from "@/lib/types";
+import { useEffect, useRef, useState, useCallback } from "react";
+import type { AppMetricsPayload, AppHealthPayload, AppEvent } from "@/lib/types";
 import { ResourceBars } from "./resource-bars";
-import { LogViewer } from "./log-viewer";
+import { MetricsChart, type SeriesData } from "./metrics-chart";
+import { LogExplorer } from "./log-explorer";
+
+const TIME_RANGES = ["1h", "6h", "24h", "7d"] as const;
 
 export function ObservabilityView({ appName }: { appName: string }) {
   const [metrics, setMetrics] = useState<AppMetricsPayload | null>(null);
   const [health, setHealth] = useState<AppHealthPayload | null>(null);
+  const [events, setEvents] = useState<AppEvent[]>([]);
+  const [series, setSeries] = useState<SeriesData[]>([]);
+  const [range, setRange] = useState<string>("1h");
   const [loading, setLoading] = useState(true);
+  const [seriesLoading, setSeriesLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const prevMetrics = useRef("");
   const prevHealth = useRef("");
 
+  // Fetch summary metrics + health (existing kubectl-based)
   useEffect(() => {
     let active = true;
 
     const refresh = async () => {
       if (document.visibilityState === "hidden") return;
       try {
-        const [metricsRes, healthRes] = await Promise.all([
+        const [metricsRes, healthRes, eventsRes] = await Promise.all([
           fetch(`/api/apps/${appName}/metrics`, { cache: "no-store" }),
           fetch(`/api/apps/${appName}/health`, { cache: "no-store" }),
+          fetch(`/api/apps/${appName}/events`, { cache: "no-store" }),
         ]);
 
         if (active) {
@@ -41,6 +50,10 @@ export function ObservabilityView({ appName }: { appName: string }) {
               setHealth(healthData);
             }
           }
+          if (eventsRes.ok) {
+            const eventsData = await eventsRes.json();
+            setEvents(eventsData.events ?? []);
+          }
           setError(null);
         }
       } catch (err) {
@@ -57,6 +70,32 @@ export function ObservabilityView({ appName }: { appName: string }) {
       window.clearInterval(timer);
     };
   }, [appName]);
+
+  // Fetch time-series from Prometheus
+  const fetchSeries = useCallback(
+    async (r: string) => {
+      setSeriesLoading(true);
+      try {
+        const res = await fetch(
+          `/api/apps/${appName}/metrics-series?range=${r}&metrics=cpu,memory`,
+          { cache: "no-store" }
+        );
+        if (res.ok) {
+          const data = await res.json();
+          setSeries(data.series ?? []);
+        }
+      } catch {
+        // Prometheus may not be reachable — degrade gracefully
+      } finally {
+        setSeriesLoading(false);
+      }
+    },
+    [appName]
+  );
+
+  useEffect(() => {
+    fetchSeries(range);
+  }, [range, fetchSeries]);
 
   if (loading) {
     return (
@@ -75,10 +114,7 @@ export function ObservabilityView({ appName }: { appName: string }) {
     );
   }
 
-  const warnings = [
-    ...(metrics?.warnings ?? []),
-    ...(health?.warnings ?? []),
-  ];
+  const warnings = [...(metrics?.warnings ?? []), ...(health?.warnings ?? [])];
 
   return (
     <div className="space-y-6">
@@ -92,38 +128,64 @@ export function ObservabilityView({ appName }: { appName: string }) {
         </div>
       ))}
 
-      {/* Metrics cards */}
+      {/* Summary cards */}
       <MetricsCards metrics={metrics} />
+
+      {/* Time range selector + metrics charts */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-medium">Metrics</h3>
+          <div className="flex gap-1">
+            {TIME_RANGES.map((r) => (
+              <button
+                key={r}
+                onClick={() => setRange(r)}
+                className={`px-2.5 py-1 text-xs rounded transition-colors ${
+                  range === r
+                    ? "bg-[var(--color-accent)] text-white"
+                    : "bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
+                }`}
+              >
+                {r}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {seriesLoading && series.length === 0 ? (
+          <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-8 text-center">
+            <div className="inline-block w-4 h-4 border-2 border-[var(--color-accent)] border-t-transparent rounded-full animate-spin" />
+            <p className="mt-2 text-xs text-[var(--color-text-muted)]">Loading metrics from Prometheus...</p>
+          </div>
+        ) : (
+          <MetricsChart series={series} height={220} />
+        )}
+      </div>
+
+      {/* Events timeline */}
+      <EventsTimeline events={events} />
 
       {/* Health check */}
       <HealthStatus health={health} />
 
       {/* Resource allocation */}
       {metrics && (
-        <ResourceBars
-          resources={metrics.resources}
-          actual={metrics.totals}
-        />
+        <ResourceBars resources={metrics.resources} actual={metrics.totals} />
       )}
 
-      {/* Live Logs */}
-      <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] overflow-hidden">
-        <div className="px-4 py-3 border-b border-[var(--color-border)]">
-          <h3 className="text-sm font-medium">Live Logs</h3>
-        </div>
-        <div className="p-0">
-          <LogViewer appName={appName} />
-        </div>
-      </div>
+      {/* Log explorer */}
+      <LogExplorer appName={appName} />
     </div>
   );
 }
+
+/* ── Summary Cards ────────────────────────────────────────────────── */
 
 function MetricsCards({ metrics }: { metrics: AppMetricsPayload | null }) {
   const cards = [
     {
       label: "CPU",
-      value: metrics?.totals?.cpu ?? "—",
+      value: metrics?.totals?.cpu ?? "\u2014",
       sub: `${metrics?.pods?.length ?? 0} pod${(metrics?.pods?.length ?? 0) !== 1 ? "s" : ""}`,
       icon: (
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
@@ -133,7 +195,7 @@ function MetricsCards({ metrics }: { metrics: AppMetricsPayload | null }) {
     },
     {
       label: "Memory",
-      value: metrics?.totals?.memory ?? "—",
+      value: metrics?.totals?.memory ?? "\u2014",
       sub: "current usage",
       icon: (
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
@@ -143,7 +205,7 @@ function MetricsCards({ metrics }: { metrics: AppMetricsPayload | null }) {
     },
     {
       label: "Restarts",
-      value: metrics?.restarts != null ? String(metrics.restarts) : "—",
+      value: metrics?.restarts != null ? String(metrics.restarts) : "\u2014",
       sub: "total across pods",
       icon: (
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
@@ -153,7 +215,7 @@ function MetricsCards({ metrics }: { metrics: AppMetricsPayload | null }) {
     },
     {
       label: "Uptime",
-      value: metrics?.uptime ?? "—",
+      value: metrics?.uptime ?? "\u2014",
       sub: "since oldest pod",
       icon: (
         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
@@ -182,14 +244,83 @@ function MetricsCards({ metrics }: { metrics: AppMetricsPayload | null }) {
   );
 }
 
+/* ── Events Timeline ──────────────────────────────────────────────── */
+
+function EventsTimeline({ events }: { events: AppEvent[] }) {
+  if (events.length === 0) return null;
+
+  const recentEvents = events
+    .filter((e) => e.lastTimestamp)
+    .sort((a, b) => (b.lastTimestamp ?? "").localeCompare(a.lastTimestamp ?? ""))
+    .slice(0, 20);
+
+  if (recentEvents.length === 0) return null;
+
+  const typeStyles: Record<string, { dot: string; bg: string }> = {
+    Normal: { dot: "bg-emerald-500", bg: "bg-emerald-500/10" },
+    Warning: { dot: "bg-amber-500", bg: "bg-amber-500/10" },
+  };
+
+  return (
+    <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] overflow-hidden">
+      <div className="px-4 py-3 border-b border-[var(--color-border)]">
+        <h3 className="text-sm font-medium">Recent Events</h3>
+      </div>
+      <div className="max-h-[240px] overflow-y-auto">
+        {recentEvents.map((event, idx) => {
+          const styles = typeStyles[event.type ?? ""] ?? {
+            dot: "bg-gray-500",
+            bg: "bg-gray-500/10",
+          };
+          const ts = event.lastTimestamp ? new Date(event.lastTimestamp) : null;
+          const timeStr = ts
+            ? `${ts.getHours().toString().padStart(2, "0")}:${ts
+                .getMinutes()
+                .toString()
+                .padStart(2, "0")}:${ts.getSeconds().toString().padStart(2, "0")}`
+            : "";
+
+          return (
+            <div
+              key={idx}
+              className="px-4 py-2 border-b border-[var(--color-border)] last:border-b-0 flex items-start gap-3"
+            >
+              <span className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${styles.dot}`} />
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-medium">{event.reason}</span>
+                  {event.count && event.count > 1 && (
+                    <span className={`text-[10px] px-1.5 py-0.5 rounded ${styles.bg} text-[var(--color-text-muted)]`}>
+                      x{event.count}
+                    </span>
+                  )}
+                  <span className="text-[10px] text-[var(--color-text-muted)] ml-auto font-mono tabular-nums">
+                    {timeStr}
+                  </span>
+                </div>
+                <p className="text-xs text-[var(--color-text-muted)] mt-0.5 truncate">
+                  {event.message}
+                </p>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/* ── Health Status ────────────────────────────────────────────────── */
+
 function HealthStatus({ health }: { health: AppHealthPayload | null }) {
   if (!health) return null;
 
-  const styles = health.healthy === true
-    ? { badge: "bg-emerald-500/10 text-emerald-300 border-emerald-500/20", dot: "bg-emerald-500", label: "Healthy" }
-    : health.healthy === false
-      ? { badge: "bg-red-500/10 text-red-300 border-red-500/20", dot: "bg-red-500", label: "Unhealthy" }
-      : { badge: "bg-amber-500/10 text-amber-300 border-amber-500/20", dot: "bg-amber-500", label: "Unknown" };
+  const styles =
+    health.healthy === true
+      ? { badge: "bg-emerald-500/10 text-emerald-300 border-emerald-500/20", dot: "bg-emerald-500", label: "Healthy" }
+      : health.healthy === false
+        ? { badge: "bg-red-500/10 text-red-300 border-red-500/20", dot: "bg-red-500", label: "Unhealthy" }
+        : { badge: "bg-amber-500/10 text-amber-300 border-amber-500/20", dot: "bg-amber-500", label: "Unknown" };
 
   return (
     <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] overflow-hidden">
@@ -203,13 +334,10 @@ function HealthStatus({ health }: { health: AppHealthPayload | null }) {
         </span>
       </div>
       <div className="p-4 space-y-3">
-        {/* Health path */}
         <div className="flex items-center justify-between text-sm">
           <span className="text-[var(--color-text-muted)]">Health Path</span>
           <span className="font-mono text-xs">{health.healthPath}</span>
         </div>
-
-        {/* Probes */}
         <div className="flex items-center justify-between text-sm">
           <span className="text-[var(--color-text-muted)]">Readiness Probe</span>
           <span className="font-mono text-xs">
@@ -227,7 +355,6 @@ function HealthStatus({ health }: { health: AppHealthPayload | null }) {
           </span>
         </div>
 
-        {/* Pod conditions */}
         {health.podConditions.length > 0 && (
           <div className="mt-3">
             <div className="text-xs uppercase tracking-wide text-[var(--color-text-muted)] font-medium mb-2">
@@ -244,9 +371,7 @@ function HealthStatus({ health }: { health: AppHealthPayload | null }) {
                     <span className="text-[var(--color-text-muted)]">{pc.phase}</span>
                     <span className="flex items-center gap-1">
                       <span
-                        className={`h-2 w-2 rounded-full ${
-                          pc.ready ? "bg-emerald-500" : "bg-red-500"
-                        }`}
+                        className={`h-2 w-2 rounded-full ${pc.ready ? "bg-emerald-500" : "bg-red-500"}`}
                       />
                       {pc.ready ? "Ready" : "Not Ready"}
                     </span>
@@ -257,9 +382,7 @@ function HealthStatus({ health }: { health: AppHealthPayload | null }) {
           </div>
         )}
 
-        <p className="text-xs text-[var(--color-text-muted)]">
-          Auto-refresh every 15s
-        </p>
+        <p className="text-xs text-[var(--color-text-muted)]">Auto-refresh every 15s</p>
       </div>
     </div>
   );

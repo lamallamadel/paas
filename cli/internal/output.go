@@ -511,6 +511,109 @@ type EnvVar struct {
 	SecretKey string
 }
 
+// FormatTopology prints an ASCII topology graph for a project.
+func FormatTopology(topo *ProjectTopology) string {
+	var b strings.Builder
+	b.WriteString("=== " + topo.Name + " (" + topo.Namespace + ")\n\n")
+
+	if len(topo.Apps) == 0 && len(topo.Services) == 0 {
+		b.WriteString("  No apps or services configured.\n")
+		return b.String()
+	}
+
+	// Find max app name length for alignment
+	maxName := 0
+	for _, app := range topo.Apps {
+		if len(app.Name) > maxName {
+			maxName = len(app.Name)
+		}
+	}
+
+	// Apps section
+	if len(topo.Apps) > 0 {
+		for _, app := range topo.Apps {
+			exposure := app.Exposure
+			line := fmt.Sprintf("  %-*s (%s)", maxName, app.Name, exposure)
+
+			var connections []string
+			for _, dep := range app.DependsOn {
+				connections = append(connections, "depends: "+dep)
+			}
+			for _, svc := range app.AttachedServices {
+				// Find mode
+				mode := ""
+				for _, s := range topo.Services {
+					if s.Name == svc {
+						mode = s.Mode
+						break
+					}
+				}
+				if mode != "" {
+					connections = append(connections, svc+" ("+mode+")")
+				} else {
+					connections = append(connections, svc)
+				}
+			}
+
+			if len(connections) > 0 {
+				line += "  --> " + strings.Join(connections, ", ")
+			}
+			b.WriteString(line + "\n")
+		}
+	}
+
+	// Services section
+	if len(topo.Services) > 0 {
+		b.WriteString("\n  Services:\n")
+		for _, svc := range topo.Services {
+			b.WriteString(fmt.Sprintf("    %-15s %s\n", svc.Name, svc.Mode))
+		}
+	}
+
+	return b.String()
+}
+
+// FormatProjectEnv prints resolved env var wiring from services to apps.
+func FormatProjectEnv(topo *ProjectTopology) string {
+	wiring := BuildEnvWiring(topo)
+
+	if len(wiring) == 0 {
+		if len(topo.Services) == 0 {
+			return "No services configured.\n"
+		}
+		return "No apps attached to services.\n"
+	}
+
+	// Group by app
+	appWiring := make(map[string][]ServiceEnvWiring)
+	var appOrder []string
+	seen := make(map[string]bool)
+	for _, w := range wiring {
+		if !seen[w.AppName] {
+			appOrder = append(appOrder, w.AppName)
+			seen[w.AppName] = true
+		}
+		appWiring[w.AppName] = append(appWiring[w.AppName], w)
+	}
+
+	var b strings.Builder
+	for i, appName := range appOrder {
+		if i > 0 {
+			b.WriteByte('\n')
+		}
+		b.WriteString(appName + ":\n")
+		for _, w := range appWiring[appName] {
+			hint := ServiceConnectionHint(w.Service, w.Mode, topo.Namespace)
+			source := fmt.Sprintf("(from: %s/%s)", w.Service, w.Mode)
+			for _, v := range w.Vars {
+				b.WriteString(fmt.Sprintf("  %-25s = %s %s\n", v, hint, source))
+			}
+		}
+	}
+
+	return b.String()
+}
+
 func shortImage(img string) string {
 	// Shorten ghcr.io/org/name:tag → name:tag
 	parts := strings.Split(img, "/")

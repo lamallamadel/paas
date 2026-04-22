@@ -98,6 +98,8 @@ Commands:
   paas projects:doctor <name>      run project health checks
   paas projects:diff <name>        show pending changes
   paas projects:events <name>      show recent events
+  paas projects:topology <name>   show app/service topology graph
+  paas projects:env <name>        show service-to-app env wiring
 `)
 }
 

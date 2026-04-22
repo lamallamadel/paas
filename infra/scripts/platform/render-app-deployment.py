@@ -57,11 +57,20 @@ liveness_probe = app.get("livenessProbe", {
     "periodSeconds": 20,
 })
 
+depends_on = app.get("dependsOn", [])
+exposure = app.get("exposure", "internal")
+
 labels = {
     "app.kubernetes.io/name": name,
     "app.kubernetes.io/part-of": part_of,
     "platform.scope": scope,
 }
+
+annotations = {}
+if depends_on:
+    annotations["paas.dev/depends-on"] = ",".join(depends_on)
+if exposure:
+    annotations["paas.dev/exposure"] = exposure
 
 if scope == "project":
     labels["app.kubernetes.io/component"] = "backend"
@@ -69,14 +78,18 @@ if scope == "project":
     labels["project.name"] = part_of
     labels["environment"] = "dev"
 
+dep_metadata = {
+    "name": name,
+    "namespace": namespace,
+    "labels": dict(labels),
+}
+if annotations:
+    dep_metadata["annotations"] = annotations
+
 deployment = {
     "apiVersion": "apps/v1",
     "kind": "Deployment",
-    "metadata": {
-        "name": name,
-        "namespace": namespace,
-        "labels": dict(labels),
-    },
+    "metadata": dep_metadata,
     "spec": {
         "replicas": replicas,
         **({"strategy": deployment_strategy} if deployment_strategy else {}),
