@@ -389,3 +389,32 @@ export interface AppHealthPayload {
     liveness: { path?: string; port?: number; periodSeconds?: number } | null;
   };
 }
+
+// ── Topology types ───────────────────────────────────────────────────
+
+export type Exposure = "public" | "internal" | "none";
+
+export interface TopologyNode {
+  id: string;
+  type: "app" | "service";
+  exposure?: Exposure;
+  status: AppStatus;
+  mode?: "shared" | "dedicated";
+  ingress?: string;
+  port?: number;
+  attachedServices?: string[];
+  dependsOn?: string[];
+}
+
+export interface TopologyEdge {
+  from: string;
+  to: string;
+  type: "attached-service" | "depends-on";
+}
+
+export interface TopologyData {
+  project: string;
+  namespace: string;
+  nodes: TopologyNode[];
+  edges: TopologyEdge[];
+}

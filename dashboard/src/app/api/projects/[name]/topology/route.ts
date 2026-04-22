@@ -6,6 +6,7 @@ import { getProjectContractPath } from "@/lib/contracts";
 import { kubectlJson } from "@/lib/kubectl";
 import { invalidAppNameResponse } from "@/lib/validate-name";
 import { repoRoot } from "@/lib/runtime-config";
+import type { TopologyNode, TopologyEdge } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -21,24 +22,6 @@ interface ProjectContract {
     | { name: string; ingress?: { host?: string }; port?: number; attachedServices?: { service: string }[]; dependsOn?: string[]; exposure?: string }
     | { ref: string }
   >;
-}
-
-interface TopologyNode {
-  id: string;
-  type: "app" | "service";
-  exposure?: "public" | "internal" | "none";
-  status: "running" | "pending" | "error" | "unknown";
-  mode?: "shared" | "dedicated";
-  ingress?: string;
-  port?: number;
-  attachedServices?: string[];
-  dependsOn?: string[];
-}
-
-interface TopologyEdge {
-  from: string;
-  to: string;
-  type: "attached-service" | "depends-on";
 }
 
 type KubePodList = {

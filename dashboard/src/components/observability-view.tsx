@@ -5,8 +5,7 @@ import type { AppMetricsPayload, AppHealthPayload, AppEvent } from "@/lib/types"
 import { ResourceBars } from "./resource-bars";
 import { MetricsChart, type SeriesData } from "./metrics-chart";
 import { LogExplorer } from "./log-explorer";
-
-const TIME_RANGES = ["1h", "6h", "24h", "7d"] as const;
+import { METRICS_TIME_RANGES } from "@/lib/time-ranges";
 
 export function ObservabilityView({ appName }: { appName: string }) {
   const [metrics, setMetrics] = useState<AppMetricsPayload | null>(null);
@@ -136,7 +135,7 @@ export function ObservabilityView({ appName }: { appName: string }) {
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-medium">Metrics</h3>
           <div className="flex gap-1">
-            {TIME_RANGES.map((r) => (
+            {METRICS_TIME_RANGES.map((r) => (
               <button
                 key={r}
                 onClick={() => setRange(r)}

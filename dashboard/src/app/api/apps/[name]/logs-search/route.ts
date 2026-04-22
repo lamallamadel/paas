@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAppInfo } from "@/lib/paas-cli";
 import { invalidAppNameResponse } from "@/lib/validate-name";
+import { RANGE_SECONDS } from "@/lib/time-ranges";
 
 export const dynamic = "force-dynamic";
 
@@ -19,14 +20,6 @@ type LokiResponse = {
     resultType: string;
     result: LokiStream[];
   };
-};
-
-const RANGE_SECONDS: Record<string, number> = {
-  "15m": 900,
-  "1h": 3600,
-  "6h": 21600,
-  "24h": 86400,
-  "7d": 604800,
 };
 
 export async function GET(

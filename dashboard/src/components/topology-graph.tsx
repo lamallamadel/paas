@@ -1,32 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
-
-interface TopologyNode {
-  id: string;
-  type: "app" | "service";
-  exposure?: "public" | "internal" | "none";
-  status: "running" | "pending" | "error" | "unknown";
-  mode?: "shared" | "dedicated";
-  ingress?: string;
-  port?: number;
-  attachedServices?: string[];
-  dependsOn?: string[];
-}
-
-interface TopologyEdge {
-  from: string;
-  to: string;
-  type: "attached-service" | "depends-on";
-}
-
-interface TopologyData {
-  project: string;
-  namespace: string;
-  nodes: TopologyNode[];
-  edges: TopologyEdge[];
-}
+import { useRouter } from "next/navigation";
+import type { TopologyData } from "@/lib/types";
 
 const STATUS_COLORS: Record<string, string> = {
   running: "#10b981",
@@ -44,6 +20,7 @@ const SERVICE_ICONS: Record<string, string> = {
 };
 
 export function TopologyGraph({ projectName }: { projectName: string }) {
+  const router = useRouter();
   const [data, setData] = useState<TopologyData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -240,16 +217,16 @@ export function TopologyGraph({ projectName }: { projectName: string }) {
                   {node.ingress ? ` \u2022 ${node.ingress}` : ""}
                 </text>
 
-                {/* Clickable link overlay */}
-                <Link href={`/projects/${projectName}/apps/${node.id}`}>
-                  <rect
-                    x={pos.x}
-                    y={pos.y}
-                    width={nodeWidth}
-                    height={nodeHeight}
-                    fill="transparent"
-                  />
-                </Link>
+                {/* Clickable overlay */}
+                <rect
+                  x={pos.x}
+                  y={pos.y}
+                  width={nodeWidth}
+                  height={nodeHeight}
+                  fill="transparent"
+                  style={{ cursor: "pointer" }}
+                  onClick={() => router.push(`/projects/${projectName}/apps/${node.id}`)}
+                />
               </g>
             );
           })}

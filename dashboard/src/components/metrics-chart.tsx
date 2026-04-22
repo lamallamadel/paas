@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 export interface SeriesData {
   metric: string;
@@ -115,41 +115,38 @@ export function MetricsChart({
     timeLabels.push({ x, label: `${hh}:${mm}` });
   }
 
-  const handleMouseMove = useCallback(
-    (e: React.MouseEvent<SVGSVGElement>) => {
-      const svg = svgRef.current;
-      if (!svg || paths.length === 0) return;
-      const rect = svg.getBoundingClientRect();
-      const scaleX = chartWidth / rect.width;
-      const mouseX = (e.clientX - rect.left) * scaleX;
+  const handleMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
+    const svg = svgRef.current;
+    if (!svg || paths.length === 0) return;
+    const rect = svg.getBoundingClientRect();
+    const scaleX = chartWidth / rect.width;
+    const mouseX = (e.clientX - rect.left) * scaleX;
 
-      let closest: typeof tooltip = null;
-      let minDist = Infinity;
+    let closest: typeof tooltip = null;
+    let minDist = Infinity;
 
-      for (const path of paths) {
-        for (const pt of path.points) {
-          const dist = Math.abs(pt.x - mouseX);
-          if (dist < minDist) {
-            minDist = dist;
-            closest = {
-              x: pt.x,
-              y: pt.y,
-              metric: path.metric,
-              value: pt.val,
-              time: new Date(pt.ts * 1000),
-            };
-          }
+    for (const path of paths) {
+      for (const pt of path.points) {
+        const dist = Math.abs(pt.x - mouseX);
+        if (dist < minDist) {
+          minDist = dist;
+          closest = {
+            x: pt.x,
+            y: pt.y,
+            metric: path.metric,
+            value: pt.val,
+            time: new Date(pt.ts * 1000),
+          };
         }
       }
+    }
 
-      if (closest && minDist < innerW / 20) {
-        setTooltip(closest);
-      } else {
-        setTooltip(null);
-      }
-    },
-    [paths, innerW, chartWidth]
-  );
+    if (closest && minDist < innerW / 20) {
+      setTooltip(closest);
+    } else {
+      setTooltip(null);
+    }
+  };
 
   if (series.length === 0 || series.every((s) => s.values.length === 0)) {
     return (

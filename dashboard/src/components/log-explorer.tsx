@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { LOG_TIME_RANGES } from "@/lib/time-ranges";
 
 interface LogEntry {
   ts: string;
@@ -12,8 +13,6 @@ interface LogSearchResponse {
   entries: LogEntry[];
   total: number;
 }
-
-const TIME_RANGES = ["15m", "1h", "6h", "24h", "7d"] as const;
 const LOG_LEVELS = ["", "info", "warn", "error"] as const;
 
 export function LogExplorer({ appName }: { appName: string }) {
@@ -92,8 +91,15 @@ export function LogExplorer({ appName }: { appName: string }) {
     return null;
   };
 
-  const getLevelColor = (line: string): string => {
-    const lower = line.toLowerCase();
+  const getLevelColor = (entry: LogEntry): string => {
+    const lvl = entry.labels.level?.toLowerCase();
+    if (lvl) {
+      if (lvl === "error" || lvl === "fatal") return "text-red-400";
+      if (lvl === "warn" || lvl === "warning") return "text-amber-400";
+      if (lvl === "debug" || lvl === "trace") return "text-[var(--color-text-muted)]";
+      return "text-[var(--color-text)]";
+    }
+    const lower = entry.line.toLowerCase();
     if (lower.includes('"level":"error"') || lower.includes("level=error") || lower.includes(" error "))
       return "text-red-400";
     if (lower.includes('"level":"warn"') || lower.includes("level=warn") || lower.includes(" warn "))
@@ -112,7 +118,7 @@ export function LogExplorer({ appName }: { appName: string }) {
 
           {/* Time range pills */}
           <div className="flex gap-1 ml-auto">
-            {TIME_RANGES.map((r) => (
+            {LOG_TIME_RANGES.map((r) => (
               <button
                 key={r}
                 onClick={() => setRange(r)}
@@ -229,7 +235,7 @@ export function LogExplorer({ appName }: { appName: string }) {
                 <span className="text-[var(--color-text-muted)] shrink-0 tabular-nums">
                   {timeStr}
                 </span>
-                <span className={`break-all ${getLevelColor(entry.line)}`}>
+                <span className={`break-all ${getLevelColor(entry)}`}>
                   {entry.line.length > 300 && expandedIdx !== idx
                     ? entry.line.slice(0, 300) + "..."
                     : entry.line}

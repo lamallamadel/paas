@@ -4,43 +4,70 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Self-hosted PaaS platform: Hetzner + K3s + Traefik, with contract-driven app deployment. Two main surfaces:
+Self-hosted PaaS platform: Hetzner + K3s + Traefik, with contract-driven app deployment. Three main surfaces:
 
-- **Infrastructure/IaC** (`infra/`, `.github/`, `docs/`) — Terraform, Kubernetes manifests, deployment scripts
-- **Dashboard UI** (`dashboard/`) — Next.js 15 / React 19 / Tailwind CSS application with NextAuth + Keycloak OIDC
+- **Infrastructure/IaC** (`infra/`, `.github/`, `docs/`) — Terraform, Kubernetes manifests, Python renderers, deployment scripts
+- **Dashboard UI** (`dashboard/`) — Next.js 15 / React 19 / Tailwind CSS 4 application with NextAuth + Keycloak OIDC
+- **CLI** (`cli/`) — Go binary wrapping `paas.sh` with `topic:action` command pattern (e.g., `apps:info`, `projects:deploy`)
 
 ## Prerequisites
 
 - Python 3.11+ with `pyyaml` and `jsonschema`: `python3 -m pip install pyyaml jsonschema`
-- Terraform 1.x, kubectl (both expected in `~/bin`)
-- Node.js for dashboard work
+- Terraform 1.x, kubectl — both expected in `~/bin` on `PATH`
+- Node.js 22+ for dashboard work
+- Go 1.22+ for CLI work
 
-## Common Commands
+## Commands
 
 ### Dashboard
+
 ```bash
-npm --prefix dashboard install
-npm --prefix dashboard run build
-npm --prefix dashboard run lint
+npm --prefix dashboard install        # install deps
+npm --prefix dashboard run build      # production build
+npm --prefix dashboard run lint       # ESLint
+npm --prefix dashboard run dev        # dev server on :3000
+npm --prefix dashboard run test       # Vitest unit tests
+npm --prefix dashboard run test:watch # Vitest watch mode
+npm --prefix dashboard run test:e2e   # Playwright E2E tests
+```
+
+Unit tests: `dashboard/src/lib/__tests__/*.test.ts`
+E2E tests: `dashboard/e2e/*.spec.ts`
+
+### Go CLI
+
+```bash
+make -C cli build       # build binary (runs embed-sync first)
+make -C cli test        # go test ./...
+make -C cli vet         # go vet ./...
+make -C cli embed-sync  # sync infra scripts into cli/internal/embedded/
+make -C cli clean       # remove binary + embedded dir
+```
+
+For quick iteration without `make`: `cd cli && go build ./...`
+
+### App Contracts (validate → render → deploy)
+
+```bash
+bash infra/scripts/ci/check-app-contracts.sh                    # CI: validate + render all examples
+bash infra/scripts/paas/paas.sh validate <contract.app.yaml>    # validate single contract
+bash infra/scripts/paas/paas.sh render <contract.app.yaml>      # render K8s manifests
+bash infra/scripts/paas/paas.sh deploy <contract.app.yaml>      # deploy to cluster
 ```
 
 ### YAML & Manifest Validation
-```bash
-python3 infra/scripts/ci/check-yaml.py
-bash infra/scripts/ci/check-kustomize-builds.sh
-python3 infra/scripts/ci/check-projects-structure.py
-python3 infra/scripts/ci/check-secret-governance.py
-```
 
-### App Contracts
 ```bash
-bash infra/scripts/ci/check-app-contracts.sh
-bash infra/scripts/paas/paas.sh validate <contract.app.yaml>
-bash infra/scripts/paas/paas.sh render <contract.app.yaml>
-bash infra/scripts/paas/paas.sh deploy <contract.app.yaml>
+python3 infra/scripts/ci/check-yaml.py                # validates infra/k3s/** and .github/workflows/**
+bash infra/scripts/ci/check-kustomize-builds.sh        # kubectl kustomize on all projects
+python3 infra/scripts/ci/check-projects-structure.py   # project dir structure
+python3 infra/scripts/ci/check-secret-governance.py    # secret handling
+bash infra/scripts/ci/check-forbidden-tracked-files.sh # no .kube/, .terraform/, *.tfstate tracked
+bash infra/scripts/ci/check-paas-json.sh               # JSON contract compliance
 ```
 
 ### Terraform
+
 ```bash
 terraform -chdir=infra/terraform/environments/dev fmt -check -recursive
 terraform -chdir=infra/terraform/environments/dev init -backend=false
@@ -48,14 +75,30 @@ HCLOUD_TOKEN=dummy-for-validate terraform -chdir=infra/terraform/environments/de
 ```
 
 ### Shell Script Syntax
+
 ```bash
 bash -n <script>.sh
 ```
 
 ### Full CI Locally
-Run all checks from `AGENTS.md` lines 106–132 in order. CI is defined in `.github/workflows/repo-validation.yml`.
+
+The CI pipeline (`.github/workflows/repo-validation.yml`) runs in this order:
+
+1. `check-forbidden-tracked-files.sh`
+2. `check-yaml.py`
+3. `check-app-contracts.sh`
+4. `check-paas-json.sh`
+5. `npm --prefix dashboard ci && build && lint && test`
+6. `check-projects-structure.py`
+7. `check-secret-governance.py`
+8. `check-kustomize-builds.sh`
+9. Shell syntax checks (`bash -n`) on all deploy/bootstrap/CI scripts
+10. Terraform fmt + init + validate
+
+Complete local commands listed in `AGENTS.md` lines 106–132.
 
 ### Cluster Operations
+
 ```bash
 bash infra/scripts/deploy/apply-project.sh <project-name>
 bash infra/scripts/deploy/validate-project.sh <project-name>
@@ -64,34 +107,60 @@ bash infra/scripts/deploy/reconcile-dev.sh          # full cluster reconciliatio
 
 ## Architecture
 
+### Contract-Driven Deployment Pipeline
+
+The core workflow: **YAML contract → Python validators → Python renderers → K8s manifests → kubectl apply**.
+
+1. App/project contracts (`*.app.yaml`, `*.project.yaml`) define the desired state
+2. Validators check contracts against JSON Schema (`infra/platform-contract/app-contract.schema.json`, `project-contract.schema.json`)
+3. Renderers (`infra/scripts/platform/render-*.py`) generate individual K8s YAML files (namespace, deployment, service, ingress, configmap, PVCs, quotas, network policies, kustomization.yaml)
+4. `paas.sh deploy` applies the rendered kustomization to the cluster
+
+Project contracts can contain nested app definitions and service configurations (postgres, redis, minio, nats, keycloak) in shared or dedicated mode.
+
 ### Infrastructure (`infra/`)
 
 - `terraform/environments/dev/` — Hetzner IaC (control plane, workers, networking)
 - `k3s/base/` — platform primitives (policies, resource limits)
-- `k3s/projects/` — per-project Kubernetes manifests (8 projects: platform-shared, platform-observability, platform-dashboard, project-pilot, project-ghost-registry, project-ghost-deployments, ghost-gateway, _template)
-- `platform-contract/` — app contract schema, renderers (Python), examples
+- `k3s/projects/` — per-project Kubernetes manifests (platform-shared, platform-observability, platform-dashboard, project-pilot, project-ghost-registry, project-ghost-deployments, ghost-gateway, _template)
+- `platform-contract/` — contract schemas, renderers (Python), examples
 - `platform-auth/` — Keycloak realm configuration
-- `scripts/paas/paas.sh` — main CLI entry point wrapping contract validation, rendering, and deployment
-- `scripts/ci/` — all CI validation scripts
+- `scripts/paas/paas.sh` — main CLI entry point (~1650 lines), wraps validate/render/deploy + 40+ subcommands, all non-interactive commands support `--output json`
+- `scripts/paas/paas_json.py` — JSON output generators called by paas.sh
+- `scripts/ci/` — CI validation scripts
 - `scripts/deploy/` — cluster deployment and validation
 - `scripts/bootstrap/` — cluster initialization (K3s install, kubeconfig fetch)
 - `secrets/` — Infisical catalog and sync scripts (secrets are never in-repo)
 
 ### Dashboard (`dashboard/`)
 
-- Next.js 15 App Router with ~30 API routes wrapping the `paas.sh` CLI
+- Next.js 15 App Router with ~30 API routes that call `paas.sh` via `spawnSync`
 - Auth: NextAuth 4.24 + Keycloak OIDC (required mode)
-- Pages: app list, app detail, logs (WebSocket streaming), status, manifests, doctor, events, diff, create wizard
-- Dockerized (Alpine Node 22 with kubectl + Python bundled)
+- `src/lib/paas-cli.ts` — server-side wrapper: calls `paas.sh` with `--output json` and parses results into typed payloads
+- `src/lib/runtime-config.ts` — resolves paths via env vars: `PAAS_REPO_ROOT`, `PAAS_SCRIPT_PATH`, `PAAS_CONTRACTS_DIR`, `PAAS_K8S_AUTH_MODE`, `PAAS_KUBECONFIG_PATH`
+- `src/lib/contracts.ts` — scans contract files on disk, resolves by name
+- `src/lib/kubectl.ts` — `kubectlJson` wrapper for direct cluster queries
+- Pages: app list, app detail (overview, deployments, observability, events, manifests, diff, doctor, settings), project views (overview, topology, apps, services, status, events, diff, doctor, settings), create wizard
+- Observability: first-party UX querying Prometheus/Loki internally via server-side API routes (no Grafana exposure)
+- Dockerized: Alpine Node 22 multi-stage build with kubectl + Python bundled
 - Its own app contract: `dashboard/app-contract.yaml`
-- Docs: `docs/dashboard/README.md`, `docs/dashboard/DASHBOARD-ROADMAP.md`, `docs/dashboard/DASHBOARD-CHECKLIST.md`
 
-### Key Design Principles
+### Go CLI (`cli/`)
 
-- **Contract-driven deployment**: apps are defined by YAML contracts, rendered to K8s manifests
-- **Repo as source of truth**: all infra state is committed (except secrets and local env files)
-- **Infisical as secret authority**: secrets never stored in repo, synced via catalog
-- **Project isolation**: each project gets its own namespace with quotas and network policies
+- `main.go` — entry point, routes to legacy `paas.sh` passthrough or new Go dispatch
+- `internal/commands.go` — `topic:action` dispatch: `dispatchApps`, `dispatchProjects`, `dispatchServices`, `dispatchConfig`, `dispatchContext`
+- `internal/exec.go` — `RunPaasCapture` (captures JSON output) and `RunPaasPassthrough` (interactive/streaming)
+- `internal/output.go` — formatters for each command output (FormatPs, FormatAppInfo, FormatTopology, etc.)
+- `internal/resolve.go` — scans contract files by suffix (`.app.yaml`, `.project.yaml`), matches by `name:` field
+- `internal/topology.go` — project contract parser (line-by-line YAML, no yaml library) for topology/env commands
+- `internal/config.go` — reads/writes env vars in contract YAML (line-by-line parsing)
+- `internal/embedded/` — generated directory synced from infra scripts via `make embed-sync`
+- No external Go dependencies (pure stdlib)
+- Build injects version/commit via ldflags; cross-platform releases via GoReleaser
+
+### Domain Convention
+
+All dev hostnames use `*.dev.local` per ADR-0006 (e.g., `dashboard.dev.local`, `auth.dev.local`, `pilot.dev.local`).
 
 ## Non-Obvious Caveats
 
@@ -103,11 +172,13 @@ bash infra/scripts/deploy/reconcile-dev.sh          # full cluster reconciliatio
 - `validate-project.sh` defaults kubeconfig to `.kube/paas-dev-k3s.yaml` and expects HTTP 401 for ghost-registry/ghost-deployments, 200 for others
 - Local kubeconfig: `.kube/paas-dev-k3s.yaml` (never commit)
 - `infra/bootstrap/dev-inventory.env` must exist locally and stay untracked
+- The Go CLI has no yaml library — it parses YAML line-by-line. When modifying contract structure, verify both the Python validators/renderers and the Go CLI parser handle the changes
+- Dashboard API routes run server-side and call `paas.sh` via `spawnSync` — the dashboard container must have bash, python3, kubectl, and the infra scripts available
 - Dashboard docs may lag behind code — use source tree as ground truth
 
 ## Key References
 
-- `AGENTS.md` — validation workflows and development guidance
+- `AGENTS.md` — validation workflows, fast-path by repo area, full CI checklist
 - `docs/architecture/ADR-*.md` — 8 Architecture Decision Records
 - `docs/architecture/PLATFORM-STATE.md` — implementation status matrix
 - `docs/architecture/PLATFORM-BLUEPRINT.md` — architecture principles

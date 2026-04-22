@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAppInfo } from "@/lib/paas-cli";
 import { invalidAppNameResponse } from "@/lib/validate-name";
+import { RANGE_SECONDS } from "@/lib/time-ranges";
 
 export const dynamic = "force-dynamic";
 
@@ -30,13 +31,6 @@ const QUERIES: Record<string, (ns: string, app: string) => string> = {
     `sum(rate(container_network_transmit_bytes_total{namespace="${ns}",pod=~"${app}.*"}[5m]))`,
   restarts: (ns, app) =>
     `sum(kube_pod_container_status_restarts_total{namespace="${ns}",pod=~"${app}.*"})`,
-};
-
-const RANGE_SECONDS: Record<string, number> = {
-  "1h": 3600,
-  "6h": 21600,
-  "24h": 86400,
-  "7d": 604800,
 };
 
 const STEP_MAP: Record<string, string> = {
