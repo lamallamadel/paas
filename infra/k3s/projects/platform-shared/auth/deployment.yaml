@@ -20,7 +20,7 @@ spec:
       serviceAccountName: auth
       containers:
         - name: keycloak
-          image: ghcr.io/lamallamadel/paas-keycloak:themes-v1
+          image: ghcr.io/lamallamadel/paas-keycloak:dev
           args: ["start"]
           ports:
             - containerPort: 8080
