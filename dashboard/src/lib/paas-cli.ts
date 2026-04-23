@@ -466,3 +466,12 @@ export function detachService(
     withOutputJson(withKubernetesContext(["project", "service-detach", absPath, serviceType, appName]))
   );
 }
+
+
+export function createProject(name: string, profile?: string): any {
+  const args = ["project", "create", name];
+  if (profile && profile !== "default") {
+    args.push("--profile", profile);
+  }
+  return execJson(withOutputJson(args));
+}

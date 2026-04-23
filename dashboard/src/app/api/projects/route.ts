@@ -83,26 +83,15 @@ export async function POST(request: NextRequest) {
   }
 
   // Use paas.sh project create
-  const { spawnSync } = await import("child_process");
-  const { paasScriptPath, repoRoot } = await import("@/lib/runtime-config");
+  const { createProject } = await import("@/lib/paas-cli");
 
-  const args = ["bash", paasScriptPath, "project", "create", name];
-  if (profile && profile !== "default") args.push("--profile", profile);
-  args.push("--output", "json");
-
-  const result = spawnSync(args[0], args.slice(1), {
-    cwd: repoRoot,
-    encoding: "utf-8",
-    timeout: 15000,
-    env: {
-      ...process.env,
-      PATH: `${process.env.HOME || "/home/ubuntu"}/bin:${process.env.PATH}`,
-    },
-  });
-
-  if (result.status !== 0) {
+  let result;
+  try {
+    result = createProject(name, profile);
+  } catch (error) {
     const errorMessage =
-      result.stderr?.trim() || result.stdout?.trim() || "Failed to create project";
+      error instanceof Error ? error.message : "Failed to create project";
+
     auditAction({
       action: "project:create",
       appName: name,
@@ -110,8 +99,10 @@ export async function POST(request: NextRequest) {
       outcome: "error",
       detail: errorMessage,
     });
+
     return NextResponse.json({ error: errorMessage }, { status: 500 });
   }
+
 
   auditAction({
     action: "project:create",
@@ -120,9 +111,5 @@ export async function POST(request: NextRequest) {
     outcome: "success",
   });
 
-  try {
-    return NextResponse.json(JSON.parse(result.stdout?.trim() || "{}"));
-  } catch {
-    return NextResponse.json({ success: true, name });
-  }
+  return NextResponse.json(result);
 }

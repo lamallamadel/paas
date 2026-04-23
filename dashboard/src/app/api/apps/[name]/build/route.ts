@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import { spawnSync } from "child_process";
+import { kubectlJson } from "@/lib/kubectl";
 import { invalidAppNameResponse } from "@/lib/validate-name";
 import { getContractPath } from "@/lib/contracts";
-import { kubeconfigPath, repoRoot } from "@/lib/runtime-config";
+import { repoRoot } from "@/lib/runtime-config";
 import yaml from "js-yaml";
 import fs from "fs";
 import path from "path";
@@ -42,13 +42,16 @@ export async function GET(
   }
 
   const namespace = doc.namespace as string;
-  const HOME = process.env.HOME || "/home/ubuntu";
-
-  const result = spawnSync(
-    "kubectl",
-    [
-      "--kubeconfig",
-      kubeconfigPath,
+  try {
+    const data = kubectlJson<{
+      items?: Array<{
+        metadata?: { name?: string };
+        status?: {
+          active?: number;
+          conditions?: Array<{ type: string; status: string }>;
+        };
+      }>;
+    }>([
       "-n",
       namespace,
       "get",
@@ -57,25 +60,7 @@ export async function GET(
       `app.kubernetes.io/name=${name},purpose=build`,
       "-o",
       "json",
-    ],
-    {
-      cwd: repoRoot,
-      encoding: "utf-8",
-      timeout: 10000,
-      env: { ...process.env, PATH: `${HOME}/bin:${process.env.PATH}` },
-    }
-  );
-
-  if (result.status !== 0) {
-    return NextResponse.json({
-      buildRequired: true,
-      status: "unknown",
-      error: result.stderr || "Failed to query build jobs",
-    });
-  }
-
-  try {
-    const data = JSON.parse(result.stdout);
+    ]);
     const items = data.items || [];
     if (items.length === 0) {
       return NextResponse.json({ buildRequired: true, status: "no_builds" });
@@ -100,11 +85,14 @@ export async function GET(
       status,
       jobName: latest.metadata?.name,
     });
-  } catch {
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "Failed to query build jobs";
+
     return NextResponse.json({
       buildRequired: true,
       status: "unknown",
-      error: "Failed to parse build job data",
+      error: message,
     });
   }
 }
