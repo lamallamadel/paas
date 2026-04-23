@@ -21,8 +21,9 @@ kubectl --kubeconfig "$KUBECONFIG" -n "$NS" exec "$AUTH_POD" -- sh -lc '
 ' | grep -q '^OK$'
 
 echo "--- postgres"
-kubectl --kubeconfig "$KUBECONFIG" -n "$NS" exec "$POSTGRES_POD" -- sh -lc '
-  PGPASSWORD=dev-postgres-app-2026 psql -h postgres.platform-shared.svc.cluster.local -U app -d app -tAc "select 1"
+POSTGRES_PASSWORD="$(kubectl --kubeconfig "$KUBECONFIG" -n "$NS" get secret postgres-secret -o jsonpath='{.data.POSTGRES_PASSWORD}' | base64 -d)"
+kubectl --kubeconfig "$KUBECONFIG" -n "$NS" exec "$POSTGRES_POD" -- env PGPASSWORD="$POSTGRES_PASSWORD" sh -lc '
+  psql -h postgres.platform-shared.svc.cluster.local -U app -d app -tAc "select 1"
 ' | tr -d "[:space:]" | grep -q '^1$'
 
 echo "--- object-storage api tcp"
