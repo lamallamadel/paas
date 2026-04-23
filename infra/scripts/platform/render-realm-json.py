@@ -27,7 +27,6 @@ kc = (project.get("services") or {}).get("keycloak") or {}
 if not kc:
     sys.exit(0)
 
-# ── Realm basics ─────────────────────────────────────────────────────
 realm_cfg = kc.get("realm") or {}
 realm_name = realm_cfg.get("name", project_name)
 display_name = realm_cfg.get("displayName", project_name.replace("-", " ").title())
@@ -38,96 +37,30 @@ realm: dict = {
     "enabled": True,
 }
 
-# ── Theme ────────────────────────────────────────────────────────────
 theme_cfg = kc.get("theme") or {}
-login_theme = theme_cfg.get("login")
-if login_theme:
-    realm["loginTheme"] = login_theme
+for src, dst in (("login", "loginTheme"), ("account", "accountTheme"), ("email", "emailTheme")):
+    value = theme_cfg.get(src)
+    if value:
+        realm[dst] = value
 
-# ── Roles ────────────────────────────────────────────────────────────
 roles = realm_cfg.get("roles") or []
 if roles:
-    realm["roles"] = {
-        "realm": [{"name": r} for r in roles],
-    }
+    realm["roles"] = {"realm": [{"name": r} for r in roles]}
 
-# ── Bootstrap users (platform realm compatibility) ──────────────────────
 if realm_name == "paas":
     realm["users"] = [
-        {
-            "username": "paas-admin",
-            "enabled": True,
-            "emailVerified": True,
-            "firstName": "PaaS",
-            "lastName": "Admin",
-            "email": "paas-admin@local.dev",
-            "credentials": [
-                {
-                    "type": "password",
-                    "value": "__PAAS_ADMIN_PASSWORD__",
-                    "temporary": False,
-                }
-            ],
-            "realmRoles": ["platform-admin"],
-        },
-        {
-            "username": "paas-operator",
-            "enabled": True,
-            "emailVerified": True,
-            "firstName": "PaaS",
-            "lastName": "Operator",
-            "email": "paas-operator@local.dev",
-            "credentials": [
-                {
-                    "type": "password",
-                    "value": "__PAAS_OPERATOR_PASSWORD__",
-                    "temporary": False,
-                }
-            ],
-            "realmRoles": ["operator"],
-        },
-        {
-            "username": "paas-auditor",
-            "enabled": True,
-            "emailVerified": True,
-            "firstName": "PaaS",
-            "lastName": "Auditor",
-            "email": "paas-auditor@local.dev",
-            "credentials": [
-                {
-                    "type": "password",
-                    "value": "__PAAS_AUDITOR_PASSWORD__",
-                    "temporary": False,
-                }
-            ],
-            "realmRoles": ["auditor"],
-        },
-        {
-            "username": "paas-viewer",
-            "enabled": True,
-            "emailVerified": True,
-            "firstName": "PaaS",
-            "lastName": "Viewer",
-            "email": "paas-viewer@local.dev",
-            "credentials": [
-                {
-                    "type": "password",
-                    "value": "__PAAS_VIEWER_PASSWORD__",
-                    "temporary": False,
-                }
-            ],
-            "realmRoles": ["viewer"],
-        },
+        {"username": "paas-admin", "enabled": True, "emailVerified": True, "firstName": "PaaS", "lastName": "Admin", "email": "paas-admin@local.dev", "credentials": [{"type": "password", "value": "__PAAS_ADMIN_PASSWORD__", "temporary": False}], "realmRoles": ["platform-admin"]},
+        {"username": "paas-operator", "enabled": True, "emailVerified": True, "firstName": "PaaS", "lastName": "Operator", "email": "paas-operator@local.dev", "credentials": [{"type": "password", "value": "__PAAS_OPERATOR_PASSWORD__", "temporary": False}], "realmRoles": ["operator"]},
+        {"username": "paas-auditor", "enabled": True, "emailVerified": True, "firstName": "PaaS", "lastName": "Auditor", "email": "paas-auditor@local.dev", "credentials": [{"type": "password", "value": "__PAAS_AUDITOR_PASSWORD__", "temporary": False}], "realmRoles": ["auditor"]},
+        {"username": "paas-viewer", "enabled": True, "emailVerified": True, "firstName": "PaaS", "lastName": "Viewer", "email": "paas-viewer@local.dev", "credentials": [{"type": "password", "value": "__PAAS_VIEWER_PASSWORD__", "temporary": False}], "realmRoles": ["viewer"]},
     ]
 
-# ── Clients ──────────────────────────────────────────────────────────
 clients_cfg = kc.get("clients") or []
 kc_clients = []
 
 for c in clients_cfg:
     client_id = c["clientId"]
     client_type = c["clientType"]
-
     kc_client: dict = {
         "clientId": client_id,
         "name": client_id,
@@ -135,22 +68,20 @@ for c in clients_cfg:
         "protocol": "openid-connect",
         "fullScopeAllowed": True,
         "defaultClientScopes": ["web-origins", "roles", "profile", "email"],
-        "protocolMappers": [
-            {
-                "name": "realm-roles",
-                "protocol": "openid-connect",
-                "protocolMapper": "oidc-usermodel-realm-role-mapper",
-                "consentRequired": False,
-                "config": {
-                    "multivalued": "true",
-                    "userinfo.token.claim": "true",
-                    "id.token.claim": "true",
-                    "access.token.claim": "true",
-                    "claim.name": "realm_access.roles",
-                    "jsonType.label": "String",
-                },
-            }
-        ],
+        "protocolMappers": [{
+            "name": "realm-roles",
+            "protocol": "openid-connect",
+            "protocolMapper": "oidc-usermodel-realm-role-mapper",
+            "consentRequired": False,
+            "config": {
+                "multivalued": "true",
+                "userinfo.token.claim": "true",
+                "id.token.claim": "true",
+                "access.token.claim": "true",
+                "claim.name": "realm_access.roles",
+                "jsonType.label": "String",
+            },
+        }],
     }
 
     if client_type == "public":
@@ -167,9 +98,7 @@ for c in clients_cfg:
         kc_client["directAccessGrantsEnabled"] = False
         kc_client["serviceAccountsEnabled"] = False
         kc_client["implicitFlowEnabled"] = False
-        # Placeholder for secret injection by provisioning job
-        placeholder = f"__{client_id.upper().replace('-', '_')}_CLIENT_SECRET__"
-        kc_client["secret"] = placeholder
+        kc_client["secret"] = f"__{client_id.upper().replace('-', '_')}_CLIENT_SECRET__"
     elif client_type == "bearer-only":
         kc_client["publicClient"] = False
         kc_client["bearerOnly"] = True
@@ -181,11 +110,7 @@ for c in clients_cfg:
     redirect_uris = c.get("redirectUris") or []
     if redirect_uris:
         kc_client["redirectUris"] = redirect_uris
-        # Build post-logout redirect from redirect URIs
-        logout_uris = "##".join(
-            uri.rstrip("*") + "*" if not uri.endswith("*") else uri
-            for uri in redirect_uris
-        )
+        logout_uris = "##".join(uri.rstrip("*") + "*" if not uri.endswith("*") else uri for uri in redirect_uris)
         kc_client["attributes"] = {"post.logout.redirect.uris": logout_uris}
 
     web_origins = c.get("webOrigins") or []

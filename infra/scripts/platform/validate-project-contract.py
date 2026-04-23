@@ -33,15 +33,16 @@ for err in errors:
 kc = ((data or {}).get("services") or {}).get("keycloak") or {}
 theme = kc.get("theme") or {}
 
-login_theme = theme.get("login")
-if login_theme:
-    theme_dir = infra_root / "platform-auth" / "themes" / login_theme
-    if not theme_dir.is_dir():
-        messages.append(f"- services.keycloak.theme.login: theme directory not found: {theme_dir}")
-    else:
-        props = theme_dir / "theme.properties"
-        if not props.is_file():
-            messages.append(f"- services.keycloak.theme.login: missing theme.properties in {theme_dir}")
+for field in ("login", "account", "email"):
+    theme_name = theme.get(field)
+    if theme_name:
+        theme_dir = infra_root / "platform-auth" / "themes" / theme_name
+        if not theme_dir.is_dir():
+            messages.append(f"- services.keycloak.theme.{field}: theme directory not found: {theme_dir}")
+        else:
+            props = theme_dir / "theme.properties"
+            if not props.is_file():
+                messages.append(f"- services.keycloak.theme.{field}: missing theme.properties in {theme_dir}")
 
 assets = theme.get("assets") or {}
 for key in ("logo", "favicon"):
@@ -50,6 +51,13 @@ for key in ("logo", "favicon"):
         asset_path = repo_root / rel
         if not asset_path.exists():
             messages.append(f"- services.keycloak.theme.assets.{key}: path not found relative to repo root: {asset_path}")
+
+source = theme.get("source") or {}
+source_path = source.get("path")
+if source_path:
+    resolved = repo_root / source_path
+    if not resolved.exists():
+        messages.append(f"- services.keycloak.theme.source.path: path not found relative to repo root: {resolved}")
 
 if messages:
     print(f"INVALID: {project_path}")

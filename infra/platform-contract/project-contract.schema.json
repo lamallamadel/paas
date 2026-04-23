@@ -509,6 +509,37 @@
                       "pattern": "^#[0-9a-fA-F]{6}$"
                     }
                   }
+                },
+                "account": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Keycloak account theme name (directory under themes/)"
+                },
+                "email": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Keycloak email theme name (directory under themes/)"
+                },
+                "source": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "description": "Theme source/import metadata for future industrialized theme generation",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "local",
+                        "archive",
+                        "generated"
+                      ],
+                      "default": "local"
+                    },
+                    "path": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "Repo-relative source path for imported theme assets"
+                    }
+                  }
                 }
               }
             },

@@ -51,12 +51,17 @@ services:
         - customer
     theme:
       login: acme-theme
+      account: acme-theme
+      email: acme-theme
       assets:
         logo: branding/acme/logo.svg
         favicon: branding/acme/favicon.ico
       palette:
         primary: "#1a1a2e"
         accent: "#e94560"
+      source:
+        type: local
+        path: infra/platform-auth/themes/acme-theme
     shared:
       host: keycloak.platform-shared.svc
       secretName: acme-keycloak-credentials
