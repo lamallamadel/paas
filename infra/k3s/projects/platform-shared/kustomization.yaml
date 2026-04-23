@@ -19,6 +19,7 @@ resources:
   - object-storage/pvc.yaml
   - object-storage/deployment.yaml
   - auth/service.yaml
+  - auth/serviceaccount.yaml
   - auth/ingress.yaml
   - auth/deployment.yaml
   - auth/realm-paas-configmap.yaml

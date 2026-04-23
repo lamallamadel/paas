@@ -30,8 +30,30 @@ networkPolicies:
 
 services:
   keycloak:
-    realm: paas
-    clientId: paas-dashboard
+    mode: shared
+    realm:
+      name: paas
+      displayName: PaaS Platform
+      roles:
+        - platform-admin
+        - operator
+        - auditor
+        - viewer
+
+    theme:
+      login: platform-default
+    shared:
+      host: keycloak.platform-shared.svc
+      secretName: dashboard-keycloak-credentials
+    clients:
+      - clientId: paas-dashboard
+        clientType: confidential
+        redirectUris:
+          - "http://localhost:3000/api/auth/callback/keycloak"
+          - "http://dashboard.dev.local/api/auth/callback/keycloak"
+        webOrigins:
+          - "http://localhost:3000"
+          - "http://dashboard.dev.local"
 
 telemetry:
   metrics: true

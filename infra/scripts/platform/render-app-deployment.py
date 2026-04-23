@@ -151,7 +151,7 @@ SERVICE_SECRET_NAMES = {
     "redis": "{project}-redis-credentials",
     "minio": "{project}-minio-credentials",
     "nats": "{project}-nats-credentials",
-    "keycloak": "{project}-keycloak-credentials",
+    "keycloak": "dashboard-keycloak-credentials" if name == "paas-dashboard" else "{project}-keycloak-credentials",
 }
 SERVICE_CONFIGMAP_NAMES = {
     "postgres": "{project}-postgres-config",
@@ -161,6 +161,19 @@ SERVICE_CONFIGMAP_NAMES = {
 }
 for att in attached_services:
     svc_type = att.get("service", "")
+
+    # --- Keycloak explicit env injection ---
+    if svc_type == "keycloak":
+        auth_cfg = app.get("auth") or {}
+        realm_name = auth_cfg.get("realm", part_of)
+        client_id = auth_cfg.get("clientId", name)
+        kc_env = [
+            {"name": "KEYCLOAK_URL", "value": "http://auth.platform-shared.svc.cluster.local:8080"},
+            {"name": "KEYCLOAK_REALM", "value": realm_name},
+            {"name": "KEYCLOAK_ISSUER", "value": f"http://auth.platform-shared.svc.cluster.local:8080/realms/{realm_name}"},
+            {"name": "KEYCLOAK_CLIENT_ID", "value": client_id},
+        ]
+        container.setdefault("env", []).extend(kc_env)
     secret_tpl = SERVICE_SECRET_NAMES.get(svc_type)
     if secret_tpl:
         env_from.append({"secretRef": {"name": secret_tpl.format(project=part_of), "optional": True}})

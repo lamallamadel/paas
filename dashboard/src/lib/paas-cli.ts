@@ -468,7 +468,7 @@ export function detachService(
 }
 
 
-export function createProject(name: string, profile?: string): any {
+export function createProject(name: string, profile?: string): CreateResult {
   const args = ["project", "create", name];
   if (profile && profile !== "default") {
     args.push("--profile", profile);

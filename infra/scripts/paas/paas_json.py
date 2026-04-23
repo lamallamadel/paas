@@ -1730,7 +1730,7 @@ SERVICE_CATEGORIES: dict[str, dict[str, Any]] = {
         "label": "Keycloak",
         "icon": "KC",
         "defaultPort": 8080,
-        "connectionVars": ["KEYCLOAK_URL", "KEYCLOAK_REALM", "KEYCLOAK_CLIENT_ID"],
+        "connectionVars": ["KEYCLOAK_URL", "KEYCLOAK_REALM", "KEYCLOAK_CLIENT_ID", "KEYCLOAK_CLIENT_SECRET", "KEYCLOAK_ISSUER"],
     },
 }
 
@@ -1927,8 +1927,12 @@ def command_service_add(
             shared["host"] = extra_cfg.get("host", "nats.platform-shared.svc")
             shared["secretName"] = extra_cfg.get("secretName", f"{project_name}-nats-credentials")
         elif service_type == "keycloak":
-            shared["realm"] = extra_cfg.get("realm", project_name)
-            shared["clientId"] = extra_cfg.get("clientId", f"{project_name}-app")
+            shared["host"] = extra_cfg.get("host", "keycloak.platform-shared.svc")
+            shared["secretName"] = extra_cfg.get("secretName", f"{project_name}-keycloak-credentials")
+            svc_entry["realm"] = {
+                "name": extra_cfg.get("realm", project_name),
+                "displayName": extra_cfg.get("displayName", project_name.replace("-", " ").title()),
+            }
         svc_entry["shared"] = shared
     elif mode == "dedicated":
         defaults = {
@@ -1936,6 +1940,7 @@ def command_service_add(
             "redis": {"image": "redis:7.4-alpine", "storage": "1Gi"},
             "minio": {"image": "minio/minio:latest", "storage": "10Gi"},
             "nats": {"image": "nats:2.10-alpine", "storage": "1Gi"},
+            "keycloak": {"image": "quay.io/keycloak/keycloak:26.1.4", "storage": "1Gi"},
         }
         svc_defaults = defaults.get(service_type, {})
         dedicated: dict[str, Any] = {

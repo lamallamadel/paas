@@ -677,6 +677,72 @@
       "default": "internal",
       "description": "public = Traefik ingress, internal = ClusterIP only, none = no Service"
     },
+    "auth": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "OIDC authentication configuration for this app",
+      "required": [
+        "provider",
+        "realm",
+        "clientId",
+        "clientType"
+      ],
+      "properties": {
+        "provider": {
+          "type": "string",
+          "enum": [
+            "keycloak"
+          ]
+        },
+        "realm": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Keycloak realm name (must match project services.keycloak.realm.name)"
+        },
+        "clientId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "clientType": {
+          "type": "string",
+          "enum": [
+            "public",
+            "confidential",
+            "bearer-only"
+          ]
+        },
+        "redirectUris": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "webOrigins": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "scopes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "OIDC scopes (defaults to openid, profile, email)"
+        },
+        "audiences": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Expected token audiences (for bearer-only validation)"
+        }
+      }
+    },
     "attachedServices": {
       "type": "array",
       "items": {

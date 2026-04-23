@@ -28,6 +28,23 @@ livenessProbe:
     path: /api/health
     port: 3000
 
+
+auth:
+  provider: keycloak
+  realm: paas
+  clientId: paas-dashboard
+  clientType: confidential
+  redirectUris:
+    - "http://localhost:3000/api/auth/callback/keycloak"
+    - "http://dashboard.dev.local/api/auth/callback/keycloak"
+  webOrigins:
+    - "http://localhost:3000"
+    - "http://dashboard.dev.local"
+
+attachedServices:
+  - service: keycloak
+
+
 ingress:
   host: dashboard.dev.local
   className: traefik

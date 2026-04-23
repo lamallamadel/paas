@@ -5,6 +5,7 @@
 - politique de sauvegarde / restauration
 - sizing stockage par service
 - choix exact des images
+- `ghcr-pull-secret` requis pour les images privées GHCR utilisées par `auth`
 - éventuels imagePullSecrets
 
 ## Secrets externes explicitement requis

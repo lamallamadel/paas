@@ -1,0 +1,144 @@
+name: acme
+displayName: Acme Platform
+description: Example e-commerce project with frontend, API, and admin using Keycloak auth
+
+scope: project
+
+quotas:
+  requests.cpu: "4"
+  requests.memory: 8Gi
+  limits.cpu: "8"
+  limits.memory: 16Gi
+  pods: "30"
+  services: "15"
+  persistentvolumeclaims: "10"
+
+limits:
+  defaultRequest:
+    cpu: "100m"
+    memory: "128Mi"
+  default:
+    cpu: "500m"
+    memory: "512Mi"
+
+networkPolicies:
+  denyAll: true
+  allowDns: true
+  allowFromTraefik: true
+
+services:
+  postgres:
+    mode: dedicated
+    dedicated:
+      image: postgres:16-alpine
+      storage: 10Gi
+      resources:
+        requests:
+          cpu: "200m"
+          memory: "256Mi"
+        limits:
+          cpu: "1"
+          memory: "1Gi"
+
+  keycloak:
+    mode: shared
+    realm:
+      name: acme
+      displayName: Acme Platform
+      roles:
+        - admin
+        - manager
+        - customer
+    theme:
+      login: acme-theme
+      assets:
+        logo: branding/acme/logo.svg
+        favicon: branding/acme/favicon.ico
+      palette:
+        primary: "#1a1a2e"
+        accent: "#e94560"
+    shared:
+      host: keycloak.platform-shared.svc
+      secretName: acme-keycloak-credentials
+    clients:
+      - clientId: acme-storefront
+        clientType: public
+        redirectUris:
+          - "https://shop.acme.dev.local/*"
+        webOrigins:
+          - "https://shop.acme.dev.local"
+      - clientId: acme-api
+        clientType: bearer-only
+      - clientId: acme-admin
+        clientType: confidential
+        redirectUris:
+          - "https://admin.acme.dev.local/*"
+        webOrigins:
+          - "https://admin.acme.dev.local"
+
+telemetry:
+  metrics: true
+  logs: true
+
+apps:
+  - name: acme-storefront
+    image: ghcr.io/acme/storefront:latest
+    port: 3000
+    healthPath: /health
+    replicas: 2
+    auth:
+      provider: keycloak
+      realm: acme
+      clientId: acme-storefront
+      clientType: public
+      redirectUris:
+        - "https://shop.acme.dev.local/*"
+      webOrigins:
+        - "https://shop.acme.dev.local"
+    attachedServices:
+      - service: keycloak
+    service:
+      port: 3000
+    ingress:
+      host: shop.acme.dev.local
+      className: traefik
+
+  - name: acme-api
+    image: ghcr.io/acme/api:latest
+    port: 8080
+    healthPath: /health
+    replicas: 2
+    auth:
+      provider: keycloak
+      realm: acme
+      clientId: acme-api
+      clientType: bearer-only
+      audiences:
+        - acme-api
+    attachedServices:
+      - service: keycloak
+      - service: postgres
+    service:
+      port: 8080
+
+  - name: acme-admin
+    image: ghcr.io/acme/admin:latest
+    port: 3001
+    healthPath: /health
+    replicas: 1
+    auth:
+      provider: keycloak
+      realm: acme
+      clientId: acme-admin
+      clientType: confidential
+      redirectUris:
+        - "https://admin.acme.dev.local/*"
+      webOrigins:
+        - "https://admin.acme.dev.local"
+    attachedServices:
+      - service: keycloak
+    service:
+      port: 3001
+    ingress:
+      host: admin.acme.dev.local
+      className: traefik
