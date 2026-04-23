@@ -51,3 +51,7 @@ infra/k3s/projects/.rendered/
 
 # === Local tooling ===
 .claude/settings.local.json
+
+# sandbox / experiments
+paas-dashboard-shell/
+.claude/plans/
