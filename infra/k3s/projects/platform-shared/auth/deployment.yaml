@@ -17,9 +17,10 @@ spec:
       annotations:
         secrets.infisical.com/auto-reload: "true"
     spec:
+      serviceAccountName: auth
       containers:
         - name: keycloak
-          image: quay.io/keycloak/keycloak:26.1.4
+          image: ghcr.io/lamallamadel/paas-keycloak:themes-v1
           args: ["start"]
           ports:
             - containerPort: 8080

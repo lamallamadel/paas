@@ -1,0 +1,6 @@
+name: paas-keycloak
+namespace: platform-shared
+image: ghcr.io/lamallamadel/paas-keycloak:dev
+source:
+  type: image
+  registry: ghcr.io/lamallamadel
