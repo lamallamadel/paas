@@ -39,3 +39,15 @@ dashboard/tsconfig.tsbuildinfo
 # Node
 node_modules/
 
+
+# === Generated artifacts ===
+dist/
+infra/k3s/projects/.rendered/
+
+# === Frontend build/cache ===
+**/.parcel-cache/
+**/node_modules/
+**/dist/
+
+# === Local tooling ===
+.claude/settings.local.json
