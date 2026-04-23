@@ -1,0 +1,19 @@
+:root {
+  --pf-v5-global--primary-color--100: #1a1a2e;
+  --pf-v5-global--primary-color--200: #16213e;
+}
+.login-pf body {
+  background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+}
+.card-pf {
+  border-radius: 12px;
+  box-shadow: 0 12px 30px rgba(0,0,0,0.25);
+}
+.pf-v5-c-button.pf-m-primary {
+  background-color: #e94560;
+  border-color: #e94560;
+}
+.pf-v5-c-button.pf-m-primary:hover {
+  background-color: #d73754;
+  border-color: #d73754;
+}

@@ -151,7 +151,7 @@ SERVICE_SECRET_NAMES = {
     "redis": "{project}-redis-credentials",
     "minio": "{project}-minio-credentials",
     "nats": "{project}-nats-credentials",
-    "keycloak": "dashboard-keycloak-credentials" if name == "paas-dashboard" else "{project}-keycloak-credentials",
+    "keycloak": "paas-dashboard-auth-secret" if name == "paas-dashboard" else "{project}-keycloak-credentials",
 }
 SERVICE_CONFIGMAP_NAMES = {
     "postgres": "{project}-postgres-config",

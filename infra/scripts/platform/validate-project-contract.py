@@ -14,8 +14,9 @@ if len(sys.argv) != 2:
     print("usage: validate-project-contract.py <project.yaml>", file=sys.stderr)
     sys.exit(2)
 
-root = Path(__file__).resolve().parents[2]
-schema_path = root / "platform-contract" / "project-contract.schema.json"
+infra_root = Path(__file__).resolve().parents[2]
+repo_root = infra_root.parent
+schema_path = infra_root / "platform-contract" / "project-contract.schema.json"
 project_path = Path(sys.argv[1]).resolve()
 
 schema = json.loads(schema_path.read_text())
@@ -23,12 +24,37 @@ data = yaml.safe_load(project_path.read_text())
 
 validator = Draft202012Validator(schema)
 errors = sorted(validator.iter_errors(data), key=lambda e: list(e.path))
+messages = []
 
-if errors:
+for err in errors:
+    path = ".".join(str(x) for x in err.path) or "<root>"
+    messages.append(f"- {path}: {err.message}")
+
+kc = ((data or {}).get("services") or {}).get("keycloak") or {}
+theme = kc.get("theme") or {}
+
+login_theme = theme.get("login")
+if login_theme:
+    theme_dir = infra_root / "platform-auth" / "themes" / login_theme
+    if not theme_dir.is_dir():
+        messages.append(f"- services.keycloak.theme.login: theme directory not found: {theme_dir}")
+    else:
+        props = theme_dir / "theme.properties"
+        if not props.is_file():
+            messages.append(f"- services.keycloak.theme.login: missing theme.properties in {theme_dir}")
+
+assets = theme.get("assets") or {}
+for key in ("logo", "favicon"):
+    rel = assets.get(key)
+    if rel:
+        asset_path = repo_root / rel
+        if not asset_path.exists():
+            messages.append(f"- services.keycloak.theme.assets.{key}: path not found relative to repo root: {asset_path}")
+
+if messages:
     print(f"INVALID: {project_path}")
-    for err in errors:
-        path = ".".join(str(x) for x in err.path) or "<root>"
-        print(f"- {path}: {err.message}")
+    for m in messages:
+        print(m)
     sys.exit(1)
 
 print(f"VALID: {project_path}")

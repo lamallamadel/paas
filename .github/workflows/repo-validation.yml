@@ -44,6 +44,9 @@ jobs:
       - name: Validate and render app contracts
         run: bash infra/scripts/ci/check-app-contracts.sh
 
+      - name: Validate project contracts
+        run: bash infra/scripts/ci/check-project-contracts.sh
+
       - name: Check PaaS JSON contracts
         run: bash infra/scripts/ci/check-paas-json.sh
 
