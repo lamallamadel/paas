@@ -1049,6 +1049,36 @@
                       "type": "string",
                       "minLength": 1,
                       "description": "Custom env var prefix alias for this attachment"
+                    },
+                    "params": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "description": "Service-specific attachment parameters",
+                      "properties": {
+                        "secretName": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "Override secret name injected for this attached service"
+                        },
+                        "theme": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "properties": {
+                            "login": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "account": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "email": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          }
+                        }
+                      }
                     }
                   }
                 }

@@ -2061,13 +2061,28 @@ def command_service_attach(
             return EXIT_ERROR
 
     alias = None
+    params: dict[str, Any] = {}
+    theme_params: dict[str, str] = {}
+
     for arg in extra_args:
         if arg.startswith("--as="):
             alias = arg.split("=", 1)[1]
+        elif arg.startswith("--secret-name="):
+            params["secretName"] = arg.split("=", 1)[1]
+        elif arg.startswith("--theme-login="):
+            theme_params["login"] = arg.split("=", 1)[1]
+        elif arg.startswith("--theme-account="):
+            theme_params["account"] = arg.split("=", 1)[1]
+        elif arg.startswith("--theme-email="):
+            theme_params["email"] = arg.split("=", 1)[1]
 
-    entry: dict[str, str] = {"service": service_type}
+    entry: dict[str, Any] = {"service": service_type}
     if alias:
         entry["as"] = alias
+    if theme_params:
+        params["theme"] = theme_params
+    if params:
+        entry["params"] = params
 
     attached.append(entry)
     app_contract_path.write_text(yaml.safe_dump(app_doc, sort_keys=False, default_flow_style=False))

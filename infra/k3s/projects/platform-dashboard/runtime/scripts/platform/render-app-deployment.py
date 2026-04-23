@@ -161,6 +161,8 @@ SERVICE_CONFIGMAP_NAMES = {
 }
 for att in attached_services:
     svc_type = att.get("service", "")
+    att_params = att.get("params", {}) if isinstance(att, dict) else {}
+    att_theme = att_params.get("theme", {}) if isinstance(att_params, dict) else {}
 
     # --- Keycloak explicit env injection ---
     if svc_type == "keycloak":
@@ -174,8 +176,23 @@ for att in attached_services:
             {"name": "KEYCLOAK_CLIENT_ID", "value": client_id},
         ]
         container.setdefault("env", []).extend(kc_env)
+
+        theme_annotations = {}
+        if att_theme.get("login"):
+            theme_annotations["paas.dev/keycloak-theme-login"] = att_theme["login"]
+        if att_theme.get("account"):
+            theme_annotations["paas.dev/keycloak-theme-account"] = att_theme["account"]
+        if att_theme.get("email"):
+            theme_annotations["paas.dev/keycloak-theme-email"] = att_theme["email"]
+        if theme_annotations:
+            deployment["metadata"].setdefault("annotations", {}).update(theme_annotations)
+            deployment["spec"]["template"]["metadata"].setdefault("annotations", {}).update(theme_annotations)
+
+    secret_override = att_params.get("secretName") if isinstance(att_params, dict) else None
     secret_tpl = SERVICE_SECRET_NAMES.get(svc_type)
-    if secret_tpl:
+    if secret_override:
+        env_from.append({"secretRef": {"name": secret_override, "optional": True}})
+    elif secret_tpl:
         env_from.append({"secretRef": {"name": secret_tpl.format(project=part_of), "optional": True}})
     cm_tpl = SERVICE_CONFIGMAP_NAMES.get(svc_type)
     if cm_tpl:

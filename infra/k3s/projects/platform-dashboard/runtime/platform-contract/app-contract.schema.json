@@ -562,11 +562,17 @@
     "source": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["type"],
+      "required": [
+        "type"
+      ],
       "properties": {
         "type": {
           "type": "string",
-          "enum": ["image", "git", "local"]
+          "enum": [
+            "image",
+            "git",
+            "local"
+          ]
         },
         "repo": {
           "type": "string",
@@ -595,17 +601,32 @@
       "allOf": [
         {
           "if": {
-            "properties": { "type": { "const": "git" } },
-            "required": ["type"]
+            "properties": {
+              "type": {
+                "const": "git"
+              }
+            },
+            "required": [
+              "type"
+            ]
           },
           "then": {
-            "required": ["repo", "registry"]
+            "required": [
+              "repo",
+              "registry"
+            ]
           }
         },
         {
           "if": {
-            "properties": { "type": { "const": "image" } },
-            "required": ["type"]
+            "properties": {
+              "type": {
+                "const": "image"
+              }
+            },
+            "required": [
+              "type"
+            ]
           },
           "then": {
             "properties": {
@@ -673,7 +694,11 @@
     },
     "exposure": {
       "type": "string",
-      "enum": ["public", "internal", "none"],
+      "enum": [
+        "public",
+        "internal",
+        "none"
+      ],
       "default": "internal",
       "description": "public = Traefik ingress, internal = ClusterIP only, none = no Service"
     },
@@ -766,6 +791,36 @@
             "type": "string",
             "minLength": 1,
             "description": "Custom env var prefix alias for this attachment"
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": false,
+            "description": "Service-specific attachment parameters",
+            "properties": {
+              "secretName": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Override secret name injected for this attached service"
+              },
+              "theme": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "login": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "account": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "email": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            }
           }
         }
       }

@@ -102,6 +102,11 @@ apps:
         - "https://shop.acme.dev.local"
     attachedServices:
       - service: keycloak
+        params:
+          theme:
+            login: acme-theme
+            account: acme-theme
+            email: acme-theme
     service:
       port: 3000
     ingress:
