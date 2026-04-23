@@ -24,6 +24,17 @@ export default function HomePage() {
     .filter((p): p is ProjectInfo => p !== null)
     .sort((a, b) => a.name.localeCompare(b.name));
 
+
+  const sortedProjects = [...projects].sort((a, b) => {
+    const priority = (p: ProjectInfo) =>
+      p.status === "error" ? 0 :
+      p.status === "pending" ? 1 :
+      p.status === "running" ? 2 :
+      3;
+
+    return priority(a) - priority(b);
+  });
+
   const totalApps = projects.reduce((s, p) => s + (p.apps?.length ?? 0), 0);
   const totalServices = projects.reduce(
     (s, p) =>
@@ -56,6 +67,24 @@ export default function HomePage() {
         </div>
       </section>
 
+
+      {/* Needs attention */}
+      {projects.some((p) => p.status !== "running") && (
+        <section>
+          <h2 className="text-lg font-semibold mb-3 text-amber-400">
+            Needs attention
+          </h2>
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {projects
+              .filter((p) => p.status !== "running")
+              .map((project) => (
+                <ProjectCard key={project.name} project={project} />
+              ))}
+          </div>
+        </section>
+      )}
+
+
       {/* Projects grid */}
       <section>
         <div className="flex items-center justify-between mb-4">
@@ -75,7 +104,7 @@ export default function HomePage() {
           </div>
         ) : (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {projects.map((project) => (
+            {sortedProjects.map((project) => (
               <ProjectCard key={project.name} project={project} />
             ))}
           </div>

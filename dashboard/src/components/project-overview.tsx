@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { ProjectInfo } from "@/lib/types";
 import { StatusBadge } from "./status-badge";
+import { ProjectStatusBanner } from "./project-status-banner";
 
 export function ProjectOverview({
   initialProject,
@@ -40,6 +41,25 @@ export function ProjectOverview({
   const totalReady = deployments.reduce((s, d) => s + (d.readyReplicas ?? 0), 0);
   const totalReplicas = deployments.reduce((s, d) => s + (d.replicas ?? 0), 0);
 
+  const hasPodIssue = pods.some((p) => p.phase === "Failed");
+  const hasWarnings = (project.warnings?.length ?? 0) > 0;
+
+  let projectState: "idle" | "healthy" | "degraded" | "down" = "idle";
+
+  if (totalReplicas === 0) {
+    projectState = "idle";
+  } else if (hasPodIssue) {
+    projectState = totalReady > 0 ? "degraded" : "down";
+  } else if (hasWarnings) {
+    projectState = "degraded";
+  } else if (totalReady === totalReplicas) {
+    projectState = "healthy";
+  } else if (totalReady > 0) {
+    projectState = "degraded";
+  } else {
+    projectState = "down";
+  }
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -68,12 +88,26 @@ export function ProjectOverview({
               }
             }}
             disabled={deploying}
-            className="px-4 py-2 text-sm rounded-lg bg-[var(--color-accent)] text-white hover:opacity-90 transition-opacity disabled:opacity-50"
+            className={`px-4 py-2 text-sm rounded-lg transition-opacity disabled:opacity-50 ${
+              projectState === "idle"
+                ? "bg-[var(--color-accent)] text-white hover:opacity-90"
+                : projectState === "healthy"
+                ? "border border-[var(--color-border)] text-[var(--color-text-muted)]"
+                : "bg-[var(--color-warning)] text-black hover:opacity-90"
+            }`}
           >
-            {deploying ? "Deploying..." : "Deploy"}
+            {deploying
+              ? "Deploying..."
+              : projectState === "idle"
+              ? "Deploy Project"
+              : projectState === "healthy"
+              ? "Re-deploy"
+              : "Recover / Deploy"}
           </button>
         )}
       </div>
+
+      <ProjectStatusBanner project={project} />
 
       {/* Stat Chips */}
       <div className="flex items-center gap-3 flex-wrap">

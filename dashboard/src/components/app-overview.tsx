@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { AppInfo } from "@/lib/types";
 import { StatusBadge } from "./status-badge";
 import { AppActions } from "./app-actions";
+import { AppStatusBanner } from "./app-status-banner";
 
 export function AppOverview({
   initialApp,
@@ -66,6 +67,8 @@ export function AppOverview({
         </div>
       </div>
 
+      <AppStatusBanner app={app} />
+
       {(error || app.warnings.length > 0) && (
         <div className="mb-6 space-y-3">
           {error && (
@@ -115,7 +118,7 @@ export function AppOverview({
           )}
         </Panel>
 
-        <AppActions appName={app.name} readOnly={readOnly} />
+        <AppActions app={app} readOnly={readOnly} />
 
         <Panel title="Deployments">
           {app.live.deployments.length === 0 ? (

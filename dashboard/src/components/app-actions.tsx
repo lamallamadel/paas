@@ -5,12 +5,13 @@ import { useRouter } from "next/navigation";
 import { useToast } from "./toast-provider";
 import { useSession } from "next-auth/react";
 import { canAccessUiAction } from "@/lib/ui-permissions";
+import type { AppInfo } from "@/lib/types";
 
 export function AppActions({
-  appName,
+  app,
   readOnly,
 }: {
-  appName: string;
+  app: AppInfo;
   readOnly: boolean;
 }) {
   const router = useRouter();
@@ -24,12 +25,55 @@ export function AppActions({
   const canDeploy = canAccessUiAction("deploy", roles);
   const canRestart = canAccessUiAction("restart", roles);
 
+  const deployments = app.live.deployments;
+  const totalReady = deployments.reduce((s, d) => s + (d.readyReplicas ?? 0), 0);
+  const totalReplicas = deployments.reduce((s, d) => s + (d.replicas ?? 0), 0);
+  const hasPodIssue = app.live.pods.some((p) => p.waitingReason || p.phase === "Failed");
+  const hasWarnings = (app.warnings?.length ?? 0) > 0;
+
+  let appState: "idle" | "healthy" | "degraded" | "down" = "idle";
+  if (totalReplicas === 0) {
+    appState = "idle";
+  } else if (hasPodIssue) {
+    appState = totalReady > 0 ? "degraded" : "down";
+  } else if (hasWarnings) {
+    appState = "degraded";
+  } else if (totalReady === totalReplicas) {
+    appState = "healthy";
+  } else if (totalReady > 0) {
+    appState = "degraded";
+  } else {
+    appState = "down";
+  }
+
+  const primaryAction: "deploy" | "restart" | null =
+    appState === "idle"
+      ? canDeploy
+        ? "deploy"
+        : null
+      : appState === "healthy"
+        ? null
+        : canRestart
+          ? "restart"
+          : canDeploy
+            ? "deploy"
+            : null;
+
+  const helperText =
+    appState === "idle"
+      ? "This app has no live deployment yet."
+      : appState === "healthy"
+        ? "App is healthy. Use actions only when you need a rollout or recovery."
+        : appState === "degraded"
+          ? "App is partially available. Recovery action is recommended."
+          : "App is unavailable. Recovery action is recommended.";
+
   const runAction = async (action: "deploy" | "restart") => {
     setPendingAction(action);
     setError(null);
 
     try {
-      const response = await fetch(`/api/apps/${appName}/${action}`, {
+      const response = await fetch(`/api/apps/${app.name}/${action}`, {
         method: "POST",
       });
 
@@ -39,15 +83,14 @@ export function AppActions({
         throw new Error(data.error || `${action} failed`);
       }
 
-      // Cache output for the Deployments > Build Output tab
       if (data.output) {
-        sessionStorage.setItem(`deploy-output:${appName}`, data.output);
+        sessionStorage.setItem(`deploy-output:${app.name}`, data.output);
       }
 
       pushToast({
         kind: "success",
         title: action === "deploy" ? "Deploy completed" : "Restart completed",
-        description: appName,
+        description: app.name,
       });
 
       router.refresh();
@@ -73,7 +116,7 @@ export function AppActions({
             Quick actions
           </h2>
           <p className="mt-2 text-sm text-[var(--color-text-muted)]">
-            Actions are governed by RBAC and platform policy.
+            {helperText}
           </p>
         </div>
 
@@ -83,6 +126,7 @@ export function AppActions({
               disabled={pendingAction !== null || readOnly}
               label={pendingAction === "deploy" ? "Deploying..." : "Deploy"}
               onClick={() => runAction("deploy")}
+              primary={primaryAction === "deploy"}
             />
           )}
 
@@ -91,6 +135,7 @@ export function AppActions({
               disabled={pendingAction !== null || readOnly}
               label={pendingAction === "restart" ? "Restarting..." : "Restart"}
               onClick={() => runAction("restart")}
+              primary={primaryAction === "restart"}
             />
           )}
         </div>
@@ -109,16 +154,22 @@ function ActionButton({
   label,
   onClick,
   disabled,
+  primary,
 }: {
   label: string;
   onClick: () => void;
   disabled?: boolean;
+  primary?: boolean;
 }) {
   return (
     <button
       disabled={disabled}
       onClick={onClick}
-      className="px-3 py-2 rounded-lg border text-sm"
+      className={
+        primary
+          ? "rounded-lg bg-[var(--color-accent)] px-3 py-2 text-sm text-white hover:opacity-90 disabled:opacity-50"
+          : "rounded-lg border px-3 py-2 text-sm disabled:opacity-50"
+      }
     >
       {label}
     </button>
