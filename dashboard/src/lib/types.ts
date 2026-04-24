@@ -218,6 +218,19 @@ export interface BuildResult {
   image: string | null;
 }
 
+export interface AppBuildStatusPayload {
+  buildRequired: boolean;
+  status: string;
+  jobName?: string;
+  sourceType?: "image" | "git" | "local" | "unknown";
+  imageConfigured?: boolean;
+  imagePlaceholder?: boolean;
+  deployable?: boolean;
+  repoConfigured?: boolean;
+  reason?: string;
+  warnings?: string[];
+}
+
 export interface LogsPayload {
   name: string;
   namespace: string;

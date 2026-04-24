@@ -1,27 +1,30 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import type { AppStatusPayload, LiveDeployment, LivePod } from "@/lib/types";
+import type {
+  AppBuildStatusPayload,
+  AppInfo,
+  AppStatusPayload,
+  LiveDeployment,
+  LivePod,
+} from "@/lib/types";
 import { DeploymentPipeline } from "./deployment-pipeline";
 import { BuildOutputPanel } from "./build-output-panel";
 
 type Tab = "cluster" | "output";
 
-interface BuildInfo {
-  buildRequired: boolean;
-  status: string;
-  jobName?: string;
-}
-
 export function DeploymentsView({ appName }: { appName: string }) {
   const [status, setStatus] = useState<AppStatusPayload | null>(null);
-  const [buildInfo, setBuildInfo] = useState<BuildInfo | null>(null);
+  const [buildInfo, setBuildInfo] = useState<AppBuildStatusPayload | null>(null);
+  const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("cluster");
   const [buildOutput, setBuildOutput] = useState<string | null>(null);
   const prevStatusRef = useRef("");
   const prevBuildRef = useRef("");
+  const prevInfoRef = useRef("");
 
   useEffect(() => {
     let active = true;
@@ -29,15 +32,18 @@ export function DeploymentsView({ appName }: { appName: string }) {
     const refresh = async () => {
       if (document.visibilityState === "hidden") return;
       try {
-        const [statusRes, buildRes] = await Promise.all([
+        const [statusRes, buildRes, appRes] = await Promise.all([
           fetch(`/api/apps/${appName}/status`, { cache: "no-store" }),
           fetch(`/api/apps/${appName}/build`, { cache: "no-store" }),
+          fetch(`/api/apps/${appName}`, { cache: "no-store" }),
         ]);
 
         const statusData = await statusRes.json();
         const buildData = await buildRes.json();
+        const appData = await appRes.json();
 
         if (!statusRes.ok) throw new Error(statusData.error || "Failed to load status");
+        if (!appRes.ok) throw new Error(appData.error || "Failed to load app");
 
         if (active) {
           const statusJson = JSON.stringify(statusData);
@@ -52,7 +58,12 @@ export function DeploymentsView({ appName }: { appName: string }) {
             setBuildInfo(buildData);
           }
 
-          // Read cached deploy/build output
+          const infoJson = JSON.stringify(appData);
+          if (infoJson !== prevInfoRef.current) {
+            prevInfoRef.current = infoJson;
+            setAppInfo(appData);
+          }
+
           const cached = sessionStorage.getItem(`deploy-output:${appName}`);
           setBuildOutput(cached);
 
@@ -76,16 +87,16 @@ export function DeploymentsView({ appName }: { appName: string }) {
   if (loading) {
     return (
       <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-12 text-center">
-        <div className="inline-block w-5 h-5 border-2 border-[var(--color-accent)] border-t-transparent rounded-full animate-spin" />
+        <div className="inline-block h-5 w-5 rounded-full border-2 border-[var(--color-accent)] border-t-transparent animate-spin" />
         <p className="mt-3 text-sm text-[var(--color-text-muted)]">Loading deployment status...</p>
       </div>
     );
   }
 
-  if (error) {
+  if (error || !appInfo) {
     return (
       <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-6 text-center">
-        <p className="text-red-400">{error}</p>
+        <p className="text-red-400">{error || "Failed to load app"}</p>
       </div>
     );
   }
@@ -94,25 +105,117 @@ export function DeploymentsView({ appName }: { appName: string }) {
   const pods = status?.pods ?? [];
   const totalReady = deployments.reduce((s, d) => s + (d.readyReplicas ?? 0), 0);
   const totalReplicas = deployments.reduce((s, d) => s + (d.replicas ?? 0), 0);
-  const deployStatus = status?.status as "running" | "pending" | "error" | "unknown" ?? "unknown";
+  const deployStatus = (status?.status as "running" | "pending" | "error" | "unknown") ?? "unknown";
+
+  const sourceType = buildInfo?.sourceType ?? "unknown";
+  const deployable = Boolean(buildInfo?.deployable);
+  const imagePlaceholder = Boolean(buildInfo?.imagePlaceholder);
+  const imageConfigured = Boolean(buildInfo?.imageConfigured);
+  const repoConfigured = Boolean(buildInfo?.repoConfigured);
 
   const tabs: { key: Tab; label: string }[] = [
     { key: "cluster", label: "Cluster Status" },
     { key: "output", label: "Build Output" },
   ];
 
+  const topMessage =
+    sourceType === "git"
+      ? buildInfo?.status === "not_started"
+        ? "Git source is configured, but no build has been triggered yet."
+        : buildInfo?.status === "running"
+          ? "Build is running. Deployment state will update when the build completes."
+          : buildInfo?.status === "failed"
+            ? "Latest build failed. Review build output before retrying deployment."
+            : buildInfo?.status === "succeeded"
+              ? "Build completed. Cluster state below reflects the latest rollout."
+              : buildInfo?.reason || "Build state is currently unavailable."
+      : sourceType === "image"
+        ? imagePlaceholder
+          ? "This app was created with a placeholder image. It is not deployable yet."
+          : imageConfigured
+            ? "This app uses a direct image source. No build pipeline is expected."
+            : "No valid image is configured for this app yet."
+        : buildInfo?.reason || "Delivery source is not fully configured yet.";
+
   return (
     <div className="space-y-6">
-      {/* Pipeline */}
       <DeploymentPipeline
+        sourceType={sourceType}
         buildRequired={buildInfo?.buildRequired ?? false}
         buildStatus={buildInfo?.status ?? "unknown"}
         deployStatus={deployStatus}
         totalReplicas={totalReplicas}
         readyReplicas={totalReady}
+        imageConfigured={imageConfigured}
+        imagePlaceholder={imagePlaceholder}
+        deployable={deployable}
       />
 
-      {/* Warnings */}
+      <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-sm)]">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+          <div className="space-y-2">
+            <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-text-muted)]">
+              Delivery state
+            </div>
+            <p className="text-sm text-[var(--color-text)]">{topMessage}</p>
+            <div className="flex flex-wrap gap-2 text-xs text-[var(--color-text-muted)]">
+              <span className="rounded-full border border-[var(--color-border)] bg-[var(--color-bg)] px-2 py-1">
+                source: {sourceType}
+              </span>
+              {sourceType === "git" && (
+                <span className="rounded-full border border-[var(--color-border)] bg-[var(--color-bg)] px-2 py-1">
+                  repo: {repoConfigured ? "configured" : "missing"}
+                </span>
+              )}
+              {sourceType !== "git" && (
+                <span className="rounded-full border border-[var(--color-border)] bg-[var(--color-bg)] px-2 py-1">
+                  image: {imagePlaceholder ? "placeholder" : imageConfigured ? "configured" : "missing"}
+                </span>
+              )}
+              <span className="rounded-full border border-[var(--color-border)] bg-[var(--color-bg)] px-2 py-1">
+                build: {buildInfo?.status ?? "unknown"}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href={`/apps/${appName}`}
+              className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)] transition-colors"
+            >
+              Overview
+            </Link>
+            <Link
+              href={`/apps/${appName}/events`}
+              className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)] transition-colors"
+            >
+              Events
+            </Link>
+            <Link
+              href={`/apps/${appName}/manifests`}
+              className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)] transition-colors"
+            >
+              Manifests
+            </Link>
+            <Link
+              href={`/apps/${appName}/diff`}
+              className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)] transition-colors"
+            >
+              Diff
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {(buildInfo?.warnings ?? []).map((w) => (
+        <div
+          key={`build-${w}`}
+          className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-300 shadow-[var(--shadow-sm)]"
+        >
+          {w}
+        </div>
+      ))}
+
       {(status?.warnings ?? []).map((w) => (
         <div
           key={w}
@@ -122,7 +225,12 @@ export function DeploymentsView({ appName }: { appName: string }) {
         </div>
       ))}
 
-      {/* Tab bar */}
+      {!deployable && (
+        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300 shadow-[var(--shadow-sm)]">
+          Deployment cannot become healthy until a valid delivery source produces a deployable image.
+        </div>
+      )}
+
       <div className="flex gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1 shadow-[var(--shadow-sm)]">
         {tabs.map((t) => (
           <button
@@ -131,7 +239,7 @@ export function DeploymentsView({ appName }: { appName: string }) {
             className={`rounded-lg px-4 py-2.5 text-sm font-medium transition-colors ${
               tab === t.key
                 ? "bg-[var(--color-accent)]/15 text-[var(--color-accent)]"
-                : "text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-hover)]"
+                : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
             }`}
           >
             {t.label}
@@ -139,9 +247,14 @@ export function DeploymentsView({ appName }: { appName: string }) {
         ))}
       </div>
 
-      {/* Tab content */}
       {tab === "cluster" ? (
-        <ClusterStatus deployments={deployments} pods={pods} totalReady={totalReady} totalReplicas={totalReplicas} />
+        <ClusterStatus
+          deployments={deployments}
+          pods={pods}
+          totalReady={totalReady}
+          totalReplicas={totalReplicas}
+          deployable={deployable}
+        />
       ) : (
         <BuildOutputPanel output={buildOutput} buildStatus={buildInfo?.status ?? "unknown"} />
       )}
@@ -149,22 +262,21 @@ export function DeploymentsView({ appName }: { appName: string }) {
   );
 }
 
-/* ---------- Cluster Status sub-view (extracted from old DeploymentsView) ---------- */
-
 function ClusterStatus({
   deployments,
   pods,
   totalReady,
   totalReplicas,
+  deployable,
 }: {
   deployments: LiveDeployment[];
   pods: LivePod[];
   totalReady: number;
   totalReplicas: number;
+  deployable: boolean;
 }) {
   return (
     <div className="space-y-6">
-      {/* Summary */}
       <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-sm)]">
         <div className="flex items-center justify-between">
           <div>
@@ -178,19 +290,23 @@ function ClusterStatus({
           </div>
           <span
             className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${
-              totalReady === totalReplicas && totalReplicas > 0
-                ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/20"
-                : totalReplicas > 0
-                  ? "bg-amber-500/10 text-amber-300 border-amber-500/20"
-                  : "bg-[var(--color-bg)] text-[var(--color-text-muted)] border-[var(--color-border)]"
+              !deployable
+                ? "border-red-500/20 bg-red-500/10 text-red-300"
+                : totalReady === totalReplicas && totalReplicas > 0
+                  ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-300"
+                  : totalReplicas > 0
+                    ? "border-amber-500/20 bg-amber-500/10 text-amber-300"
+                    : "border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text-muted)]"
             }`}
           >
             <span className="h-1.5 w-1.5 rounded-full bg-current animate-pulse" />
-            {totalReady === totalReplicas && totalReplicas > 0
-              ? "Healthy"
-              : totalReplicas > 0
-                ? "Rolling out"
-                : "No deployments"}
+            {!deployable
+              ? "Not deployable"
+              : totalReady === totalReplicas && totalReplicas > 0
+                ? "Healthy"
+                : totalReplicas > 0
+                  ? "Rolling out"
+                  : "No deployments"}
           </span>
         </div>
         <p className="mt-2 text-xs text-[var(--color-text-muted)]">
@@ -198,14 +314,15 @@ function ClusterStatus({
         </p>
       </div>
 
-      {/* Deployments */}
       <div className="space-y-4">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
           Deployments ({deployments.length})
         </h2>
         {deployments.length === 0 ? (
           <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6 text-center text-sm text-[var(--color-text-muted)] shadow-[var(--shadow-sm)]">
-            No deployments found. The app may still be deploying.
+            {deployable
+              ? "No deployments found yet. Trigger a deploy to create runtime resources."
+              : "No deployments should be expected until a valid image is available."}
           </div>
         ) : (
           deployments.map((d) => {
@@ -216,13 +333,13 @@ function ClusterStatus({
                 key={d.name}
                 className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-sm)]"
               >
-                <div className="flex items-center justify-between mb-2">
+                <div className="mb-2 flex items-center justify-between">
                   <span className="font-mono text-sm">{d.name}</span>
                   <span className={`text-sm font-medium ${healthy ? "text-emerald-300" : "text-amber-300"}`}>
                     {d.readyReplicas}/{d.replicas} ready
                   </span>
                 </div>
-                <div className="h-2 rounded-full bg-[var(--color-bg)] overflow-hidden">
+                <div className="h-2 overflow-hidden rounded-full bg-[var(--color-bg)]">
                   <div
                     className={`h-full rounded-full transition-all duration-500 ${
                       healthy ? "bg-emerald-500" : "bg-amber-500"
@@ -231,7 +348,7 @@ function ClusterStatus({
                   />
                 </div>
                 <div className="mt-2 flex gap-4 text-xs text-[var(--color-text-muted)]">
-                  {d.image && <span className="font-mono truncate">{d.image}</span>}
+                  {d.image && <span className="truncate font-mono">{d.image}</span>}
                   <span>updated: {d.updatedReplicas ?? 0}</span>
                   <span>available: {d.availableReplicas ?? 0}</span>
                 </div>
@@ -241,7 +358,6 @@ function ClusterStatus({
         )}
       </div>
 
-      {/* Pods */}
       <div className="space-y-4">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
           Pods ({pods.length})

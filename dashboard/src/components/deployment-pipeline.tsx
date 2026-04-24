@@ -8,49 +8,78 @@ interface PipelineStep {
 }
 
 interface PipelineProps {
+  sourceType?: "image" | "git" | "local" | "unknown";
   buildRequired: boolean;
   buildStatus: string;
   deployStatus: "running" | "pending" | "error" | "unknown";
   totalReplicas: number;
   readyReplicas: number;
+  imageConfigured?: boolean;
+  imagePlaceholder?: boolean;
+  deployable?: boolean;
 }
 
 function deriveSteps(props: PipelineProps): PipelineStep[] {
-  const { buildRequired, buildStatus, deployStatus, totalReplicas, readyReplicas } = props;
+  const {
+    sourceType = "unknown",
+    buildRequired,
+    buildStatus,
+    deployStatus,
+    totalReplicas,
+    readyReplicas,
+    imageConfigured = false,
+    imagePlaceholder = false,
+    deployable = false,
+  } = props;
 
   const hasDeployment = totalReplicas > 0;
   const allReady = readyReplicas === totalReplicas && totalReplicas > 0;
 
-  if (buildRequired) {
-    const buildDone = buildStatus === "succeeded";
-    const buildRunning = buildStatus === "running";
-    const buildFailed = buildStatus === "failed";
+  if (sourceType === "git" || buildRequired) {
+    const fetchStatus: StepStatus =
+      buildStatus === "not_started"
+        ? "pending"
+        : buildStatus === "running" || buildStatus === "succeeded" || buildStatus === "failed" || buildStatus === "pending"
+          ? "completed"
+          : "pending";
 
-    const buildRanOrDone = buildDone || buildRunning || buildFailed;
-
-    const fetchStatus: StepStatus = buildRanOrDone ? "completed" : "pending";
-
-    const buildStepStatus: StepStatus = buildDone
-      ? "completed"
-      : buildRunning ? "in_progress" : buildFailed ? "failed" : "pending";
-
-    const pushStatus: StepStatus = buildDone
-      ? "completed"
-      : "pending";
-
-    const deployStepStatus: StepStatus = buildFailed
-      ? "pending"
-      : hasDeployment
+    const buildStepStatus: StepStatus =
+      buildStatus === "succeeded"
         ? "completed"
-        : buildDone ? "in_progress" : "pending";
+        : buildStatus === "running"
+          ? "in_progress"
+          : buildStatus === "failed"
+            ? "failed"
+            : "pending";
 
-    const healthStatus: StepStatus = buildFailed
-      ? "pending"
-      : allReady
+    const pushStatus: StepStatus =
+      buildStatus === "succeeded"
         ? "completed"
-        : deployStatus === "error"
+        : buildStatus === "failed"
           ? "failed"
-          : hasDeployment ? "in_progress" : "pending";
+          : "pending";
+
+    const deployStepStatus: StepStatus =
+      buildStatus === "failed"
+        ? "pending"
+        : hasDeployment
+          ? deployStatus === "error"
+            ? "failed"
+            : "completed"
+          : buildStatus === "succeeded"
+            ? "in_progress"
+            : "pending";
+
+    const healthStatus: StepStatus =
+      buildStatus === "failed"
+        ? "pending"
+        : allReady
+          ? "completed"
+          : deployStatus === "error"
+            ? "failed"
+            : hasDeployment
+              ? "in_progress"
+              : "pending";
 
     return [
       { label: "Fetch Source", status: fetchStatus },
@@ -61,23 +90,35 @@ function deriveSteps(props: PipelineProps): PipelineStep[] {
     ];
   }
 
-  // Image-source apps
-  const validateStatus: StepStatus = "completed";
-  const renderStatus: StepStatus = "completed";
+  const imageStepStatus: StepStatus =
+    imageConfigured
+      ? "completed"
+      : imagePlaceholder
+        ? "failed"
+        : "pending";
 
-  const deployStepStatus: StepStatus = hasDeployment
-    ? "completed"
-    : deployStatus === "error" ? "failed" : "in_progress";
+  const deployStepStatus: StepStatus =
+    !deployable
+      ? "pending"
+      : hasDeployment
+        ? deployStatus === "error"
+          ? "failed"
+          : "completed"
+        : "pending";
 
-  const healthStatus: StepStatus = allReady
-    ? "completed"
-    : deployStatus === "error"
-      ? "failed"
-      : hasDeployment ? "in_progress" : "pending";
+  const healthStatus: StepStatus =
+    !deployable
+      ? "pending"
+      : allReady
+        ? "completed"
+        : deployStatus === "error"
+          ? "failed"
+          : hasDeployment
+            ? "in_progress"
+            : "pending";
 
   return [
-    { label: "Validate", status: validateStatus },
-    { label: "Render", status: renderStatus },
+    { label: "Image", status: imageStepStatus },
     { label: "Deploy", status: deployStepStatus },
     { label: "Health Check", status: healthStatus },
   ];
@@ -88,34 +129,38 @@ export function DeploymentPipeline(props: PipelineProps) {
 
   return (
     <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
-      <div className="text-xs uppercase tracking-wide text-[var(--color-text-muted)] mb-4">
+      <div className="mb-4 text-xs uppercase tracking-wide text-[var(--color-text-muted)]">
         Deployment Pipeline
       </div>
       <div className="flex items-center gap-0">
         {steps.map((step, i) => (
-          <div key={step.label} className="flex items-center flex-1 last:flex-none">
+          <div key={step.label} className="flex flex-1 items-center last:flex-none">
             <div className="flex flex-col items-center gap-1.5">
               <StepIcon status={step.status} />
-              <span className={`text-xs font-medium whitespace-nowrap ${
-                step.status === "completed"
-                  ? "text-emerald-300"
-                  : step.status === "in_progress"
-                    ? "text-amber-300"
-                    : step.status === "failed"
-                      ? "text-red-300"
-                      : "text-[var(--color-text-muted)]"
-              }`}>
+              <span
+                className={`whitespace-nowrap text-xs font-medium ${
+                  step.status === "completed"
+                    ? "text-emerald-300"
+                    : step.status === "in_progress"
+                      ? "text-amber-300"
+                      : step.status === "failed"
+                        ? "text-red-300"
+                        : "text-[var(--color-text-muted)]"
+                }`}
+              >
                 {step.label}
               </span>
             </div>
             {i < steps.length - 1 && (
-              <div className={`flex-1 h-0.5 mx-2 mt-[-1.25rem] ${
-                step.status === "completed"
-                  ? "bg-emerald-500/50"
-                  : step.status === "failed"
-                    ? "bg-red-500/30"
-                    : "bg-[var(--color-border)]"
-              }`} />
+              <div
+                className={`mx-2 mt-[-1.25rem] h-0.5 flex-1 ${
+                  step.status === "completed"
+                    ? "bg-emerald-500/50"
+                    : step.status === "failed"
+                      ? "bg-red-500/30"
+                      : "bg-[var(--color-border)]"
+                }`}
+              />
             )}
           </div>
         ))}
@@ -130,7 +175,7 @@ function StepIcon({ status }: { status: StepStatus }) {
   if (status === "completed") {
     return (
       <div className={`${base} border-emerald-500 bg-emerald-500/15`}>
-        <svg className="w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+        <svg className="h-4 w-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
         </svg>
       </div>
@@ -140,7 +185,7 @@ function StepIcon({ status }: { status: StepStatus }) {
   if (status === "in_progress") {
     return (
       <div className={`${base} border-amber-500 bg-amber-500/15`}>
-        <div className="w-3.5 h-3.5 border-2 border-amber-400 border-t-transparent rounded-full animate-spin" />
+        <div className="h-3.5 w-3.5 rounded-full border-2 border-amber-400 border-t-transparent animate-spin" />
       </div>
     );
   }
@@ -148,7 +193,7 @@ function StepIcon({ status }: { status: StepStatus }) {
   if (status === "failed") {
     return (
       <div className={`${base} border-red-500 bg-red-500/15`}>
-        <svg className="w-4 h-4 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+        <svg className="h-4 w-4 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
           <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
         </svg>
       </div>
@@ -157,7 +202,7 @@ function StepIcon({ status }: { status: StepStatus }) {
 
   return (
     <div className={`${base} border-[var(--color-border)] bg-[var(--color-bg)]`}>
-      <div className="w-2 h-2 rounded-full bg-[var(--color-text-muted)]/30" />
+      <div className="h-2 w-2 rounded-full bg-[var(--color-text-muted)]/30" />
     </div>
   );
 }
