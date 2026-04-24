@@ -63,17 +63,22 @@ export function ProjectOverview({
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-bold">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-3xl font-semibold tracking-tight">
               {project.displayName || project.name}
             </h1>
             <StatusBadge status={project.status} />
           </div>
-          <p className="mt-1 text-sm text-[var(--color-text-muted)]">
-            {project.namespace} &middot; {project.scope}
-          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[var(--color-text-muted)]">
+            <span className="rounded-full border border-[var(--color-border)] bg-[var(--color-bg)] px-2 py-0.5 font-mono uppercase tracking-[0.14em]">
+              {project.namespace}
+            </span>
+            <span className="rounded-full border border-[var(--color-border)] bg-[var(--color-bg)] px-2 py-0.5 uppercase tracking-[0.14em]">
+              {project.scope}
+            </span>
+          </div>
         </div>
         {!readOnly && (
           <button
@@ -110,7 +115,7 @@ export function ProjectOverview({
       <ProjectStatusBanner project={project} />
 
       {/* Stat Chips */}
-      <div className="flex items-center gap-3 flex-wrap">
+      <div className="flex flex-wrap items-center gap-2">
         <StatChip
           label={`${appCount} App${appCount !== 1 ? "s" : ""}`}
           variant="primary"
@@ -135,7 +140,7 @@ export function ProjectOverview({
       {project.warnings?.map((w) => (
         <div
           key={w}
-          className="rounded-lg border border-amber-500/30 bg-[var(--color-warning-highlight)] px-4 py-3 text-sm text-amber-300"
+          className="rounded-xl border border-amber-500/30 bg-[var(--color-warning-highlight)] px-4 py-3 text-sm text-amber-300 shadow-[var(--shadow-sm)]"
         >
           {w}
         </div>
@@ -269,8 +274,8 @@ export function ProjectOverview({
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-sm)]">
-      <h2 className="text-xs uppercase tracking-wide text-[var(--color-text-muted)] mb-3">
+    <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-sm)]">
+      <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-text-muted)]">
         {title}
       </h2>
       {children}
@@ -280,9 +285,9 @@ function Card({ title, children }: { title: string; children: React.ReactNode })
 
 function Row({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return (
-    <div className="flex justify-between gap-2">
-      <dt className="text-[var(--color-text-muted)]">{label}</dt>
-      <dd className={`text-right truncate ${mono ? "font-mono text-xs" : ""}`}>
+    <div className="flex justify-between gap-3 py-1">
+      <dt className="text-sm text-[var(--color-text-muted)]">{label}</dt>
+      <dd className={`text-right text-sm truncate ${mono ? "font-mono text-xs" : ""}`}>
         {value}
       </dd>
     </div>

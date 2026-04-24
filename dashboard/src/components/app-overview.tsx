@@ -52,17 +52,22 @@ export function AppOverview({
 
   return (
     <div>
-      <div className="flex items-start justify-between gap-4 mb-6">
-        <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-bold">{app.name}</h1>
+      <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-3xl font-semibold tracking-tight">{app.name}</h1>
             <StatusBadge status={app.status} />
           </div>
-          <p className="mt-1 text-sm text-[var(--color-text-muted)]">
-            {app.namespace}
-          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[var(--color-text-muted)]">
+            <span className="rounded-full border border-[var(--color-border)] bg-[var(--color-bg)] px-2 py-0.5 font-mono uppercase tracking-[0.14em]">
+              {app.namespace}
+            </span>
+            <span className="rounded-full border border-[var(--color-border)] bg-[var(--color-bg)] px-2 py-0.5 uppercase tracking-[0.14em]">
+              {app.profile}
+            </span>
+          </div>
         </div>
-        <div className="text-xs text-[var(--color-text-muted)]">
+        <div className="rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-[11px] uppercase tracking-[0.16em] text-[var(--color-text-muted)]">
           {loading ? "Refreshing..." : "Auto-refresh every 10s"}
         </div>
       </div>
@@ -72,14 +77,14 @@ export function AppOverview({
       {(error || app.warnings.length > 0) && (
         <div className="mb-6 space-y-3">
           {error && (
-            <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+            <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300 shadow-[var(--shadow-sm)]">
               {error}
             </div>
           )}
           {app.warnings.map((warning) => (
             <div
               key={warning}
-              className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-300"
+              className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-300 shadow-[var(--shadow-sm)]"
             >
               {warning}
             </div>
@@ -211,8 +216,8 @@ function Panel({
   children: React.ReactNode;
 }) {
   return (
-    <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
-      <h2 className="text-sm font-semibold text-[var(--color-text-muted)] uppercase tracking-wide mb-4">
+    <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-sm)]">
+      <h2 className="mb-4 text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-text-muted)]">
         {title}
       </h2>
       {children}
@@ -230,9 +235,9 @@ function InfoRow({
   mono?: boolean;
 }) {
   return (
-    <div className="flex items-center justify-between py-1.5">
+    <div className="flex items-center justify-between gap-3 py-1.5">
       <dt className="text-sm text-[var(--color-text-muted)]">{label}</dt>
-      <dd className={`text-sm ${mono ? "font-mono text-xs" : ""}`}>{value}</dd>
+      <dd className={`text-right text-sm ${mono ? "font-mono text-xs" : ""}`}>{value}</dd>
     </div>
   );
 }
