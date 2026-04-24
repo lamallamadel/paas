@@ -133,7 +133,7 @@ export function ObservabilityView({ appName }: { appName: string }) {
       {/* Time range selector + metrics charts */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-text-muted)]">Metrics</h3>
+          <h3 className="text-ui-section">Metrics</h3>
           <div className="flex gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1 shadow-[var(--shadow-sm)]">
             {METRICS_TIME_RANGES.map((r) => (
               <button
@@ -235,7 +235,7 @@ function MetricsCards({ metrics }: { metrics: AppMetricsPayload | null }) {
             {card.icon}
             <span className="text-[11px] font-medium uppercase tracking-[0.16em]">{card.label}</span>
           </div>
-          <div className="text-xl font-semibold font-mono">{card.value}</div>
+          <div className="text-ui-metric text-xl font-semibold font-mono">{card.value}</div>
           <div className="text-xs text-[var(--color-text-muted)] mt-1">{card.sub}</div>
         </div>
       ))}

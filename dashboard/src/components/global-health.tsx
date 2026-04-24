@@ -136,7 +136,7 @@ const counts = useMemo(
             key={module.name}
             className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-3"
           >
-            <div className="text-[11px] uppercase tracking-[0.16em] text-[var(--color-text-muted)]">
+            <div className="text-ui-label">
               {module.name}
             </div>
             <div className="mt-2 flex items-center gap-2 text-sm font-medium">
@@ -186,10 +186,10 @@ function Metric({
 
   return (
     <div className={`rounded-xl border p-4 ${toneClass}`}>
-      <div className="text-[11px] uppercase tracking-[0.16em] text-[var(--color-text-muted)]">
+      <div className="text-ui-label">
         {label}
       </div>
-      <div className="mt-2 text-2xl font-semibold text-[var(--color-text)]">{value}</div>
+      <div className="text-ui-metric mt-2 text-2xl font-semibold text-[var(--color-text)]">{value}</div>
     </div>
   );
 }

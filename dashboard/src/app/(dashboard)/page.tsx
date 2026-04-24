@@ -50,7 +50,7 @@ export default function HomePage() {
       {/* Hero section */}
       <section className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-2)] p-6 shadow-[var(--shadow-sm)]">
         <div className="flex flex-col gap-1">
-          <div className="text-xs font-medium uppercase tracking-[0.18em] text-[var(--color-text-muted)]">
+          <div className="text-ui-section">
             Control plane
           </div>
           <h1 className="text-3xl font-semibold tracking-tight">Platform Overview</h1>
@@ -171,8 +171,8 @@ function Metric({
 
   return (
     <div className={`rounded-xl border p-4 ${toneClass}`}>
-      <div className="text-[11px] font-medium uppercase tracking-[0.16em] text-[var(--color-text-muted)]">{label}</div>
-      <div className="mt-2 text-3xl font-semibold tracking-tight">{value}</div>
+      <div className="text-ui-label">{label}</div>
+      <div className="text-ui-metric mt-2 text-3xl font-semibold">{value}</div>
     </div>
   );
 }
