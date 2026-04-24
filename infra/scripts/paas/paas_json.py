@@ -2155,7 +2155,7 @@ def main() -> int:
         "build", "logs", "pod", "describe", "url", "metrics", "health",
         "project_list", "project_info", "project_status", "project_events",
         "project_doctor", "project_deploy", "project_diff", "project_rm",
-        "project_keycloak_bootstrap",
+        "project_keycloak_bootstrap", "project_keycloak_apply",
         "service_info", "service_add", "service_remove",
         "service_attach", "service_detach",
     ]
@@ -2246,6 +2246,31 @@ def main() -> int:
             "success": result.returncode == 0,
             "project": args.app,
             "catalog": catalog,
+            "stdout": result.stdout,
+            "stderr": result.stderr,
+            "returncode": result.returncode,
+        }
+        print_json(payload)
+        return 0 if result.returncode == 0 else EXIT_ERROR
+    if args.command == "project_keycloak_apply":
+        import subprocess
+        catalog = args.extra[0] if args.extra else "infra/secrets/catalog.dev.yaml"
+        kube = args.kubeconfig or ""
+        script = Path(args.root) / "infra" / "scripts" / "secrets" / "apply-project-keycloak-realm.sh"
+        cmd = [str(script), args.app, catalog]
+        if kube:
+            cmd.append(kube)
+        result = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        payload = {
+            "success": result.returncode == 0,
+            "project": args.app,
+            "catalog": catalog,
+            "kubeconfig": kube,
             "stdout": result.stdout,
             "stderr": result.stderr,
             "returncode": result.returncode,

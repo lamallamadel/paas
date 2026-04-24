@@ -42,6 +42,7 @@ project commands:
   bash infra/scripts/paas/paas.sh project rm       <project.yaml> [kubeconfig-path] [--purge]
   bash infra/scripts/paas/paas.sh project events   <project.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh project keycloak-bootstrap <project.yaml> [catalog.dev.yaml]
+  bash infra/scripts/paas/paas.sh project keycloak-apply <project.yaml> [catalog.dev.yaml] [kubeconfig-path]
 EOF
 }
 
@@ -132,6 +133,7 @@ usage:
   bash infra/scripts/paas/paas.sh project rm       <project.yaml> [kubeconfig-path] [--purge]
   bash infra/scripts/paas/paas.sh project events   <project.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh project keycloak-bootstrap <project.yaml> [catalog.dev.yaml]
+  bash infra/scripts/paas/paas.sh project keycloak-apply <project.yaml> [catalog.dev.yaml] [kubeconfig-path]
 EOF
     exit 1
   fi
@@ -263,6 +265,13 @@ PY
   if [[ "$PROJECT_SUB" == "keycloak-bootstrap" ]]; then
     CATALOG_PATH="${4:-infra/secrets/catalog.dev.yaml}"
     python3 "$JSON_HELPER" project_keycloak_bootstrap --app "$PROJECT_ABS" "$CATALOG_PATH"
+    exit $?
+  fi
+
+  if [[ "$PROJECT_SUB" == "keycloak-apply" ]]; then
+    CATALOG_PATH="${4:-infra/secrets/catalog.dev.yaml}"
+    KUBECONFIG_PATH="${5:-$DEFAULT_KUBECONFIG}"
+    python3 "$JSON_HELPER" project_keycloak_apply --app "$PROJECT_ABS" --kubeconfig "$KUBECONFIG_PATH" "$CATALOG_PATH"
     exit $?
   fi
 
