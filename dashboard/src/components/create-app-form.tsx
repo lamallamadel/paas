@@ -131,12 +131,22 @@ export function CreateAppForm({ projectName }: { projectName?: string } = {}) {
   const previewYaml = useMemo(() => buildContractYaml(form), [form]);
 
   const isValidName = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(form.name);
+  const hasValidSource =
+    form.sourceType === "image"
+      ? form.image.trim().length > 0
+      : form.sourceType === "git"
+      ? form.repo.trim().length > 0 && form.registry.trim().length > 0
+      : false;
+  const canCreate =
+    form.name.trim().length > 0 &&
+    isValidName &&
+    hasValidSource &&
+    Boolean(form.port || defaultPort) &&
+    Boolean(form.replicas) &&
+    isValid !== false;
   const canProceed =
     step === 1
-      ? form.name.length > 0 &&
-        isValidName &&
-        form.sourceType !== "local" &&
-        (form.sourceType === "image" || (form.repo.length > 0 && form.registry.length > 0))
+      ? form.name.trim().length > 0 && isValidName && hasValidSource
       : step === 2
       ? Boolean(form.port || defaultPort)
       : Boolean(form.replicas);
@@ -177,9 +187,32 @@ export function CreateAppForm({ projectName }: { projectName?: string } = {}) {
   }, [form, isValidName]);
 
   const handleCreate = async (deploy: boolean) => {
-    setLoading(true);
     setError(null);
     setWarning(null);
+
+    if (!canCreate) {
+      const message = "Complete the required creation fields before submitting.";
+      setError(message);
+      pushToast({
+        kind: "error",
+        title: "Creation blocked",
+        description: message,
+      });
+      return;
+    }
+
+    if (form.sourceType === "git" && !deploy) {
+      const message = "Git sources must be created through Create & Deploy.";
+      setError(message);
+      pushToast({
+        kind: "error",
+        title: "Creation blocked",
+        description: message,
+      });
+      return;
+    }
+
+    setLoading(true);
     try {
       const apiUrl = projectName
         ? `/api/projects/${projectName}/apps`
@@ -542,14 +575,14 @@ export function CreateAppForm({ projectName }: { projectName?: string } = {}) {
             <div className="flex gap-2">
               <button
                 onClick={() => handleCreate(false)}
-                disabled={loading || !form.name || isValid === false}
+                disabled={loading || !canCreate || form.sourceType === "git"}
                 className="px-4 py-2 text-sm rounded-lg border border-[var(--color-border)] text-[var(--color-text)] hover:bg-[var(--color-surface-hover)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               >
                 Create only
               </button>
               <button
                 onClick={() => handleCreate(true)}
-                disabled={loading || !form.name || isValid === false}
+                disabled={loading || !canCreate}
                 className="px-4 py-2 text-sm rounded-lg bg-[var(--color-accent)] text-white hover:bg-[var(--color-accent-hover)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
               >
                 {loading && (
