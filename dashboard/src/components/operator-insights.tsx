@@ -74,11 +74,14 @@ export function OperatorInsights({
   }
 
   return (
-    <div className="rounded-xl border p-5 bg-[var(--color-surface)]">
-      <h2 className="text-lg font-semibold mb-3">Operator Guidance</h2>
+    <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-sm)]">
+      <div className="mb-3">
+        <div className="text-[11px] uppercase tracking-[0.16em] text-[var(--color-text-muted)]">Response guidance</div>
+        <h2 className="mt-1 text-lg font-semibold">Operator Guidance</h2>
+      </div>
 
       {error && (
-        <div className="mb-3 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-400">
+        <div className="mb-3 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
           {error}
         </div>
       )}
@@ -87,22 +90,31 @@ export function OperatorInsights({
         {insights.map((i, idx) => (
           <div
             key={`${i.moduleName ?? "info"}-${idx}`}
-            className={`flex items-center justify-between gap-3 rounded p-3 ${
+            className={`flex items-center justify-between gap-3 rounded-xl border p-3 ${
               i.level === "critical"
-                ? "bg-red-500/10 text-red-400"
+                ? "border-red-500/25 bg-red-500/10 text-red-300"
                 : i.level === "warn"
-                ? "bg-amber-500/10 text-amber-300"
-                : "bg-emerald-500/10 text-emerald-400"
+                  ? "border-amber-500/25 bg-amber-500/10 text-amber-300"
+                  : "border-emerald-500/25 bg-emerald-500/10 text-emerald-300"
             }`}
           >
-            <span>{i.message}</span>
+            <div className="flex min-w-0 items-center gap-3">
+              <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${
+                i.level === "critical"
+                  ? "bg-red-300"
+                  : i.level === "warn"
+                    ? "bg-amber-300"
+                    : "bg-emerald-300"
+              }`} />
+              <span>{i.message}</span>
+            </div>
 
             {i.moduleName && i.actionLabel && (
               <button
                 type="button"
                 onClick={() => handleRestart(i.moduleName!)}
                 disabled={pendingModule !== null}
-                className="shrink-0 rounded border border-current px-2 py-1 text-xs disabled:opacity-50"
+                className="shrink-0 rounded-full border border-current/30 bg-black/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] disabled:opacity-50"
               >
                 {pendingModule === i.moduleName ? "restarting..." : i.actionLabel}
               </button>

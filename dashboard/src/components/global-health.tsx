@@ -98,13 +98,20 @@ const counts = useMemo(
 
   const tone =
     globalStatus === "ok"
-      ? "border-emerald-500/30 text-emerald-400"
+      ? "border-emerald-500/30 text-emerald-300"
       : globalStatus === "warn"
-      ? "border-amber-500/30 text-amber-300"
-      : "border-red-500/30 text-red-400";
+        ? "border-amber-500/30 text-amber-300"
+        : "border-red-500/30 text-red-300";
+
+  const summaryLabel =
+    globalStatus === "ok"
+      ? "Healthy"
+      : globalStatus === "warn"
+        ? "Degraded"
+        : "Critical";
 
   return (
-    <div className={`rounded-xl border ${tone} bg-[var(--color-surface)] p-5`}>
+    <div className={`rounded-2xl border ${tone} bg-[var(--color-surface)] p-5 shadow-[var(--shadow-sm)]`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold">Global Platform Health</h2>
@@ -112,27 +119,36 @@ const counts = useMemo(
             {loading ? "Loading module health..." : "Aggregated from federated platform probes."}
           </p>
         </div>
-        <span className="rounded-full border px-3 py-1 text-xs uppercase">
-          {globalStatus}
+        <span className="rounded-full border border-current/20 bg-black/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em]">
+          {summaryLabel}
         </span>
       </div>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-3">
-        <Metric label="OK" value={counts.ok} />
-        <Metric label="WARN" value={counts.warn} />
-        <Metric label="ERROR" value={counts.error} />
+        <Metric label="OK" value={counts.ok} tone="ok" />
+        <Metric label="Warn" value={counts.warn} tone="warn" />
+        <Metric label="Error" value={counts.error} tone="error" />
       </div>
 
       <div className="mt-4 grid gap-2 md:grid-cols-2 xl:grid-cols-5">
         {prioritized.map((module) => (
           <div
             key={module.name}
-            className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-3"
+            className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-3"
           >
-            <div className="text-xs uppercase tracking-wide text-[var(--color-text-muted)]">
+            <div className="text-[11px] uppercase tracking-[0.16em] text-[var(--color-text-muted)]">
               {module.name}
             </div>
-            <div className="mt-2 text-sm font-medium">{module.status ?? "unknown"}</div>
+            <div className="mt-2 flex items-center gap-2 text-sm font-medium">
+              <span className={`h-2 w-2 rounded-full ${
+                module.status === "ok"
+                  ? "bg-emerald-300"
+                  : module.status === "warn"
+                    ? "bg-amber-300"
+                    : "bg-red-300"
+              }`} />
+              {module.status ?? "unknown"}
+            </div>
             {module.error && (
               <div className="mt-1 text-xs text-[var(--color-text-muted)] truncate">
                 {module.error}
@@ -152,18 +168,28 @@ const counts = useMemo(
   );
 }
 
-function Metric({ label, value }: { label: string; value: number }) {
+function Metric({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: number;
+  tone: "ok" | "warn" | "error";
+}) {
+  const toneClass =
+    tone === "ok"
+      ? "border-emerald-500/20 bg-emerald-500/6"
+      : tone === "warn"
+        ? "border-amber-500/20 bg-amber-500/8"
+        : "border-red-500/20 bg-red-500/8";
+
   return (
-    <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] p-4">
-      <div className="text-xs uppercase tracking-wide text-[var(--color-text-muted)]">
+    <div className={`rounded-xl border p-4 ${toneClass}`}>
+      <div className="text-[11px] uppercase tracking-[0.16em] text-[var(--color-text-muted)]">
         {label}
       </div>
-      <div className="mt-2 text-2xl font-semibold">{value}
-      </div>
-
-      
-
+      <div className="mt-2 text-2xl font-semibold text-[var(--color-text)]">{value}</div>
     </div>
-
   );
 }
