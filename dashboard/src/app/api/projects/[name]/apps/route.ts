@@ -87,6 +87,34 @@ export async function POST(
     );
   }
 
+  if (sourceType === "local") {
+    return NextResponse.json(
+      { error: "Local source is not yet supported in the dashboard create flow" },
+      { status: 400 }
+    );
+  }
+
+  if ((!sourceType || sourceType === "image") && (!image || !String(image).trim())) {
+    return NextResponse.json(
+      { error: "Image source requires a valid image before creation" },
+      { status: 400 }
+    );
+  }
+
+  if (sourceType === "git" && (!repo || !String(repo).trim() || !registry || !String(registry).trim())) {
+    return NextResponse.json(
+      { error: "Git source requires both repository and registry before creation" },
+      { status: 400 }
+    );
+  }
+
+  if (sourceType === "git" && !deploy) {
+    return NextResponse.json(
+      { error: "Git-source apps must be created with deploy so the first build resolves the image placeholder" },
+      { status: 400 }
+    );
+  }
+
   // Find the project contract file
   const relPath = getProjectContractPath(projectName);
   if (!relPath) {
