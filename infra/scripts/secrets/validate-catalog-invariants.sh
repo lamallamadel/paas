@@ -104,3 +104,23 @@ if [[ "$fail" -ne 0 ]]; then
 fi
 
 echo "OK: platform-shared auth/postgres invariants valid"
+
+python3 - <<PY2 "$CATALOG"
+import sys
+from pathlib import Path
+try:
+    import yaml
+except ImportError:
+    raise SystemExit("PyYAML is required. Install with: python3 -m pip install pyyaml")
+
+catalog = Path(sys.argv[1])
+data = yaml.safe_load(catalog.read_text()) or {}
+for item in data.get("secrets", []):
+    name = item.get("secretName", "")
+    values = item.get("values", {}) or {}
+    if name.endswith("-keycloak-credentials"):
+        for k in values:
+            if not k.endswith("_CLIENT_SECRET"):
+                raise SystemExit(f"ERROR: invalid keycloak secret key in {name}: {k}")
+print("OK: project keycloak catalog entries valid")
+PY2
