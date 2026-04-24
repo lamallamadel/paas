@@ -2155,6 +2155,7 @@ def main() -> int:
         "build", "logs", "pod", "describe", "url", "metrics", "health",
         "project_list", "project_info", "project_status", "project_events",
         "project_doctor", "project_deploy", "project_diff", "project_rm",
+        "project_keycloak_bootstrap",
         "service_info", "service_add", "service_remove",
         "service_attach", "service_detach",
     ]
@@ -2231,6 +2232,26 @@ def main() -> int:
         return command_project_diff(args.app, kubeconfig, args.root)
     if args.command == "project_rm":
         return command_project_rm(args.app, kubeconfig, args.root, purge=args.purge)
+    if args.command == "project_keycloak_bootstrap":
+        import subprocess
+        catalog = args.extra[0] if args.extra else "infra/secrets/catalog.dev.yaml"
+        script = Path(args.root) / "infra" / "scripts" / "secrets" / "bootstrap-project-keycloak-dev-secrets.sh"
+        result = subprocess.run(
+            [str(script), args.app, catalog],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        payload = {
+            "success": result.returncode == 0,
+            "project": args.app,
+            "catalog": catalog,
+            "stdout": result.stdout,
+            "stderr": result.stderr,
+            "returncode": result.returncode,
+        }
+        print_json(payload)
+        return 0 if result.returncode == 0 else EXIT_ERROR
     # Service commands
     if args.command == "service_info":
         svc_type = args.extra[0] if args.extra else ""

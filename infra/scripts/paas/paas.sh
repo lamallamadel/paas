@@ -41,6 +41,7 @@ project commands:
   bash infra/scripts/paas/paas.sh project diff     <project.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh project rm       <project.yaml> [kubeconfig-path] [--purge]
   bash infra/scripts/paas/paas.sh project events   <project.yaml> [kubeconfig-path]
+  bash infra/scripts/paas/paas.sh project keycloak-bootstrap <project.yaml> [catalog.dev.yaml]
 EOF
 }
 
@@ -130,6 +131,7 @@ usage:
   bash infra/scripts/paas/paas.sh project diff     <project.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh project rm       <project.yaml> [kubeconfig-path] [--purge]
   bash infra/scripts/paas/paas.sh project events   <project.yaml> [kubeconfig-path]
+  bash infra/scripts/paas/paas.sh project keycloak-bootstrap <project.yaml> [catalog.dev.yaml]
 EOF
     exit 1
   fi
@@ -257,6 +259,13 @@ doc = yaml.safe_load(Path(r'''$PROJECT_ABS''').read_text())
 print(doc.get("scope", "project"))
 PY
 )"
+
+  if [[ "$PROJECT_SUB" == "keycloak-bootstrap" ]]; then
+    CATALOG_PATH="${4:-infra/secrets/catalog.dev.yaml}"
+    python3 "$JSON_HELPER" project_keycloak_bootstrap --app "$PROJECT_ABS" "$CATALOG_PATH"
+    exit $?
+  fi
+
 
   if [[ "$PROJECT_SCOPE" == "platform" ]]; then
     PROJECT_NAMESPACE="${PROJECT_SCOPE}-${PROJECT_NAME}"
