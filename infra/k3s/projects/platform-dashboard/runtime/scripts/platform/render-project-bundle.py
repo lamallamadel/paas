@@ -295,6 +295,23 @@ if telemetry.get("metrics", True):
                 rendered_files.append(fname)
 
 
+# ── 7b. Shared Keycloak realm provisioning artifacts ───────────────────
+kc_cfg = services_cfg.get("keycloak") or {}
+if kc_cfg.get("mode", "none") != "none":
+    kc_renderer = root / "scripts" / "platform" / "render-keycloak-realm-bundle.py"
+    kc_out = out_dir / "_platform_shared_keycloak"
+    result = subprocess.run(
+        [sys.executable, str(kc_renderer), str(project_path), str(kc_out)],
+        capture_output=True, text=True, check=False,
+    )
+    if result.returncode != 0:
+        print(f"ERROR rendering keycloak realm bundle: {result.stderr}", file=sys.stderr)
+        sys.exit(1)
+    for line in result.stdout.strip().splitlines():
+        fname = line.lstrip("- ").strip()
+        if fname and (kc_out / fname).exists():
+            rendered_files.append(str(Path("_platform_shared_keycloak") / fname))
+
 # ── 8. kustomization.yaml ─────────────────────────────────────────────
 kustomization = {
     "apiVersion": "kustomize.config.k8s.io/v1beta1",

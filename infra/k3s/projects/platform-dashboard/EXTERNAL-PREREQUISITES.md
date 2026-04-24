@@ -63,6 +63,11 @@ To refresh the mirrored runtime payload from the repo sources, use:
 
     bash infra/k3s/projects/platform-dashboard/sync-runtime-assets.sh
 
+The mirrored runtime payload is also the contract used by the dashboard for the project Keycloak realm flow exposed through:
+
+- `bash infra/scripts/paas/paas.sh project keycloak-bootstrap <project.yaml> [catalog.dev.yaml]`
+- `bash infra/scripts/paas/paas.sh project keycloak-apply <project.yaml> [catalog.dev.yaml] [kubeconfig-path]`
+
 ### 3. Cluster authentication strategy
 
 The scaffold now targets **in-cluster authentication first** through:
@@ -170,4 +175,22 @@ Accepted posture:
 - real values are injected by external secret authority / sync process
 - no production or dev-real secret values are committed to git
 - placeholder-only secrets must not be treated as a deployable live configuration
+
+## Project Keycloak bootstrap/apply
+
+For project-scoped Keycloak provisioning, the canonical operator flow is now:
+
+```bash
+bash infra/scripts/paas/paas.sh project keycloak-bootstrap <project.yaml> [catalog.dev.yaml]
+bash infra/scripts/paas/paas.sh project keycloak-apply <project.yaml> [catalog.dev.yaml] [kubeconfig-path]
+```
+
+Expected sequence:
+
+1. declare the Keycloak contract in the project yaml;
+2. bootstrap the dev secret catalog material;
+3. apply the rendered project realm bundle to the shared auth namespace;
+4. refresh dashboard runtime assets when repo runtime scripts change.
+
+This keeps the dashboard/runtime documentation aligned with the actual PaaS Keycloak project flow already implemented in the repo.
 

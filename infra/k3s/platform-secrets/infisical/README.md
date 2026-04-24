@@ -75,3 +75,18 @@ The manual sync scripts still work as fallback:
 ```bash
 bash infra/scripts/secrets/sync-all-from-catalog.sh
 ```
+
+## Project Keycloak realm flow
+
+For a project declaring Keycloak realm/client contract, the repo now provides the canonical dev bootstrap/apply flow:
+
+```bash
+bash infra/scripts/paas/paas.sh project keycloak-bootstrap infra/platform-contract/examples/acme.project.yaml
+bash infra/scripts/paas/paas.sh project keycloak-apply infra/platform-contract/examples/acme.project.yaml
+```
+
+Operational intent:
+
+- `project keycloak-bootstrap` prepares the project Keycloak dev secret catalog/bootstrap material;
+- `project keycloak-apply` renders and applies the project realm provisioning bundle against the shared auth stack;
+- this stays repo-first and uses the existing PaaS scripts rather than ad-hoc secret creation.
