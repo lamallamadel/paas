@@ -60,7 +60,7 @@ export function ProjectSettingsView({ projectName }: { projectName: string }) {
 
   if (loading) {
     return (
-      <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-12 text-center">
+      <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-12 text-center shadow-[var(--shadow-sm)]">
         <div className="inline-block w-5 h-5 border-2 border-[var(--color-accent)] border-t-transparent rounded-full animate-spin" />
         <p className="mt-3 text-sm text-[var(--color-text-muted)]">Loading settings...</p>
       </div>
@@ -69,7 +69,7 @@ export function ProjectSettingsView({ projectName }: { projectName: string }) {
 
   if (error || !project) {
     return (
-      <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-6 text-center">
+      <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-6 text-center shadow-[var(--shadow-sm)]">
         <p className="text-red-400">{error || "Project not found"}</p>
       </div>
     );
@@ -92,15 +92,15 @@ export function ProjectSettingsView({ projectName }: { projectName: string }) {
   return (
     <div className="space-y-6">
       {/* Configuration */}
-      <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] overflow-hidden">
-        <div className="px-4 py-3 border-b border-[var(--color-border)]">
-          <h3 className="text-sm font-medium">Project Configuration</h3>
+      <div className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-sm)]">
+        <div className="border-b border-[var(--color-border)] px-4 py-3">
+          <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-text-muted)]">Project Configuration</h3>
         </div>
-        <div className="p-4 grid grid-cols-2 gap-4">
+        <div className="grid gap-4 p-4 md:grid-cols-2">
           {configFields.map((f) => (
             <div key={f.label} className={f.label === "Description" || f.label === "Contract" ? "col-span-2" : ""}>
-              <label className="text-xs text-[var(--color-text-muted)] block mb-1">{f.label}</label>
-              <div className="h-8 flex items-center px-2 text-sm bg-[var(--color-bg)] border border-[var(--color-border)] rounded font-mono truncate">
+              <label className="mb-1 block text-[11px] font-medium uppercase tracking-[0.14em] text-[var(--color-text-muted)]">{f.label}</label>
+              <div className="flex min-h-10 items-center rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-3 text-sm font-mono truncate">
                 {f.value}
               </div>
             </div>
@@ -109,16 +109,16 @@ export function ProjectSettingsView({ projectName }: { projectName: string }) {
       </div>
 
       {/* Quotas */}
-      <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] overflow-hidden">
-        <div className="px-4 py-3 border-b border-[var(--color-border)]">
-          <h3 className="text-sm font-medium">Resource Quotas</h3>
+      <div className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-sm)]">
+        <div className="border-b border-[var(--color-border)] px-4 py-3">
+          <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-text-muted)]">Resource Quotas</h3>
         </div>
         {quotas && Object.keys(quotas).length > 0 ? (
-          <div className="p-4 grid grid-cols-2 gap-4">
+          <div className="grid gap-4 p-4 md:grid-cols-2">
             {Object.entries(quotas).map(([key, value]) => (
               <div key={key}>
-                <label className="text-xs text-[var(--color-text-muted)] block mb-1">{key}</label>
-                <div className="h-8 flex items-center px-2 text-sm bg-[var(--color-bg)] border border-[var(--color-border)] rounded font-mono">
+                <label className="mb-1 block text-[11px] font-medium uppercase tracking-[0.14em] text-[var(--color-text-muted)]">{key}</label>
+                <div className="flex min-h-10 items-center rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-3 text-sm font-mono">
                   {value}
                 </div>
               </div>
@@ -132,7 +132,7 @@ export function ProjectSettingsView({ projectName }: { projectName: string }) {
       </div>
 
       {/* Danger Zone */}
-      <div className="rounded-lg border border-red-500/30 bg-[var(--color-surface)] overflow-hidden">
+      <div className="overflow-hidden rounded-xl border border-red-500/30 bg-[var(--color-surface)] shadow-[var(--shadow-sm)]">
         <div className="px-4 py-3 border-b border-red-500/30">
           <h3 className="text-sm font-medium text-red-400">Danger Zone</h3>
         </div>
@@ -155,7 +155,7 @@ export function ProjectSettingsView({ projectName }: { projectName: string }) {
           </div>
 
           {!canDeleteProject && (
-            <div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3">
+            <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3">
               <p className="text-sm text-amber-300">
                 Cannot delete this project because it still has{" "}
                 {hasApps && <span className="font-medium">{project.apps.length} app{project.apps.length !== 1 ? "s" : ""}</span>}
@@ -167,7 +167,7 @@ export function ProjectSettingsView({ projectName }: { projectName: string }) {
           )}
 
           {showConfirm && (
-            <div className="mt-4 p-4 rounded-lg border border-red-500/30 bg-red-500/5">
+            <div className="mt-4 rounded-xl border border-red-500/30 bg-red-500/5 p-4">
               <p className="text-sm text-[var(--color-text-muted)] mb-3">
                 Type <span className="font-mono font-semibold text-[var(--color-text)]">{projectName}</span> to confirm deletion.
               </p>

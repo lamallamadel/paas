@@ -60,7 +60,7 @@ export function AppSettingsView({ appName }: { appName: string }) {
 
   if (loading) {
     return (
-      <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-12 text-center">
+      <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-12 text-center shadow-[var(--shadow-sm)]">
         <div className="inline-block w-5 h-5 border-2 border-[var(--color-accent)] border-t-transparent rounded-full animate-spin" />
         <p className="mt-3 text-sm text-[var(--color-text-muted)]">Loading settings...</p>
       </div>
@@ -69,7 +69,7 @@ export function AppSettingsView({ appName }: { appName: string }) {
 
   if (error || !app) {
     return (
-      <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-6 text-center">
+      <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-6 text-center shadow-[var(--shadow-sm)]">
         <p className="text-red-400">{error || "App not found"}</p>
       </div>
     );
@@ -89,15 +89,15 @@ export function AppSettingsView({ appName }: { appName: string }) {
   return (
     <div className="space-y-6">
       {/* Configuration */}
-      <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] overflow-hidden">
-        <div className="px-4 py-3 border-b border-[var(--color-border)]">
-          <h3 className="text-sm font-medium">App Configuration</h3>
+      <div className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-sm)]">
+        <div className="border-b border-[var(--color-border)] px-4 py-3">
+          <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-text-muted)]">App Configuration</h3>
         </div>
-        <div className="p-4 grid grid-cols-2 gap-4">
+        <div className="grid gap-4 p-4 md:grid-cols-2">
           {configFields.map((f) => (
             <div key={f.label}>
-              <label className="text-xs text-[var(--color-text-muted)] block mb-1">{f.label}</label>
-              <div className="h-8 flex items-center px-2 text-sm bg-[var(--color-bg)] border border-[var(--color-border)] rounded font-mono truncate">
+              <label className="mb-1 block text-[11px] font-medium uppercase tracking-[0.14em] text-[var(--color-text-muted)]">{f.label}</label>
+              <div className="flex min-h-10 items-center rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-3 text-sm font-mono truncate">
                 {f.value}
               </div>
             </div>
@@ -106,10 +106,10 @@ export function AppSettingsView({ appName }: { appName: string }) {
       </div>
 
       {/* Environment Variables */}
-      <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] overflow-hidden">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-[var(--color-border)]">
+      <div className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-sm)]">
+        <div className="flex items-center justify-between border-b border-[var(--color-border)] px-4 py-3">
           <div>
-            <h3 className="text-sm font-medium">Environment Variables</h3>
+            <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-text-muted)]">Environment Variables</h3>
             <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
               {envVars.length} variable{envVars.length !== 1 ? "s" : ""}
               {" · "}
@@ -119,9 +119,9 @@ export function AppSettingsView({ appName }: { appName: string }) {
         </div>
 
         {/* Header row */}
-        <div className="flex items-center gap-2 px-4 py-2 border-b border-[var(--color-border)] bg-[var(--color-bg)]">
-          <span className="w-48 text-xs text-[var(--color-text-muted)] font-medium">Key</span>
-          <span className="flex-1 text-xs text-[var(--color-text-muted)] font-medium">Value</span>
+        <div className="flex items-center gap-2 border-b border-[var(--color-border)] bg-[var(--color-bg)] px-4 py-2">
+          <span className="w-48 text-[11px] font-medium uppercase tracking-[0.14em] text-[var(--color-text-muted)]">Key</span>
+          <span className="flex-1 text-[11px] font-medium uppercase tracking-[0.14em] text-[var(--color-text-muted)]">Value</span>
         </div>
 
         {envVars.length === 0 ? (
@@ -149,7 +149,7 @@ export function AppSettingsView({ appName }: { appName: string }) {
       </div>
 
       {/* Danger Zone */}
-      <div className="rounded-lg border border-red-500/30 bg-[var(--color-surface)] overflow-hidden">
+      <div className="overflow-hidden rounded-xl border border-red-500/30 bg-[var(--color-surface)] shadow-[var(--shadow-sm)]">
         <div className="px-4 py-3 border-b border-red-500/30">
           <h3 className="text-sm font-medium text-red-400">Danger Zone</h3>
         </div>
@@ -172,7 +172,7 @@ export function AppSettingsView({ appName }: { appName: string }) {
           </div>
 
           {showConfirm && (
-            <div className="mt-4 p-4 rounded-lg border border-red-500/30 bg-red-500/5">
+            <div className="mt-4 rounded-xl border border-red-500/30 bg-red-500/5 p-4">
               <p className="text-sm text-[var(--color-text-muted)] mb-3">
                 Type <span className="font-mono font-semibold text-[var(--color-text)]">{appName}</span> to confirm deletion.
               </p>
@@ -218,9 +218,9 @@ function EnvVarRow({ envVar }: { envVar: EnvVar }) {
     : envVar.value ?? "";
 
   return (
-    <div className="flex items-center gap-2 px-4 py-2.5 border-b border-[var(--color-border)] last:border-b-0">
-      <span className="w-48 text-sm font-mono truncate">{envVar.name}</span>
-      <span className="flex-1 text-sm font-mono truncate text-[var(--color-text-muted)]">
+    <div className="flex items-center gap-2 border-b border-[var(--color-border)] px-4 py-2.5 last:border-b-0">
+      <span className="w-48 truncate text-sm font-mono">{envVar.name}</span>
+      <span className="flex-1 truncate text-sm font-mono text-[var(--color-text-muted)]">
         {isSecret ? (
           <span className="inline-flex items-center gap-1.5">
             <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>

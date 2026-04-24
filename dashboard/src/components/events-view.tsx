@@ -52,7 +52,7 @@ export function EventsView({ appName }: { appName: string }) {
   return (
     <div>
       {error && (
-        <div className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+        <div className="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300 shadow-[var(--shadow-sm)]">
           {error}
         </div>
       )}
@@ -60,13 +60,13 @@ export function EventsView({ appName }: { appName: string }) {
       {warnings.map((warning) => (
         <div
           key={warning}
-          className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-300"
+          className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-300 shadow-[var(--shadow-sm)]"
         >
           {warning}
         </div>
       ))}
 
-      <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] overflow-hidden">
+      <div className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-sm)]">
         <div className="border-b border-[var(--color-border)] px-4 py-3 text-sm text-[var(--color-text-muted)]">
           {loading ? "Loading events..." : `Auto-refresh every 15s · ${events.length} event(s)`}
         </div>
@@ -95,17 +95,17 @@ export function EventsView({ appName }: { appName: string }) {
                 events.map((event, index) => (
                   <tr
                     key={`${event.lastTimestamp}-${event.reason}-${index}`}
-                    className="border-t border-[var(--color-border)] align-top"
+                    className="align-top border-t border-[var(--color-border)] hover:bg-[var(--color-bg)]/60"
                   >
                     <td className="px-4 py-3 text-[var(--color-text-muted)]">
                       {event.lastTimestamp ?? "—"}
                     </td>
                     <td className="px-4 py-3">
                       <span
-                        className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${
+                        className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${
                           event.type === "Warning"
-                            ? "bg-amber-500/15 text-amber-300"
-                            : "bg-emerald-500/15 text-emerald-300"
+                            ? "border-amber-500/20 bg-amber-500/15 text-amber-300"
+                            : "border-emerald-500/20 bg-emerald-500/15 text-emerald-300"
                         }`}
                       >
                         {event.type ?? "Normal"}

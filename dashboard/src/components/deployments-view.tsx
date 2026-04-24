@@ -116,22 +116,22 @@ export function DeploymentsView({ appName }: { appName: string }) {
       {(status?.warnings ?? []).map((w) => (
         <div
           key={w}
-          className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-300"
+          className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-300 shadow-[var(--shadow-sm)]"
         >
           {w}
         </div>
       ))}
 
       {/* Tab bar */}
-      <div className="flex gap-1 border-b border-[var(--color-border)]">
+      <div className="flex gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1 shadow-[var(--shadow-sm)]">
         {tabs.map((t) => (
           <button
             key={t.key}
             onClick={() => setTab(t.key)}
-            className={`px-4 py-2.5 text-sm font-medium transition-colors ${
+            className={`rounded-lg px-4 py-2.5 text-sm font-medium transition-colors ${
               tab === t.key
-                ? "text-[var(--color-text)] border-b-2 border-[var(--color-accent)]"
-                : "text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
+                ? "bg-[var(--color-accent)]/15 text-[var(--color-accent)]"
+                : "text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-hover)]"
             }`}
           >
             {t.label}
@@ -165,7 +165,7 @@ function ClusterStatus({
   return (
     <div className="space-y-6">
       {/* Summary */}
-      <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
+      <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-sm)]">
         <div className="flex items-center justify-between">
           <div>
             <div className="text-xs uppercase tracking-wide text-[var(--color-text-muted)]">
@@ -204,7 +204,7 @@ function ClusterStatus({
           Deployments ({deployments.length})
         </h2>
         {deployments.length === 0 ? (
-          <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-6 text-center text-sm text-[var(--color-text-muted)]">
+          <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6 text-center text-sm text-[var(--color-text-muted)] shadow-[var(--shadow-sm)]">
             No deployments found. The app may still be deploying.
           </div>
         ) : (
@@ -214,7 +214,7 @@ function ClusterStatus({
             return (
               <div
                 key={d.name}
-                className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4"
+                className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-sm)]"
               >
                 <div className="flex items-center justify-between mb-2">
                   <span className="font-mono text-sm">{d.name}</span>
@@ -247,11 +247,11 @@ function ClusterStatus({
           Pods ({pods.length})
         </h2>
         {pods.length === 0 ? (
-          <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-6 text-center text-sm text-[var(--color-text-muted)]">
+          <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6 text-center text-sm text-[var(--color-text-muted)] shadow-[var(--shadow-sm)]">
             No pods found.
           </div>
         ) : (
-          <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] overflow-hidden">
+          <div className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-sm)]">
             <table className="w-full text-sm">
               <thead className="bg-[var(--color-bg)] text-[var(--color-text-muted)]">
                 <tr>

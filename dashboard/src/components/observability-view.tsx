@@ -121,7 +121,7 @@ export function ObservabilityView({ appName }: { appName: string }) {
       {warnings.map((w) => (
         <div
           key={w}
-          className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-300"
+          className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-300 shadow-[var(--shadow-sm)]"
         >
           {w}
         </div>
@@ -132,17 +132,17 @@ export function ObservabilityView({ appName }: { appName: string }) {
 
       {/* Time range selector + metrics charts */}
       <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-medium">Metrics</h3>
-          <div className="flex gap-1">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-text-muted)]">Metrics</h3>
+          <div className="flex gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-1 shadow-[var(--shadow-sm)]">
             {METRICS_TIME_RANGES.map((r) => (
               <button
                 key={r}
                 onClick={() => setRange(r)}
-                className={`px-2.5 py-1 text-xs rounded transition-colors ${
+                className={`rounded-lg px-2.5 py-1 text-xs transition-colors ${
                   range === r
                     ? "bg-[var(--color-accent)] text-white"
-                    : "bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
+                    : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
                 }`}
               >
                 {r}
@@ -152,7 +152,7 @@ export function ObservabilityView({ appName }: { appName: string }) {
         </div>
 
         {seriesLoading && series.length === 0 ? (
-          <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-8 text-center">
+          <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-8 text-center shadow-[var(--shadow-sm)]">
             <div className="inline-block w-4 h-4 border-2 border-[var(--color-accent)] border-t-transparent rounded-full animate-spin" />
             <p className="mt-2 text-xs text-[var(--color-text-muted)]">Loading metrics from Prometheus...</p>
           </div>
@@ -229,11 +229,11 @@ function MetricsCards({ metrics }: { metrics: AppMetricsPayload | null }) {
       {cards.map((card) => (
         <div
           key={card.label}
-          className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4"
+          className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-sm)]"
         >
           <div className="flex items-center gap-2 text-[var(--color-text-muted)] mb-2">
             {card.icon}
-            <span className="text-xs uppercase tracking-wide font-medium">{card.label}</span>
+            <span className="text-[11px] font-medium uppercase tracking-[0.16em]">{card.label}</span>
           </div>
           <div className="text-xl font-semibold font-mono">{card.value}</div>
           <div className="text-xs text-[var(--color-text-muted)] mt-1">{card.sub}</div>
@@ -261,7 +261,7 @@ function EventsTimeline({ events }: { events: AppEvent[] }) {
   };
 
   return (
-    <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] overflow-hidden">
+    <div className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-sm)]">
       <div className="px-4 py-3 border-b border-[var(--color-border)]">
         <h3 className="text-sm font-medium">Recent Events</h3>
       </div>
@@ -322,7 +322,7 @@ function HealthStatus({ health }: { health: AppHealthPayload | null }) {
         : { badge: "bg-amber-500/10 text-amber-300 border-amber-500/20", dot: "bg-amber-500", label: "Unknown" };
 
   return (
-    <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] overflow-hidden">
+    <div className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-sm)]">
       <div className="px-4 py-3 border-b border-[var(--color-border)] flex items-center justify-between">
         <h3 className="text-sm font-medium">Health Check</h3>
         <span
