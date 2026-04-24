@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
 import type {
   AppBuildStatusPayload,
   AppInfo,
@@ -9,12 +11,20 @@ import type {
   LiveDeployment,
   LivePod,
 } from "@/lib/types";
+import { canAccessUiAction } from "@/lib/ui-permissions";
 import { DeploymentPipeline } from "./deployment-pipeline";
 import { BuildOutputPanel } from "./build-output-panel";
+import { useToast } from "./toast-provider";
 
 type Tab = "cluster" | "output";
+type DeliveryAction = "deploy" | "restart" | "refresh";
 
 export function DeploymentsView({ appName }: { appName: string }) {
+  const router = useRouter();
+  const { pushToast } = useToast();
+  const { data: session } = useSession();
+  const roles = session?.roles;
+
   const [status, setStatus] = useState<AppStatusPayload | null>(null);
   const [buildInfo, setBuildInfo] = useState<AppBuildStatusPayload | null>(null);
   const [appInfo, setAppInfo] = useState<AppInfo | null>(null);
@@ -22,9 +32,16 @@ export function DeploymentsView({ appName }: { appName: string }) {
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("cluster");
   const [buildOutput, setBuildOutput] = useState<string | null>(null);
+  const [pendingAction, setPendingAction] = useState<DeliveryAction | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
   const prevStatusRef = useRef("");
   const prevBuildRef = useRef("");
   const prevInfoRef = useRef("");
+
+  const canDeploy = canAccessUiAction("deploy", roles);
+  const canRestart = canAccessUiAction("restart", roles);
+  const canRefresh = canAccessUiAction("deploy", roles);
 
   useEffect(() => {
     let active = true;
@@ -83,6 +100,56 @@ export function DeploymentsView({ appName }: { appName: string }) {
       window.clearInterval(timer);
     };
   }, [appName]);
+
+  const runAction = async (action: DeliveryAction) => {
+    setPendingAction(action);
+    setActionError(null);
+
+    try {
+      const response = await fetch(`/api/apps/${appName}/${action}`, {
+        method: "POST",
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || `${action} failed`);
+      }
+
+      if (data.output) {
+        sessionStorage.setItem(`deploy-output:${appName}`, data.output);
+        setBuildOutput(data.output);
+        setTab("output");
+      }
+
+      pushToast({
+        kind: "success",
+        title:
+          action === "deploy"
+            ? "Deploy started"
+            : action === "restart"
+              ? "Restart started"
+              : "Refresh completed",
+        description: appName,
+      });
+
+      router.refresh();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : `${action} failed`;
+      setActionError(message);
+      pushToast({
+        kind: "error",
+        title:
+          action === "deploy"
+            ? "Deploy failed"
+            : action === "restart"
+              ? "Restart failed"
+              : "Refresh failed",
+        description: message,
+      });
+    } finally {
+      setPendingAction(null);
+    }
+  };
 
   if (loading) {
     return (
@@ -152,7 +219,7 @@ export function DeploymentsView({ appName }: { appName: string }) {
       />
 
       <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-sm)]">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
           <div className="space-y-2">
             <div className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[var(--color-text-muted)]">
               Delivery state
@@ -178,34 +245,73 @@ export function DeploymentsView({ appName }: { appName: string }) {
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-2">
-            <Link
-              href={`/apps/${appName}`}
-              className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)] transition-colors"
-            >
-              Overview
-            </Link>
-            <Link
-              href={`/apps/${appName}/events`}
-              className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)] transition-colors"
-            >
-              Events
-            </Link>
-            <Link
-              href={`/apps/${appName}/manifests`}
-              className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)] transition-colors"
-            >
-              Manifests
-            </Link>
-            <Link
-              href={`/apps/${appName}/diff`}
-              className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)] transition-colors"
-            >
-              Diff
-            </Link>
+          <div className="flex w-full flex-col gap-3 xl:w-auto xl:min-w-[420px]">
+            <div className="flex flex-wrap gap-2">
+              {canDeploy && (
+                <ActionButton
+                  label={pendingAction === "deploy" ? "Deploying..." : "Deploy"}
+                  onClick={() => runAction("deploy")}
+                  disabled={pendingAction !== null || !deployable}
+                  primary
+                />
+              )}
+              {canRestart && (
+                <ActionButton
+                  label={pendingAction === "restart" ? "Restarting..." : "Restart"}
+                  onClick={() => runAction("restart")}
+                  disabled={pendingAction !== null || deployments.length === 0}
+                />
+              )}
+              {canRefresh && (
+                <ActionButton
+                  label={pendingAction === "refresh" ? "Refreshing..." : "Refresh"}
+                  onClick={() => runAction("refresh")}
+                  disabled={pendingAction !== null}
+                />
+              )}
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <Link
+                href={`/apps/${appName}/logs`}
+                className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
+              >
+                Logs
+              </Link>
+              <Link
+                href={`/apps/${appName}/events`}
+                className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
+              >
+                Events
+              </Link>
+              <Link
+                href={`/apps/${appName}/manifests`}
+                className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
+              >
+                Manifests
+              </Link>
+              <Link
+                href={`/apps/${appName}/diff`}
+                className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
+              >
+                Diff
+              </Link>
+              <Link
+                href={`/apps/${appName}`}
+                className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
+              >
+                Overview
+              </Link>
+            </div>
           </div>
         </div>
       </div>
+
+      {actionError && (
+        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300 shadow-[var(--shadow-sm)]">
+          {actionError}
+        </div>
+      )}
 
       {(buildInfo?.warnings ?? []).map((w) => (
         <div
@@ -413,5 +519,31 @@ function ClusterStatus({
         )}
       </div>
     </div>
+  );
+}
+
+function ActionButton({
+  label,
+  onClick,
+  disabled,
+  primary,
+}: {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  primary?: boolean;
+}) {
+  return (
+    <button
+      disabled={disabled}
+      onClick={onClick}
+      className={
+        primary
+          ? "rounded-lg bg-[var(--color-accent)] px-3 py-2 text-sm text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+          : "rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)] disabled:opacity-50"
+      }
+    >
+      {label}
+    </button>
   );
 }
