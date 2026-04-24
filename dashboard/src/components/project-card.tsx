@@ -45,7 +45,7 @@ export function ProjectCard({ project }: { project: ProjectInfo }) {
             </p>
           )}
         </div>
-        <span className="text-xs text-[var(--color-text-faint)] uppercase tracking-wide shrink-0">
+        <span className="inline-flex shrink-0 items-center rounded-full border border-[var(--color-border)] bg-[var(--color-bg)] px-2 py-0.5 text-[10px] font-medium uppercase tracking-[0.16em] text-[var(--color-text-muted)]">
           {project.scope}
         </span>
       </div>
@@ -60,13 +60,14 @@ export function ProjectCard({ project }: { project: ProjectInfo }) {
             {serviceEntries.length} service{serviceEntries.length !== 1 ? "s" : ""}
           </span>
         )}
-        <span className="text-xs text-[var(--color-text-faint)] font-mono ml-auto">
-          {project.namespace}
-        </span>
+      </div>
+
+      <div className="mt-2 text-[11px] font-mono uppercase tracking-[0.14em] text-[var(--color-text-faint)]">
+        {project.namespace}
       </div>
 
       {/* Tags */}
-      <div className="mt-2.5 flex items-center gap-1.5 flex-wrap">
+      <div className="mt-3 flex items-center gap-1.5 flex-wrap">
         {project.apps?.map((appName) => (
           <span
             key={appName}

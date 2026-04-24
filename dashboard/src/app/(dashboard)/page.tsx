@@ -48,32 +48,45 @@ export default function HomePage() {
   return (
     <div className="space-y-8">
       {/* Hero section */}
-      <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-6 shadow-[var(--shadow-sm)]">
-        <h1 className="text-2xl font-bold">Platform Overview</h1>
-        <p className="mt-1 text-sm text-[var(--color-text-muted)]">
-          Federated control plane at a glance
-        </p>
+      <section className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-2)] p-6 shadow-[var(--shadow-sm)]">
+        <div className="flex flex-col gap-1">
+          <div className="text-xs font-medium uppercase tracking-[0.18em] text-[var(--color-text-muted)]">
+            Control plane
+          </div>
+          <h1 className="text-3xl font-semibold tracking-tight">Platform Overview</h1>
+          <p className="max-w-2xl text-sm text-[var(--color-text-muted)]">
+            Federated control plane at a glance across projects, runtime health and priority signals.
+          </p>
+        </div>
 
         <div className="mt-4">
           <HealthStrip />
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mt-6">
+        <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
           <Metric label="Projects" value={projects.length} />
           <Metric label="Total Apps" value={totalApps} />
-          <Metric label="Running" value={runningApps} />
-          <Metric label="Services" value={totalServices} />
-          <Metric label="Errors" value={errorApps} />
+          <Metric label="Running" value={runningApps} tone="success" />
+          <Metric label="Services" value={totalServices} tone="accent" />
+          <Metric label="Errors" value={errorApps} tone={errorApps > 0 ? "error" : "default"} />
         </div>
       </section>
 
 
       {/* Needs attention */}
       {projects.some((p) => p.status !== "running") && (
-        <section>
-          <h2 className="text-lg font-semibold mb-3 text-amber-400">
-            Needs attention
-          </h2>
+        <section className="rounded-2xl border border-amber-500/20 bg-[var(--color-warning-highlight)]/35 p-5">
+          <div className="mb-4 flex items-end justify-between gap-4">
+            <div>
+              <div className="text-xs font-medium uppercase tracking-[0.18em] text-amber-300/80">
+                Priority queue
+              </div>
+              <h2 className="mt-1 text-lg font-semibold text-amber-300">Needs attention</h2>
+              <p className="mt-1 text-sm text-[var(--color-text-muted)]">
+                Projects below are not fully healthy and should be reviewed first.
+              </p>
+            </div>
+          </div>
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {projects
               .filter((p) => p.status !== "running")
@@ -138,11 +151,28 @@ export default function HomePage() {
   );
 }
 
-function Metric({ label, value }: { label: string; value: number }) {
+function Metric({
+  label,
+  value,
+  tone = "default",
+}: {
+  label: string;
+  value: number;
+  tone?: "default" | "success" | "accent" | "error";
+}) {
+  const toneClass =
+    tone === "success"
+      ? "border-emerald-500/20 bg-emerald-500/5"
+      : tone === "accent"
+        ? "border-[var(--color-accent)]/20 bg-[var(--color-accent)]/8"
+        : tone === "error"
+          ? "border-red-500/20 bg-red-500/5"
+          : "border-[var(--color-border)] bg-[var(--color-surface)]/55";
+
   return (
-    <div className="rounded-lg border border-[var(--color-border)] p-4 text-center">
-      <div className="text-xs text-[var(--color-text-muted)]">{label}</div>
-      <div className="mt-1 text-xl font-semibold">{value}</div>
+    <div className={`rounded-xl border p-4 ${toneClass}`}>
+      <div className="text-[11px] font-medium uppercase tracking-[0.16em] text-[var(--color-text-muted)]">{label}</div>
+      <div className="mt-2 text-3xl font-semibold tracking-tight">{value}</div>
     </div>
   );
 }
@@ -159,10 +189,10 @@ function QuickLink({
   return (
     <Link
       href={href}
-      className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-4 hover:bg-[var(--color-surface-hover)] transition-colors shadow-[var(--shadow-sm)]"
+      className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 hover:bg-[var(--color-surface-hover)] transition-colors shadow-[var(--shadow-sm)]"
     >
-      <div className="font-medium text-sm">{label}</div>
-      <div className="mt-1 text-xs text-[var(--color-text-muted)]">
+      <div className="text-sm font-semibold">{label}</div>
+      <div className="mt-1 text-xs leading-5 text-[var(--color-text-muted)]">
         {description}
       </div>
     </Link>

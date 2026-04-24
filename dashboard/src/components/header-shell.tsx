@@ -26,13 +26,11 @@ export function HeaderShell({
               <span className="text-base">Federal PaaS</span>
             </Link>
 
-            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[var(--color-text-muted)]">
-              <span className="rounded-full border border-[var(--color-border)] px-2 py-0.5">
+            <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-[var(--color-text-muted)]">
+              <span className="uppercase tracking-[0.16em] text-[var(--color-text-faint)]">
                 Federated Control Plane
               </span>
-              <span className="rounded-full border border-[var(--color-border)] px-2 py-0.5">
-                env: dev
-              </span>
+              <span>env: dev</span>
               <span
                 className={`rounded-full border px-2 py-0.5 ${
                   readOnly
@@ -40,11 +38,9 @@ export function HeaderShell({
                     : "border-emerald-500/30 text-emerald-300"
                 }`}
               >
-                mode: {readOnly ? "readonly" : "governed-write"}
+                {readOnly ? "readonly" : "governed-write"}
               </span>
-              <span className="rounded-full border border-[var(--color-border)] px-2 py-0.5">
-                auth: {authEnabled ? "keycloak" : "disabled"}
-              </span>
+              <span>auth: {authEnabled ? "keycloak" : "disabled"}</span>
             </div>
           </div>
 
@@ -60,7 +56,7 @@ export function HeaderShell({
 
             <div className="h-6 w-px bg-[var(--color-border)]" />
 
-            <nav className="flex items-center gap-4 text-sm text-[var(--color-text-muted)]">
+            <nav className="flex items-center gap-5 text-sm text-[var(--color-text-muted)]">
               <Link href="/" className="hover:text-[var(--color-text)] transition-colors">
                 Home
               </Link>
@@ -71,8 +67,6 @@ export function HeaderShell({
                 Infrastructure
               </Link>
             </nav>
-
-            <div className="h-6 w-px bg-[var(--color-border)]" />
 
             <ThemeToggle />
             <AuthStatus enabled={authEnabled} />
