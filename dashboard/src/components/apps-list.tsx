@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AppInfo } from "@/lib/types";
+import { Search } from "lucide-react";
 import { AppCard } from "./app-card";
 
 export function AppsList({ initialApps }: { initialApps: AppInfo[] }) {
@@ -10,6 +11,7 @@ export function AppsList({ initialApps }: { initialApps: AppInfo[] }) {
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | AppInfo["status"]>("all");
+  const [scopeFilter, setScopeFilter] = useState<"all" | "ingress" | "warnings" | "pinned">("all");
   const [pinnedNames, setPinnedNames] = useState<string[]>([]);
   const [pinsReady, setPinsReady] = useState(false);
   const searchRef = useRef<HTMLInputElement | null>(null);
@@ -87,9 +89,17 @@ export function AppsList({ initialApps }: { initialApps: AppInfo[] }) {
         normalizedQuery.length === 0 ||
         app.name.toLowerCase().includes(normalizedQuery) ||
         app.namespace.toLowerCase().includes(normalizedQuery) ||
-        (app.ingress?.host ?? "").toLowerCase().includes(normalizedQuery);
+        (app.ingress?.host ?? "").toLowerCase().includes(normalizedQuery) ||
+        (app.image ?? "").toLowerCase().includes(normalizedQuery);
+
       const matchesStatus = statusFilter === "all" || app.status === statusFilter;
-      return matchesQuery && matchesStatus;
+      const matchesScope =
+        scopeFilter === "all" ||
+        (scopeFilter === "ingress" && Boolean(app.ingress?.host)) ||
+        (scopeFilter === "warnings" && app.warnings.length > 0) ||
+        (scopeFilter === "pinned" && pinnedNames.includes(app.name));
+
+      return matchesQuery && matchesStatus && matchesScope;
     });
 
     return visible.sort((left, right) => {
@@ -98,9 +108,20 @@ export function AppsList({ initialApps }: { initialApps: AppInfo[] }) {
       if (leftPinned !== rightPinned) {
         return leftPinned ? -1 : 1;
       }
+
+      const rank = (app: AppInfo) =>
+        app.status === "error" ? 0 :
+        app.status === "pending" ? 1 :
+        app.warnings.length > 0 ? 2 :
+        app.status === "running" ? 3 :
+        4;
+
+      const byRank = rank(left) - rank(right);
+      if (byRank !== 0) return byRank;
+
       return left.name.localeCompare(right.name);
     });
-  }, [apps, pinnedNames, query, statusFilter]);
+  }, [apps, pinnedNames, query, scopeFilter, statusFilter]);
 
   const togglePin = (name: string) => {
     setPinnedNames((current) => {
@@ -112,35 +133,75 @@ export function AppsList({ initialApps }: { initialApps: AppInfo[] }) {
     });
   };
 
+  const statusCount = {
+    running: apps.filter((app) => app.status === "running").length,
+    pending: apps.filter((app) => app.status === "pending").length,
+    error: apps.filter((app) => app.status === "error").length,
+    unknown: apps.filter((app) => app.status === "unknown").length,
+  };
+
   return (
     <div>
-      <div className="mb-4 text-xs text-[var(--color-text-muted)]">
-        {loading ? "Refreshing..." : "Auto-refresh every 10s"}
-      </div>
+      <div className="mb-4 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-sm)]">
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
+          <div className="space-y-3 flex-1">
+            <div className="flex flex-wrap items-center gap-2 text-[11px] uppercase tracking-[0.16em] text-[var(--color-text-muted)]">
+              <span>{loading ? "Refreshing..." : "Auto-refresh every 10s"}</span>
+              <span>·</span>
+              <span>{filteredApps.length} visible</span>
+              <span>·</span>
+              <span>{apps.length} total</span>
+              <span>·</span>
+              <span>{pinsReady ? `${pinnedNames.length} pinned` : "loading preferences"}</span>
+            </div>
 
-      <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_auto]">
-        <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
-          <input
-            ref={searchRef}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search by app, namespace or host (shortcut: K)"
-            className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm"
-          />
-          <select
-            value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)}
-            className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-sm"
-          >
-            <option value="all">All statuses</option>
-            <option value="running">Running</option>
-            <option value="pending">Pending</option>
-            <option value="error">Error</option>
-            <option value="unknown">Unknown</option>
-          </select>
+            <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_180px_180px]">
+              <label className="flex items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2.5">
+                <Search size={14} className="text-[var(--color-text-muted)]" />
+                <input
+                  ref={searchRef}
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Search by app, namespace, image or host"
+                  className="w-full bg-transparent text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] outline-none"
+                />
+              </label>
+
+              <select
+                value={statusFilter}
+                onChange={(event) => setStatusFilter(event.target.value as typeof statusFilter)}
+                className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2.5 text-sm"
+              >
+                <option value="all">All statuses</option>
+                <option value="running">Running</option>
+                <option value="pending">Pending</option>
+                <option value="error">Error</option>
+                <option value="unknown">Unknown</option>
+              </select>
+
+              <select
+                value={scopeFilter}
+                onChange={(event) => setScopeFilter(event.target.value as typeof scopeFilter)}
+                className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2.5 text-sm"
+              >
+                <option value="all">All scopes</option>
+                <option value="ingress">With ingress</option>
+                <option value="warnings">Warnings only</option>
+                <option value="pinned">Pinned only</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:w-[360px]">
+            <SummaryPill label="Running" value={statusCount.running} tone="running" />
+            <SummaryPill label="Pending" value={statusCount.pending} tone="pending" />
+            <SummaryPill label="Error" value={statusCount.error} tone="error" />
+            <SummaryPill label="Unknown" value={statusCount.unknown} tone="unknown" />
+          </div>
         </div>
-        <div className="self-center text-xs text-[var(--color-text-muted)]">
-          {pinsReady ? `${pinnedNames.length} pinned · shortcut: R refresh` : "Loading preferences..."}
+
+        <div className="mt-3 text-xs text-[var(--color-text-muted)]">
+          Shortcuts: <span className="font-mono">K</span> search · <span className="font-mono">R</span> refresh
         </div>
       </div>
 
@@ -160,7 +221,7 @@ export function AppsList({ initialApps }: { initialApps: AppInfo[] }) {
           </p>
         </div>
       ) : (
-        <div className="grid gap-3">
+        <div className="grid gap-2.5">
           {filteredApps.map((app) => (
             <AppCard
               key={app.name}
@@ -171,6 +232,33 @@ export function AppsList({ initialApps }: { initialApps: AppInfo[] }) {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+
+function SummaryPill({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: number;
+  tone: "running" | "pending" | "error" | "unknown";
+}) {
+  const toneClass =
+    tone === "running"
+      ? "border-emerald-500/20 bg-emerald-500/6 text-emerald-300"
+      : tone === "pending"
+        ? "border-amber-500/20 bg-amber-500/8 text-amber-300"
+        : tone === "error"
+          ? "border-red-500/20 bg-red-500/8 text-red-300"
+          : "border-[var(--color-border)] bg-[var(--color-bg)] text-[var(--color-text-muted)]";
+
+  return (
+    <div className={`rounded-xl border px-3 py-2 ${toneClass}`}>
+      <div className="text-[10px] uppercase tracking-[0.16em]">{label}</div>
+      <div className="mt-1 text-lg font-semibold text-[var(--color-text)]">{value}</div>
     </div>
   );
 }
