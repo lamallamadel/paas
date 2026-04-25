@@ -59,16 +59,7 @@ jobs:
           fi
 
           for project in "${projects[@]}"; do
-            if python3 - "$project" <<'PY_CHECK'
-import sys
-from pathlib import Path
-import yaml
-
-doc = yaml.safe_load(Path(sys.argv[1]).read_text()) or {}
-theme = ((doc.get("services") or {}).get("keycloak") or {}).get("theme")
-sys.exit(0 if isinstance(theme, dict) and bool(theme) else 1)
-PY_CHECK
-            then
+            if python3 -c 'import sys, yaml; from pathlib import Path; doc = yaml.safe_load(Path(sys.argv[1]).read_text()) or {}; theme = ((doc.get("services") or {}).get("keycloak") or {}).get("theme"); sys.exit(0 if isinstance(theme, dict) and bool(theme) else 1)' "$project"; then
               echo "Rendering Keycloak theme from ${project}"
               python3 infra/scripts/platform/render-keycloak-theme.py "$project"
             else
