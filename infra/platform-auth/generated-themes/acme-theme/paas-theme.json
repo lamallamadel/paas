@@ -1,0 +1,16 @@
+{
+  "project": "acme",
+  "theme": "acme-theme",
+  "source": {
+    "type": "local",
+    "path": "infra/platform-auth/themes/acme-theme"
+  },
+  "palette": {
+    "primary": "#1a1a2e",
+    "accent": "#e94560"
+  },
+  "assets": {
+    "logo": "logo.svg",
+    "favicon": "favicon.ico"
+  }
+}
