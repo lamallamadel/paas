@@ -242,6 +242,14 @@ export function refreshApp(contractOrName: string): ActionResult {
   );
 }
 
+export function restartApp(contractOrName: string): ActionResult {
+  const absPath = resolveContractPath(contractOrName);
+  return execJson<ActionResult>(
+    withOutputJson(withKubernetesContext(["restart", absPath])),
+    [0, 1, 2]
+  );
+}
+
 export function deleteApp(
   contractOrName: string,
   options: { purge?: boolean } = {}
