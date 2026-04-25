@@ -127,7 +127,7 @@ for c in clients_cfg:
                 if isinstance(att, dict) and att.get("service") == "keycloak":
                     theme_login = ((att.get("params") or {}).get("theme") or {}).get("login")
                     if theme_login:
-                        kc_client.setdefault("attributes", {})["paas.theme.login"] = theme_login
+                        kc_client.setdefault("attributes", {})["login_theme"] = theme_login
                     break
 
     kc_clients.append(kc_client)
