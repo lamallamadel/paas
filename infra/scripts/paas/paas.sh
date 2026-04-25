@@ -35,6 +35,7 @@ project commands:
   bash infra/scripts/paas/paas.sh project info     <project.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh project validate <project.yaml>
   bash infra/scripts/paas/paas.sh project render   <project.yaml> [output-dir]
+  bash infra/scripts/paas/paas.sh project theme-render <project.yaml> [output-root]
   bash infra/scripts/paas/paas.sh project deploy   <project.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh project status   <project.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh project doctor   <project.yaml> [kubeconfig-path]
@@ -110,6 +111,7 @@ VALIDATOR="infra/scripts/platform/validate-app-contract.py"
 PROJECT_VALIDATOR="infra/scripts/platform/validate-project-contract.py"
 BUNDLER="infra/scripts/platform/render-app-bundle.py"
 PROJECT_BUNDLER="infra/scripts/platform/render-project-bundle.py"
+PROJECT_THEME_RENDERER="infra/scripts/platform/render-keycloak-theme.py"
 JSON_HELPER="infra/scripts/paas/paas_json.py"
 DEFAULT_KUBECONFIG="${KUBECONFIG:-}"
 if [[ -z "$DEFAULT_KUBECONFIG" && -f "$HOME/.kube/config" ]]; then
@@ -126,6 +128,7 @@ usage:
   bash infra/scripts/paas/paas.sh project info     <project.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh project validate <project.yaml>
   bash infra/scripts/paas/paas.sh project render   <project.yaml> [output-dir]
+  bash infra/scripts/paas/paas.sh project theme-render <project.yaml> [output-root]
   bash infra/scripts/paas/paas.sh project deploy   <project.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh project status   <project.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh project doctor   <project.yaml> [kubeconfig-path]
@@ -327,6 +330,16 @@ print(json.dumps({'outputDir': '$OUT_DIR', 'files': files}))
       else
         echo
         echo "Bundle rendered in: $OUT_DIR"
+      fi
+      ;;
+
+    theme-render)
+      OUT_ROOT="${4:-infra/platform-auth/generated-themes}"
+      python3 "$PROJECT_VALIDATOR" "$PROJECT_ABS"
+      if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+        python3 "$PROJECT_THEME_RENDERER" "$PROJECT_ABS" --output-root "$OUT_ROOT" --json
+      else
+        python3 "$PROJECT_THEME_RENDERER" "$PROJECT_ABS" --output-root "$OUT_ROOT"
       fi
       ;;
 
