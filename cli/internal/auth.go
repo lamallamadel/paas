@@ -13,9 +13,14 @@ import (
 )
 
 type AuthContext struct {
-	APIURL    string `json:"apiUrl"`
-	Token     string `json:"token"`
-	CreatedAt string `json:"createdAt"`
+	APIURL       string `json:"apiUrl"`
+	Token        string `json:"token"`
+	RefreshToken string `json:"refreshToken,omitempty"`
+	Issuer       string `json:"issuer,omitempty"`
+	ClientID     string `json:"clientId,omitempty"`
+	Mode         string `json:"mode,omitempty"`
+	ExpiresAt    string `json:"expiresAt,omitempty"`
+	CreatedAt    string `json:"createdAt"`
 }
 
 func authFile() string {
@@ -88,6 +93,22 @@ func dispatchAuth(action string, args []string, flags Flags) int {
 }
 
 func authLogin(args []string) int {
+	mode := "api-token"
+	for _, arg := range args {
+		if arg == "--oidc" {
+			mode = "oidc"
+			break
+		}
+	}
+
+	if mode == "oidc" {
+		return authLoginOIDC(args)
+	}
+
+	return authLoginAPIToken(args)
+}
+
+func authLoginAPIToken(args []string) int {
 	apiURL := os.Getenv("PAAS_API_URL")
 	token := os.Getenv("PAAS_TOKEN")
 
@@ -122,19 +143,15 @@ func authLogin(args []string) int {
 		return 1
 	}
 
-	parsed, err := url.Parse(apiURL)
-	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
+	if !validHTTPURL(apiURL) {
 		fmt.Fprintf(os.Stderr, "Invalid API URL: %s\n", apiURL)
-		return 1
-	}
-	if parsed.Scheme != "http" && parsed.Scheme != "https" {
-		fmt.Fprintf(os.Stderr, "Invalid API URL scheme: %s\n", parsed.Scheme)
 		return 1
 	}
 
 	auth := AuthContext{
 		APIURL:    apiURL,
 		Token:     token,
+		Mode:      "api-token",
 		CreatedAt: time.Now().UTC().Format(time.RFC3339),
 	}
 
@@ -144,9 +161,268 @@ func authLogin(args []string) int {
 	}
 
 	fmt.Println("Logged in.")
+	fmt.Printf("mode:  %s\n", auth.Mode)
 	fmt.Printf("api:   %s\n", auth.APIURL)
 	fmt.Printf("token: %s\n", maskToken(auth.Token))
 	return 0
+}
+
+type oidcDiscovery struct {
+	DeviceAuthorizationEndpoint string `json:"device_authorization_endpoint"`
+	TokenEndpoint               string `json:"token_endpoint"`
+}
+
+type deviceAuthorizationResponse struct {
+	DeviceCode              string `json:"device_code"`
+	UserCode                string `json:"user_code"`
+	VerificationURI         string `json:"verification_uri"`
+	VerificationURIComplete string `json:"verification_uri_complete"`
+	ExpiresIn               int    `json:"expires_in"`
+	Interval                int    `json:"interval"`
+}
+
+type tokenResponse struct {
+	AccessToken      string `json:"access_token"`
+	RefreshToken     string `json:"refresh_token"`
+	ExpiresIn        int    `json:"expires_in"`
+	TokenType        string `json:"token_type"`
+	Error            string `json:"error"`
+	ErrorDescription string `json:"error_description"`
+}
+
+func authLoginOIDC(args []string) int {
+	apiURL := os.Getenv("PAAS_API_URL")
+	issuer := os.Getenv("PAAS_OIDC_ISSUER")
+	clientID := os.Getenv("PAAS_OIDC_CLIENT_ID")
+	if clientID == "" {
+		clientID = "paas-cli"
+	}
+
+	for i := 0; i < len(args); i++ {
+		switch {
+		case args[i] == "--oidc":
+			// mode marker only
+		case args[i] == "--api-url" && i+1 < len(args):
+			apiURL = args[i+1]
+			i++
+		case strings.HasPrefix(args[i], "--api-url="):
+			apiURL = strings.TrimPrefix(args[i], "--api-url=")
+		case args[i] == "--issuer" && i+1 < len(args):
+			issuer = args[i+1]
+			i++
+		case strings.HasPrefix(args[i], "--issuer="):
+			issuer = strings.TrimPrefix(args[i], "--issuer=")
+		case args[i] == "--client-id" && i+1 < len(args):
+			clientID = args[i+1]
+			i++
+		case strings.HasPrefix(args[i], "--client-id="):
+			clientID = strings.TrimPrefix(args[i], "--client-id=")
+		default:
+			fmt.Fprintf(os.Stderr, "Unknown OIDC login flag: %s\n", args[i])
+			fmt.Fprintln(os.Stderr, "Usage: paas auth login --oidc --issuer <url> --client-id paas-cli --api-url <url>")
+			return 1
+		}
+	}
+
+	apiURL = strings.TrimRight(strings.TrimSpace(apiURL), "/")
+	issuer = strings.TrimRight(strings.TrimSpace(issuer), "/")
+	clientID = strings.TrimSpace(clientID)
+
+	if apiURL == "" {
+		fmt.Fprintln(os.Stderr, "Missing API URL. Use --api-url <url> or PAAS_API_URL.")
+		return 1
+	}
+	if issuer == "" {
+		fmt.Fprintln(os.Stderr, "Missing OIDC issuer. Use --issuer <url> or PAAS_OIDC_ISSUER.")
+		return 1
+	}
+	if clientID == "" {
+		fmt.Fprintln(os.Stderr, "Missing OIDC client id. Use --client-id <id> or PAAS_OIDC_CLIENT_ID.")
+		return 1
+	}
+	if !validHTTPURL(apiURL) || !validHTTPURL(issuer) {
+		fmt.Fprintln(os.Stderr, "Invalid API URL or issuer.")
+		return 1
+	}
+
+	client := &http.Client{Timeout: 15 * time.Second}
+	discovery, err := fetchOIDCDiscovery(client, issuer)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Failed to discover OIDC issuer: %v\n", err)
+		return 1
+	}
+	if discovery.DeviceAuthorizationEndpoint == "" || discovery.TokenEndpoint == "" {
+		fmt.Fprintln(os.Stderr, "OIDC issuer does not advertise device authorization endpoint.")
+		return 1
+	}
+
+	device, err := requestDeviceAuthorization(client, discovery.DeviceAuthorizationEndpoint, clientID)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Failed to start device authorization: %v\n", err)
+		return 1
+	}
+
+	fmt.Println("Open this URL to authorize the CLI:")
+	if device.VerificationURIComplete != "" {
+		fmt.Printf("  %s\n", device.VerificationURIComplete)
+	} else {
+		fmt.Printf("  %s\n", device.VerificationURI)
+		fmt.Printf("Code: %s\n", device.UserCode)
+	}
+	fmt.Println("Waiting for authorization...")
+
+	token, err := pollDeviceToken(client, discovery.TokenEndpoint, clientID, device)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "OIDC login failed: %v\n", err)
+		return 1
+	}
+
+	expiresAt := time.Now().UTC().Add(time.Duration(token.ExpiresIn) * time.Second)
+	auth := AuthContext{
+		APIURL:       apiURL,
+		Token:        token.AccessToken,
+		RefreshToken: token.RefreshToken,
+		Issuer:       issuer,
+		ClientID:     clientID,
+		Mode:         "oidc",
+		ExpiresAt:    expiresAt.Format(time.RFC3339),
+		CreatedAt:    time.Now().UTC().Format(time.RFC3339),
+	}
+
+	if err := SaveAuth(auth); err != nil {
+		fmt.Fprintf(os.Stderr, "Failed to save auth context: %v\n", err)
+		return 1
+	}
+
+	fmt.Println("Logged in.")
+	fmt.Printf("mode:    %s\n", auth.Mode)
+	fmt.Printf("api:     %s\n", auth.APIURL)
+	fmt.Printf("issuer:  %s\n", auth.Issuer)
+	fmt.Printf("client:  %s\n", auth.ClientID)
+	fmt.Printf("expires: %s\n", auth.ExpiresAt)
+	return 0
+}
+
+func fetchOIDCDiscovery(client *http.Client, issuer string) (oidcDiscovery, error) {
+	var discovery oidcDiscovery
+	req, err := http.NewRequest(http.MethodGet, issuer+"/.well-known/openid-configuration", nil)
+	if err != nil {
+		return discovery, err
+	}
+	req.Header.Set("Accept", "application/json")
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return discovery, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return discovery, fmt.Errorf("discovery returned HTTP %d", resp.StatusCode)
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&discovery); err != nil {
+		return discovery, err
+	}
+	return discovery, nil
+}
+
+func requestDeviceAuthorization(client *http.Client, endpoint, clientID string) (deviceAuthorizationResponse, error) {
+	var device deviceAuthorizationResponse
+	form := url.Values{}
+	form.Set("client_id", clientID)
+	form.Set("scope", "openid profile email")
+
+	req, err := http.NewRequest(http.MethodPost, endpoint, strings.NewReader(form.Encode()))
+	if err != nil {
+		return device, err
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Accept", "application/json")
+
+	resp, err := client.Do(req)
+	if err != nil {
+		return device, err
+	}
+	defer resp.Body.Close()
+
+	body, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return device, fmt.Errorf("device authorization returned HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+	}
+	if err := json.Unmarshal(body, &device); err != nil {
+		return device, err
+	}
+	if device.DeviceCode == "" {
+		return device, fmt.Errorf("device authorization response missing device_code")
+	}
+	return device, nil
+}
+
+func pollDeviceToken(client *http.Client, endpoint, clientID string, device deviceAuthorizationResponse) (tokenResponse, error) {
+	interval := device.Interval
+	if interval <= 0 {
+		interval = 5
+	}
+	deadline := time.Now().Add(time.Duration(device.ExpiresIn) * time.Second)
+	if device.ExpiresIn <= 0 {
+		deadline = time.Now().Add(10 * time.Minute)
+	}
+
+	for {
+		if time.Now().After(deadline) {
+			return tokenResponse{}, fmt.Errorf("device authorization expired")
+		}
+
+		time.Sleep(time.Duration(interval) * time.Second)
+
+		form := url.Values{}
+		form.Set("grant_type", "urn:ietf:params:oauth:grant-type:device_code")
+		form.Set("device_code", device.DeviceCode)
+		form.Set("client_id", clientID)
+
+		req, err := http.NewRequest(http.MethodPost, endpoint, strings.NewReader(form.Encode()))
+		if err != nil {
+			return tokenResponse{}, err
+		}
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("Accept", "application/json")
+
+		resp, err := client.Do(req)
+		if err != nil {
+			return tokenResponse{}, err
+		}
+
+		body, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+
+		var token tokenResponse
+		if err := json.Unmarshal(body, &token); err != nil {
+			return tokenResponse{}, err
+		}
+
+		if resp.StatusCode >= 200 && resp.StatusCode < 300 && token.AccessToken != "" {
+			return token, nil
+		}
+
+		switch token.Error {
+		case "authorization_pending":
+			continue
+		case "slow_down":
+			interval += 5
+			continue
+		case "":
+			return tokenResponse{}, fmt.Errorf("token endpoint returned HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+		default:
+			if token.ErrorDescription != "" {
+				return tokenResponse{}, fmt.Errorf("%s: %s", token.Error, token.ErrorDescription)
+			}
+			return tokenResponse{}, fmt.Errorf(token.Error)
+		}
+	}
+}
+
+func validHTTPURL(value string) bool {
+	parsed, err := url.Parse(value)
+	return err == nil && parsed.Scheme != "" && parsed.Host != "" && (parsed.Scheme == "http" || parsed.Scheme == "https")
 }
 
 func authStatus() int {
@@ -165,10 +441,23 @@ func authStatus() int {
 		return 0
 	}
 
-	fmt.Println("mode:        api-token")
+	mode := auth.Mode
+	if mode == "" {
+		mode = "api-token"
+	}
+	fmt.Printf("mode:        %s\n", mode)
 	fmt.Println("status:      logged in")
 	fmt.Printf("api:         %s\n", auth.APIURL)
+	if auth.Issuer != "" {
+		fmt.Printf("issuer:      %s\n", auth.Issuer)
+	}
+	if auth.ClientID != "" {
+		fmt.Printf("client:      %s\n", auth.ClientID)
+	}
 	fmt.Printf("token:       %s\n", maskToken(auth.Token))
+	if auth.ExpiresAt != "" {
+		fmt.Printf("expires at:  %s\n", auth.ExpiresAt)
+	}
 	if auth.CreatedAt != "" {
 		fmt.Printf("created at:  %s\n", auth.CreatedAt)
 	}

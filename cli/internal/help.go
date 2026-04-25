@@ -155,7 +155,9 @@ func showAuthHelp() {
 	fmt.Print(`paas auth — manage API authentication context
 
 Commands:
-  paas auth login --api-url <url> --token <token>  store API token locally
+  paas auth login --api-url <url> --token <token>  store static API token locally
+  paas auth login --oidc --issuer <url> --client-id paas-cli --api-url <url>
+                                                   login with OIDC Device Authorization Flow
   paas auth status                                 show current auth mode
   paas auth local                                  switch back to local kubeconfig mode
   paas auth logout                                 remove local API auth context
@@ -163,12 +165,14 @@ Commands:
   paas auth whoami                                 call /api/me with stored bearer token
 
 Environment:
-  PAAS_API_URL        default API URL for login
-  PAAS_TOKEN          default token for login
+  PAAS_API_URL              default API URL for login
+  PAAS_TOKEN                default token for static-token login
+  PAAS_OIDC_ISSUER          default OIDC issuer for --oidc login
+  PAAS_OIDC_CLIENT_ID       default OIDC client id for --oidc login
 
 Security:
   Local mode uses paas scripts, contracts, and kubeconfig.
-  API token mode stores ~/.paas/auth.json with file mode 0600.
-  This MVP stores credentials locally but does not yet perform OIDC login.
+  API token and OIDC modes store ~/.paas/auth.json with file mode 0600.
+  OIDC mode uses the Device Authorization Flow; no client secret is stored.
 `)
 }
