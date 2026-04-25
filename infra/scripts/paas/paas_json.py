@@ -808,40 +808,22 @@ def command_create(
 ) -> int:
     root = Path(root_dir).resolve()
     paas_sh = root / "infra/scripts/paas/paas.sh"
-    args = ["bash", str(paas_sh), "create", app_name, *(extra_args or [])]
+    args = ["bash", str(paas_sh), "create", app_name, *(extra_args or []), "--output", "json"]
     result = run(args, env=shell_env(), cwd=str(root))
 
-    payload: dict[str, Any] = {
-        "name": app_name,
-        "contractPath": "",
-        "profile": "default",
-        "source": "image",
-    }
-
     if result.returncode != 0:
-        payload["contractPath"] = ""
         output = result.stderr.strip() or result.stdout.strip() or "Create failed"
         print(json.dumps({"error": output}), file=sys.stderr)
-        print_json(payload)
         return EXIT_ERROR
 
-    # Parse output for contract path
-    for line in result.stdout.strip().splitlines():
-        if line.startswith("created:"):
-            payload["contractPath"] = line.split(":", 1)[1].strip()
+    try:
+        payload = json.loads(result.stdout)
+        payload["success"] = True
+        print_json(payload)
+    except Exception as e:
+        print(json.dumps({"error": f"Failed to parse paas.sh output: {e}"}), file=sys.stderr)
+        return EXIT_ERROR
 
-    # Detect profile and source from extra_args
-    if extra_args:
-        for i, arg in enumerate(extra_args):
-            if arg == "--profile" and i + 1 < len(extra_args):
-                payload["profile"] = extra_args[i + 1]
-            if arg == "--source" and i + 1 < len(extra_args):
-                payload["source"] = extra_args[i + 1]
-            if arg == "--namespace" and i + 1 < len(extra_args):
-                payload["namespace"] = extra_args[i + 1]
-
-    payload["success"] = True
-    print_json(payload)
     return EXIT_OK
 
 

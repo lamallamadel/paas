@@ -7,7 +7,7 @@ cd "$ROOT_DIR"
 usage() {
   cat <<'EOF'
 usage:
-  bash infra/scripts/paas/paas.sh create  <app-name> [--profile nginx] [--image <image>] [--port <port>] [--host <host>] [--replicas <n>] [--cpu-request <cpu>] [--cpu-limit <cpu>] [--memory-request <mem>] [--memory-limit <mem>] [--source image|git|local] [--repo <url>] [--ref <branch>] [--dockerfile <path>] [--context <path>] [--registry <prefix>]
+  bash infra/scripts/paas/paas.sh create  <app-name> [--profile nginx] [--image <image>] [--port <port>] [--host <host>] [--replicas <n>] [--cpu-request <cpu>] [--cpu-limit <cpu>] [--memory-request <mem>] [--memory-limit <mem>] [--source image|git|local] [--repo <url>] [--ref <branch>] [--dockerfile <path>] [--context <path>] [--registry <prefix>] [--namespace <ns>]
   bash infra/scripts/paas/paas.sh build   <app-contract.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh ps      [kubeconfig-path]
   bash infra/scripts/paas/paas.sh info    <app-contract.yaml> [kubeconfig-path]
@@ -871,120 +871,87 @@ if [[ "$CMD" == "create" ]]; then
     exit 1
   fi
 
-  # Build the optional source block
-  SOURCE_BLOCK=""
-  if [[ "$SOURCE_TYPE" == "git" ]]; then
-    SOURCE_BLOCK="
-source:
-  type: git
-  repo: $SOURCE_REPO
-  ref: $SOURCE_REF
-  dockerfile: $SOURCE_DOCKERFILE
-  context: $SOURCE_CONTEXT
-  registry: $SOURCE_REGISTRY"
-  elif [[ "$SOURCE_TYPE" == "local" ]]; then
-    SOURCE_BLOCK="
-source:
-  type: local"
-    [[ -n "$SOURCE_DOCKERFILE" && "$SOURCE_DOCKERFILE" != "Dockerfile" ]] && SOURCE_BLOCK+="
-  dockerfile: $SOURCE_DOCKERFILE"
-    [[ -n "$SOURCE_REGISTRY" ]] && SOURCE_BLOCK+="
-  registry: $SOURCE_REGISTRY"
+  TARGET_PATH="infra/platform-contract/examples/${NEW_APP_NAME}.app.yaml"
+
+  if [[ -e "$TARGET_PATH" ]]; then
+    echo "ERROR: app contract already exists: $TARGET_PATH" >&2
+    exit 1
   fi
 
-  APP_NAMESPACE="${CUSTOM_NAMESPACE:-project-$NEW_APP_NAME}"
+  # Generate robust YAML via Python
+  export NEW_APP_NAME APP_NAMESPACE IMAGE REPLICAS PROFILE PORT HOST SOURCE_TYPE SOURCE_REPO SOURCE_REF SOURCE_DOCKERFILE SOURCE_CONTEXT SOURCE_REGISTRY CPU_REQUEST CPU_LIMIT MEMORY_REQUEST MEMORY_LIMIT
+  python3 - <<'PY' > "$TARGET_PATH"
+import os, yaml
 
-  if [[ "$PROFILE" == "nginx" ]]; then
-    cat > "$TARGET_PATH" <<EOF
-name: $NEW_APP_NAME
-namespace: $APP_NAMESPACE
-scope: project
-image: $IMAGE
-replicas: $REPLICAS
-${SOURCE_BLOCK:+$SOURCE_BLOCK
+def get_env(key, default=""):
+    return os.environ.get(key, default)
+
+app = {
+    "name": get_env("NEW_APP_NAME"),
+    "namespace": get_env("APP_NAMESPACE"),
+    "scope": "project",
+    "image": get_env("IMAGE"),
+    "replicas": int(get_env("REPLICAS", "1")),
+    "containerName": "app",
+    "port": int(get_env("PORT")) if get_env("PORT") else 8080,
 }
-containerName: app
-port: $PORT
 
-service:
-  port: $PORT
+source_type = get_env("SOURCE_TYPE", "image")
+if source_type in ["git", "local"]:
+    app["source"] = {"type": source_type}
+    if source_type == "git":
+        app["source"].update({
+            "repo": get_env("SOURCE_REPO"),
+            "ref": get_env("SOURCE_REF"),
+            "dockerfile": get_env("SOURCE_DOCKERFILE"),
+            "context": get_env("SOURCE_CONTEXT"),
+            "registry": get_env("SOURCE_REGISTRY"),
+        })
+    elif source_type == "local":
+        if get_env("SOURCE_DOCKERFILE") and get_env("SOURCE_DOCKERFILE") != "Dockerfile":
+            app["source"]["dockerfile"] = get_env("SOURCE_DOCKERFILE")
+        if get_env("SOURCE_REGISTRY"):
+            app["source"]["registry"] = get_env("SOURCE_REGISTRY")
 
-resources:
-  requests:
-    cpu: "$CPU_REQUEST"
-    memory: "$MEMORY_REQUEST"
-  limits:
-    cpu: "$CPU_LIMIT"
-    memory: "$MEMORY_LIMIT"
-
-healthPath: /
-
-readinessProbe:
-  httpGet:
-    path: /
-    port: $PORT
-
-livenessProbe:
-  httpGet:
-    path: /
-    port: $PORT
-
-extraVolumes:
-  - name: nginx-cache
-    emptyDir: {}
-  - name: nginx-run
-    emptyDir: {}
-
-extraVolumeMounts:
-  - name: nginx-cache
-    mountPath: /var/cache/nginx
-  - name: nginx-run
-    mountPath: /run
-
-ingress:
-  host: $HOST
-  className: traefik
-EOF
-  else
-    cat > "$TARGET_PATH" <<EOF
-name: $NEW_APP_NAME
-namespace: $APP_NAMESPACE
-scope: project
-image: $IMAGE
-replicas: $REPLICAS
-${SOURCE_BLOCK:+$SOURCE_BLOCK
+app["resources"] = {
+    "requests": {
+        "cpu": get_env("CPU_REQUEST"),
+        "memory": get_env("MEMORY_REQUEST"),
+    },
+    "limits": {
+        "cpu": get_env("CPU_LIMIT"),
+        "memory": get_env("MEMORY_LIMIT"),
+    }
 }
-containerName: app
-port: $PORT
 
-service:
-  port: $PORT
+app["service"] = {"port": app["port"]}
+app["healthPath"] = "/"
 
-resources:
-  requests:
-    cpu: "$CPU_REQUEST"
-    memory: "$MEMORY_REQUEST"
-  limits:
-    cpu: "$CPU_LIMIT"
-    memory: "$MEMORY_LIMIT"
+for probe in ["readinessProbe", "livenessProbe"]:
+    app[probe] = {
+        "httpGet": {
+            "path": "/",
+            "port": app["port"]
+        }
+    }
 
-healthPath: /
+if get_env("PROFILE") == "nginx":
+    app["extraVolumes"] = [
+        {"name": "nginx-cache", "emptyDir": {}},
+        {"name": "nginx-run", "emptyDir": {}}
+    ]
+    app["extraVolumeMounts"] = [
+        {"name": "nginx-cache", "mountPath": "/var/cache/nginx"},
+        {"name": "nginx-run", "mountPath": "/run"}
+    ]
 
-readinessProbe:
-  httpGet:
-    path: /
-    port: $PORT
+app["ingress"] = {
+    "host": get_env("HOST"),
+    "className": "traefik",
+}
 
-livenessProbe:
-  httpGet:
-    path: /
-    port: $PORT
-
-ingress:
-  host: $HOST
-  className: traefik
-EOF
-  fi
+print(yaml.safe_dump(app, sort_keys=False))
+PY
 
   if [[ "$OUTPUT_FORMAT" == "json" ]]; then
     python3 -c "

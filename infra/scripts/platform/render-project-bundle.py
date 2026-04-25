@@ -148,19 +148,26 @@ if allow_dns:
 
 # Determine if any app has ingress (for traefik policy)
 apps = project.get("apps") or []
-has_ingress = any(
-    (app.get("ingress") if isinstance(app, dict) and "name" in app else False)
-    for app in apps
-)
+app_ingress_configs = []
+
+for app_def in apps:
+    if not isinstance(app_def, dict):
+        continue
+    if "ref" in app_def:
+        ref_path = (root / app_def["ref"]).resolve()
+        if ref_path.exists():
+            app_data = yaml.safe_load(ref_path.read_text())
+            if app_data.get("ingress"):
+                app_ingress_configs.append(app_data)
+    elif app_def.get("ingress"):
+        app_ingress_configs.append(app_def)
+
+has_ingress = len(app_ingress_configs) > 0
 
 if allow_traefik and has_ingress:
     # Collect all app names with ingress + their service ports for the allow-from-traefik policy
     ingress_rules = []
-    for app in apps:
-        if not isinstance(app, dict) or "name" not in app:
-            continue
-        if not app.get("ingress"):
-            continue
+    for app in app_ingress_configs:
         svc = app.get("service") or {}
         svc_ports = svc.get("ports") or []
         if "port" in svc:
