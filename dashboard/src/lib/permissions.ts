@@ -51,6 +51,10 @@ export const ACTION_PERMISSIONS: Record<string, PlatformPermission> = {
   refresh: "apps:deploy",
   restart: "apps:restart",
   delete: "apps:delete",
+
+  // Aliases used by project/service routes.
+  update: "apps:deploy",
+  destroy: "apps:delete",
 };
 
 export function normalizeRoles(input: unknown): PlatformRole[] {
