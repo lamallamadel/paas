@@ -111,11 +111,24 @@ for c in clients_cfg:
     if redirect_uris:
         kc_client["redirectUris"] = redirect_uris
         logout_uris = "##".join(uri.rstrip("*") + "*" if not uri.endswith("*") else uri for uri in redirect_uris)
-        kc_client["attributes"] = {"post.logout.redirect.uris": logout_uris}
+        kc_client.setdefault("attributes", {})["post.logout.redirect.uris"] = logout_uris
 
     web_origins = c.get("webOrigins") or []
     if web_origins:
         kc_client["webOrigins"] = web_origins
+
+    # Inject client-specific themes from apps attachedServices
+    for app in project.get("apps", []):
+        if not isinstance(app, dict):
+            continue
+        auth = app.get("auth") or {}
+        if auth.get("clientId") == client_id:
+            for att in app.get("attachedServices") or []:
+                if isinstance(att, dict) and att.get("service") == "keycloak":
+                    theme_login = ((att.get("params") or {}).get("theme") or {}).get("login")
+                    if theme_login:
+                        kc_client.setdefault("attributes", {})["paas.theme.login"] = theme_login
+                    break
 
     kc_clients.append(kc_client)
 

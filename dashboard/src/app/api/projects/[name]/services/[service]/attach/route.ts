@@ -53,14 +53,14 @@ export async function POST(
   }
 
   const body = await request.json();
-  const { appName, alias } = body as { appName: string; alias?: string };
+  const { appName, alias, theme } = body as { appName: string; alias?: string; theme?: { login?: string; account?: string; email?: string } };
 
   if (!appName) {
     return NextResponse.json({ error: "appName is required" }, { status: 400 });
   }
 
   try {
-    const result = attachService(projectName, service, appName, alias);
+    const result = attachService(projectName, service, appName, alias, theme);
     if (!result.success) {
       auditAction({
         action: "project:attach-service",
