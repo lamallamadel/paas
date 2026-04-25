@@ -156,8 +156,9 @@ func showAuthHelp() {
 
 Commands:
   paas auth login --api-url <url> --token <token>  store API token locally
-  paas auth status                                 show current auth context
-  paas auth logout                                 remove local auth context
+  paas auth status                                 show current auth mode
+  paas auth local                                  switch back to local kubeconfig mode
+  paas auth logout                                 remove local API auth context
   paas auth token                                  print raw token for scripting
 
 Environment:
@@ -165,7 +166,8 @@ Environment:
   PAAS_TOKEN          default token for login
 
 Security:
-  Token is stored in ~/.paas/auth.json with file mode 0600.
+  Local mode uses paas scripts, contracts, and kubeconfig.
+  API token mode stores ~/.paas/auth.json with file mode 0600.
   This MVP stores credentials locally but does not yet perform OIDC login.
 `)
 }

@@ -70,6 +70,8 @@ func dispatchAuth(action string, args []string, flags Flags) int {
 		return authStatus()
 	case "login":
 		return authLogin(append(args, flags.Extra...))
+	case "local":
+		return authLocal()
 	case "logout":
 		return authLogout()
 	case "token":
@@ -152,11 +154,14 @@ func authStatus() int {
 
 	fmt.Println("=== paas auth")
 	if auth.APIURL == "" || auth.Token == "" {
-		fmt.Println("status:      logged out")
+		fmt.Println("mode:        local")
+		fmt.Println("status:      using local scripts, contracts, and kubeconfig")
+		fmt.Println("api:         (not configured)")
 		fmt.Printf("auth file:   %s\n", authFile())
-		return 1
+		return 0
 	}
 
+	fmt.Println("mode:        api-token")
 	fmt.Println("status:      logged in")
 	fmt.Printf("api:         %s\n", auth.APIURL)
 	fmt.Printf("token:       %s\n", maskToken(auth.Token))
@@ -164,6 +169,17 @@ func authStatus() int {
 		fmt.Printf("created at:  %s\n", auth.CreatedAt)
 	}
 	fmt.Printf("auth file:   %s\n", authFile())
+	return 0
+}
+
+func authLocal() int {
+	if err := DeleteAuth(); err != nil {
+		fmt.Fprintf(os.Stderr, "Failed to switch to local auth mode: %v\n", err)
+		return 1
+	}
+
+	fmt.Println("Switched to local operator mode.")
+	fmt.Println("The CLI will use local paas scripts, contracts, and kubeconfig context.")
 	return 0
 }
 
