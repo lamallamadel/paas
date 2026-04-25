@@ -3,6 +3,8 @@ package internal
 import (
 	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -76,6 +78,8 @@ func dispatchAuth(action string, args []string, flags Flags) int {
 		return authLogout()
 	case "token":
 		return authToken()
+	case "whoami":
+		return authWhoami()
 	default:
 		fmt.Fprintf(os.Stderr, "Unknown auth command: %s\n", action)
 		ShowHelp("auth")
@@ -206,6 +210,92 @@ func authToken() int {
 
 	fmt.Println(auth.Token)
 	return 0
+}
+
+func authWhoami() int {
+	auth, err := LoadAuth()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Failed to read auth context: %v\n", err)
+		return 1
+	}
+	if auth.APIURL == "" || auth.Token == "" {
+		fmt.Fprintln(os.Stderr, "Not logged in to an API token context.")
+		fmt.Fprintln(os.Stderr, "Use: paas auth login --api-url <url> --token <token>")
+		return 1
+	}
+
+	endpoint := strings.TrimRight(auth.APIURL, "/") + "/api/me"
+	request, err := http.NewRequest(http.MethodGet, endpoint, nil)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Invalid API endpoint: %v\n", err)
+		return 1
+	}
+	request.Header.Set("Authorization", "Bearer "+auth.Token)
+	request.Header.Set("Accept", "application/json")
+
+	client := &http.Client{Timeout: 10 * time.Second}
+	response, err := client.Do(request)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Failed to connect to API: %v\n", err)
+		return 1
+	}
+	defer response.Body.Close()
+
+	body, err := io.ReadAll(response.Body)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Failed to read API response: %v\n", err)
+		return 1
+	}
+
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		fmt.Fprintf(os.Stderr, "API returned HTTP %d\n%s\n", response.StatusCode, strings.TrimSpace(string(body)))
+		return 1
+	}
+
+	var payload map[string]interface{}
+	if err := json.Unmarshal(body, &payload); err != nil {
+		fmt.Println(strings.TrimSpace(string(body)))
+		return 0
+	}
+
+	fmt.Println("=== paas identity")
+	fmt.Printf("api:           %s\n", auth.APIURL)
+	fmt.Printf("mode:          %v\n", payload["mode"])
+	fmt.Printf("authenticated: %v\n", payload["authenticated"])
+
+	if user, ok := payload["user"].(map[string]interface{}); ok {
+		if name, ok := user["name"].(string); ok && name != "" {
+			fmt.Printf("user:          %s\n", name)
+		}
+		if email, ok := user["email"].(string); ok && email != "" {
+			fmt.Printf("email:         %s\n", email)
+		}
+		if sub, ok := user["sub"].(string); ok && sub != "" {
+			fmt.Printf("sub:           %s\n", sub)
+		}
+	}
+
+	if roles, ok := payload["roles"].([]interface{}); ok {
+		fmt.Printf("roles:         %s\n", joinInterfaceStrings(roles))
+	}
+	if permissions, ok := payload["permissions"].([]interface{}); ok {
+		fmt.Printf("permissions:   %s\n", joinInterfaceStrings(permissions))
+	}
+
+	return 0
+}
+
+func joinInterfaceStrings(values []interface{}) string {
+	items := make([]string, 0, len(values))
+	for _, value := range values {
+		if text, ok := value.(string); ok {
+			items = append(items, text)
+		}
+	}
+	if len(items) == 0 {
+		return "-"
+	}
+	return strings.Join(items, ", ")
 }
 
 func maskToken(token string) string {

@@ -160,6 +160,7 @@ Commands:
   paas auth local                                  switch back to local kubeconfig mode
   paas auth logout                                 remove local API auth context
   paas auth token                                  print raw token for scripting
+  paas auth whoami                                 call /api/me with stored bearer token
 
 Environment:
   PAAS_API_URL        default API URL for login
