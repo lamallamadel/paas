@@ -44,6 +44,8 @@ func Dispatch(positional []string, flags Flags) int {
 		return dispatchConfig(action, args, flags)
 	case "context":
 		return dispatchContext(action, flags)
+	case "auth":
+		return dispatchAuth(action, args, flags)
 	case "logs":
 		return dispatchLogs(args, flags)
 	case "ps":

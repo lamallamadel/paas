@@ -17,6 +17,8 @@ func ShowHelp(topic string) {
 		showConfigHelp()
 	case "context":
 		showContextHelp()
+	case "auth":
+		showAuthHelp()
 	default:
 		fmt.Printf("Unknown help topic: %s\n\n", topic)
 		showTopics()
@@ -34,6 +36,7 @@ Topics:
   services    manage services/addons (add, remove, attach, detach)
   config      manage app environment variables
   context     manage CLI defaults (kubeconfig, project)
+  auth        manage API authentication context
   logs        stream app logs
   ps          list running deployments
   run         execute a command in an app container
@@ -145,5 +148,24 @@ Commands:
   paas context:set -k <kubeconfig>          set default kubeconfig
   paas context:set -p <project>             set default project
   paas context:set --contracts-dir <path>   set contracts directory
+`)
+}
+
+func showAuthHelp() {
+	fmt.Print(`paas auth — manage API authentication context
+
+Commands:
+  paas auth login --api-url <url> --token <token>  store API token locally
+  paas auth status                                 show current auth context
+  paas auth logout                                 remove local auth context
+  paas auth token                                  print raw token for scripting
+
+Environment:
+  PAAS_API_URL        default API URL for login
+  PAAS_TOKEN          default token for login
+
+Security:
+  Token is stored in ~/.paas/auth.json with file mode 0600.
+  This MVP stores credentials locally but does not yet perform OIDC login.
 `)
 }
