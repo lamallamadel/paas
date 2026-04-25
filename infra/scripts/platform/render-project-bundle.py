@@ -237,6 +237,15 @@ for app_def in apps:
         # Render app into a subdirectory
         app_data = yaml.safe_load(ref_path.read_text())
         app_name = app_data["name"]
+        app_namespace = app_data.get("namespace")
+        if app_namespace != namespace:
+            print(
+                f"ERROR: referenced app {app_name} namespace mismatch: "
+                f"{app_namespace} != {namespace}",
+                file=sys.stderr,
+            )
+            sys.exit(1)
+
         app_out = out_dir / app_name
         result = subprocess.run(
             [sys.executable, str(app_bundler), str(ref_path), str(app_out),

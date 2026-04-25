@@ -801,6 +801,11 @@ if [[ "$CMD" == "create" ]]; then
     esac
   done
 
+  if [[ -n "$CUSTOM_NAMESPACE" ]] && ! [[ "$CUSTOM_NAMESPACE" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]]; then
+    echo "ERROR: invalid namespace: $CUSTOM_NAMESPACE" >&2
+    exit 1
+  fi
+
   case "$SOURCE_TYPE" in
     image|git|local) ;;
     *)
@@ -986,6 +991,7 @@ EOF
 import json
 print(json.dumps({
     'name': '''$NEW_APP_NAME''',
+    'namespace': '''$APP_NAMESPACE''',
     'contractPath': '''$TARGET_PATH''',
     'profile': '''$PROFILE''',
     'source': '''$SOURCE_TYPE''',

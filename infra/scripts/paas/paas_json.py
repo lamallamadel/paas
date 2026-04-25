@@ -2180,7 +2180,7 @@ def command_service_detach(
 
 def main() -> int:
     commands = [
-        "ps", "info", "status", "events", "doctor", "diff",
+        "create", "ps", "info", "status", "events", "doctor", "diff",
         "deploy", "rm", "restart", "refresh",
         "build", "logs", "pod", "describe", "url", "metrics", "health",
         "project_list", "project_info", "project_status", "project_events",
@@ -2205,6 +2205,10 @@ def main() -> int:
         return command_ps(kubeconfig)
     if args.command == "project_list":
         return command_project_list(kubeconfig)
+    if args.command == "create":
+        if not args.name:
+            raise SystemExit("--name is required for create command")
+        return command_create(args.name, args.root, extra_args=args.extra)
     if not args.app:
         raise SystemExit("--app is required for this command")
     if args.command == "info":

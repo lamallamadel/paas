@@ -229,21 +229,16 @@ export function getAppDoctor(contractOrName: string): AppDoctorPayload {
 export function deployApp(contractOrName: string): ActionResult {
   const absPath = resolveContractPath(contractOrName);
   return execJson<ActionResult>(
-    withOutputJson(withKubernetesContext(["deploy", absPath]))
-  );
-}
-
-export function restartApp(contractOrName: string): ActionResult {
-  const absPath = resolveContractPath(contractOrName);
-  return execJson<ActionResult>(
-    withOutputJson(withKubernetesContext(["restart", absPath]))
+    withOutputJson(withKubernetesContext(["deploy", absPath])),
+    [0, 1, 2]
   );
 }
 
 export function refreshApp(contractOrName: string): ActionResult {
   const absPath = resolveContractPath(contractOrName);
   return execJson<ActionResult>(
-    withOutputJson(withKubernetesContext(["refresh", absPath]))
+    withOutputJson(withKubernetesContext(["refresh", absPath])),
+    [0, 1, 2]
   );
 }
 
