@@ -129,13 +129,29 @@ const features = [
 
 /* ── Main component ── */
 
+function safeCallbackUrl(value: string | null): string {
+  if (!value) {
+    return "/";
+  }
+
+  // Keep redirects local to the dashboard and avoid protocol-relative URLs.
+  if (value.startsWith("/") && !value.startsWith("//")) {
+    return value;
+  }
+
+  return "/";
+}
+
 export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [bannerVisible, setBannerVisible] = useState(true);
 
   async function handleLogin() {
     setLoading(true);
-    await signIn("keycloak", { callbackUrl: "/" });
+    const callbackUrl = safeCallbackUrl(
+      new URLSearchParams(window.location.search).get("callbackUrl")
+    );
+    await signIn("keycloak", { callbackUrl });
   }
 
   return (

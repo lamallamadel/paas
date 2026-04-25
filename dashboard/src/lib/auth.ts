@@ -11,6 +11,7 @@ type KeycloakToken = {
 
 type RoleJWT = JWT & {
   roles?: string[];
+  idToken?: string;
 };
 
 type RoleSession = Session & {
@@ -78,6 +79,10 @@ export const authOptions: NextAuthOptions = {
         }
 
         roleToken.roles = Array.from(new Set([...realmRoles, ...resourceRoles]));
+
+        if (account.id_token) {
+          roleToken.idToken = account.id_token;
+        }
       }
 
       return roleToken;

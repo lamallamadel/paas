@@ -1,6 +1,6 @@
 "use client";
 
-import { signIn, signOut, useSession } from "next-auth/react";
+import { signIn, useSession } from "next-auth/react";
 import { LogOut } from "lucide-react";
 import { primaryRoleLabel } from "@/lib/ui-permissions";
 
@@ -67,7 +67,9 @@ export function AuthStatus({ enabled }: { enabled: boolean }) {
 
       <button
         type="button"
-        onClick={() => signOut()}
+        onClick={() => {
+          window.location.href = "/api/auth/federated-logout";
+        }}
         className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--color-border)] text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)] transition-colors"
         title="Sign out"
         aria-label="Sign out"
