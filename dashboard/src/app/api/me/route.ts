@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { authEnabled } from "@/lib/auth-enabled";
 import { getPermissionsForRoles, normalizeRoles, type PlatformRole } from "@/lib/permissions";
+import { getKeycloakBearerIdentity } from "@/lib/keycloak-bearer";
 
 export const dynamic = "force-dynamic";
 
@@ -73,6 +74,13 @@ export async function GET(request: NextRequest) {
   const bearer = bearerContext(request);
   if (bearer) {
     return NextResponse.json(bearer);
+  }
+
+  const oidcBearer = await getKeycloakBearerIdentity(
+    request.headers.get("authorization")
+  );
+  if (oidcBearer) {
+    return NextResponse.json(oidcBearer);
   }
 
   const token = await getToken({
