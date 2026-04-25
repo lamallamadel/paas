@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ServiceInfoPayload } from "@/lib/types";
+import { KeycloakThemePreview } from "@/components/keycloak-theme-preview";
 
 const STATUS_STYLES: Record<string, { badge: string; dot: string; label: string }> = {
   running: { badge: "bg-emerald-500/10 text-emerald-300 border-emerald-500/20", dot: "bg-emerald-500", label: "Running" },
@@ -199,6 +200,10 @@ export function ServiceDetailView({
           <span>{actionError}</span>
           <button onClick={() => setActionError(null)} className="ml-3 text-red-400 hover:text-red-300">&times;</button>
         </div>
+      )}
+
+      {serviceType === "keycloak" && (
+        <KeycloakThemePreview projectName={projectName} apps={info.allApps || []} />
       )}
 
       <div className="grid gap-6 lg:grid-cols-2">
