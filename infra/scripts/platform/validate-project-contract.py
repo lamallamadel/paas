@@ -70,7 +70,8 @@ for i, app in enumerate(apps):
             continue
         params = att.get("params") or {}
         app_theme = params.get("theme") or {}
-        for field in ("login", "account", "email"):
+        # Only login theme is supported per-app (client-level) at this time
+        for field in ("login",):
             theme_name = app_theme.get(field)
             if theme_name:
                 theme_dir = infra_root / "platform-auth" / "themes" / theme_name

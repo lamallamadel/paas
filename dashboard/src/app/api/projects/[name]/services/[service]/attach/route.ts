@@ -53,7 +53,7 @@ export async function POST(
   }
 
   const body = await request.json();
-  const { appName, alias, theme } = body as { appName: string; alias?: string; theme?: { login?: string; account?: string; email?: string } };
+  const { appName, alias, theme } = body as { appName: string; alias?: string; theme?: { login?: string } };
 
   if (!appName) {
     return NextResponse.json({ error: "appName is required" }, { status: 400 });

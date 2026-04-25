@@ -452,14 +452,12 @@ export function attachService(
   serviceType: string,
   appName: string,
   alias?: string,
-  theme?: { login?: string; account?: string; email?: string }
+  theme?: { login?: string }
 ): ServiceActionResult {
   const absPath = resolveProjectPath(projectContractOrName);
   const args = withKubernetesContext(["project", "service-attach", absPath, serviceType, appName]);
   if (alias) args.push(`--as=${alias}`);
   if (theme?.login) args.push(`--theme-login=${theme.login}`);
-  if (theme?.account) args.push(`--theme-account=${theme.account}`);
-  if (theme?.email) args.push(`--theme-email=${theme.email}`);
   return execJson<ServiceActionResult>(withOutputJson(args));
 }
 

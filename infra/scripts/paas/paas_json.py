@@ -2083,10 +2083,6 @@ def command_service_attach(
             params["secretName"] = arg.split("=", 1)[1]
         elif arg.startswith("--theme-login="):
             theme_params["login"] = arg.split("=", 1)[1]
-        elif arg.startswith("--theme-account="):
-            theme_params["account"] = arg.split("=", 1)[1]
-        elif arg.startswith("--theme-email="):
-            theme_params["email"] = arg.split("=", 1)[1]
 
     entry: dict[str, Any] = {"service": service_type}
     if alias:
