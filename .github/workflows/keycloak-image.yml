@@ -8,12 +8,14 @@ on:
       - "infra/platform-auth/**"
       - "infra/platform-contract/**"
       - "infra/scripts/platform/render-keycloak-theme.py"
+      - "infra/scripts/platform/validate-keycloak-theme.py"
       - ".github/workflows/keycloak-image.yml"
   pull_request:
     paths:
       - "infra/platform-auth/**"
       - "infra/platform-contract/**"
       - "infra/scripts/platform/render-keycloak-theme.py"
+      - "infra/scripts/platform/validate-keycloak-theme.py"
       - ".github/workflows/keycloak-image.yml"
   workflow_dispatch:
 
@@ -77,6 +79,12 @@ PY_CHECK
           echo
           echo "Generated Keycloak theme files:"
           find infra/platform-auth/generated-themes -maxdepth 8 -type f | sort
+
+      - name: Validate Keycloak theme security policy
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 infra/scripts/platform/validate-keycloak-theme.py             infra/platform-auth/themes             infra/platform-auth/generated-themes
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
