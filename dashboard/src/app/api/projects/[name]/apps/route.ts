@@ -18,6 +18,26 @@ import { authEnabled } from "@/lib/auth-enabled";
 
 export const dynamic = "force-dynamic";
 
+function resolveProjectNamespace(
+  contract: Record<string, unknown>,
+  projectName: string
+): string {
+  const namespace = contract.namespace;
+  if (
+    namespace &&
+    typeof namespace === "object" &&
+    "name" in namespace &&
+    typeof namespace.name === "string" &&
+    namespace.name
+  ) {
+    return namespace.name;
+  }
+
+  return contract.scope === "platform"
+    ? `platform-${projectName}`
+    : `project-${projectName}`;
+}
+
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ name: string }> }
@@ -156,8 +176,8 @@ export async function POST(
 
   // Step 1: Create the standalone .app.yaml via paas.sh create
   const createArgs = [appName];
-  const projectNamespace = contract.namespace?.name || (contract.scope === "platform" ? `platform-${projectName}` : `project-${projectName}`);
-  createArgs.push("--namespace", String(projectNamespace));
+  const projectNamespace = resolveProjectNamespace(contract, projectName);
+  createArgs.push("--namespace", projectNamespace);
 
   if (profile && profile !== "default") createArgs.push("--profile", profile);
   if (sourceType && sourceType !== "image") createArgs.push("--source", sourceType);
