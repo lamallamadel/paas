@@ -1,0 +1,13 @@
+{
+  "project": "dashboard",
+  "theme": "platform-default",
+  "source": {},
+  "palette": {
+    "primary": "#1f2937",
+    "accent": "#2563eb"
+  },
+  "assets": {
+    "logo": null,
+    "favicon": null
+  }
+}
