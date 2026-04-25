@@ -1,9 +1,63 @@
+import { timingSafeEqual } from "crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { authEnabled } from "@/lib/auth-enabled";
-import { getPermissionsForRoles, normalizeRoles } from "@/lib/permissions";
+import { getPermissionsForRoles, normalizeRoles, type PlatformRole } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
+
+function getBearerToken(request: NextRequest): string | null {
+  const header = request.headers.get("authorization");
+  if (!header) {
+    return null;
+  }
+
+  const [scheme, token] = header.split(" ");
+  if (scheme?.toLowerCase() !== "bearer" || !token) {
+    return null;
+  }
+
+  return token.trim();
+}
+
+function safeTokenEquals(actual: string, expected: string): boolean {
+  const actualBuffer = Buffer.from(actual);
+  const expectedBuffer = Buffer.from(expected);
+
+  if (actualBuffer.length !== expectedBuffer.length) {
+    return false;
+  }
+
+  return timingSafeEqual(actualBuffer, expectedBuffer);
+}
+
+function bearerContext(request: NextRequest) {
+  const expected = process.env.PAAS_API_TOKEN;
+  if (!expected) {
+    return null;
+  }
+
+  const actual = getBearerToken(request);
+  if (!actual || !safeTokenEquals(actual, expected)) {
+    return null;
+  }
+
+  const roles: PlatformRole[] = ["platform-admin"];
+  const permissions = getPermissionsForRoles(roles);
+
+  return {
+    authenticated: true,
+    authEnabled: true,
+    mode: "bearer",
+    user: {
+      name: "paas-api-token",
+      email: null,
+      sub: "paas-api-token",
+    },
+    roles,
+    permissions,
+  };
+}
 
 export async function GET(request: NextRequest) {
   if (!authEnabled) {
@@ -14,6 +68,11 @@ export async function GET(request: NextRequest) {
       roles: [],
       permissions: [],
     });
+  }
+
+  const bearer = bearerContext(request);
+  if (bearer) {
+    return NextResponse.json(bearer);
   }
 
   const token = await getToken({
