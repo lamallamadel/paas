@@ -708,6 +708,7 @@ if [[ "$CMD" == "create" ]]; then
   SOURCE_DOCKERFILE="Dockerfile"
   SOURCE_CONTEXT="."
   SOURCE_REGISTRY="${PAAS_REGISTRY:-}"
+  CUSTOM_NAMESPACE=""
 
   shift 2
   while [[ $# -gt 0 ]]; do
@@ -715,6 +716,11 @@ if [[ "$CMD" == "create" ]]; then
       --profile)
         PROFILE="${2:-}"
         [[ -n "$PROFILE" ]] || { echo "ERROR: missing value for --profile" >&2; exit 1; }
+        shift 2
+        ;;
+      --namespace)
+        CUSTOM_NAMESPACE="${2:-}"
+        [[ -n "$CUSTOM_NAMESPACE" ]] || { echo "ERROR: missing value for --namespace" >&2; exit 1; }
         shift 2
         ;;
       --image)
@@ -881,10 +887,12 @@ source:
   registry: $SOURCE_REGISTRY"
   fi
 
+  APP_NAMESPACE="${CUSTOM_NAMESPACE:-project-$NEW_APP_NAME}"
+
   if [[ "$PROFILE" == "nginx" ]]; then
     cat > "$TARGET_PATH" <<EOF
 name: $NEW_APP_NAME
-namespace: project-$NEW_APP_NAME
+namespace: $APP_NAMESPACE
 scope: project
 image: $IMAGE
 replicas: $REPLICAS
@@ -935,7 +943,7 @@ EOF
   else
     cat > "$TARGET_PATH" <<EOF
 name: $NEW_APP_NAME
-namespace: project-$NEW_APP_NAME
+namespace: $APP_NAMESPACE
 scope: project
 image: $IMAGE
 replicas: $REPLICAS

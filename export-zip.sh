@@ -24,6 +24,9 @@ rm -rf \
   "${TMP_DIR}/node_modules" \
   "${TMP_DIR}/dist" \
   "${TMP_DIR}/coverage" \
+  "${TMP_DIR}/maquettes" \
+  "${TMP_DIR}/paas_dashboard_shell" \
+  "${TMP_DIR}/maq_projects" \
   "${TMP_DIR}/dashboard/.next"
 
 find "${TMP_DIR}" \

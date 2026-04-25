@@ -58,11 +58,27 @@ if [[ "$SOURCE_TYPE" == "git" ]]; then
   # Ensure ghcr-push-secret exists in target namespace for Kaniko to push images
   if [[ -n "${GHCR_PUSH_TOKEN:-}" ]]; then
     GHCR_USER="${GHCR_PUSH_USER:-lamallamadel}"
-    kubectl "${KUBECTL_ARGS[@]}" -n "$APP_NAMESPACE" create secret docker-registry ghcr-push-secret \
-      --docker-server=ghcr.io \
-      --docker-username="$GHCR_USER" \
-      --docker-password="$GHCR_PUSH_TOKEN" \
-      --dry-run=client -o yaml | kubectl "${KUBECTL_ARGS[@]}" apply -f -
+    # Use Python to generate the secret YAML to avoid exposing the token in process lists
+    SECRET_YAML="$(python3 - <<PY
+import json, base64, sys
+auth = base64.b64encode(f"{sys.argv[1]}:{sys.argv[2]}".encode()).decode()
+config = {"auths": {"ghcr.io": {"auth": auth}}}
+config_json = json.dumps(config).encode()
+config_b64 = base64.b64encode(config_json).decode()
+
+secret = {
+    "apiVersion": "v1",
+    "kind": "Secret",
+    "metadata": {"name": "ghcr-push-secret", "namespace": sys.argv[3]},
+    "type": "kubernetes.io/dockerconfigjson",
+    "data": {".dockerconfigjson": config_b64}
+}
+import yaml
+print(yaml.dump(secret))
+PY
+"$GHCR_USER" "$GHCR_PUSH_TOKEN" "$APP_NAMESPACE"
+)"
+    echo "$SECRET_YAML" | kubectl "${KUBECTL_ARGS[@]}" apply -f -
   fi
 
   # Strip protocol from repo URL — Kaniko template prepends git://

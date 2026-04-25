@@ -156,6 +156,9 @@ export async function POST(
 
   // Step 1: Create the standalone .app.yaml via paas.sh create
   const createArgs = [appName];
+  const projectNamespace = contract.namespace?.name || (contract.scope === "platform" ? `platform-${projectName}` : `project-${projectName}`);
+  createArgs.push("--namespace", String(projectNamespace));
+
   if (profile && profile !== "default") createArgs.push("--profile", profile);
   if (sourceType && sourceType !== "image") createArgs.push("--source", sourceType);
   if (sourceType === "git") {

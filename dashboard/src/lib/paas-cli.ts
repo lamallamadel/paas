@@ -47,7 +47,7 @@ function exec(args: string[]): ExecResult {
   const result = spawnSync("bash", [paasScriptPath, ...args], {
     cwd: repoRoot,
     encoding: "utf-8",
-    timeout: 30000,
+    timeout: 300000,
     env: ENV,
   });
 

@@ -574,7 +574,34 @@ def select_pod(
     return pod or None
 
 
+def maybe_auto_build(app_path: str, kubeconfig_path: str | None, root_dir: str) -> None:
+    doc, _ = load_contract(app_path)
+    source = doc.get("source") or {}
+    source_type = source.get("type", "")
+    image_val = doc.get("image", "")
+
+    if source_type in ("git", "local") and image_val in ("<will-be-set-by-build>", ""):
+        root = Path(root_dir).resolve()
+        build_script = root / "infra/scripts/paas/build.sh"
+        if not build_script.exists():
+            return
+
+        result = run(
+            ["bash", str(build_script), app_path, kubeconfig_path or "", str(root)],
+            env=shell_env(kubeconfig_path),
+        )
+        if result.returncode != 0:
+            payload = {
+                "success": False,
+                "output": (result.stdout.strip() + "\n" + result.stderr.strip()).strip(),
+                "phase": "build",
+            }
+            print_json(payload)
+            sys.exit(EXIT_ERROR)
+
+
 def command_deploy(app_path: str, kubeconfig_path: str | None, root_dir: str) -> int:
+    maybe_auto_build(app_path, kubeconfig_path, root_dir)
     doc, contract_path = load_contract(app_path)
     root = Path(root_dir).resolve()
     validator = root / "infra/scripts/platform/validate-app-contract.py"
@@ -704,6 +731,7 @@ def command_restart(app_path: str, kubeconfig_path: str | None) -> int:
 
 
 def command_refresh(app_path: str, kubeconfig_path: str | None, root_dir: str) -> int:
+    maybe_auto_build(app_path, kubeconfig_path, root_dir)
     doc, contract_path = load_contract(app_path)
     root = Path(root_dir).resolve()
     validator = root / "infra/scripts/platform/validate-app-contract.py"
@@ -809,6 +837,8 @@ def command_create(
                 payload["profile"] = extra_args[i + 1]
             if arg == "--source" and i + 1 < len(extra_args):
                 payload["source"] = extra_args[i + 1]
+            if arg == "--namespace" and i + 1 < len(extra_args):
+                payload["namespace"] = extra_args[i + 1]
 
     payload["success"] = True
     print_json(payload)
