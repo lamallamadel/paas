@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
 import { listProjects } from "@/lib/paas-cli";
+import { listProjectsViaControlPlane } from "@/lib/control-plane-client";
 import { readOnlyErrorResponse } from "@/lib/read-only";
 import { isReadOnlyMode } from "@/lib/runtime-config";
 import {
@@ -20,6 +21,10 @@ export async function GET(request: NextRequest) {
   }
 
   try {
+    const controlPlaneResult = await listProjectsViaControlPlane().catch(() => null);
+    if (controlPlaneResult) {
+      return NextResponse.json(controlPlaneResult);
+    }
     return NextResponse.json(listProjects());
   } catch (error) {
     const message =

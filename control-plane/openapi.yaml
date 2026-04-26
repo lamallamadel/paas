@@ -196,6 +196,94 @@ paths:
         "404":
           description: App not found
 
+  /v1/projects:
+    get:
+      summary: List projects
+      operationId: listProjects
+      responses:
+        "200":
+          description: Project list
+
+  /v1/projects/{projectName}:
+    get:
+      summary: Get project info
+      operationId: getProjectInfo
+      parameters:
+        - name: projectName
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Project info
+        "404":
+          description: Project not found
+
+  /v1/projects/{projectName}/status:
+    get:
+      summary: Get project status
+      operationId: getProjectStatus
+      parameters:
+        - name: projectName
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Project status
+        "404":
+          description: Project not found
+
+  /v1/projects/{projectName}/events:
+    get:
+      summary: Get project events
+      operationId: getProjectEvents
+      parameters:
+        - name: projectName
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Project events
+        "404":
+          description: Project not found
+
+  /v1/projects/{projectName}/doctor:
+    get:
+      summary: Get project doctor diagnostics
+      operationId: getProjectDoctor
+      parameters:
+        - name: projectName
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Project diagnostics
+        "404":
+          description: Project not found
+
+  /v1/projects/{projectName}/diff:
+    get:
+      summary: Get project diff
+      operationId: getProjectDiff
+      parameters:
+        - name: projectName
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Project diff
+        "404":
+          description: Project not found
+
   /v1/projects/{projectName}/apps:
     post:
       summary: Add an app ref to a project contract

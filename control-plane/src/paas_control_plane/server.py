@@ -10,6 +10,7 @@ from urllib.parse import unquote, urlparse
 from .app_contract import app_contract_result_dict, create_app_contract
 from .app_readonly import app_diff_json, app_doctor_json, app_events_json, app_health_json, app_info_json, app_metrics_json, app_status_json, list_apps_json
 from .project_contract import add_app_ref_to_project_contract, project_app_ref_result_dict
+from .project_readonly import list_projects_json, project_diff_json, project_doctor_json, project_events_json, project_info_json, project_status_json
 from .contract_validation import (
     validate_contract_file,
     validate_contract_yaml,
@@ -38,6 +39,12 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
         if app_match:
             app_name, view = app_match
             self.handle_app_readonly(app_name, view)
+            return
+
+        project_match = self.match_project_readonly_path(path)
+        if project_match:
+            project_name, view = project_match
+            self.handle_project_readonly(project_name, view)
             return
 
         self.write_json(404, {"error": "not found"})
@@ -69,6 +76,16 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
         if len(parts) == 3 and parts[0] == "v1" and parts[1] == "apps":
             return unquote(parts[2]), "info"
         if len(parts) == 4 and parts[0] == "v1" and parts[1] == "apps" and parts[3] in {"status", "health", "events", "doctor", "diff", "metrics"}:
+            return unquote(parts[2]), parts[3]
+        return None
+
+    def match_project_readonly_path(self, path: str) -> tuple[str | None, str] | None:
+        parts = [part for part in path.split("/") if part]
+        if len(parts) == 2 and parts[0] == "v1" and parts[1] == "projects":
+            return None, "list"
+        if len(parts) == 3 and parts[0] == "v1" and parts[1] == "projects":
+            return unquote(parts[2]), "info"
+        if len(parts) == 4 and parts[0] == "v1" and parts[1] == "projects" and parts[3] in {"status", "events", "doctor", "diff"}:
             return unquote(parts[2]), parts[3]
         return None
 
@@ -106,6 +123,37 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
                 return
             if view == "metrics":
                 self.write_json(200, app_metrics_json(ROOT_DIR, app_name))
+                return
+            self.write_json(404, {"error": "not found"})
+        except FileNotFoundError as exc:
+            self.write_json(404, {"error": str(exc)})
+        except subprocess.TimeoutExpired:
+            self.write_json(504, {"error": "control-plane runtime command timed out"})
+        except Exception as exc:
+            self.write_json(500, {"error": str(exc)})
+
+    def handle_project_readonly(self, project_name: str | None, view: str) -> None:
+        try:
+            if view == "list":
+                self.write_json(200, list_projects_json(ROOT_DIR))
+                return
+            if not project_name:
+                self.write_json(400, {"error": "project name is required"})
+                return
+            if view == "info":
+                self.write_json(200, project_info_json(ROOT_DIR, project_name))
+                return
+            if view == "status":
+                self.write_json(200, project_status_json(ROOT_DIR, project_name))
+                return
+            if view == "events":
+                self.write_json(200, project_events_json(ROOT_DIR, project_name))
+                return
+            if view == "doctor":
+                self.write_json(200, project_doctor_json(ROOT_DIR, project_name))
+                return
+            if view == "diff":
+                self.write_json(200, project_diff_json(ROOT_DIR, project_name))
                 return
             self.write_json(404, {"error": "not found"})
         except FileNotFoundError as exc:
