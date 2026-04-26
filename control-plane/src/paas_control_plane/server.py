@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
+from .app_build import app_build_status_json
 from .app_contract import app_contract_result_dict, create_app_contract
 from .app_readonly import app_diff_json, app_doctor_json, app_events_json, app_health_json, app_info_json, app_metrics_json, app_status_json, list_apps_json
 from .app_operations import delete_app_json, deploy_app_json, refresh_app_json, restart_app_json
@@ -135,7 +136,7 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             return None, "list"
         if len(parts) == 3 and parts[0] == "v1" and parts[1] == "apps":
             return unquote(parts[2]), "info"
-        if len(parts) == 4 and parts[0] == "v1" and parts[1] == "apps" and parts[3] in {"status", "health", "events", "doctor", "diff", "metrics", "metrics-series", "logs", "manifests"}:
+        if len(parts) == 4 and parts[0] == "v1" and parts[1] == "apps" and parts[3] in {"status", "health", "events", "doctor", "diff", "metrics", "metrics-series", "logs", "manifests", "build"}:
             return unquote(parts[2]), parts[3]
         return None
 
@@ -276,6 +277,9 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
                 return
             if view == "manifests":
                 self.write_json(200, app_manifests_json(ROOT_DIR, app_name))
+                return
+            if view == "build":
+                self.write_json(200, app_build_status_json(ROOT_DIR, app_name))
                 return
             self.write_json(404, {"error": "not found"})
         except FileNotFoundError as exc:

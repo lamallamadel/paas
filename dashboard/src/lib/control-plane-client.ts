@@ -28,6 +28,8 @@ export type AppManifestsPayload = {
   manifests: Array<{ name: string; content: string }>;
 };
 
+export type AppBuildStatusPayload = Record<string, unknown>;
+
 export type AppMetricsSeriesPayload = {
   name: string;
   namespace: string;
@@ -562,4 +564,13 @@ export async function createProjectViaControlPlane(
   input: { name: string; profile?: string }
 ): Promise<CreateResult | null> {
   return postControlPlane<CreateResult>("/v1/projects", input);
+}
+
+
+export async function getAppBuildStatusViaControlPlane(
+  appName: string
+): Promise<AppBuildStatusPayload | null> {
+  return getControlPlane<AppBuildStatusPayload>(
+    `/v1/apps/${encodeURIComponent(appName)}/build`
+  );
 }

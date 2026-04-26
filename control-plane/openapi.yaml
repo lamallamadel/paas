@@ -140,6 +140,22 @@ paths:
         "404":
           description: App not found
 
+  /v1/apps/{appName}/build:
+    get:
+      summary: Get app build status
+      operationId: getAppBuildStatus
+      parameters:
+        - name: appName
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: App build status
+        "404":
+          description: App not found
+
   /v1/apps/{appName}/deploy:
     post:
       summary: Deploy an app

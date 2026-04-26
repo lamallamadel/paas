@@ -8,6 +8,7 @@ import { repoRoot } from "@/lib/runtime-config";
 import yaml from "js-yaml";
 import fs from "fs";
 import path from "path";
+import { getAppBuildStatusViaControlPlane } from "@/lib/control-plane-client";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +30,11 @@ export async function GET(
   }
   if (!canPerformAction("doctor", identity.roles)) {
     return NextResponse.json(forbiddenActionResponse("doctor", identity.roles), { status: 403 });
+  }
+
+  const controlPlaneResult = await getAppBuildStatusViaControlPlane(name).catch(() => null);
+  if (controlPlaneResult) {
+    return NextResponse.json(controlPlaneResult);
   }
 
   const contractRel = getContractPath(name);
