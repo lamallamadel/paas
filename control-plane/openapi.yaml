@@ -469,6 +469,22 @@ paths:
         "200":
           description: Project delete result
 
+  /v1/projects/{projectName}/themes/preview:
+    post:
+      summary: Preview project theme
+      operationId: previewProjectTheme
+      parameters:
+        - name: projectName
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Project theme preview
+        "404":
+          description: Project not found
+
   /v1/projects/{projectName}/topology:
     get:
       summary: Get project topology

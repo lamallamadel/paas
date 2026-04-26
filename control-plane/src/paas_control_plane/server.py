@@ -18,6 +18,7 @@ from .project_readonly import list_projects_json, project_diff_json, project_doc
 from .project_operations import delete_project_json, deploy_project_json
 from .project_services import add_service_json, attach_service_json, detach_service_json, remove_service_json, service_info_json
 from .project_topology import project_topology_json
+from .project_theme_preview import project_theme_preview_json
 from .platform_readonly import platform_module_json
 from .platform_actions import platform_restart_json
 from .contract_validation import (
@@ -97,6 +98,11 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             self.handle_project_operation(project_name, operation)
             return
 
+        theme_preview_match = self.match_project_theme_preview_path(path)
+        if theme_preview_match:
+            self.handle_project_theme_preview(theme_preview_match)
+            return
+
         service_match = self.match_project_service_path(path)
         if service_match:
             project_name, service_type, action = service_match
@@ -148,6 +154,12 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             return unquote(parts[2]), "info"
         if len(parts) == 4 and parts[0] == "v1" and parts[1] == "projects" and parts[3] in {"status", "events", "doctor", "diff", "topology"}:
             return unquote(parts[2]), parts[3]
+        return None
+
+    def match_project_theme_preview_path(self, path: str) -> str | None:
+        parts = [part for part in path.split("/") if part]
+        if len(parts) == 5 and parts[0] == "v1" and parts[1] == "projects" and parts[3] == "themes" and parts[4] == "preview":
+            return unquote(parts[2])
         return None
 
     def match_project_service_path(self, path: str) -> tuple[str, str | None, str] | None:
@@ -318,6 +330,23 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             self.write_json(404, {"error": str(exc)})
         except subprocess.TimeoutExpired:
             self.write_json(504, {"error": "control-plane runtime command timed out"})
+        except Exception as exc:
+            self.write_json(500, {"error": str(exc)})
+
+    def handle_project_theme_preview(self, project_name: str) -> None:
+        try:
+            body = self.read_json()
+            app_name = body.get("appName")
+            self.write_json(
+                200,
+                project_theme_preview_json(
+                    ROOT_DIR,
+                    project_name,
+                    app_name=app_name if isinstance(app_name, str) else None,
+                ),
+            )
+        except FileNotFoundError as exc:
+            self.write_json(404, {"error": str(exc)})
         except Exception as exc:
             self.write_json(500, {"error": str(exc)})
 

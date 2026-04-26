@@ -11,6 +11,8 @@ export type PlatformRestartPayload = {
   detail?: string;
 };
 
+export type ProjectThemePreviewPayload = Record<string, unknown>;
+
 export type AppLogsPayload = {
   name?: string;
   namespace?: string;
@@ -541,5 +543,16 @@ export async function getAppManifestsViaControlPlane(
 ): Promise<AppManifestsPayload | null> {
   return getControlPlane<AppManifestsPayload>(
     `/v1/apps/${encodeURIComponent(appName)}/manifests`
+  );
+}
+
+
+export async function getProjectThemePreviewViaControlPlane(
+  projectName: string,
+  input: { appName?: string | null } = {}
+): Promise<ProjectThemePreviewPayload | null> {
+  return postControlPlane<ProjectThemePreviewPayload>(
+    `/v1/projects/${encodeURIComponent(projectName)}/themes/preview`,
+    input
   );
 }
