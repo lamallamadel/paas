@@ -1,0 +1,41 @@
+name: control-plane-dashboard-integration
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "control-plane/**"
+      - "dashboard/src/app/api/contracts/**"
+      - "dashboard/src/app/api/apps/route.ts"
+      - "dashboard/src/app/api/projects/*/apps/route.ts"
+      - "dashboard/src/lib/control-plane-client.ts"
+      - ".github/workflows/control-plane-dashboard-integration.yml"
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: dashboard/package-lock.json
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pyyaml
+
+      - name: Run dashboard/control-plane integration smoke
+        run: bash control-plane/tests/smoke-dashboard-integration.sh
