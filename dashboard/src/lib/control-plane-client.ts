@@ -369,3 +369,23 @@ export async function deleteAppViaControlPlane(
     input
   );
 }
+
+
+export async function deployProjectViaControlPlane(
+  projectName: string
+): Promise<ActionResult | null> {
+  return postControlPlane<ActionResult>(
+    `/v1/projects/${encodeURIComponent(projectName)}/deploy`,
+    {}
+  );
+}
+
+export async function deleteProjectViaControlPlane(
+  projectName: string,
+  input: { purge?: boolean } = {}
+): Promise<RmResult | null> {
+  return postControlPlane<RmResult>(
+    `/v1/projects/${encodeURIComponent(projectName)}/delete`,
+    input
+  );
+}

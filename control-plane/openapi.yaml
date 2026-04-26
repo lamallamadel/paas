@@ -326,6 +326,34 @@ paths:
         "404":
           description: Project not found
 
+  /v1/projects/{projectName}/deploy:
+    post:
+      summary: Deploy a project
+      operationId: deployProject
+      parameters:
+        - name: projectName
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Project deploy result
+
+  /v1/projects/{projectName}/delete:
+    post:
+      summary: Delete a project
+      operationId: deleteProject
+      parameters:
+        - name: projectName
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Project delete result
+
   /v1/projects/{projectName}/apps:
     post:
       summary: Add an app ref to a project contract

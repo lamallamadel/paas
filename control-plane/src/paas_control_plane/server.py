@@ -12,6 +12,7 @@ from .app_readonly import app_diff_json, app_doctor_json, app_events_json, app_h
 from .app_operations import delete_app_json, deploy_app_json, refresh_app_json, restart_app_json
 from .project_contract import add_app_ref_to_project_contract, project_app_ref_result_dict
 from .project_readonly import list_projects_json, project_diff_json, project_doctor_json, project_events_json, project_info_json, project_status_json
+from .project_operations import delete_project_json, deploy_project_json
 from .contract_validation import (
     validate_contract_file,
     validate_contract_yaml,
@@ -67,6 +68,12 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             self.handle_app_operation(app_name, operation)
             return
 
+        project_operation_match = self.match_project_operation_path(path)
+        if project_operation_match:
+            project_name, operation = project_operation_match
+            self.handle_project_operation(project_name, operation)
+            return
+
         project_app_match = self.match_project_apps_path(path)
         if project_app_match:
             self.handle_add_project_app_ref(project_app_match)
@@ -89,6 +96,12 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
     def match_app_operation_path(self, path: str) -> tuple[str, str] | None:
         parts = [part for part in path.split("/") if part]
         if len(parts) == 4 and parts[0] == "v1" and parts[1] == "apps" and parts[3] in {"deploy", "restart", "refresh", "delete"}:
+            return unquote(parts[2]), parts[3]
+        return None
+
+    def match_project_operation_path(self, path: str) -> tuple[str, str] | None:
+        parts = [part for part in path.split("/") if part]
+        if len(parts) == 4 and parts[0] == "v1" and parts[1] == "projects" and parts[3] in {"deploy", "delete"}:
             return unquote(parts[2]), parts[3]
         return None
 
@@ -159,6 +172,23 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
                 return
             if operation == "delete":
                 self.write_json(200, delete_app_json(ROOT_DIR, app_name, purge=bool(body.get("purge", False))))
+                return
+            self.write_json(404, {"error": "not found"})
+        except FileNotFoundError as exc:
+            self.write_json(404, {"success": False, "error": str(exc)})
+        except subprocess.TimeoutExpired:
+            self.write_json(504, {"success": False, "error": "control-plane runtime command timed out"})
+        except Exception as exc:
+            self.write_json(500, {"success": False, "error": str(exc)})
+
+    def handle_project_operation(self, project_name: str, operation: str) -> None:
+        try:
+            body = self.read_json()
+            if operation == "deploy":
+                self.write_json(200, deploy_project_json(ROOT_DIR, project_name))
+                return
+            if operation == "delete":
+                self.write_json(200, delete_project_json(ROOT_DIR, project_name, purge=bool(body.get("purge", False))))
                 return
             self.write_json(404, {"error": "not found"})
         except FileNotFoundError as exc:
