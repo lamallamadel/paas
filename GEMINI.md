@@ -41,7 +41,12 @@ This project is a self-hosted, multi-tenant Platform-as-a-Service (PaaS) based o
   - `infra/scripts/deploy/apply-all-projects.sh`: Reconcile all projects.
 - **Terraform**: Managed in `infra/terraform/`.
 
-## Key Conventions
+## Key Architecture Decisions (ADRs & P1 Roadmap)
+
+- **Auth Unified Identity**: The dashboard API strictly enforces identity via `requireIdentity()`. This unifies NextAuth cookies, Keycloak OIDC Bearer tokens, and fallback static tokens for break-glass operations.
+- **CLI Architecture (Option B -> Option A)**: Currently, the CLI acts as a "local-operator" tool executing local Bash/Python scripts against the Kubeconfig. The long-term P1 roadmap (Option A) is to refactor the CLI into a true "remote-first" API client that exclusively communicates with the Dashboard API via OIDC Bearer tokens. For now, `paas auth login --oidc` is supported but operations run locally.
+- **Theme Rollbackability**: Themes are generated and compiled into the Keycloak image. In the future (P1), theme deployment should be made fully transactional with automated e2e login verification and rollback if the new theme is missing from the image.
+
 
 - **Isolation**: Each project MUST have its own Kubernetes namespace.
 - **Contract-First**: Changes to project deployments should be driven by updates to their respective contracts or the rendering logic.

@@ -573,6 +573,13 @@
                       "minLength": 1
                     }
                   },
+                  "postLogoutRedirectUris": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
                   "webOrigins": {
                     "type": "array",
                     "items": {
@@ -997,6 +1004,13 @@
                     ]
                   },
                   "redirectUris": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "postLogoutRedirectUris": {
                     "type": "array",
                     "items": {
                       "type": "string",

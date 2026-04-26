@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getToken } from "next-auth/jwt";
-import { authEnabled } from "@/lib/auth-enabled";
+import { requireIdentity } from "@/lib/require-identity";
 import { getKeycloakThemePreview } from "@/lib/keycloak-theme-preview";
 import { invalidAppNameResponse } from "@/lib/validate-name";
 
@@ -14,15 +13,9 @@ export async function POST(
   const bad = invalidAppNameResponse(name);
   if (bad) return bad;
 
-  if (authEnabled) {
-    const token = await getToken({
-      req: request,
-      secret: process.env.NEXTAUTH_SECRET,
-    });
-
-    if (!token) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+  const identity = await requireIdentity(request);
+  if (!identity.authenticated) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const body = await request.json().catch(() => ({} as { appName?: string }));

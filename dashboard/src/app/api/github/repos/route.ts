@@ -1,19 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getToken } from "next-auth/jwt";
+import { requireIdentity } from "@/lib/require-identity";
 import { isGitHubConfigured, getGitHubToken, listUserRepos } from "@/lib/github";
-import { authEnabled } from "@/lib/auth-enabled";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
-  if (authEnabled) {
-    const token = await getToken({
-      req: request,
-      secret: process.env.NEXTAUTH_SECRET,
-    });
-    if (!token) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+  const identity = await requireIdentity(request);
+  if (!identity.authenticated) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   if (!isGitHubConfigured()) {

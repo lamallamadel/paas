@@ -1,7 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getToken } from "next-auth/jwt";
+import { requireIdentity } from "@/lib/require-identity";
 import { addService } from "@/lib/paas-cli";
-import { authEnabled } from "@/lib/auth-enabled";
 import {
   auditAction,
   canPerformAction,
@@ -20,28 +19,22 @@ export async function POST(
 ) {
   const { name: projectName } = await params;
   const requesterId = getRequesterId(request.headers);
+  const identity = await requireIdentity(request);
 
-  if (authEnabled) {
-    const token = await getToken({
-      req: request,
-      secret: process.env.NEXTAUTH_SECRET,
+  if (!identity.authenticated) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  if (!canPerformAction("create", identity.roles)) {
+    auditAction({
+      action: "project:add-service",
+      appName: `${projectName}/service`,
+      requesterId,
+      outcome: "forbidden",
     });
-
-    if (!token) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    if (!canPerformAction("create", token.roles)) {
-      auditAction({
-        action: "project:add-service",
-        appName: `${projectName}/service`,
-        requesterId,
-        outcome: "forbidden",
-      });
-      return NextResponse.json(forbiddenActionResponse("create", token.roles), {
-        status: 403,
-      });
-    }
+    return NextResponse.json(forbiddenActionResponse("create", identity.roles), {
+      status: 403,
+    });
   }
 
   if (isReadOnlyMode) {

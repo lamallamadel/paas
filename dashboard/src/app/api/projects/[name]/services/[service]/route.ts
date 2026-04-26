@@ -1,7 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getToken } from "next-auth/jwt";
+import { requireIdentity } from "@/lib/require-identity";
 import { getServiceInfo, removeService } from "@/lib/paas-cli";
-import { authEnabled } from "@/lib/auth-enabled";
 import {
   auditAction,
   canPerformAction,
@@ -15,9 +14,14 @@ import { readOnlyErrorResponse } from "@/lib/read-only";
 export const dynamic = "force-dynamic";
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ name: string; service: string }> }
 ) {
+  const identity = await requireIdentity(request);
+  if (!identity.authenticated) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   const { name, service } = await params;
   try {
     const info = getServiceInfo(name, service);
@@ -36,28 +40,22 @@ export async function DELETE(
 ) {
   const { name: projectName, service } = await params;
   const requesterId = getRequesterId(request.headers);
+  const identity = await requireIdentity(request);
 
-  if (authEnabled) {
-    const token = await getToken({
-      req: request,
-      secret: process.env.NEXTAUTH_SECRET,
+  if (!identity.authenticated) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  if (!canPerformAction("destroy", identity.roles)) {
+    auditAction({
+      action: "project:remove-service",
+      appName: `${projectName}/${service}`,
+      requesterId,
+      outcome: "forbidden",
     });
-
-    if (!token) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    if (!canPerformAction("destroy", token.roles)) {
-      auditAction({
-        action: "project:remove-service",
-        appName: `${projectName}/${service}`,
-        requesterId,
-        outcome: "forbidden",
-      });
-      return NextResponse.json(forbiddenActionResponse("destroy", token.roles), {
-        status: 403,
-      });
-    }
+    return NextResponse.json(forbiddenActionResponse("destroy", identity.roles), {
+      status: 403,
+    });
   }
 
   if (isReadOnlyMode) {

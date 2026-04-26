@@ -743,6 +743,14 @@
             "minLength": 1
           }
         },
+        "postLogoutRedirectUris": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Allowed URIs for post-logout redirection. Keycloak requires an exact match or valid wildcard. Defaults to redirectUris with wildcard if not provided."
+        },
         "webOrigins": {
           "type": "array",
           "items": {

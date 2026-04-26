@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getToken } from "next-auth/jwt";
+import { requireIdentity } from "@/lib/require-identity";
 import { readOnlyErrorResponse } from "@/lib/read-only";
 import { isReadOnlyMode } from "@/lib/runtime-config";
 import { kubectlJson } from "@/lib/kubectl";
@@ -11,33 +11,26 @@ import {
   checkRateLimit,
   auditAction,
 } from "@/lib/action-guard";
-import { authEnabled } from "@/lib/auth-enabled";
 
 export async function POST(req: NextRequest) {
   const requesterId = getRequesterId(req.headers);
+  const identity = await requireIdentity(req);
 
-  if (authEnabled) {
-    const token = await getToken({
-      req,
-      secret: process.env.NEXTAUTH_SECRET,
+  if (!identity.authenticated) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  if (!canPerformAction("restart", identity.roles)) {
+    auditAction({
+      action: "platform-restart",
+      appName: "<platform>",
+      requesterId,
+      outcome: "forbidden",
+      detail: JSON.stringify(forbiddenActionResponse("restart", identity.roles)),
     });
-
-    if (!token) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    if (!canPerformAction("restart", token.roles)) {
-      auditAction({
-        action: "platform-restart",
-        appName: "<platform>",
-        requesterId,
-        outcome: "forbidden",
-        detail: JSON.stringify(forbiddenActionResponse("restart", token.roles)),
-      });
-      return NextResponse.json(forbiddenActionResponse("restart", token.roles), {
-        status: 403,
-      });
-    }
+    return NextResponse.json(forbiddenActionResponse("restart", identity.roles), {
+      status: 403,
+    });
   }
 
   if (isReadOnlyMode) {

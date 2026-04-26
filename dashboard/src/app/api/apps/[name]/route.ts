@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getToken } from "next-auth/jwt";
+import { requireIdentity } from "@/lib/require-identity";
 import { deleteApp, getAppInfo } from "@/lib/paas-cli";
 import { invalidAppNameResponse } from "@/lib/validate-name";
 import {
@@ -11,14 +11,18 @@ import {
 } from "@/lib/action-guard";
 import { readOnlyErrorResponse } from "@/lib/read-only";
 import { isReadOnlyMode } from "@/lib/runtime-config";
-import { authEnabled } from "@/lib/auth-enabled";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(
-  _request: Request,
+  request: NextRequest,
   { params }: { params: Promise<{ name: string }> }
 ) {
+  const identity = await requireIdentity(request);
+  if (!identity.authenticated) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   const { name } = await params;
   const bad = invalidAppNameResponse(name);
   if (bad) return bad;
@@ -37,29 +41,23 @@ export async function DELETE(
   const bad = invalidAppNameResponse(name);
   if (bad) return bad;
   const requesterId = getRequesterId(request.headers);
+  const identity = await requireIdentity(request);
 
-  if (authEnabled) {
-    const token = await getToken({
-      req: request,
-      secret: process.env.NEXTAUTH_SECRET,
+  if (!identity.authenticated) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  if (!canPerformAction("delete", identity.roles)) {
+    auditAction({
+      action: "delete",
+      appName: name,
+      requesterId,
+      outcome: "forbidden",
+      detail: JSON.stringify(forbiddenActionResponse("delete", identity.roles)),
     });
-
-    if (!token) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    if (!canPerformAction("delete", token.roles)) {
-      auditAction({
-        action: "delete",
-        appName: name,
-        requesterId,
-        outcome: "forbidden",
-        detail: JSON.stringify(forbiddenActionResponse("delete", token.roles)),
-      });
-      return NextResponse.json(forbiddenActionResponse("delete", token.roles), {
-        status: 403,
-      });
-    }
+    return NextResponse.json(forbiddenActionResponse("delete", identity.roles), {
+      status: 403,
+    });
   }
 
   if (isReadOnlyMode) {

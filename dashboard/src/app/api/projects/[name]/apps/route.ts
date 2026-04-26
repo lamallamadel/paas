@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getToken } from "next-auth/jwt";
+import { requireIdentity } from "@/lib/require-identity";
 import fs from "fs";
 import path from "path";
 import * as yaml from "js-yaml";
@@ -14,7 +14,6 @@ import {
   forbiddenActionResponse,
   getRequesterId,
 } from "@/lib/action-guard";
-import { authEnabled } from "@/lib/auth-enabled";
 
 export const dynamic = "force-dynamic";
 
@@ -44,27 +43,22 @@ export async function POST(
 ) {
   const { name: projectName } = await params;
   const requesterId = getRequesterId(request.headers);
+  const identity = await requireIdentity(request);
 
-  const token = authEnabled
-    ? await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET })
-    : null;
+  if (!identity.authenticated) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
 
-  if (authEnabled) {
-    if (!token) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    if (!canPerformAction("create", token.roles)) {
-      auditAction({
-        action: "project:create-app",
-        appName: `${projectName}/<new-app>`,
-        requesterId,
-        outcome: "forbidden",
-      });
-      return NextResponse.json(forbiddenActionResponse("create", token.roles), {
-        status: 403,
-      });
-    }
+  if (!canPerformAction("create", identity.roles)) {
+    auditAction({
+      action: "project:create-app",
+      appName: `${projectName}/<new-app>`,
+      requesterId,
+      outcome: "forbidden",
+    });
+    return NextResponse.json(forbiddenActionResponse("create", identity.roles), {
+      status: 403,
+    });
   }
 
   if (isReadOnlyMode) {
@@ -236,7 +230,7 @@ export async function POST(
   let deployWarning: string | undefined;
   let output = "";
   if (deploy) {
-    if (authEnabled && token && !canPerformAction("deploy", token.roles)) {
+    if (!canPerformAction("deploy", identity.roles)) {
       deployWarning = "App created but insufficient permissions to deploy";
     }
 

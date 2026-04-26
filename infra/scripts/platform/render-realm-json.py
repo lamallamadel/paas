@@ -134,9 +134,14 @@ for c in clients_cfg:
         kc_client["implicitFlowEnabled"] = False
 
     redirect_uris = c.get("redirectUris") or []
+    post_logout_uris = c.get("postLogoutRedirectUris")
     if redirect_uris:
         kc_client["redirectUris"] = redirect_uris
-        logout_uris = "##".join(uri.rstrip("*") + "*" if not uri.endswith("*") else uri for uri in redirect_uris)
+        if not post_logout_uris:
+            post_logout_uris = [uri.rstrip("*") + "*" if not uri.endswith("*") else uri for uri in redirect_uris]
+            
+    if post_logout_uris:
+        logout_uris = "##".join(post_logout_uris)
         kc_client.setdefault("attributes", {})["post.logout.redirect.uris"] = logout_uris
 
     web_origins = c.get("webOrigins") or []

@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getToken } from "next-auth/jwt";
+import { requireIdentity } from "@/lib/require-identity";
 import { listProjects } from "@/lib/paas-cli";
 import { readOnlyErrorResponse } from "@/lib/read-only";
 import { isReadOnlyMode } from "@/lib/runtime-config";
@@ -10,11 +10,15 @@ import {
   forbiddenActionResponse,
   getRequesterId,
 } from "@/lib/action-guard";
-import { authEnabled } from "@/lib/auth-enabled";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const identity = await requireIdentity(request);
+  if (!identity.authenticated) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   try {
     return NextResponse.json(listProjects());
   } catch (error) {
@@ -26,29 +30,23 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   const requesterId = getRequesterId(request.headers);
+  const identity = await requireIdentity(request);
 
-  if (authEnabled) {
-    const token = await getToken({
-      req: request,
-      secret: process.env.NEXTAUTH_SECRET,
+  if (!identity.authenticated) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  if (!canPerformAction("create", identity.roles)) {
+    auditAction({
+      action: "project:create",
+      appName: "<new-project>",
+      requesterId,
+      outcome: "forbidden",
+      detail: JSON.stringify(forbiddenActionResponse("create", identity.roles)),
     });
-
-    if (!token) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    if (!canPerformAction("create", token.roles)) {
-      auditAction({
-        action: "project:create",
-        appName: "<new-project>",
-        requesterId,
-        outcome: "forbidden",
-        detail: JSON.stringify(forbiddenActionResponse("create", token.roles)),
-      });
-      return NextResponse.json(forbiddenActionResponse("create", token.roles), {
-        status: 403,
-      });
-    }
+    return NextResponse.json(forbiddenActionResponse("create", identity.roles), {
+      status: 403,
+    });
   }
 
   if (isReadOnlyMode) {

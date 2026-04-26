@@ -37,6 +37,9 @@ auth:
   redirectUris:
     - "http://localhost:3000/api/auth/callback/keycloak"
     - "http://dashboard.dev.local/api/auth/callback/keycloak"
+  postLogoutRedirectUris:
+    - "http://localhost:3000/*"
+    - "http://dashboard.dev.local/*"
   webOrigins:
     - "http://localhost:3000"
     - "http://dashboard.dev.local"

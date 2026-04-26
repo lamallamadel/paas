@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getToken } from "next-auth/jwt";
+import { requireIdentity } from "@/lib/require-identity";
 import { deployProject } from "@/lib/paas-cli";
 import { invalidAppNameResponse } from "@/lib/validate-name";
 import {
@@ -11,7 +11,6 @@ import {
 } from "@/lib/action-guard";
 import { readOnlyErrorResponse } from "@/lib/read-only";
 import { isReadOnlyMode } from "@/lib/runtime-config";
-import { authEnabled } from "@/lib/auth-enabled";
 
 export const dynamic = "force-dynamic";
 
@@ -24,29 +23,23 @@ export async function POST(
   if (bad) return bad;
 
   const requesterId = getRequesterId(request.headers);
+  const identity = await requireIdentity(request);
 
-  if (authEnabled) {
-    const token = await getToken({
-      req: request,
-      secret: process.env.NEXTAUTH_SECRET,
+  if (!identity.authenticated) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  if (!canPerformAction("deploy", identity.roles)) {
+    auditAction({
+      action: "project:deploy",
+      appName: name,
+      requesterId,
+      outcome: "forbidden",
+      detail: JSON.stringify(forbiddenActionResponse("deploy", identity.roles)),
     });
-
-    if (!token) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    if (!canPerformAction("deploy", token.roles)) {
-      auditAction({
-        action: "project:deploy",
-        appName: name,
-        requesterId,
-        outcome: "forbidden",
-        detail: JSON.stringify(forbiddenActionResponse("deploy", token.roles)),
-      });
-      return NextResponse.json(forbiddenActionResponse("deploy", token.roles), {
-        status: 403,
-      });
-    }
+    return NextResponse.json(forbiddenActionResponse("deploy", identity.roles), {
+      status: 403,
+    });
   }
 
   if (isReadOnlyMode) {
