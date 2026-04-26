@@ -584,3 +584,29 @@ export async function buildAppViaControlPlane(
     {}
   );
 }
+
+
+export async function getAppLogsStreamViaControlPlane(
+  appName: string,
+  options: { previous?: boolean } = {}
+): Promise<ReadableStream<Uint8Array> | null> {
+  const baseUrl =
+    process.env.PAAS_CONTROL_PLANE_URL ||
+    process.env.CONTROL_PLANE_URL ||
+    "http://127.0.0.1:8787";
+
+  const params = new URLSearchParams();
+  params.set("follow", "true");
+  if (options.previous) params.set("previous", "true");
+
+  const response = await fetch(
+    `${baseUrl.replace(/\/$/, "")}/v1/apps/${encodeURIComponent(appName)}/logs?${params.toString()}`,
+    { cache: "no-store" }
+  );
+
+  if (!response.ok || !response.body) {
+    return null;
+  }
+
+  return response.body;
+}

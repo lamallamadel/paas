@@ -115,3 +115,35 @@ def app_logs_json(root: Path, app_name: str, *, previous: bool = False) -> dict[
     payload["previous"] = previous
     payload["output"] = "\n".join(str(line) for line in lines)
     return payload
+
+
+
+def app_logs_follow_process(
+    root: Path,
+    app_name: str,
+    *,
+    previous: bool = False,
+) -> subprocess.Popen[str]:
+    contract_path = find_app_contract(root, app_name)
+    script = root / "infra" / "scripts" / "paas" / "paas.sh"
+    if not script.exists():
+        raise FileNotFoundError(f"paas script not found: {script}")
+
+    kubeconfig = _kubeconfig(root)
+    args = ["bash", str(script), "logs", str(contract_path)]
+    if kubeconfig:
+        args.append(kubeconfig)
+    args.append("--follow")
+    if previous:
+        args.append("--previous")
+
+    return subprocess.Popen(
+        args,
+        cwd=str(root),
+        env=_shell_env(kubeconfig),
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        stdin=subprocess.DEVNULL,
+        bufsize=1,
+    )

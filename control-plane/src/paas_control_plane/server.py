@@ -11,7 +11,7 @@ from .app_build import app_build_status_json
 from .app_contract import app_contract_result_dict, create_app_contract
 from .app_readonly import app_diff_json, app_doctor_json, app_events_json, app_health_json, app_info_json, app_metrics_json, app_status_json, list_apps_json
 from .app_operations import build_app_json, delete_app_json, deploy_app_json, refresh_app_json, restart_app_json
-from .app_logs import app_logs_json
+from .app_logs import app_logs_follow_process, app_logs_json
 from .app_manifests import app_manifests_json
 from .app_metrics_series import app_metrics_series_json
 from .project_contract import add_app_ref_to_project_contract, project_app_ref_result_dict
@@ -273,6 +273,10 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             if view == "logs":
                 query = parse_qs(urlparse(self.path).query)
                 previous = query.get("previous", ["false"])[0] == "true"
+                follow = query.get("follow", ["false"])[0] == "true"
+                if follow:
+                    self.write_logs_follow_stream(app_name, previous=previous)
+                    return
                 self.write_json(200, app_logs_json(ROOT_DIR, app_name, previous=previous))
                 return
             if view == "manifests":
@@ -540,6 +544,48 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
         self.send_header("content-length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
+
+    def write_sse_event(self, event: str, payload: dict[str, Any]) -> None:
+        data = f"event: {event}\ndata: {json.dumps(payload, sort_keys=True)}\n\n".encode("utf-8")
+        self.wfile.write(data)
+        self.wfile.flush()
+
+    def write_logs_follow_stream(self, app_name: str, *, previous: bool = False) -> None:
+        process: subprocess.Popen[str] | None = None
+        self.send_response(200)
+        self.send_header("content-type", "text/event-stream")
+        self.send_header("cache-control", "no-cache, no-transform")
+        self.send_header("connection", "keep-alive")
+        self.end_headers()
+
+        try:
+            process = app_logs_follow_process(ROOT_DIR, app_name, previous=previous)
+            self.write_sse_event("open", {"name": app_name, "previous": previous})
+
+            if process.stdout is not None:
+                for line in process.stdout:
+                    clean = line.rstrip("\r\n")
+                    if clean:
+                        self.write_sse_event("line", {"line": clean})
+
+            code = process.wait()
+            if process.stderr is not None:
+                err = process.stderr.read().strip()
+                if err:
+                    self.write_sse_event("error", {"message": err})
+            self.write_sse_event("done", {"code": code})
+        except (BrokenPipeError, ConnectionResetError):
+            if process is not None:
+                process.terminate()
+        except Exception as exc:
+            try:
+                self.write_sse_event("error", {"message": str(exc)})
+                self.write_sse_event("done", {"code": 1})
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+        finally:
+            if process is not None and process.poll() is None:
+                process.terminate()
 
     def log_message(self, fmt: str, *args: Any) -> None:
         return

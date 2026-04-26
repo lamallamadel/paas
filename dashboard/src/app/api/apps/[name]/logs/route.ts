@@ -4,7 +4,7 @@ import { canPerformAction, forbiddenActionResponse } from "@/lib/action-guard";
 import { spawn } from "child_process";
 import path from "path";
 import { getAppLogs, getDefaultKubeconfig } from "@/lib/paas-cli";
-import { getAppLogsViaControlPlane } from "@/lib/control-plane-client";
+import { getAppLogsStreamViaControlPlane, getAppLogsViaControlPlane } from "@/lib/control-plane-client";
 import { invalidAppNameResponse } from "@/lib/validate-name";
 import { getContractPath } from "@/lib/contracts";
 import { paasScriptPath, repoRoot } from "@/lib/runtime-config";
@@ -54,6 +54,17 @@ export async function GET(
     } catch {
       return NextResponse.json({ error: "App not found" }, { status: 404 });
     }
+  }
+
+  const controlPlaneStream = await getAppLogsStreamViaControlPlane(name, { previous }).catch(() => null);
+  if (controlPlaneStream) {
+    return new Response(controlPlaneStream, {
+      headers: {
+        "Content-Type": "text/event-stream",
+        "Cache-Control": "no-cache, no-transform",
+        Connection: "keep-alive",
+      },
+    });
   }
 
   const contractPath = getContractPath(name);

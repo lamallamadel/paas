@@ -236,9 +236,18 @@ paths:
           required: true
           schema:
             type: string
+        - name: follow
+          in: query
+          required: false
+          description: Set true to stream logs as SSE
+          schema:
+            type: boolean
         - name: previous
           in: query
           required: false
+          description: Set true to fetch previous container logs
+          schema:
+            type: boolean
           schema:
             type: boolean
       responses:
