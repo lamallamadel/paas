@@ -6,7 +6,10 @@ import * as yaml from "js-yaml";
 import { getProjectContractPath } from "@/lib/contracts";
 import { createApp, buildApp, deployApp } from "@/lib/paas-cli";
 import { readOnlyErrorResponse } from "@/lib/read-only";
-import { createAppContractViaControlPlane } from "@/lib/control-plane-client";
+import {
+  addProjectAppRefViaControlPlane,
+  createAppContractViaControlPlane,
+} from "@/lib/control-plane-client";
 import { isReadOnlyMode, repoRoot } from "@/lib/runtime-config";
 import {
   auditAction,
@@ -248,22 +251,54 @@ export async function POST(
     return NextResponse.json({ error: errorMessage }, { status: 500 });
   }
 
-  // Step 2: Add ref to the project's .project.yaml
-  apps.push({ ref: createResult.contractPath });
-  contract.apps = apps;
+  // Step 2: Add ref to the project's .project.yaml.
+  // Prefer the control-plane boundary; keep legacy local write as fallback while migrating.
+  let projectUpdateSource: "control-plane" | "legacy" = "legacy";
+  const legacyUpdateProjectContract = () => {
+    apps.push({ ref: createResult.contractPath });
+    contract.apps = apps;
 
-  try {
     const newYaml = yaml.dump(contract, {
       lineWidth: -1,
       noRefs: true,
       quotingType: '"',
     });
     fs.writeFileSync(absPath, newYaml, "utf-8");
-  } catch {
-    return NextResponse.json(
-      { error: "App contract created but failed to update project contract" },
-      { status: 500 }
-    );
+  };
+
+  try {
+    const controlPlaneProjectUpdate = await addProjectAppRefViaControlPlane(projectName, {
+      projectPath: relPath,
+      appRef: createResult.contractPath,
+      write: true,
+    });
+
+    if (controlPlaneProjectUpdate) {
+      if (!controlPlaneProjectUpdate.success) {
+        const detail =
+          controlPlaneProjectUpdate.error ||
+          controlPlaneProjectUpdate.validation?.errors?.join("; ") ||
+          "Control-plane failed to update project contract";
+        throw new Error(detail);
+      }
+      projectUpdateSource = "control-plane";
+    } else {
+      legacyUpdateProjectContract();
+    }
+  } catch (error) {
+    try {
+      legacyUpdateProjectContract();
+    } catch {
+      const errorMessage =
+        error instanceof Error ? error.message : "control-plane project update failed";
+      return NextResponse.json(
+        {
+          error: "App contract created but failed to update project contract",
+          detail: errorMessage,
+        },
+        { status: 500 }
+      );
+    }
   }
 
   let deployed = false;
@@ -319,6 +354,7 @@ export async function POST(
     deployed,
     contractPath: createResult.contractPath,
     createSource: createResult.source,
+    projectUpdateSource,
     ...(output ? { output } : {}),
     ...(deployWarning ? { warning: deployWarning } : {}),
   });

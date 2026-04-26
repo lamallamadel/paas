@@ -21,6 +21,17 @@ export type ControlPlaneAppContractResult = {
   error?: string;
 };
 
+export type ControlPlaneProjectAppRefResult = {
+  success: boolean;
+  projectName?: string;
+  projectPath?: string;
+  appRef?: string;
+  yaml?: string;
+  validation?: ControlPlaneValidationResult;
+  warnings?: string[];
+  error?: string;
+};
+
 type ValidateContractInput = {
   kind: ControlPlaneContractKind;
   yaml: string;
@@ -112,6 +123,50 @@ export async function createAppContractViaControlPlane(
     name: payload.name,
     namespace: payload.namespace,
     contractPath: payload.contractPath ?? null,
+    yaml: typeof payload.yaml === "string" ? payload.yaml : "",
+    validation: payload.validation
+      ? {
+          valid: Boolean(payload.validation.valid),
+          kind: payload.validation.kind,
+          path: payload.validation.path,
+          errors: Array.isArray(payload.validation.errors) ? payload.validation.errors : [],
+          warnings: Array.isArray(payload.validation.warnings)
+            ? payload.validation.warnings
+            : [],
+          output:
+            typeof payload.validation.output === "string"
+              ? payload.validation.output
+              : "",
+          normalizedYaml:
+            typeof payload.validation.normalizedYaml === "string"
+              ? payload.validation.normalizedYaml
+              : null,
+        }
+      : undefined,
+    warnings: Array.isArray(payload.warnings) ? payload.warnings : [],
+    error: typeof payload.error === "string" ? payload.error : undefined,
+  };
+}
+
+
+export async function addProjectAppRefViaControlPlane(
+  projectName: string,
+  input: Record<string, unknown>
+): Promise<ControlPlaneProjectAppRefResult | null> {
+  const payload = await postControlPlane<ControlPlaneProjectAppRefResult>(
+    `/v1/projects/${encodeURIComponent(projectName)}/apps`,
+    input
+  );
+
+  if (!payload) {
+    return null;
+  }
+
+  return {
+    success: Boolean(payload.success),
+    projectName: payload.projectName,
+    projectPath: payload.projectPath,
+    appRef: payload.appRef,
     yaml: typeof payload.yaml === "string" ? payload.yaml : "",
     validation: payload.validation
       ? {
