@@ -3,6 +3,7 @@ import { requireIdentity } from "@/lib/require-identity";
 import { readOnlyErrorResponse } from "@/lib/read-only";
 import { isReadOnlyMode } from "@/lib/runtime-config";
 import { kubectlJson } from "@/lib/kubectl";
+import { restartPlatformDeploymentViaControlPlane } from "@/lib/control-plane-client";
 import { writeAuditLog } from "@/lib/audit-log";
 import {
   canPerformAction,
@@ -53,6 +54,11 @@ export async function POST(req: NextRequest) {
 
   if (!name || typeof name !== "string") {
     return NextResponse.json({ error: "missing name" }, { status: 400 });
+  }
+
+  const controlPlaneResult = await restartPlatformDeploymentViaControlPlane({ name, dryRun }).catch(() => null);
+  if (controlPlaneResult) {
+    return NextResponse.json(controlPlaneResult);
   }
 
   if (dryRun) {

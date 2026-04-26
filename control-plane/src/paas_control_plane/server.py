@@ -18,6 +18,7 @@ from .project_operations import delete_project_json, deploy_project_json
 from .project_services import add_service_json, attach_service_json, detach_service_json, remove_service_json, service_info_json
 from .project_topology import project_topology_json
 from .platform_readonly import platform_module_json
+from .platform_actions import platform_restart_json
 from .contract_validation import (
     validate_contract_file,
     validate_contract_yaml,
@@ -77,6 +78,10 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
 
         if path == "/v1/apps/contract":
             self.handle_create_app_contract()
+            return
+
+        if path == "/v1/platform/actions/restart":
+            self.handle_platform_restart()
             return
 
         app_operation_match = self.match_app_operation_path(path)
@@ -159,6 +164,20 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
         if len(parts) == 4 and parts[0] == "v1" and parts[1] == "projects" and parts[3] == "apps":
             return parts[2]
         return None
+
+    def handle_platform_restart(self) -> None:
+        try:
+            body = self.read_json()
+            name = body.get("name")
+            if not isinstance(name, str) or not name:
+                self.write_json(400, {"error": "missing name"})
+                return
+            dry_run = body.get("dryRun") is True
+            self.write_json(200, platform_restart_json(ROOT_DIR, name, dry_run=dry_run))
+        except subprocess.TimeoutExpired:
+            self.write_json(504, {"error": "control-plane runtime command timed out"})
+        except Exception as exc:
+            self.write_json(500, {"error": "restart failed", "detail": str(exc)})
 
     def handle_platform_readonly(self, module: str) -> None:
         try:

@@ -58,6 +58,18 @@ paths:
         "409":
           description: Contract already exists
 
+  /v1/platform/actions/restart:
+    post:
+      summary: Restart a platform deployment
+      operationId: restartPlatformDeployment
+      responses:
+        "200":
+          description: Platform restart result
+        "400":
+          description: Missing deployment name
+        "500":
+          description: Restart failed
+
   /v1/platform/database:
     get:
       summary: Get platform database status

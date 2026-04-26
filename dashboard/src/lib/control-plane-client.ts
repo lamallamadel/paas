@@ -4,6 +4,13 @@ export type ControlPlaneContractKind = "app" | "project";
 
 export type PlatformModulePayload = Record<string, unknown>;
 
+export type PlatformRestartPayload = {
+  status?: string;
+  message?: string;
+  error?: string;
+  detail?: string;
+};
+
 export type AppLogsPayload = {
   name?: string;
   namespace?: string;
@@ -510,5 +517,15 @@ export async function getPlatformModuleViaControlPlane(
 ): Promise<PlatformModulePayload | null> {
   return getControlPlane<PlatformModulePayload>(
     `/v1/platform/${encodeURIComponent(module)}`
+  );
+}
+
+
+export async function restartPlatformDeploymentViaControlPlane(
+  input: { name: string; dryRun?: boolean }
+): Promise<PlatformRestartPayload | null> {
+  return postControlPlane<PlatformRestartPayload>(
+    "/v1/platform/actions/restart",
+    input
   );
 }
