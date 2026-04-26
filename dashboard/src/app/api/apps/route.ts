@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
 import { listApps, createApp, buildApp, deployApp } from "@/lib/paas-cli";
 import { readOnlyErrorResponse } from "@/lib/read-only";
-import { createAppContractViaControlPlane } from "@/lib/control-plane-client";
+import { createAppContractViaControlPlane, listAppsViaControlPlane } from "@/lib/control-plane-client";
 import { isReadOnlyMode } from "@/lib/runtime-config";
 import {
   auditAction,
@@ -18,6 +18,11 @@ export async function GET(request: NextRequest) {
   const identity = await requireIdentity(request);
   if (!identity.authenticated) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const controlPlaneApps = await listAppsViaControlPlane().catch(() => null);
+  if (controlPlaneApps) {
+    return NextResponse.json(controlPlaneApps);
   }
 
   return NextResponse.json(listApps());

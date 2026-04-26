@@ -1,3 +1,5 @@
+import type { AppInfo, AppStatusPayload } from "./types";
+
 export type ControlPlaneContractKind = "app" | "project";
 
 export type ControlPlaneValidationResult = {
@@ -66,6 +68,34 @@ async function postControlPlane<T>(path: string, input: unknown): Promise<T | nu
         "Content-Type": "application/json",
       },
       body: JSON.stringify(input),
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      const body = await response.text().catch(() => "");
+      throw new Error(
+        `control-plane request failed with HTTP ${response.status}${body ? `: ${body}` : ""}`
+      );
+    }
+
+    return (await response.json()) as T;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function getControlPlane<T>(path: string): Promise<T | null> {
+  const baseUrl = controlPlaneBaseUrl();
+  if (!baseUrl) {
+    return null;
+  }
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs());
+
+  try {
+    const response = await fetch(`${baseUrl}${path}`, {
+      method: "GET",
       signal: controller.signal,
     });
 
@@ -190,4 +220,30 @@ export async function addProjectAppRefViaControlPlane(
     warnings: Array.isArray(payload.warnings) ? payload.warnings : [],
     error: typeof payload.error === "string" ? payload.error : undefined,
   };
+}
+
+
+export async function listAppsViaControlPlane(): Promise<AppInfo[] | null> {
+  const payload = await getControlPlane<{ items?: AppInfo[] } | AppInfo[]>("/v1/apps");
+  if (!payload) {
+    return null;
+  }
+  if (Array.isArray(payload)) {
+    return payload;
+  }
+  return Array.isArray(payload.items) ? payload.items : null;
+}
+
+export async function getAppInfoViaControlPlane(
+  appName: string
+): Promise<AppInfo | null> {
+  return getControlPlane<AppInfo>(`/v1/apps/${encodeURIComponent(appName)}`);
+}
+
+export async function getAppStatusViaControlPlane(
+  appName: string
+): Promise<AppStatusPayload | null> {
+  return getControlPlane<AppStatusPayload>(
+    `/v1/apps/${encodeURIComponent(appName)}/status`
+  );
 }

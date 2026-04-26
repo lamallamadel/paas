@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 from .app_contract import app_contract_result_dict, create_app_contract
+from .app_readonly import app_info_json, app_status_json, list_apps_json
 from .project_contract import add_app_ref_to_project_contract, project_app_ref_result_dict
 from .contract_validation import (
     validate_contract_file,
@@ -32,6 +34,12 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             self.write_json(200, {"status": "ok", "service": "paas-control-plane"})
             return
 
+        app_match = self.match_app_readonly_path(path)
+        if app_match:
+            app_name, view = app_match
+            self.handle_app_readonly(app_name, view)
+            return
+
         self.write_json(404, {"error": "not found"})
 
     def do_POST(self) -> None:
@@ -54,11 +62,43 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
 
 
 
+    def match_app_readonly_path(self, path: str) -> tuple[str | None, str] | None:
+        parts = [part for part in path.split("/") if part]
+        if len(parts) == 2 and parts[0] == "v1" and parts[1] == "apps":
+            return None, "list"
+        if len(parts) == 3 and parts[0] == "v1" and parts[1] == "apps":
+            return unquote(parts[2]), "info"
+        if len(parts) == 4 and parts[0] == "v1" and parts[1] == "apps" and parts[3] == "status":
+            return unquote(parts[2]), "status"
+        return None
+
     def match_project_apps_path(self, path: str) -> str | None:
         parts = [part for part in path.split("/") if part]
         if len(parts) == 4 and parts[0] == "v1" and parts[1] == "projects" and parts[3] == "apps":
             return parts[2]
         return None
+
+    def handle_app_readonly(self, app_name: str | None, view: str) -> None:
+        try:
+            if view == "list":
+                self.write_json(200, list_apps_json(ROOT_DIR))
+                return
+            if not app_name:
+                self.write_json(400, {"error": "app name is required"})
+                return
+            if view == "info":
+                self.write_json(200, app_info_json(ROOT_DIR, app_name))
+                return
+            if view == "status":
+                self.write_json(200, app_status_json(ROOT_DIR, app_name))
+                return
+            self.write_json(404, {"error": "not found"})
+        except FileNotFoundError as exc:
+            self.write_json(404, {"error": str(exc)})
+        except subprocess.TimeoutExpired:
+            self.write_json(504, {"error": "control-plane runtime command timed out"})
+        except Exception as exc:
+            self.write_json(500, {"error": str(exc)})
 
     def handle_add_project_app_ref(self, project_name: str) -> None:
         try:

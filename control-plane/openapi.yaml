@@ -59,12 +59,34 @@ paths:
           description: Contract already exists
 
   /v1/apps:
+    get:
+      summary: List apps
+      operationId: listApps
+      responses:
+        "200":
+          description: App list
     post:
       summary: Create an app
       operationId: createApp
       responses:
         "202":
           description: App creation operation accepted
+
+  /v1/apps/{appName}:
+    get:
+      summary: Get app info
+      operationId: getAppInfo
+      parameters:
+        - name: appName
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: App info
+        "404":
+          description: App not found
 
   /v1/apps/{appName}/deploy:
     post:
