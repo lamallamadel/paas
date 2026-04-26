@@ -758,6 +758,18 @@
             "minLength": 1
           }
         },
+        "deviceAuthorizationFlowEnabled": {
+          "type": "boolean",
+          "default": false
+        },
+        "directAccessGrantsEnabled": {
+          "type": "boolean",
+          "default": false
+        },
+        "serviceAccountsEnabled": {
+          "type": "boolean",
+          "default": false
+        },
         "scopes": {
           "type": "array",
           "items": {
