@@ -23,6 +23,7 @@ from .project_topology import project_topology_json
 from .project_theme_preview import project_theme_preview_json
 from .platform_readonly import platform_module_json
 from .platform_actions import platform_restart_json
+from .operation_store import OperationNotFound, create_operation_json, get_operation_json
 from .contract_validation import (
     validate_contract_file,
     validate_contract_yaml,
@@ -45,6 +46,11 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
 
         if path == "/health":
             self.write_json(200, {"status": "ok", "service": "paas-control-plane"})
+            return
+
+        operation_match = self.match_operation_path(path)
+        if operation_match:
+            self.handle_get_operation(operation_match)
             return
 
         platform_match = self.match_platform_readonly_path(path)
@@ -75,6 +81,10 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         path = urlparse(self.path).path
+
+        if path == "/v1/operations":
+            self.handle_create_operation()
+            return
 
         if path == "/v1/contracts/validate":
             self.handle_validate_contract()
@@ -123,6 +133,12 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
         self.write_json(404, {"error": "not found"})
 
 
+
+    def match_operation_path(self, path: str) -> str | None:
+        parts = [part for part in path.split("/") if part]
+        if len(parts) == 3 and parts[0] == "v1" and parts[1] == "operations":
+            return unquote(parts[2])
+        return None
 
     def match_platform_readonly_path(self, path: str) -> str | None:
         parts = [part for part in path.split("/") if part]
@@ -183,6 +199,23 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
         if len(parts) == 4 and parts[0] == "v1" and parts[1] == "projects" and parts[3] == "apps":
             return parts[2]
         return None
+
+    def handle_create_operation(self) -> None:
+        try:
+            body = self.read_json()
+            self.write_json(202, create_operation_json(ROOT_DIR, body))
+        except ValueError as exc:
+            self.write_json(400, {"error": str(exc)})
+        except Exception as exc:
+            self.write_json(500, {"error": str(exc)})
+
+    def handle_get_operation(self, operation_id: str) -> None:
+        try:
+            self.write_json(200, get_operation_json(ROOT_DIR, operation_id))
+        except OperationNotFound:
+            self.write_json(404, {"error": "operation not found"})
+        except Exception as exc:
+            self.write_json(500, {"error": str(exc)})
 
     def handle_create_project(self) -> None:
         try:
