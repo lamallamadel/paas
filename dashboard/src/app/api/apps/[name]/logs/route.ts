@@ -1,4 +1,6 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
+import { requireIdentity } from "@/lib/require-identity";
+import { canPerformAction, forbiddenActionResponse } from "@/lib/action-guard";
 import { spawn } from "child_process";
 import path from "path";
 import { getAppLogs, getDefaultKubeconfig } from "@/lib/paas-cli";
@@ -13,12 +15,20 @@ const REPO_ROOT = repoRoot;
 const PAAS_SCRIPT = paasScriptPath;
 
 export async function GET(
-  request: Request,
+  request: NextRequest,
   { params }: { params: Promise<{ name: string }> }
 ) {
   const { name } = await params;
   const bad = invalidAppNameResponse(name);
   if (bad) return bad;
+
+  const identity = await requireIdentity(request);
+  if (!identity.authenticated) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!canPerformAction("logs", identity.roles)) {
+    return NextResponse.json(forbiddenActionResponse("logs", identity.roles), { status: 403 });
+  }
   const url = new URL(request.url);
   const follow = url.searchParams.get("follow") === "true";
   const previous = url.searchParams.get("previous") === "true";

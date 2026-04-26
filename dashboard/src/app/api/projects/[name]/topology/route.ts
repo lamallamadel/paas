@@ -1,4 +1,6 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
+import { requireIdentity } from "@/lib/require-identity";
+import { canPerformAction, forbiddenActionResponse } from "@/lib/action-guard";
 import fs from "fs";
 import path from "path";
 import yaml from "js-yaml";
@@ -32,12 +34,20 @@ type KubePodList = {
 };
 
 export async function GET(
-  _request: Request,
+  request: NextRequest,
   { params }: { params: Promise<{ name: string }> }
 ) {
   const { name } = await params;
   const bad = invalidAppNameResponse(name);
   if (bad) return bad;
+
+  const identity = await requireIdentity(request);
+  if (!identity.authenticated) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!canPerformAction("get", identity.roles)) {
+    return NextResponse.json(forbiddenActionResponse("get", identity.roles), { status: 403 });
+  }
 
   const contractRelPath = getProjectContractPath(name);
   if (!contractRelPath) {

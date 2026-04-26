@@ -1,4 +1,6 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
+import { requireIdentity } from "@/lib/require-identity";
+import { canPerformAction, forbiddenActionResponse } from "@/lib/action-guard";
 import { kubectlJson } from "@/lib/kubectl";
 import { invalidAppNameResponse } from "@/lib/validate-name";
 import { getContractPath } from "@/lib/contracts";
@@ -14,12 +16,20 @@ function isPlaceholderImage(value: unknown): boolean {
 }
 
 export async function GET(
-  _request: Request,
+  request: NextRequest,
   { params }: { params: Promise<{ name: string }> }
 ) {
   const { name } = await params;
   const bad = invalidAppNameResponse(name);
   if (bad) return bad;
+
+  const identity = await requireIdentity(request);
+  if (!identity.authenticated) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!canPerformAction("doctor", identity.roles)) {
+    return NextResponse.json(forbiddenActionResponse("doctor", identity.roles), { status: 403 });
+  }
 
   const contractRel = getContractPath(name);
   if (!contractRel) {
