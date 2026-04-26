@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed
+Accepted — Partially Implemented
 
 ## Context
 
@@ -202,3 +202,44 @@ Dashboard that drives scripts
 to:
 
 Dashboard and CLI that consume a governed control-plane.
+
+
+## Implementation Status
+
+Implemented as of control-plane refoundation commits up to:
+
+- `9c38860` — remove legacy control-plane fallbacks from Dashboard API routes
+- `38fdfda` — normalize logs OpenAPI parameters
+- `095030b` — stream app logs follow endpoint
+- `9e4a1be` — serve app build execution endpoint
+- `99f1402` — serve app build status endpoint
+
+Completed:
+
+- Control-plane HTTP service exists.
+- OpenAPI surface exists for apps, projects, platform, contracts, services, build, logs, manifests, topology, themes.
+- Dashboard API routes for migrated surfaces call the control-plane instead of shelling directly.
+- Dashboard API routes no longer import `child_process`.
+- Dashboard API routes no longer import or call `kubectlJson`.
+- Boundary check enforces no direct kubectl adapter usage in `dashboard/src/app/api`.
+- Runtime script drift check is enforced.
+- Control-plane smoke coverage exists for migrated endpoints.
+- Dashboard build passes after migration.
+
+Partially completed:
+
+- Mutating actions are exposed through control-plane endpoints.
+- Build, deploy, restart, delete, attach/detach and project operations are migrated behind the control-plane boundary.
+- These are not yet fully modeled as durable typed operations with persisted operation status.
+
+Not completed:
+
+- CLI has not fully converged on the control-plane API.
+- Durable operation store and operation worker/reconciler are not complete.
+- Kubernetes-native CRD evaluation is not implemented.
+- Keycloak/theme synchronization as reconciled operations is not complete.
+- Legacy `paas.sh`, `paas_json.py`, `dashboard/src/lib/paas-cli.ts`, and `dashboard/src/lib/kubectl.ts` remain as legacy/runtime adapters, not product API route entrypoints.
+
+Current interpretation:
+
+This ADR is no longer merely proposed. Its containment and endpoint-migration phases are implemented, but the full target architecture remains partially implemented until durable operations, worker/reconciler, and CLI convergence are completed.
