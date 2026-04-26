@@ -11,6 +11,8 @@ from .app_operations import build_app_json, delete_app_json, deploy_app_json, re
 from .platform_actions import platform_restart_json
 from .project_create import create_project_json
 from .project_operations import delete_project_json, deploy_project_json
+from .project_services import add_service_json, attach_service_json, detach_service_json, remove_service_json
+from .project_contract import add_app_ref_to_project_contract, project_app_ref_result_dict
 
 
 class OperationNotFound(FileNotFoundError):
@@ -64,6 +66,29 @@ def _target_name(target: dict[str, Any], params: dict[str, Any]) -> str:
     return name
 
 
+def _service_type(target: dict[str, Any], params: dict[str, Any]) -> str:
+    service_type = _string(target.get("serviceType")) or _string(target.get("service")) or _string(params.get("serviceType")) or _string(params.get("service"))
+    if not service_type:
+        raise ValueError("operation serviceType is required")
+    return service_type
+
+
+def _app_name(target: dict[str, Any], params: dict[str, Any]) -> str:
+    app_name = _string(target.get("appName")) or _string(target.get("app")) or _string(params.get("appName")) or _string(params.get("app"))
+    if not app_name:
+        raise ValueError("operation appName is required")
+    return app_name
+
+
+def _options(params: dict[str, Any]) -> list[str]:
+    raw = params.get("options", [])
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        raise ValueError("operation options must be a list")
+    return [str(item) for item in raw]
+
+
 def _execute_operation(root: Path, operation_type: str, target: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]:
     if operation_type == "platform.restart":
         name = _target_name(target, params)
@@ -88,6 +113,33 @@ def _execute_operation(root: Path, operation_type: str, target: dict[str, Any], 
         return deploy_project_json(root, _target_name(target, params))
     if operation_type == "project.delete":
         return delete_project_json(root, _target_name(target, params), purge=params.get("purge") is True)
+
+    if operation_type == "project.service.add":
+        mode = _string(params.get("mode"))
+        if not mode:
+            raise ValueError("operation service mode is required")
+        return add_service_json(root, _target_name(target, params), _service_type(target, params), mode, _options(params))
+    if operation_type == "project.service.remove":
+        return remove_service_json(root, _target_name(target, params), _service_type(target, params))
+    if operation_type == "project.service.attach":
+        alias = params.get("alias")
+        theme = params.get("theme")
+        return attach_service_json(
+            root,
+            _target_name(target, params),
+            _service_type(target, params),
+            _app_name(target, params),
+            alias if isinstance(alias, str) and alias else None,
+            theme if isinstance(theme, dict) else None,
+        )
+    if operation_type == "project.service.detach":
+        return detach_service_json(root, _target_name(target, params), _service_type(target, params), _app_name(target, params))
+
+    if operation_type == "project.app.addRef":
+        body = dict(params)
+        body["projectName"] = _target_name(target, params)
+        result = add_app_ref_to_project_contract(body, root, write=bool(body.get("write", False)))
+        return project_app_ref_result_dict(result)
 
     raise ValueError(f"unsupported operation type: {operation_type}")
 

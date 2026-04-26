@@ -140,6 +140,14 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             return unquote(parts[2])
         return None
 
+    def wants_operation_response(self, body: dict[str, Any]) -> bool:
+        query = parse_qs(urlparse(self.path).query)
+        return (
+            query.get("mode", [""])[0] == "operation"
+            or query.get("asOperation", ["false"])[0] == "true"
+            or body.get("asOperation") is True
+        )
+
     def match_platform_readonly_path(self, path: str) -> str | None:
         parts = [part for part in path.split("/") if part]
         if len(parts) == 3 and parts[0] == "v1" and parts[1] == "platform" and parts[2] in {"database", "cache", "storage", "edge", "observability"}:
@@ -228,6 +236,19 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             if profile is not None and not isinstance(profile, str):
                 self.write_json(400, {"error": "profile must be a string"})
                 return
+            if self.wants_operation_response(body):
+                self.write_json(
+                    202,
+                    create_operation_json(
+                        ROOT_DIR,
+                        {
+                            "type": "project.create",
+                            "target": {"name": name},
+                            "params": {"profile": profile} if isinstance(profile, str) else {},
+                        },
+                    ),
+                )
+                return
             self.write_json(200, create_project_json(ROOT_DIR, name, profile))
         except FileExistsError as exc:
             self.write_json(409, {"error": str(exc)})
@@ -246,6 +267,19 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
                 self.write_json(400, {"error": "missing name"})
                 return
             dry_run = body.get("dryRun") is True
+            if self.wants_operation_response(body):
+                self.write_json(
+                    202,
+                    create_operation_json(
+                        ROOT_DIR,
+                        {
+                            "type": "platform.restart",
+                            "target": {"name": name},
+                            "params": {"dryRun": dry_run},
+                        },
+                    ),
+                )
+                return
             self.write_json(200, platform_restart_json(ROOT_DIR, name, dry_run=dry_run))
         except subprocess.TimeoutExpired:
             self.write_json(504, {"error": "control-plane runtime command timed out"})
@@ -329,6 +363,22 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
     def handle_app_operation(self, app_name: str, operation: str) -> None:
         try:
             body = self.read_json()
+            if self.wants_operation_response(body):
+                operation_type = f"app.{operation if operation != 'delete' else 'delete'}"
+                params = dict(body)
+                params.pop("asOperation", None)
+                self.write_json(
+                    202,
+                    create_operation_json(
+                        ROOT_DIR,
+                        {
+                            "type": operation_type,
+                            "target": {"name": app_name},
+                            "params": params,
+                        },
+                    ),
+                )
+                return
             if operation == "build":
                 self.write_json(200, build_app_json(ROOT_DIR, app_name))
                 return
@@ -355,6 +405,22 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
     def handle_project_operation(self, project_name: str, operation: str) -> None:
         try:
             body = self.read_json()
+            if self.wants_operation_response(body):
+                operation_type = f"project.{operation if operation != 'delete' else 'delete'}"
+                params = dict(body)
+                params.pop("asOperation", None)
+                self.write_json(
+                    202,
+                    create_operation_json(
+                        ROOT_DIR,
+                        {
+                            "type": operation_type,
+                            "target": {"name": project_name},
+                            "params": params,
+                        },
+                    ),
+                )
+                return
             if operation == "deploy":
                 self.write_json(200, deploy_project_json(ROOT_DIR, project_name))
                 return
@@ -441,6 +507,35 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
     ) -> None:
         try:
             body = self.read_json()
+            if self.wants_operation_response(body):
+                params = dict(body)
+                params.pop("asOperation", None)
+                if service_type:
+                    params.setdefault("serviceType", service_type)
+                if action == "add":
+                    operation_type = "project.service.add"
+                elif action == "info":
+                    operation_type = "project.service.remove"
+                elif action == "attach":
+                    operation_type = "project.service.attach"
+                elif action == "detach":
+                    operation_type = "project.service.detach"
+                else:
+                    self.write_json(404, {"error": "not found"})
+                    return
+                self.write_json(
+                    202,
+                    create_operation_json(
+                        ROOT_DIR,
+                        {
+                            "type": operation_type,
+                            "target": {"name": project_name},
+                            "params": params,
+                        },
+                    ),
+                )
+                return
+
             if action == "add":
                 candidate_service_type = body.get("serviceType")
                 mode = body.get("mode")
@@ -513,6 +608,22 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
     def handle_add_project_app_ref(self, project_name: str) -> None:
         try:
             body = self.read_json()
+            if self.wants_operation_response(body):
+                params = dict(body)
+                params.pop("asOperation", None)
+                self.write_json(
+                    202,
+                    create_operation_json(
+                        ROOT_DIR,
+                        {
+                            "type": "project.app.addRef",
+                            "target": {"name": project_name},
+                            "params": params,
+                        },
+                    ),
+                )
+                return
+
             body["projectName"] = project_name
             result = add_app_ref_to_project_contract(
                 body,
