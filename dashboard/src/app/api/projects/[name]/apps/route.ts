@@ -8,6 +8,7 @@ import { createApp, buildApp, deployApp } from "@/lib/paas-cli";
 import { readOnlyErrorResponse } from "@/lib/read-only";
 import {
   addProjectAppRefViaControlPlane,
+  buildAppViaControlPlane,
   createAppContractViaControlPlane,
 } from "@/lib/control-plane-client";
 import { isReadOnlyMode, repoRoot } from "@/lib/runtime-config";
@@ -312,7 +313,8 @@ export async function POST(
     // Build first for git-source apps (image is a placeholder until build runs)
     if (!deployWarning && sourceType === "git") {
       try {
-        const buildResult = buildApp(appName);
+        const controlPlaneBuild = await buildAppViaControlPlane(appName).catch(() => null);
+        const buildResult = controlPlaneBuild ?? buildApp(appName);
         output += buildResult.output || "";
         if (!buildResult.success) {
           deployWarning = "App created but build failed: " + (buildResult.output || "unknown error");

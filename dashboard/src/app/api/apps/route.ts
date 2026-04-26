@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
 import { listApps, createApp, buildApp, deployApp } from "@/lib/paas-cli";
 import { readOnlyErrorResponse } from "@/lib/read-only";
-import { createAppContractViaControlPlane, listAppsViaControlPlane } from "@/lib/control-plane-client";
+import { buildAppViaControlPlane, createAppContractViaControlPlane, listAppsViaControlPlane } from "@/lib/control-plane-client";
 import { isReadOnlyMode } from "@/lib/runtime-config";
 import {
   auditAction,
@@ -228,7 +228,8 @@ export async function POST(request: NextRequest) {
     // Build first for git-source apps (image is a placeholder until build runs)
     if (sourceType === "git") {
       try {
-        const buildResult = buildApp(name);
+        const controlPlaneBuild = await buildAppViaControlPlane(name).catch(() => null);
+        const buildResult = controlPlaneBuild ?? buildApp(name);
         output += buildResult.output || "";
         if (!buildResult.success) {
           deployWarning = "App created but build failed: " + (buildResult.output || "unknown error");

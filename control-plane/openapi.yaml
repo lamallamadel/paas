@@ -155,6 +155,20 @@ paths:
           description: App build status
         "404":
           description: App not found
+    post:
+      summary: Build an app image
+      operationId: buildApp
+      parameters:
+        - name: appName
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: App build result
+        "404":
+          description: App not found
 
   /v1/apps/{appName}/deploy:
     post:

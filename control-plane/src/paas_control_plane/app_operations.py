@@ -69,7 +69,7 @@ def _run_operation(
     *,
     purge: bool = False,
 ) -> dict[str, Any]:
-    if command not in {"deploy", "restart", "refresh", "rm"}:
+    if command not in {"deploy", "restart", "refresh", "rm", "build"}:
         raise ValueError(f"unsupported app operation command: {command}")
 
     contract_path = find_app_contract(root, app_name)
@@ -119,6 +119,10 @@ def _run_operation(
         payload["purged"] = bool(purge)
 
     return payload
+
+
+def build_app_json(root: Path, app_name: str) -> dict[str, Any]:
+    return _run_operation(root, "build", app_name)
 
 
 def deploy_app_json(root: Path, app_name: str) -> dict[str, Any]:

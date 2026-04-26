@@ -10,7 +10,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 from .app_build import app_build_status_json
 from .app_contract import app_contract_result_dict, create_app_contract
 from .app_readonly import app_diff_json, app_doctor_json, app_events_json, app_health_json, app_info_json, app_metrics_json, app_status_json, list_apps_json
-from .app_operations import delete_app_json, deploy_app_json, refresh_app_json, restart_app_json
+from .app_operations import build_app_json, delete_app_json, deploy_app_json, refresh_app_json, restart_app_json
 from .app_logs import app_logs_json
 from .app_manifests import app_manifests_json
 from .app_metrics_series import app_metrics_series_json
@@ -142,7 +142,7 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
 
     def match_app_operation_path(self, path: str) -> tuple[str, str] | None:
         parts = [part for part in path.split("/") if part]
-        if len(parts) == 4 and parts[0] == "v1" and parts[1] == "apps" and parts[3] in {"deploy", "restart", "refresh", "delete"}:
+        if len(parts) == 4 and parts[0] == "v1" and parts[1] == "apps" and parts[3] in {"build", "deploy", "restart", "refresh", "delete"}:
             return unquote(parts[2]), parts[3]
         return None
 
@@ -292,6 +292,9 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
     def handle_app_operation(self, app_name: str, operation: str) -> None:
         try:
             body = self.read_json()
+            if operation == "build":
+                self.write_json(200, build_app_json(ROOT_DIR, app_name))
+                return
             if operation == "deploy":
                 self.write_json(200, deploy_app_json(ROOT_DIR, app_name))
                 return
