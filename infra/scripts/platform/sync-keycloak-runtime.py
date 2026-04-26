@@ -29,6 +29,13 @@ PAAS_LEGACY_OR_TEST_ATTRS = {
     "paas_rest_test",
 }
 
+PAAS_USER_PASSWORD_SECRET_KEYS = {
+    "paas-admin": "PAAS_ADMIN_PASSWORD",
+    "paas-operator": "PAAS_OPERATOR_PASSWORD",
+    "paas-auditor": "PAAS_AUDITOR_PASSWORD",
+    "paas-viewer": "PAAS_VIEWER_PASSWORD",
+}
+
 
 def run(cmd: list[str], *, input_text: str | None = None) -> str:
     result = subprocess.run(
@@ -196,6 +203,34 @@ class KeycloakAdmin:
             expected=(204,),
         )
 
+    def get_user_by_username(self, realm: str, username: str) -> dict[str, Any] | None:
+        query = urllib.parse.urlencode({"username": username, "exact": "true"})
+        users = self.request(
+            "GET",
+            f"/admin/realms/{urllib.parse.quote(realm)}/users?{query}",
+        )
+        return users[0] if users else None
+
+    def put_user(self, realm: str, user_id: str, representation: dict[str, Any]) -> None:
+        self.request(
+            "PUT",
+            f"/admin/realms/{urllib.parse.quote(realm)}/users/{urllib.parse.quote(user_id)}",
+            representation,
+            expected=(204,),
+        )
+
+    def reset_user_password(self, realm: str, user_id: str, password: str) -> None:
+        self.request(
+            "PUT",
+            f"/admin/realms/{urllib.parse.quote(realm)}/users/{urllib.parse.quote(user_id)}/reset-password",
+            {
+                "type": "password",
+                "value": password,
+                "temporary": False,
+            },
+            expected=(204,),
+        )
+
 
 def render_realm(project_path: Path) -> dict[str, Any]:
     output = run(["python3", str(RENDER_REALM), str(project_path)])
@@ -288,6 +323,34 @@ def sync_client_attributes(admin: KeycloakAdmin, rendered: dict[str, Any]) -> No
         admin.put_client(realm, current_ref["id"], current)
 
 
+def sync_user_credentials(admin: KeycloakAdmin, rendered: dict[str, Any], namespace: str, secret: str) -> None:
+    realm = rendered["realm"]
+
+    if realm != "paas":
+        return
+
+    for username, secret_key in PAAS_USER_PASSWORD_SECRET_KEYS.items():
+        try:
+            password = kubectl_secret_value(namespace, secret, secret_key)
+        except Exception:
+            print(f"user {realm}/{username}: password secret {secret_key} missing; skip")
+            continue
+
+        user_ref = admin.get_user_by_username(realm, username)
+        if not user_ref:
+            print(f"user {realm}/{username}: not found; skip password sync")
+            continue
+
+        user = dict(user_ref)
+        user["enabled"] = True
+        user["emailVerified"] = True
+        user["requiredActions"] = []
+
+        admin.put_user(realm, user["id"], user)
+        admin.reset_user_password(realm, user["id"], password)
+        print(f"user {realm}/{username}: password synced from {secret_key}")
+
+
 def verify(admin: KeycloakAdmin, rendered: dict[str, Any]) -> None:
     realm = rendered["realm"]
     current = admin.get_realm(realm)
@@ -367,6 +430,7 @@ def main() -> int:
         for rendered in rendered_realms:
             sync_realm(admin, rendered)
             sync_client_attributes(admin, rendered)
+            sync_user_credentials(admin, rendered, args.namespace, args.secret)
             verify(admin, rendered)
 
         return 0
