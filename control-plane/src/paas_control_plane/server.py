@@ -1,0 +1,93 @@
+from __future__ import annotations
+
+import json
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlparse
+
+from .contract_validation import (
+    validate_contract_file,
+    validate_contract_yaml,
+    validation_result_dict,
+)
+
+
+ROOT_DIR = Path(__file__).resolve().parents[3]
+
+
+def json_bytes(payload: dict[str, Any]) -> bytes:
+    return json.dumps(payload, indent=2, sort_keys=True).encode("utf-8")
+
+
+class ControlPlaneHandler(BaseHTTPRequestHandler):
+    server_version = "paas-control-plane/0.1"
+
+    def do_GET(self) -> None:
+        path = urlparse(self.path).path
+
+        if path == "/health":
+            self.write_json(200, {"status": "ok", "service": "paas-control-plane"})
+            return
+
+        self.write_json(404, {"error": "not found"})
+
+    def do_POST(self) -> None:
+        path = urlparse(self.path).path
+
+        if path == "/v1/contracts/validate":
+            self.handle_validate_contract()
+            return
+
+        self.write_json(404, {"error": "not found"})
+
+    def handle_validate_contract(self) -> None:
+        try:
+            body = self.read_json()
+            kind = body.get("kind")
+            if kind not in ("app", "project"):
+                self.write_json(400, {"error": "kind must be app or project"})
+                return
+
+            if isinstance(body.get("yaml"), str):
+                result = validate_contract_yaml(body["yaml"], kind, ROOT_DIR)
+            elif isinstance(body.get("path"), str):
+                result = validate_contract_file(body["path"], kind, ROOT_DIR)
+            else:
+                self.write_json(400, {"error": "request must include yaml or path"})
+                return
+
+            self.write_json(200, validation_result_dict(result))
+        except Exception as exc:
+            self.write_json(500, {"error": str(exc)})
+
+    def read_json(self) -> dict[str, Any]:
+        size = int(self.headers.get("content-length", "0") or "0")
+        raw = self.rfile.read(size)
+        if not raw:
+            return {}
+        data = json.loads(raw.decode("utf-8"))
+        if not isinstance(data, dict):
+            raise ValueError("JSON body must be an object")
+        return data
+
+    def write_json(self, status: int, payload: dict[str, Any]) -> None:
+        data = json_bytes(payload)
+        self.send_response(status)
+        self.send_header("content-type", "application/json")
+        self.send_header("content-length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def log_message(self, fmt: str, *args: Any) -> None:
+        return
+
+
+def run(host: str = "127.0.0.1", port: int = 8787) -> None:
+    server = ThreadingHTTPServer((host, port), ControlPlaneHandler)
+    print(f"paas-control-plane listening on http://{host}:{port}", flush=True)
+    server.serve_forever()
+
+
+if __name__ == "__main__":
+    run()

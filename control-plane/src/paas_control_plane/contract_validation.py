@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import tempfile
 from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import Literal
@@ -92,5 +93,19 @@ def validate_contract_file(path: str | Path, kind: ContractKind, root: Path | No
     )
 
 
+def validate_contract_yaml(yaml_text: str, kind: ContractKind, root: Path | None = None) -> ValidationResult:
+    root_dir = root or repo_root()
+    suffix = ".app.yaml" if kind == "app" else ".project.yaml"
+
+    with tempfile.TemporaryDirectory(prefix="paas-control-plane-") as tmp:
+        contract_path = Path(tmp) / f"draft{suffix}"
+        contract_path.write_text(yaml_text, encoding="utf-8")
+        return validate_contract_file(contract_path, kind, root_dir)
+
+
+def validation_result_dict(result: ValidationResult) -> dict:
+    return asdict(result)
+
+
 def validation_result_json(result: ValidationResult) -> str:
-    return json.dumps(asdict(result), indent=2, sort_keys=True)
+    return json.dumps(validation_result_dict(result), indent=2, sort_keys=True)
