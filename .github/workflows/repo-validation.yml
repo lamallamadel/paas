@@ -53,6 +53,9 @@ jobs:
       - name: Check control-plane boundaries
         run: bash infra/scripts/ci/check-control-plane-boundaries.sh
 
+      - name: Smoke control-plane contract validation
+        run: bash control-plane/tests/smoke-contract-validation.sh
+
       - name: Install dashboard dependencies
         run: npm --prefix dashboard ci
 
@@ -96,6 +99,7 @@ jobs:
           bash -n infra/scripts/ci/check-forbidden-tracked-files.sh
           bash -n infra/scripts/ci/check-paas-json.sh
           bash -n infra/scripts/ci/check-control-plane-boundaries.sh
+          bash -n control-plane/tests/smoke-contract-validation.sh
           bash -n infra/scripts/ci/check-kustomize-builds.sh
           bash -n infra/scripts/ci/check-ghost-registry-api.sh
           bash -n infra/scripts/ci/check-platform-dashboard-ui.sh
