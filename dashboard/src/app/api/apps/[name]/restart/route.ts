@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
 import { restartApp } from "@/lib/paas-cli";
+import { restartAppViaControlPlane } from "@/lib/control-plane-client";
 import { invalidAppNameResponse } from "@/lib/validate-name";
 import {
   auditAction,
@@ -62,7 +63,8 @@ export async function POST(
   }
 
   try {
-    const result = restartApp(name);
+    const controlPlaneResult = await restartAppViaControlPlane(name).catch(() => null);
+    const result = controlPlaneResult ?? restartApp(name);
     auditAction({
       action: "restart",
       appName: name,

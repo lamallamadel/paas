@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
 import { deleteApp, getAppInfo } from "@/lib/paas-cli";
-import { getAppInfoViaControlPlane } from "@/lib/control-plane-client";
+import { deleteAppViaControlPlane, getAppInfoViaControlPlane } from "@/lib/control-plane-client";
 import { invalidAppNameResponse } from "@/lib/validate-name";
 import {
   auditAction,
@@ -88,7 +88,8 @@ export async function DELETE(
   }
 
   try {
-    const result = deleteApp(name, { purge: body.purge === true });
+    const controlPlaneResult = await deleteAppViaControlPlane(name, { purge: body.purge === true }).catch(() => null);
+    const result = controlPlaneResult ?? deleteApp(name, { purge: body.purge === true });
     auditAction({
       action: "delete",
       appName: name,

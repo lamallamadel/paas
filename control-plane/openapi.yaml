@@ -99,8 +99,50 @@ paths:
           schema:
             type: string
       responses:
-        "202":
-          description: Deploy operation accepted
+        "200":
+          description: Deploy result
+
+  /v1/apps/{appName}/restart:
+    post:
+      summary: Restart an app
+      operationId: restartApp
+      parameters:
+        - name: appName
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Restart result
+
+  /v1/apps/{appName}/refresh:
+    post:
+      summary: Refresh an app
+      operationId: refreshApp
+      parameters:
+        - name: appName
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Refresh result
+
+  /v1/apps/{appName}/delete:
+    post:
+      summary: Delete an app
+      operationId: deleteApp
+      parameters:
+        - name: appName
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Delete result
 
   /v1/apps/{appName}/status:
     get:

@@ -1,4 +1,4 @@
-import type { AppDiffPayload, AppDoctorPayload, AppEventsPayload, AppHealthPayload, AppInfo, AppMetricsPayload, AppStatusPayload, ProjectInfo, ProjectListPayload, ProjectStatusPayload } from "./types";
+import type { ActionResult, AppDiffPayload, AppDoctorPayload, AppEventsPayload, AppHealthPayload, AppInfo, AppMetricsPayload, AppStatusPayload, ProjectInfo, ProjectListPayload, ProjectStatusPayload, RmResult } from "./types";
 
 export type ControlPlaneContractKind = "app" | "project";
 
@@ -329,5 +329,43 @@ export async function getProjectDiffViaControlPlane(
 ): Promise<AppDiffPayload | null> {
   return getControlPlane<AppDiffPayload>(
     `/v1/projects/${encodeURIComponent(projectName)}/diff`
+  );
+}
+
+
+export async function deployAppViaControlPlane(
+  appName: string
+): Promise<ActionResult | null> {
+  return postControlPlane<ActionResult>(
+    `/v1/apps/${encodeURIComponent(appName)}/deploy`,
+    {}
+  );
+}
+
+export async function restartAppViaControlPlane(
+  appName: string
+): Promise<ActionResult | null> {
+  return postControlPlane<ActionResult>(
+    `/v1/apps/${encodeURIComponent(appName)}/restart`,
+    {}
+  );
+}
+
+export async function refreshAppViaControlPlane(
+  appName: string
+): Promise<ActionResult | null> {
+  return postControlPlane<ActionResult>(
+    `/v1/apps/${encodeURIComponent(appName)}/refresh`,
+    {}
+  );
+}
+
+export async function deleteAppViaControlPlane(
+  appName: string,
+  input: { purge?: boolean } = {}
+): Promise<RmResult | null> {
+  return postControlPlane<RmResult>(
+    `/v1/apps/${encodeURIComponent(appName)}/delete`,
+    input
   );
 }

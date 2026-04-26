@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
 import { deployApp } from "@/lib/paas-cli";
+import { deployAppViaControlPlane } from "@/lib/control-plane-client";
 import { invalidAppNameResponse } from "@/lib/validate-name";
 import {
   auditAction,
@@ -62,7 +63,8 @@ export async function POST(
   }
 
   try {
-    const result = deployApp(name);
+    const controlPlaneResult = await deployAppViaControlPlane(name).catch(() => null);
+    const result = controlPlaneResult ?? deployApp(name);
     auditAction({
       action: "deploy",
       appName: name,
