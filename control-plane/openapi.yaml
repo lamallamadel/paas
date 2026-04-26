@@ -360,6 +360,17 @@ paths:
       responses:
         "200":
           description: Project list
+    post:
+      summary: Create a project contract
+      operationId: createProject
+      responses:
+        "200":
+          description: Project contract created
+        "400":
+          description: Invalid project create request
+        "409":
+          description: Project contract already exists
+
 
   /v1/projects/{projectName}:
     get:

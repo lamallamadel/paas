@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
 import { listProjects } from "@/lib/paas-cli";
-import { listProjectsViaControlPlane } from "@/lib/control-plane-client";
+import { createProjectViaControlPlane, listProjectsViaControlPlane } from "@/lib/control-plane-client";
 import { readOnlyErrorResponse } from "@/lib/read-only";
 import { isReadOnlyMode } from "@/lib/runtime-config";
 import {
@@ -85,12 +85,13 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // Use paas.sh project create
+  // Use control-plane first, then keep legacy paas.sh fallback.
   const { createProject } = await import("@/lib/paas-cli");
 
   let result;
   try {
-    result = createProject(name, profile);
+    const controlPlaneResult = await createProjectViaControlPlane({ name, profile }).catch(() => null);
+    result = controlPlaneResult ?? createProject(name, profile);
   } catch (error) {
     const errorMessage =
       error instanceof Error ? error.message : "Failed to create project";

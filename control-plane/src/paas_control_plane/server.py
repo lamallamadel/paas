@@ -14,6 +14,7 @@ from .app_logs import app_logs_json
 from .app_manifests import app_manifests_json
 from .app_metrics_series import app_metrics_series_json
 from .project_contract import add_app_ref_to_project_contract, project_app_ref_result_dict
+from .project_create import create_project_json
 from .project_readonly import list_projects_json, project_diff_json, project_doctor_json, project_events_json, project_info_json, project_status_json
 from .project_operations import delete_project_json, deploy_project_json
 from .project_services import add_service_json, attach_service_json, detach_service_json, remove_service_json, service_info_json
@@ -84,6 +85,10 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
 
         if path == "/v1/platform/actions/restart":
             self.handle_platform_restart()
+            return
+
+        if path == "/v1/projects":
+            self.handle_create_project()
             return
 
         app_operation_match = self.match_app_operation_path(path)
@@ -177,6 +182,27 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
         if len(parts) == 4 and parts[0] == "v1" and parts[1] == "projects" and parts[3] == "apps":
             return parts[2]
         return None
+
+    def handle_create_project(self) -> None:
+        try:
+            body = self.read_json()
+            name = body.get("name")
+            profile = body.get("profile")
+            if not isinstance(name, str) or not name:
+                self.write_json(400, {"error": "name is required"})
+                return
+            if profile is not None and not isinstance(profile, str):
+                self.write_json(400, {"error": "profile must be a string"})
+                return
+            self.write_json(200, create_project_json(ROOT_DIR, name, profile))
+        except FileExistsError as exc:
+            self.write_json(409, {"error": str(exc)})
+        except ValueError as exc:
+            self.write_json(400, {"error": str(exc)})
+        except subprocess.TimeoutExpired:
+            self.write_json(504, {"error": "control-plane runtime command timed out"})
+        except Exception as exc:
+            self.write_json(500, {"error": str(exc)})
 
     def handle_platform_restart(self) -> None:
         try:

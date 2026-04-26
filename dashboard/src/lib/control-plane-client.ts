@@ -1,4 +1,4 @@
-import type { ActionResult, AppDiffPayload, AppDoctorPayload, AppEventsPayload, AppHealthPayload, AppInfo, AppMetricsPayload, AppStatusPayload, ProjectInfo, ProjectListPayload, ProjectStatusPayload, RmResult, ServiceActionResult, ServiceInfoPayload, TopologyData } from "./types";
+import type { ActionResult, CreateResult, AppDiffPayload, AppDoctorPayload, AppEventsPayload, AppHealthPayload, AppInfo, AppMetricsPayload, AppStatusPayload, ProjectInfo, ProjectListPayload, ProjectStatusPayload, RmResult, ServiceActionResult, ServiceInfoPayload, TopologyData } from "./types";
 
 export type ControlPlaneContractKind = "app" | "project";
 
@@ -555,4 +555,11 @@ export async function getProjectThemePreviewViaControlPlane(
     `/v1/projects/${encodeURIComponent(projectName)}/themes/preview`,
     input
   );
+}
+
+
+export async function createProjectViaControlPlane(
+  input: { name: string; profile?: string }
+): Promise<CreateResult | null> {
+  return postControlPlane<CreateResult>("/v1/projects", input);
 }
