@@ -7,6 +7,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from .app_contract import app_contract_result_dict, create_app_contract
+from .project_contract import add_app_ref_to_project_contract, project_app_ref_result_dict
 from .contract_validation import (
     validate_contract_file,
     validate_contract_yaml,
@@ -44,8 +45,35 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             self.handle_create_app_contract()
             return
 
+        project_app_match = self.match_project_apps_path(path)
+        if project_app_match:
+            self.handle_add_project_app_ref(project_app_match)
+            return
+
         self.write_json(404, {"error": "not found"})
 
+
+
+    def match_project_apps_path(self, path: str) -> str | None:
+        parts = [part for part in path.split("/") if part]
+        if len(parts) == 4 and parts[0] == "v1" and parts[1] == "projects" and parts[3] == "apps":
+            return parts[2]
+        return None
+
+    def handle_add_project_app_ref(self, project_name: str) -> None:
+        try:
+            body = self.read_json()
+            body["projectName"] = project_name
+            result = add_app_ref_to_project_contract(
+                body,
+                ROOT_DIR,
+                write=bool(body.get("write", False)),
+            )
+            self.write_json(200 if result.success else 400, project_app_ref_result_dict(result))
+        except FileNotFoundError as exc:
+            self.write_json(404, {"success": False, "error": str(exc)})
+        except Exception as exc:
+            self.write_json(400, {"success": False, "error": str(exc)})
 
     def handle_create_app_contract(self) -> None:
         try:

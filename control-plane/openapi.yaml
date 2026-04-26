@@ -96,8 +96,8 @@ paths:
 
   /v1/projects/{projectName}/apps:
     post:
-      summary: Add an app to a project
-      operationId: addProjectApp
+      summary: Add an app ref to a project contract
+      operationId: addProjectAppRef
       parameters:
         - name: projectName
           in: path
