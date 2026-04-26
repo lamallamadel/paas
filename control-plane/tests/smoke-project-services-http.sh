@@ -9,15 +9,24 @@ PORT="${PAAS_CONTROL_PLANE_SMOKE_PORT:-8796}"
 LOG_FILE="/tmp/paas-control-plane-project-services-http.log"
 export PAAS_KUBECONFIG_PATH="$TMP_DIR/missing-kubeconfig.yaml"
 
+PROJECT_CONTRACT="infra/platform-contract/examples/project-dashboard.project.yaml"
+APP_CONTRACT="infra/platform-contract/examples/ghost-deployments.app.yaml"
+PROJECT_BACKUP="$TMP_DIR/project-dashboard.project.yaml.backup"
+APP_BACKUP="$TMP_DIR/ghost-deployments.app.yaml.backup"
+cp "$PROJECT_CONTRACT" "$PROJECT_BACKUP"
+cp "$APP_CONTRACT" "$APP_BACKUP"
+
 cleanup() {
   kill "${PID:-}" >/dev/null 2>&1 || true
+  if [[ -f "$PROJECT_BACKUP" ]]; then
+    cp "$PROJECT_BACKUP" "$PROJECT_CONTRACT"
+  fi
+  if [[ -f "$APP_BACKUP" ]]; then
+    cp "$APP_BACKUP" "$APP_CONTRACT"
+  fi
   rm -rf "$TMP_DIR"
 }
 trap cleanup EXIT
-
-SOURCE_PROJECT="infra/platform-contract/examples/project-dashboard.project.yaml"
-PROJECT_COPY="$TMP_DIR/project-dashboard.project.yaml"
-cp "$SOURCE_PROJECT" "$PROJECT_COPY"
 
 python3 control-plane/scripts/serve.py --host 127.0.0.1 --port "$PORT" >"$LOG_FILE" 2>&1 &
 PID="$!"
