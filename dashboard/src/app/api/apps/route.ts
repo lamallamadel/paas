@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
 import { listApps, createApp, buildApp, deployApp } from "@/lib/paas-cli";
 import { readOnlyErrorResponse } from "@/lib/read-only";
-import { buildAppViaControlPlane, createAppContractViaControlPlane, listAppsViaControlPlane } from "@/lib/control-plane-client";
+import { buildAppViaControlPlane, createAppContractViaControlPlane, deployAppViaControlPlane, listAppsViaControlPlane } from "@/lib/control-plane-client";
 import { isReadOnlyMode } from "@/lib/runtime-config";
 import {
   auditAction,
@@ -242,7 +242,8 @@ export async function POST(request: NextRequest) {
 
     if (!deployWarning) {
       try {
-        const deployResult = deployApp(name);
+        const controlPlaneDeploy = await deployAppViaControlPlane(name).catch(() => null);
+        const deployResult = controlPlaneDeploy ?? deployApp(name);
         deployed = deployResult.success;
         if (deployResult.output) output += (output ? "\n" : "") + deployResult.output;
         if (!deployResult.success) {

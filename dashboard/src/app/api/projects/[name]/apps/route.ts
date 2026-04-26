@@ -10,6 +10,7 @@ import {
   addProjectAppRefViaControlPlane,
   buildAppViaControlPlane,
   createAppContractViaControlPlane,
+  deployAppViaControlPlane,
 } from "@/lib/control-plane-client";
 import { isReadOnlyMode, repoRoot } from "@/lib/runtime-config";
 import {
@@ -327,7 +328,8 @@ export async function POST(
 
     if (!deployWarning) {
       try {
-        const deployResult = deployApp(appName);
+        const controlPlaneDeploy = await deployAppViaControlPlane(appName).catch(() => null);
+        const deployResult = controlPlaneDeploy ?? deployApp(appName);
         deployed = deployResult.success;
         if (deployResult.output) output += (output ? "\n" : "") + deployResult.output;
         if (!deployResult.success) {

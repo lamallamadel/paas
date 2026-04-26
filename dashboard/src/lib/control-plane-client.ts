@@ -30,6 +30,53 @@ export type AppManifestsPayload = {
 
 export type AppBuildStatusPayload = Record<string, unknown>;
 
+type OperationEnvelope<T> = {
+  operationId: string;
+  type: string;
+  status: string;
+  target?: Record<string, unknown>;
+  params?: Record<string, unknown>;
+  result?: T | null;
+  error?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+  startedAt?: string;
+  finishedAt?: string;
+};
+
+type OperationDecorated<T> = T & {
+  operationId: string;
+  operationType: string;
+  operationStatus: string;
+  operation: OperationEnvelope<T>;
+};
+
+function materializeOperation<T>(operation: OperationEnvelope<T>): OperationDecorated<T> {
+  const result =
+    operation.result && typeof operation.result === "object"
+      ? ({ ...(operation.result as object) } as Record<string, unknown>)
+      : {};
+
+  if (!("success" in result)) {
+    result.success = operation.status === "succeeded";
+  }
+  if (!("output" in result)) {
+    result.output = operation.error ?? "";
+  }
+  if (operation.error && !("error" in result)) {
+    result.error = operation.error;
+  }
+
+  return {
+    ...(result as T),
+    operationId: operation.operationId,
+    operationType: operation.type,
+    operationStatus: operation.status,
+    operation,
+  };
+}
+
+
 export type AppMetricsSeriesPayload = {
   name: string;
   namespace: string;
@@ -216,46 +263,36 @@ export async function createAppContractViaControlPlane(
 
 
 export async function addProjectAppRefViaControlPlane(
-  projectName: string,
-  input: Record<string, unknown>
+  projectNameOrInput:
+    | string
+    | {
+        projectName: string;
+        appRef?: string;
+        appName?: string;
+        projectPath?: string;
+        write?: boolean;
+      },
+  maybeInput: {
+    appRef?: string;
+    appName?: string;
+    projectPath?: string;
+    write?: boolean;
+  } = {}
 ): Promise<ControlPlaneProjectAppRefResult | null> {
-  const payload = await postControlPlane<ControlPlaneProjectAppRefResult>(
+  const input =
+    typeof projectNameOrInput === "string"
+      ? { ...maybeInput, projectName: projectNameOrInput }
+      : projectNameOrInput;
+
+  const projectName = input.projectName;
+  if (!projectName) return null;
+
+  const payload = await postControlPlane<OperationEnvelope<ControlPlaneProjectAppRefResult>>(
     `/v1/projects/${encodeURIComponent(projectName)}/apps`,
-    input
+    { ...input, asOperation: true }
   );
 
-  if (!payload) {
-    return null;
-  }
-
-  return {
-    success: Boolean(payload.success),
-    projectName: payload.projectName,
-    projectPath: payload.projectPath,
-    appRef: payload.appRef,
-    yaml: typeof payload.yaml === "string" ? payload.yaml : "",
-    validation: payload.validation
-      ? {
-          valid: Boolean(payload.validation.valid),
-          kind: payload.validation.kind,
-          path: payload.validation.path,
-          errors: Array.isArray(payload.validation.errors) ? payload.validation.errors : [],
-          warnings: Array.isArray(payload.validation.warnings)
-            ? payload.validation.warnings
-            : [],
-          output:
-            typeof payload.validation.output === "string"
-              ? payload.validation.output
-              : "",
-          normalizedYaml:
-            typeof payload.validation.normalizedYaml === "string"
-              ? payload.validation.normalizedYaml
-              : null,
-        }
-      : undefined,
-    warnings: Array.isArray(payload.warnings) ? payload.warnings : [],
-    error: typeof payload.error === "string" ? payload.error : undefined,
-  };
+  return payload ? materializeOperation<ControlPlaneProjectAppRefResult>(payload) : null;
 }
 
 
@@ -372,60 +409,70 @@ export async function getProjectDiffViaControlPlane(
 export async function deployAppViaControlPlane(
   appName: string
 ): Promise<ActionResult | null> {
-  return postControlPlane<ActionResult>(
+  const payload = await postControlPlane<OperationEnvelope<ActionResult>>(
     `/v1/apps/${encodeURIComponent(appName)}/deploy`,
-    {}
+    { asOperation: true }
   );
+
+  return payload ? materializeOperation<ActionResult>(payload) : null;
 }
 
 export async function restartAppViaControlPlane(
   appName: string
 ): Promise<ActionResult | null> {
-  return postControlPlane<ActionResult>(
+  const payload = await postControlPlane<OperationEnvelope<ActionResult>>(
     `/v1/apps/${encodeURIComponent(appName)}/restart`,
-    {}
+    { asOperation: true }
   );
+
+  return payload ? materializeOperation<ActionResult>(payload) : null;
 }
 
 export async function refreshAppViaControlPlane(
   appName: string
 ): Promise<ActionResult | null> {
-  return postControlPlane<ActionResult>(
+  const payload = await postControlPlane<OperationEnvelope<ActionResult>>(
     `/v1/apps/${encodeURIComponent(appName)}/refresh`,
-    {}
+    { asOperation: true }
   );
+
+  return payload ? materializeOperation<ActionResult>(payload) : null;
 }
 
 export async function deleteAppViaControlPlane(
   appName: string,
-  input: { purge?: boolean } = {}
+  options: { purge?: boolean } = {}
 ): Promise<RmResult | null> {
-  return postControlPlane<RmResult>(
+  const payload = await postControlPlane<OperationEnvelope<RmResult>>(
     `/v1/apps/${encodeURIComponent(appName)}/delete`,
-    input
+    { ...options, asOperation: true }
   );
-}
 
+  return payload ? materializeOperation<RmResult>(payload) : null;
+}
 
 export async function deployProjectViaControlPlane(
   projectName: string
 ): Promise<ActionResult | null> {
-  return postControlPlane<ActionResult>(
+  const payload = await postControlPlane<OperationEnvelope<ActionResult>>(
     `/v1/projects/${encodeURIComponent(projectName)}/deploy`,
-    {}
+    { asOperation: true }
   );
+
+  return payload ? materializeOperation<ActionResult>(payload) : null;
 }
 
 export async function deleteProjectViaControlPlane(
   projectName: string,
-  input: { purge?: boolean } = {}
+  options: { purge?: boolean } = {}
 ): Promise<RmResult | null> {
-  return postControlPlane<RmResult>(
+  const payload = await postControlPlane<OperationEnvelope<RmResult>>(
     `/v1/projects/${encodeURIComponent(projectName)}/delete`,
-    input
+    { ...options, asOperation: true }
   );
-}
 
+  return payload ? materializeOperation<RmResult>(payload) : null;
+}
 
 export async function getAppLogsViaControlPlane(
   appName: string,
@@ -473,20 +520,24 @@ export async function addServiceViaControlPlane(
   projectName: string,
   input: { serviceType: string; mode: string; options?: string[] }
 ): Promise<ServiceActionResult | null> {
-  return postControlPlane<ServiceActionResult>(
+  const payload = await postControlPlane<OperationEnvelope<ServiceActionResult>>(
     `/v1/projects/${encodeURIComponent(projectName)}/services`,
-    input
+    { ...input, asOperation: true }
   );
+
+  return payload ? materializeOperation<ServiceActionResult>(payload) : null;
 }
 
 export async function removeServiceViaControlPlane(
   projectName: string,
   serviceType: string
 ): Promise<ServiceActionResult | null> {
-  return postControlPlane<ServiceActionResult>(
+  const payload = await postControlPlane<OperationEnvelope<ServiceActionResult>>(
     `/v1/projects/${encodeURIComponent(projectName)}/services/${encodeURIComponent(serviceType)}`,
-    {}
+    { asOperation: true }
   );
+
+  return payload ? materializeOperation<ServiceActionResult>(payload) : null;
 }
 
 export async function attachServiceViaControlPlane(
@@ -494,10 +545,12 @@ export async function attachServiceViaControlPlane(
   serviceType: string,
   input: { appName: string; alias?: string; theme?: { login?: string } }
 ): Promise<ServiceActionResult | null> {
-  return postControlPlane<ServiceActionResult>(
+  const payload = await postControlPlane<OperationEnvelope<ServiceActionResult>>(
     `/v1/projects/${encodeURIComponent(projectName)}/services/${encodeURIComponent(serviceType)}/attach`,
-    input
+    { ...input, asOperation: true }
   );
+
+  return payload ? materializeOperation<ServiceActionResult>(payload) : null;
 }
 
 export async function detachServiceViaControlPlane(
@@ -505,12 +558,13 @@ export async function detachServiceViaControlPlane(
   serviceType: string,
   input: { appName: string }
 ): Promise<ServiceActionResult | null> {
-  return postControlPlane<ServiceActionResult>(
+  const payload = await postControlPlane<OperationEnvelope<ServiceActionResult>>(
     `/v1/projects/${encodeURIComponent(projectName)}/services/${encodeURIComponent(serviceType)}/detach`,
-    input
+    { ...input, asOperation: true }
   );
-}
 
+  return payload ? materializeOperation<ServiceActionResult>(payload) : null;
+}
 
 export async function getProjectTopologyViaControlPlane(
   projectName: string
@@ -533,12 +587,13 @@ export async function getPlatformModuleViaControlPlane(
 export async function restartPlatformDeploymentViaControlPlane(
   input: { name: string; dryRun?: boolean }
 ): Promise<PlatformRestartPayload | null> {
-  return postControlPlane<PlatformRestartPayload>(
+  const payload = await postControlPlane<OperationEnvelope<PlatformRestartPayload>>(
     "/v1/platform/actions/restart",
-    input
+    { ...input, asOperation: true }
   );
-}
 
+  return payload ? materializeOperation<PlatformRestartPayload>(payload) : null;
+}
 
 export async function getAppManifestsViaControlPlane(
   appName: string
@@ -563,9 +618,13 @@ export async function getProjectThemePreviewViaControlPlane(
 export async function createProjectViaControlPlane(
   input: { name: string; profile?: string }
 ): Promise<CreateResult | null> {
-  return postControlPlane<CreateResult>("/v1/projects", input);
-}
+  const payload = await postControlPlane<OperationEnvelope<CreateResult>>(
+    "/v1/projects",
+    { ...input, asOperation: true }
+  );
 
+  return payload ? materializeOperation<CreateResult>(payload) : null;
+}
 
 export async function getAppBuildStatusViaControlPlane(
   appName: string
@@ -579,12 +638,13 @@ export async function getAppBuildStatusViaControlPlane(
 export async function buildAppViaControlPlane(
   appName: string
 ): Promise<BuildResult | null> {
-  return postControlPlane<BuildResult>(
+  const payload = await postControlPlane<OperationEnvelope<BuildResult>>(
     `/v1/apps/${encodeURIComponent(appName)}/build`,
-    {}
+    { asOperation: true }
   );
-}
 
+  return payload ? materializeOperation<BuildResult>(payload) : null;
+}
 
 export async function getAppLogsStreamViaControlPlane(
   appName: string,
@@ -609,4 +669,13 @@ export async function getAppLogsStreamViaControlPlane(
   }
 
   return response.body;
+}
+
+
+export async function getOperationViaControlPlane(
+  operationId: string
+): Promise<OperationEnvelope<Record<string, unknown>> | null> {
+  return getControlPlane<OperationEnvelope<Record<string, unknown>>>(
+    `/v1/operations/${encodeURIComponent(operationId)}`
+  );
 }
