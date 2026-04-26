@@ -45,6 +45,19 @@ paths:
         "200":
           description: Validation result
 
+
+  /v1/apps/contract:
+    post:
+      summary: Create or render an app contract
+      operationId: createAppContract
+      responses:
+        "200":
+          description: App contract rendered or created
+        "400":
+          description: Invalid app contract input
+        "409":
+          description: Contract already exists
+
   /v1/apps:
     post:
       summary: Create an app

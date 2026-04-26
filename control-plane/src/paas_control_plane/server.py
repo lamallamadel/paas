@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
+from .app_contract import app_contract_result_dict, create_app_contract
 from .contract_validation import (
     validate_contract_file,
     validate_contract_yaml,
@@ -39,7 +40,27 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             self.handle_validate_contract()
             return
 
+        if path == "/v1/apps/contract":
+            self.handle_create_app_contract()
+            return
+
         self.write_json(404, {"error": "not found"})
+
+
+    def handle_create_app_contract(self) -> None:
+        try:
+            body = self.read_json()
+            result = create_app_contract(
+                body,
+                ROOT_DIR,
+                output_path=body.get("outputPath"),
+                write=bool(body.get("write", False)),
+            )
+            self.write_json(200 if result.success else 400, app_contract_result_dict(result))
+        except FileExistsError as exc:
+            self.write_json(409, {"success": False, "error": str(exc)})
+        except Exception as exc:
+            self.write_json(400, {"success": False, "error": str(exc)})
 
     def handle_validate_contract(self) -> None:
         try:
