@@ -151,8 +151,7 @@ export default function LoginPage() {
     const callbackUrl = safeCallbackUrl(
       new URLSearchParams(window.location.search).get("callbackUrl")
     );
-    // Add prompt: "login" to force Keycloak to show the login form even if a session exists.
-    await signIn("keycloak", { callbackUrl }, { prompt: "login" });
+    await signIn("keycloak", { callbackUrl });
   }
 
   return (
