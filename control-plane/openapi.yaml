@@ -248,8 +248,6 @@ paths:
           description: Set true to fetch previous container logs
           schema:
             type: boolean
-          schema:
-            type: boolean
       responses:
         "200":
           description: App logs
