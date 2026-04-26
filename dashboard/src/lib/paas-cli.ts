@@ -104,7 +104,7 @@ function execJson<T>(
 }
 
 function withOutputJson(args: string[]): string[] {
-  return [...args, "--output", "json"];
+  return ["--output", "json", ...args];
 }
 
 function withKubernetesContext(
