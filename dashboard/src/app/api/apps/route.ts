@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
 import { listApps, createApp, buildApp, deployApp } from "@/lib/paas-cli";
 import { readOnlyErrorResponse } from "@/lib/read-only";
+import { createAppContractViaControlPlane } from "@/lib/control-plane-client";
 import { isReadOnlyMode } from "@/lib/runtime-config";
 import {
   auditAction,
@@ -160,9 +161,47 @@ export async function POST(request: NextRequest) {
   if (memoryRequest) args.push("--memory-request", String(memoryRequest));
   if (memoryLimit) args.push("--memory-limit", String(memoryLimit));
 
-  let createResult;
+  let createResult: { contractPath?: string; source: "control-plane" | "legacy" };
   try {
-    createResult = createApp(args);
+    const controlPlaneResult = await createAppContractViaControlPlane({
+      name,
+      profile,
+      sourceType: sourceType || "image",
+      image,
+      repo,
+      ref,
+      dockerfile,
+      context,
+      registry,
+      port,
+      host,
+      replicas,
+      cpuRequest,
+      cpuLimit,
+      memoryRequest,
+      memoryLimit,
+      write: true,
+    });
+
+    if (controlPlaneResult) {
+      if (!controlPlaneResult.success || !controlPlaneResult.contractPath) {
+        const detail =
+          controlPlaneResult.error ||
+          controlPlaneResult.validation?.errors?.join("; ") ||
+          "Control-plane failed to create app contract";
+        throw new Error(detail);
+      }
+
+      createResult = {
+        contractPath: controlPlaneResult.contractPath,
+        source: "control-plane",
+      };
+    } else {
+      createResult = {
+        ...createApp(args),
+        source: "legacy",
+      };
+    }
   } catch (error) {
     const errorMessage =
       error instanceof Error ? error.message : "Failed to create app";
@@ -223,6 +262,7 @@ export async function POST(request: NextRequest) {
       created: true,
       deployed,
       contractPath: createResult.contractPath,
+      createSource: createResult.source,
       ...(output ? { output } : {}),
       ...(deployWarning ? { warning: deployWarning } : {}),
     });
@@ -241,6 +281,7 @@ export async function POST(request: NextRequest) {
     created: true,
     deployed: false,
     contractPath: createResult.contractPath,
+    createSource: createResult.source,
     name,
   });
 }

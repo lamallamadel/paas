@@ -6,6 +6,7 @@ import * as yaml from "js-yaml";
 import { getProjectContractPath } from "@/lib/contracts";
 import { createApp, buildApp, deployApp } from "@/lib/paas-cli";
 import { readOnlyErrorResponse } from "@/lib/read-only";
+import { createAppContractViaControlPlane } from "@/lib/control-plane-client";
 import { isReadOnlyMode, repoRoot } from "@/lib/runtime-config";
 import {
   auditAction,
@@ -192,9 +193,48 @@ export async function POST(
   if (memoryRequest) createArgs.push("--memory-request", String(memoryRequest));
   if (memoryLimit) createArgs.push("--memory-limit", String(memoryLimit));
 
-  let createResult;
+  let createResult: { contractPath?: string; source: "control-plane" | "legacy" };
   try {
-    createResult = createApp(createArgs);
+    const controlPlaneResult = await createAppContractViaControlPlane({
+      name: appName,
+      namespace: projectNamespace,
+      profile,
+      sourceType: sourceType || "image",
+      image,
+      repo,
+      ref,
+      dockerfile,
+      context,
+      registry,
+      port,
+      host,
+      replicas,
+      cpuRequest,
+      cpuLimit,
+      memoryRequest,
+      memoryLimit,
+      write: true,
+    });
+
+    if (controlPlaneResult) {
+      if (!controlPlaneResult.success || !controlPlaneResult.contractPath) {
+        const detail =
+          controlPlaneResult.error ||
+          controlPlaneResult.validation?.errors?.join("; ") ||
+          "Control-plane failed to create app contract";
+        throw new Error(detail);
+      }
+
+      createResult = {
+        contractPath: controlPlaneResult.contractPath,
+        source: "control-plane",
+      };
+    } else {
+      createResult = {
+        ...createApp(createArgs),
+        source: "legacy",
+      };
+    }
   } catch (error) {
     const errorMessage =
       error instanceof Error ? error.message : "Failed to create app contract";
@@ -278,6 +318,7 @@ export async function POST(
     created: true,
     deployed,
     contractPath: createResult.contractPath,
+    createSource: createResult.source,
     ...(output ? { output } : {}),
     ...(deployWarning ? { warning: deployWarning } : {}),
   });
