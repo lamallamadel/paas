@@ -5,6 +5,7 @@ import { renderContract } from "@/lib/paas-cli";
 import { invalidAppNameResponse } from "@/lib/validate-name";
 import fs from "fs";
 import path from "path";
+import { getAppManifestsViaControlPlane } from "@/lib/control-plane-client";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,11 @@ export async function GET(
   const { name } = await params;
   const bad = invalidAppNameResponse(name);
   if (bad) return bad;
+  const controlPlaneResult = await getAppManifestsViaControlPlane(name).catch(() => null);
+  if (controlPlaneResult) {
+    return NextResponse.json(controlPlaneResult);
+  }
+
   let result;
   try {
     result = renderContract(name);

@@ -21,6 +21,11 @@ export type AppLogsPayload = {
   previous?: boolean;
 };
 
+export type AppManifestsPayload = {
+  outputDir: string;
+  manifests: Array<{ name: string; content: string }>;
+};
+
 export type AppMetricsSeriesPayload = {
   name: string;
   namespace: string;
@@ -527,5 +532,14 @@ export async function restartPlatformDeploymentViaControlPlane(
   return postControlPlane<PlatformRestartPayload>(
     "/v1/platform/actions/restart",
     input
+  );
+}
+
+
+export async function getAppManifestsViaControlPlane(
+  appName: string
+): Promise<AppManifestsPayload | null> {
+  return getControlPlane<AppManifestsPayload>(
+    `/v1/apps/${encodeURIComponent(appName)}/manifests`
   );
 }

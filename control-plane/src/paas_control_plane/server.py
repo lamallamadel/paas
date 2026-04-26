@@ -11,6 +11,7 @@ from .app_contract import app_contract_result_dict, create_app_contract
 from .app_readonly import app_diff_json, app_doctor_json, app_events_json, app_health_json, app_info_json, app_metrics_json, app_status_json, list_apps_json
 from .app_operations import delete_app_json, deploy_app_json, refresh_app_json, restart_app_json
 from .app_logs import app_logs_json
+from .app_manifests import app_manifests_json
 from .app_metrics_series import app_metrics_series_json
 from .project_contract import add_app_ref_to_project_contract, project_app_ref_result_dict
 from .project_readonly import list_projects_json, project_diff_json, project_doctor_json, project_events_json, project_info_json, project_status_json
@@ -123,7 +124,7 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             return None, "list"
         if len(parts) == 3 and parts[0] == "v1" and parts[1] == "apps":
             return unquote(parts[2]), "info"
-        if len(parts) == 4 and parts[0] == "v1" and parts[1] == "apps" and parts[3] in {"status", "health", "events", "doctor", "diff", "metrics", "metrics-series", "logs"}:
+        if len(parts) == 4 and parts[0] == "v1" and parts[1] == "apps" and parts[3] in {"status", "health", "events", "doctor", "diff", "metrics", "metrics-series", "logs", "manifests"}:
             return unquote(parts[2]), parts[3]
         return None
 
@@ -234,6 +235,9 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
                 query = parse_qs(urlparse(self.path).query)
                 previous = query.get("previous", ["false"])[0] == "true"
                 self.write_json(200, app_logs_json(ROOT_DIR, app_name, previous=previous))
+                return
+            if view == "manifests":
+                self.write_json(200, app_manifests_json(ROOT_DIR, app_name))
                 return
             self.write_json(404, {"error": "not found"})
         except FileNotFoundError as exc:

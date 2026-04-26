@@ -217,6 +217,22 @@ paths:
         "404":
           description: App not found
 
+  /v1/apps/{appName}/manifests:
+    get:
+      summary: Get rendered app manifests
+      operationId: getAppManifests
+      parameters:
+        - name: appName
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Rendered app manifests
+        "404":
+          description: App not found
+
   /v1/apps/{appName}/metrics-series:
     get:
       summary: Get app metrics series
