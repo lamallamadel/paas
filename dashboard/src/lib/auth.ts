@@ -32,7 +32,6 @@ const keycloakProvider = () => ({
   clientSecret: process.env.KEYCLOAK_CLIENT_SECRET!,
   authorization: {
     url: `${externalIssuer}/protocol/openid-connect/auth`,
-    params: { scope: "openid email profile" },
   },
   token: `${internalIssuer}/protocol/openid-connect/token`,
   userinfo: `${internalIssuer}/protocol/openid-connect/userinfo`,
