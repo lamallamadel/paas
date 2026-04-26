@@ -15,6 +15,7 @@ from .app_metrics_series import app_metrics_series_json
 from .project_contract import add_app_ref_to_project_contract, project_app_ref_result_dict
 from .project_readonly import list_projects_json, project_diff_json, project_doctor_json, project_events_json, project_info_json, project_status_json
 from .project_operations import delete_project_json, deploy_project_json
+from .project_services import add_service_json, attach_service_json, detach_service_json, remove_service_json, service_info_json
 from .contract_validation import (
     validate_contract_file,
     validate_contract_yaml,
@@ -45,6 +46,13 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             self.handle_app_readonly(app_name, view)
             return
 
+        service_match = self.match_project_service_path(path)
+        if service_match:
+            project_name, service_type, action = service_match
+            if action == "info":
+                self.handle_project_service_info(project_name, service_type)
+                return
+
         project_match = self.match_project_readonly_path(path)
         if project_match:
             project_name, view = project_match
@@ -74,6 +82,12 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
         if project_operation_match:
             project_name, operation = project_operation_match
             self.handle_project_operation(project_name, operation)
+            return
+
+        service_match = self.match_project_service_path(path)
+        if service_match:
+            project_name, service_type, action = service_match
+            self.handle_project_service_action(project_name, service_type, action)
             return
 
         project_app_match = self.match_project_apps_path(path)
@@ -115,6 +129,16 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             return unquote(parts[2]), "info"
         if len(parts) == 4 and parts[0] == "v1" and parts[1] == "projects" and parts[3] in {"status", "events", "doctor", "diff"}:
             return unquote(parts[2]), parts[3]
+        return None
+
+    def match_project_service_path(self, path: str) -> tuple[str, str | None, str] | None:
+        parts = [part for part in path.split("/") if part]
+        if len(parts) == 4 and parts[0] == "v1" and parts[1] == "projects" and parts[3] == "services":
+            return unquote(parts[2]), None, "add"
+        if len(parts) == 5 and parts[0] == "v1" and parts[1] == "projects" and parts[3] == "services":
+            return unquote(parts[2]), unquote(parts[4]), "info"
+        if len(parts) == 6 and parts[0] == "v1" and parts[1] == "projects" and parts[3] == "services" and parts[5] in {"attach", "detach"}:
+            return unquote(parts[2]), unquote(parts[4]), parts[5]
         return None
 
     def match_project_apps_path(self, path: str) -> str | None:
@@ -249,6 +273,96 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             self.write_json(504, {"error": "control-plane runtime command timed out"})
         except Exception as exc:
             self.write_json(500, {"error": str(exc)})
+
+    def handle_project_service_info(self, project_name: str, service_type: str | None) -> None:
+        try:
+            if not service_type:
+                self.write_json(400, {"error": "service type is required"})
+                return
+            self.write_json(200, service_info_json(ROOT_DIR, project_name, service_type))
+        except FileNotFoundError as exc:
+            self.write_json(404, {"error": str(exc)})
+        except subprocess.TimeoutExpired:
+            self.write_json(504, {"error": "control-plane runtime command timed out"})
+        except Exception as exc:
+            self.write_json(500, {"error": str(exc)})
+
+    def handle_project_service_action(
+        self,
+        project_name: str,
+        service_type: str | None,
+        action: str,
+    ) -> None:
+        try:
+            body = self.read_json()
+            if action == "add":
+                candidate_service_type = body.get("serviceType")
+                mode = body.get("mode")
+                options = body.get("options", [])
+                if not isinstance(candidate_service_type, str) or not candidate_service_type:
+                    self.write_json(400, {"success": False, "error": "serviceType is required"})
+                    return
+                if not isinstance(mode, str) or not mode:
+                    self.write_json(400, {"success": False, "error": "mode is required"})
+                    return
+                if not isinstance(options, list):
+                    self.write_json(400, {"success": False, "error": "options must be a list"})
+                    return
+                self.write_json(
+                    200,
+                    add_service_json(
+                        ROOT_DIR,
+                        project_name,
+                        candidate_service_type,
+                        mode,
+                        [str(item) for item in options],
+                    ),
+                )
+                return
+
+            if not service_type:
+                self.write_json(400, {"success": False, "error": "service type is required"})
+                return
+
+            if action == "info":
+                self.write_json(200, remove_service_json(ROOT_DIR, project_name, service_type))
+                return
+
+            if action == "attach":
+                app_name = body.get("appName")
+                if not isinstance(app_name, str) or not app_name:
+                    self.write_json(400, {"success": False, "error": "appName is required"})
+                    return
+                alias = body.get("alias")
+                theme = body.get("theme")
+                self.write_json(
+                    200,
+                    attach_service_json(
+                        ROOT_DIR,
+                        project_name,
+                        service_type,
+                        app_name,
+                        alias if isinstance(alias, str) and alias else None,
+                        theme if isinstance(theme, dict) else None,
+                    ),
+                )
+                return
+
+            if action == "detach":
+                app_name = body.get("appName")
+                if not isinstance(app_name, str) or not app_name:
+                    self.write_json(400, {"success": False, "error": "appName is required"})
+                    return
+                self.write_json(200, detach_service_json(ROOT_DIR, project_name, service_type, app_name))
+                return
+
+            self.write_json(404, {"error": "not found"})
+        except FileNotFoundError as exc:
+            self.write_json(404, {"success": False, "error": str(exc)})
+        except subprocess.TimeoutExpired:
+            self.write_json(504, {"success": False, "error": "control-plane runtime command timed out"})
+        except Exception as exc:
+            self.write_json(500, {"success": False, "error": str(exc)})
 
     def handle_add_project_app_ref(self, project_name: str) -> None:
         try:

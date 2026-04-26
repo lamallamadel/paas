@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
 import { attachService } from "@/lib/paas-cli";
+import { attachServiceViaControlPlane } from "@/lib/control-plane-client";
 import {
   auditAction,
   canPerformAction,
@@ -53,7 +54,8 @@ export async function POST(
   }
 
   try {
-    const result = attachService(projectName, service, appName, alias, theme);
+    const controlPlaneResult = await attachServiceViaControlPlane(projectName, service, { appName, alias, theme }).catch(() => null);
+    const result = controlPlaneResult ?? attachService(projectName, service, appName, alias, theme);
     if (!result.success) {
       auditAction({
         action: "project:attach-service",

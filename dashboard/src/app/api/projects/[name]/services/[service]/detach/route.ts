@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
 import { detachService } from "@/lib/paas-cli";
+import { detachServiceViaControlPlane } from "@/lib/control-plane-client";
 import {
   auditAction,
   canPerformAction,
@@ -53,7 +54,8 @@ export async function POST(
   }
 
   try {
-    const result = detachService(projectName, service, appName);
+    const controlPlaneResult = await detachServiceViaControlPlane(projectName, service, { appName }).catch(() => null);
+    const result = controlPlaneResult ?? detachService(projectName, service, appName);
     if (!result.success) {
       auditAction({
         action: "project:detach-service",

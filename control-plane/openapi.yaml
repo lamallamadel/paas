@@ -401,6 +401,94 @@ paths:
         "200":
           description: Project delete result
 
+  /v1/projects/{projectName}/services:
+    post:
+      summary: Add a project service
+      operationId: addProjectService
+      parameters:
+        - name: projectName
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Project service add result
+
+  /v1/projects/{projectName}/services/{serviceType}:
+    get:
+      summary: Get project service info
+      operationId: getProjectServiceInfo
+      parameters:
+        - name: projectName
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: serviceType
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Project service info
+    post:
+      summary: Remove a project service
+      operationId: removeProjectService
+      parameters:
+        - name: projectName
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: serviceType
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Project service remove result
+
+  /v1/projects/{projectName}/services/{serviceType}/attach:
+    post:
+      summary: Attach a project service to an app
+      operationId: attachProjectService
+      parameters:
+        - name: projectName
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: serviceType
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Project service attach result
+
+  /v1/projects/{projectName}/services/{serviceType}/detach:
+    post:
+      summary: Detach a project service from an app
+      operationId: detachProjectService
+      parameters:
+        - name: projectName
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: serviceType
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Project service detach result
+
   /v1/projects/{projectName}/apps:
     post:
       summary: Add an app ref to a project contract

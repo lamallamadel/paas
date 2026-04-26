@@ -1,4 +1,4 @@
-import type { ActionResult, AppDiffPayload, AppDoctorPayload, AppEventsPayload, AppHealthPayload, AppInfo, AppMetricsPayload, AppStatusPayload, ProjectInfo, ProjectListPayload, ProjectStatusPayload, RmResult } from "./types";
+import type { ActionResult, AppDiffPayload, AppDoctorPayload, AppEventsPayload, AppHealthPayload, AppInfo, AppMetricsPayload, AppStatusPayload, ProjectInfo, ProjectListPayload, ProjectStatusPayload, RmResult, ServiceActionResult, ServiceInfoPayload } from "./types";
 
 export type ControlPlaneContractKind = "app" | "project";
 
@@ -438,5 +438,57 @@ export async function getAppMetricsSeriesViaControlPlane(
   const query = params.toString();
   return getControlPlane<AppMetricsSeriesPayload>(
     `/v1/apps/${encodeURIComponent(appName)}/metrics-series${query ? `?${query}` : ""}`
+  );
+}
+
+
+export async function getServiceInfoViaControlPlane(
+  projectName: string,
+  serviceType: string
+): Promise<ServiceInfoPayload | null> {
+  return getControlPlane<ServiceInfoPayload>(
+    `/v1/projects/${encodeURIComponent(projectName)}/services/${encodeURIComponent(serviceType)}`
+  );
+}
+
+export async function addServiceViaControlPlane(
+  projectName: string,
+  input: { serviceType: string; mode: string; options?: string[] }
+): Promise<ServiceActionResult | null> {
+  return postControlPlane<ServiceActionResult>(
+    `/v1/projects/${encodeURIComponent(projectName)}/services`,
+    input
+  );
+}
+
+export async function removeServiceViaControlPlane(
+  projectName: string,
+  serviceType: string
+): Promise<ServiceActionResult | null> {
+  return postControlPlane<ServiceActionResult>(
+    `/v1/projects/${encodeURIComponent(projectName)}/services/${encodeURIComponent(serviceType)}`,
+    {}
+  );
+}
+
+export async function attachServiceViaControlPlane(
+  projectName: string,
+  serviceType: string,
+  input: { appName: string; alias?: string; theme?: { login?: string } }
+): Promise<ServiceActionResult | null> {
+  return postControlPlane<ServiceActionResult>(
+    `/v1/projects/${encodeURIComponent(projectName)}/services/${encodeURIComponent(serviceType)}/attach`,
+    input
+  );
+}
+
+export async function detachServiceViaControlPlane(
+  projectName: string,
+  serviceType: string,
+  input: { appName: string }
+): Promise<ServiceActionResult | null> {
+  return postControlPlane<ServiceActionResult>(
+    `/v1/projects/${encodeURIComponent(projectName)}/services/${encodeURIComponent(serviceType)}/detach`,
+    input
   );
 }

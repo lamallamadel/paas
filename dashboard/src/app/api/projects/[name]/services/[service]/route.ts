@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
 import { getServiceInfo, removeService } from "@/lib/paas-cli";
+import { getServiceInfoViaControlPlane, removeServiceViaControlPlane } from "@/lib/control-plane-client";
 import {
   auditAction,
   canPerformAction,
@@ -24,7 +25,7 @@ export async function GET(
 
   const { name, service } = await params;
   try {
-    const info = getServiceInfo(name, service);
+    const info = (await getServiceInfoViaControlPlane(name, service).catch(() => null)) ?? getServiceInfo(name, service);
     return NextResponse.json(info);
   } catch (err) {
     return NextResponse.json(
@@ -67,7 +68,8 @@ export async function DELETE(
   }
 
   try {
-    const result = removeService(projectName, service);
+    const controlPlaneResult = await removeServiceViaControlPlane(projectName, service).catch(() => null);
+    const result = controlPlaneResult ?? removeService(projectName, service);
     if (!result.success) {
       auditAction({
         action: "project:remove-service",
