@@ -8,6 +8,7 @@ import { getProjectContractPath } from "@/lib/contracts";
 import { kubectlJson } from "@/lib/kubectl";
 import { invalidAppNameResponse } from "@/lib/validate-name";
 import { repoRoot } from "@/lib/runtime-config";
+import { getProjectTopologyViaControlPlane } from "@/lib/control-plane-client";
 import type { TopologyNode, TopologyEdge } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -47,6 +48,11 @@ export async function GET(
   }
   if (!canPerformAction("get", identity.roles)) {
     return NextResponse.json(forbiddenActionResponse("get", identity.roles), { status: 403 });
+  }
+
+  const controlPlaneResult = await getProjectTopologyViaControlPlane(name).catch(() => null);
+  if (controlPlaneResult) {
+    return NextResponse.json(controlPlaneResult);
   }
 
   const contractRelPath = getProjectContractPath(name);

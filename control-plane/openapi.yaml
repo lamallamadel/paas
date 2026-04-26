@@ -401,6 +401,22 @@ paths:
         "200":
           description: Project delete result
 
+  /v1/projects/{projectName}/topology:
+    get:
+      summary: Get project topology
+      operationId: getProjectTopology
+      parameters:
+        - name: projectName
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Project topology
+        "404":
+          description: Project not found
+
   /v1/projects/{projectName}/services:
     post:
       summary: Add a project service

@@ -16,6 +16,7 @@ from .project_contract import add_app_ref_to_project_contract, project_app_ref_r
 from .project_readonly import list_projects_json, project_diff_json, project_doctor_json, project_events_json, project_info_json, project_status_json
 from .project_operations import delete_project_json, deploy_project_json
 from .project_services import add_service_json, attach_service_json, detach_service_json, remove_service_json, service_info_json
+from .project_topology import project_topology_json
 from .contract_validation import (
     validate_contract_file,
     validate_contract_yaml,
@@ -127,7 +128,7 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             return None, "list"
         if len(parts) == 3 and parts[0] == "v1" and parts[1] == "projects":
             return unquote(parts[2]), "info"
-        if len(parts) == 4 and parts[0] == "v1" and parts[1] == "projects" and parts[3] in {"status", "events", "doctor", "diff"}:
+        if len(parts) == 4 and parts[0] == "v1" and parts[1] == "projects" and parts[3] in {"status", "events", "doctor", "diff", "topology"}:
             return unquote(parts[2]), parts[3]
         return None
 
@@ -265,6 +266,9 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
                 return
             if view == "diff":
                 self.write_json(200, project_diff_json(ROOT_DIR, project_name))
+                return
+            if view == "topology":
+                self.write_json(200, project_topology_json(ROOT_DIR, project_name))
                 return
             self.write_json(404, {"error": "not found"})
         except FileNotFoundError as exc:

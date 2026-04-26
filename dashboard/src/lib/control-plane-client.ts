@@ -1,4 +1,4 @@
-import type { ActionResult, AppDiffPayload, AppDoctorPayload, AppEventsPayload, AppHealthPayload, AppInfo, AppMetricsPayload, AppStatusPayload, ProjectInfo, ProjectListPayload, ProjectStatusPayload, RmResult, ServiceActionResult, ServiceInfoPayload } from "./types";
+import type { ActionResult, AppDiffPayload, AppDoctorPayload, AppEventsPayload, AppHealthPayload, AppInfo, AppMetricsPayload, AppStatusPayload, ProjectInfo, ProjectListPayload, ProjectStatusPayload, RmResult, ServiceActionResult, ServiceInfoPayload, TopologyData } from "./types";
 
 export type ControlPlaneContractKind = "app" | "project";
 
@@ -490,5 +490,14 @@ export async function detachServiceViaControlPlane(
   return postControlPlane<ServiceActionResult>(
     `/v1/projects/${encodeURIComponent(projectName)}/services/${encodeURIComponent(serviceType)}/detach`,
     input
+  );
+}
+
+
+export async function getProjectTopologyViaControlPlane(
+  projectName: string
+): Promise<TopologyData | null> {
+  return getControlPlane<TopologyData>(
+    `/v1/projects/${encodeURIComponent(projectName)}/topology`
   );
 }
