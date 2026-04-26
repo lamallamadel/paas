@@ -48,13 +48,20 @@ export async function GET(request: NextRequest) {
     secret: process.env.NEXTAUTH_SECRET,
   });
 
+  const idToken = typeof token?.idToken === "string" ? token.idToken : undefined;
+
+  // Keycloak rejects RP-initiated logout requests with post_logout_redirect_uri
+  // when id_token_hint is missing. This can happen for sessions created before
+  // idToken persistence was introduced, or when the token cookie is unavailable.
+  // In that case, perform a safe local logout instead of redirecting users to a
+  // Keycloak error page.
+  if (!idToken) {
+    return localLogoutRedirect(request);
+  }
+
   const logoutUrl = new URL(`${issuer}/protocol/openid-connect/logout`);
   logoutUrl.searchParams.set("post_logout_redirect_uri", safePostLogoutRedirect(request));
-
-  const idToken = typeof token?.idToken === "string" ? token.idToken : undefined;
-  if (idToken) {
-    logoutUrl.searchParams.set("id_token_hint", idToken);
-  }
+  logoutUrl.searchParams.set("id_token_hint", idToken);
 
   return clearNextAuthCookies(NextResponse.redirect(logoutUrl));
 }
