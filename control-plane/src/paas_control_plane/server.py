@@ -8,7 +8,7 @@ from typing import Any
 from urllib.parse import unquote, urlparse
 
 from .app_contract import app_contract_result_dict, create_app_contract
-from .app_readonly import app_info_json, app_status_json, list_apps_json
+from .app_readonly import app_diff_json, app_doctor_json, app_events_json, app_health_json, app_info_json, app_metrics_json, app_status_json, list_apps_json
 from .project_contract import add_app_ref_to_project_contract, project_app_ref_result_dict
 from .contract_validation import (
     validate_contract_file,
@@ -68,8 +68,8 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             return None, "list"
         if len(parts) == 3 and parts[0] == "v1" and parts[1] == "apps":
             return unquote(parts[2]), "info"
-        if len(parts) == 4 and parts[0] == "v1" and parts[1] == "apps" and parts[3] == "status":
-            return unquote(parts[2]), "status"
+        if len(parts) == 4 and parts[0] == "v1" and parts[1] == "apps" and parts[3] in {"status", "health", "events", "doctor", "diff", "metrics"}:
+            return unquote(parts[2]), parts[3]
         return None
 
     def match_project_apps_path(self, path: str) -> str | None:
@@ -91,6 +91,21 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
                 return
             if view == "status":
                 self.write_json(200, app_status_json(ROOT_DIR, app_name))
+                return
+            if view == "health":
+                self.write_json(200, app_health_json(ROOT_DIR, app_name))
+                return
+            if view == "events":
+                self.write_json(200, app_events_json(ROOT_DIR, app_name))
+                return
+            if view == "doctor":
+                self.write_json(200, app_doctor_json(ROOT_DIR, app_name))
+                return
+            if view == "diff":
+                self.write_json(200, app_diff_json(ROOT_DIR, app_name))
+                return
+            if view == "metrics":
+                self.write_json(200, app_metrics_json(ROOT_DIR, app_name))
                 return
             self.write_json(404, {"error": "not found"})
         except FileNotFoundError as exc:

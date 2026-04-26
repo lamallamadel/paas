@@ -103,8 +103,14 @@ def _extract_json(output: str) -> dict[str, Any]:
     return payload
 
 
+def _allowed_exit_codes(command: str) -> set[int]:
+    if command in {"doctor", "diff"}:
+        return {0, 1, 2}
+    return {0, 2}
+
+
 def _run_runtime_command(root: Path, command: str, contract_path: Path) -> dict[str, Any]:
-    if command not in {"info", "status"}:
+    if command not in {"info", "status", "health", "events", "doctor", "diff", "metrics"}:
         raise ValueError(f"unsupported app readonly command: {command}")
 
     helper = root / "infra" / "scripts" / "paas" / "paas_json.py"
@@ -135,7 +141,7 @@ def _run_runtime_command(root: Path, command: str, contract_path: Path) -> dict[
         timeout=_timeout_seconds(),
     )
 
-    if result.returncode not in {0, 2}:
+    if result.returncode not in _allowed_exit_codes(command):
         combined = "\n".join(part for part in [result.stdout.strip(), result.stderr.strip()] if part)
         raise RuntimeError(combined or f"paas runtime helper failed with code {result.returncode}")
 
@@ -183,3 +189,28 @@ def list_apps_json(root: Path) -> dict[str, Any]:
 
     items.sort(key=lambda item: str(item.get("name") or ""))
     return {"items": items}
+
+
+def app_health_json(root: Path, app_name: str) -> dict[str, Any]:
+    contract_path = find_app_contract(root, app_name)
+    return _run_runtime_command(root, "health", contract_path)
+
+
+def app_events_json(root: Path, app_name: str) -> dict[str, Any]:
+    contract_path = find_app_contract(root, app_name)
+    return _run_runtime_command(root, "events", contract_path)
+
+
+def app_doctor_json(root: Path, app_name: str) -> dict[str, Any]:
+    contract_path = find_app_contract(root, app_name)
+    return _run_runtime_command(root, "doctor", contract_path)
+
+
+def app_diff_json(root: Path, app_name: str) -> dict[str, Any]:
+    contract_path = find_app_contract(root, app_name)
+    return _run_runtime_command(root, "diff", contract_path)
+
+
+def app_metrics_json(root: Path, app_name: str) -> dict[str, Any]:
+    contract_path = find_app_contract(root, app_name)
+    return _run_runtime_command(root, "metrics", contract_path)

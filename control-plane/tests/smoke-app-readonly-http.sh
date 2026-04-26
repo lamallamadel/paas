@@ -79,5 +79,10 @@ status = get(f"/v1/apps/{encoded}/status")
 if status.get("name") != app_name:
     raise SystemExit(f"invalid app status payload: {status}")
 
+for suffix in ["health", "events", "doctor", "diff", "metrics"]:
+    payload = get(f"/v1/apps/{encoded}/{suffix}")
+    if payload.get("name") != app_name:
+        raise SystemExit(f"invalid app {suffix} payload: {payload}")
+
 print("OK control-plane app readonly HTTP smoke")
 PYHTTP

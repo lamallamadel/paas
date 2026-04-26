@@ -1,4 +1,4 @@
-import type { AppInfo, AppStatusPayload } from "./types";
+import type { AppDiffPayload, AppDoctorPayload, AppEventsPayload, AppHealthPayload, AppInfo, AppMetricsPayload, AppStatusPayload } from "./types";
 
 export type ControlPlaneContractKind = "app" | "project";
 
@@ -245,5 +245,46 @@ export async function getAppStatusViaControlPlane(
 ): Promise<AppStatusPayload | null> {
   return getControlPlane<AppStatusPayload>(
     `/v1/apps/${encodeURIComponent(appName)}/status`
+  );
+}
+
+
+export async function getAppHealthViaControlPlane(
+  appName: string
+): Promise<AppHealthPayload | null> {
+  return getControlPlane<AppHealthPayload>(
+    `/v1/apps/${encodeURIComponent(appName)}/health`
+  );
+}
+
+export async function getAppEventsViaControlPlane(
+  appName: string
+): Promise<AppEventsPayload | null> {
+  return getControlPlane<AppEventsPayload>(
+    `/v1/apps/${encodeURIComponent(appName)}/events`
+  );
+}
+
+export async function getAppDoctorViaControlPlane(
+  appName: string
+): Promise<AppDoctorPayload | null> {
+  return getControlPlane<AppDoctorPayload>(
+    `/v1/apps/${encodeURIComponent(appName)}/doctor`
+  );
+}
+
+export async function getAppDiffViaControlPlane(
+  appName: string
+): Promise<AppDiffPayload | null> {
+  return getControlPlane<AppDiffPayload>(
+    `/v1/apps/${encodeURIComponent(appName)}/diff`
+  );
+}
+
+export async function getAppMetricsViaControlPlane(
+  appName: string
+): Promise<AppMetricsPayload | null> {
+  return getControlPlane<AppMetricsPayload>(
+    `/v1/apps/${encodeURIComponent(appName)}/metrics`
   );
 }

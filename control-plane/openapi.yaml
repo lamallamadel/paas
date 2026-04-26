@@ -116,6 +116,86 @@ paths:
         "200":
           description: App status
 
+  /v1/apps/{appName}/health:
+    get:
+      summary: Get app health
+      operationId: getAppHealth
+      parameters:
+        - name: appName
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: App health
+        "404":
+          description: App not found
+
+  /v1/apps/{appName}/events:
+    get:
+      summary: Get app events
+      operationId: getAppEvents
+      parameters:
+        - name: appName
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: App events
+        "404":
+          description: App not found
+
+  /v1/apps/{appName}/doctor:
+    get:
+      summary: Get app doctor diagnostics
+      operationId: getAppDoctor
+      parameters:
+        - name: appName
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: App diagnostics
+        "404":
+          description: App not found
+
+  /v1/apps/{appName}/diff:
+    get:
+      summary: Get app diff
+      operationId: getAppDiff
+      parameters:
+        - name: appName
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: App diff
+        "404":
+          description: App not found
+
+  /v1/apps/{appName}/metrics:
+    get:
+      summary: Get app metrics
+      operationId: getAppMetrics
+      parameters:
+        - name: appName
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: App metrics
+        "404":
+          description: App not found
+
   /v1/projects/{projectName}/apps:
     post:
       summary: Add an app ref to a project contract
