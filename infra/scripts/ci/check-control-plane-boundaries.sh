@@ -70,7 +70,6 @@ dashboard/src/lib/paas-cli.ts
 dashboard/src/lib/kubectl.ts
 dashboard/src/lib/contract-validator.ts
 dashboard/src/lib/__tests__/paas-cli.test.ts
-dashboard/src/app/api/apps/[name]/logs/route.ts
 LIST
 )"
 
@@ -91,9 +90,17 @@ done < <(
 
 section "Dashboard API direct kubectl boundary"
 
-# API routes should not shell out to kubectl directly.
-# They may use the existing kubectl adapter while migration is pending.
-# New direct imports of child_process are blocked above.
+# API routes must go through the control-plane; direct kubectl helpers are forbidden here.
+if grep -RInE 'kubectlJson|@/lib/kubectl' \
+  dashboard/src/app/api \
+  --exclude-dir=node_modules \
+  --exclude-dir=.next \
+  2>/dev/null; then
+  fail "direct kubectl adapter usage found in API route"
+else
+  echo "OK no direct kubectl adapter usage in API routes"
+fi
+
 if grep -RInE 'spawnSync\("kubectl"|spawn\("kubectl"|execFile\("kubectl"|exec\("kubectl' \
   dashboard/src/app/api \
   --exclude-dir=node_modules \
