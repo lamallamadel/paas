@@ -59,6 +59,30 @@ if source_path:
     if not resolved.exists():
         messages.append(f"- services.keycloak.theme.source.path: path not found relative to repo root: {resolved}")
 
+# Validate app-specific keycloak themes
+apps = data.get("apps") or []
+for i, app in enumerate(apps):
+    if not isinstance(app, dict):
+        continue
+    attached = app.get("attachedServices") or []
+    for j, att in enumerate(attached):
+        if not isinstance(att, dict) or att.get("service") != "keycloak":
+            continue
+        params = att.get("params") or {}
+        app_theme = params.get("theme") or {}
+        # Only login theme is supported per-app (client-level) at this time
+        for field in ("login",):
+            theme_name = app_theme.get(field)
+            if theme_name:
+                theme_dir = infra_root / "platform-auth" / "themes" / theme_name
+                path_prefix = f"apps[{i}].attachedServices[{j}].params.theme.{field}"
+                if not theme_dir.is_dir():
+                    messages.append(f"- {path_prefix}: theme directory not found: {theme_dir}")
+                else:
+                    props = theme_dir / "theme.properties"
+                    if not props.is_file():
+                        messages.append(f"- {path_prefix}: missing theme.properties in {theme_dir}")
+
 if messages:
     print(f"INVALID: {project_path}")
     for m in messages:

@@ -180,10 +180,6 @@ for att in attached_services:
         theme_annotations = {}
         if att_theme.get("login"):
             theme_annotations["paas.dev/keycloak-theme-login"] = att_theme["login"]
-        if att_theme.get("account"):
-            theme_annotations["paas.dev/keycloak-theme-account"] = att_theme["account"]
-        if att_theme.get("email"):
-            theme_annotations["paas.dev/keycloak-theme-email"] = att_theme["email"]
         if theme_annotations:
             deployment["metadata"].setdefault("annotations", {}).update(theme_annotations)
             deployment["spec"]["template"]["metadata"].setdefault("annotations", {}).update(theme_annotations)

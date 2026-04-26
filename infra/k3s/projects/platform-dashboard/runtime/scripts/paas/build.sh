@@ -58,11 +58,33 @@ if [[ "$SOURCE_TYPE" == "git" ]]; then
   # Ensure ghcr-push-secret exists in target namespace for Kaniko to push images
   if [[ -n "${GHCR_PUSH_TOKEN:-}" ]]; then
     GHCR_USER="${GHCR_PUSH_USER:-lamallamadel}"
-    kubectl "${KUBECTL_ARGS[@]}" -n "$APP_NAMESPACE" create secret docker-registry ghcr-push-secret \
-      --docker-server=ghcr.io \
-      --docker-username="$GHCR_USER" \
-      --docker-password="$GHCR_PUSH_TOKEN" \
-      --dry-run=client -o yaml | kubectl "${KUBECTL_ARGS[@]}" apply -f -
+    # Use environment variables to pass secrets to Python to avoid exposure in process arguments
+    SECRET_YAML="$(GHCR_USER="$GHCR_USER" GHCR_PUSH_TOKEN="$GHCR_PUSH_TOKEN" APP_NAMESPACE="$APP_NAMESPACE" python3 - <<'PY'
+import os, json, base64, yaml
+
+user = os.environ["GHCR_USER"]
+token = os.environ["GHCR_PUSH_TOKEN"]
+namespace = os.environ["APP_NAMESPACE"]
+
+auth = base64.b64encode(f"{user}:{token}".encode()).decode()
+config = {"auths": {"ghcr.io": {"auth": auth}}}
+
+secret = {
+    "apiVersion": "v1",
+    "kind": "Secret",
+    "metadata": {"name": "ghcr-push-secret", "namespace": namespace},
+    "type": "kubernetes.io/dockerconfigjson",
+    "data": {
+        ".dockerconfigjson": base64.b64encode(
+            json.dumps(config, separators=(",", ":")).encode()
+        ).decode()
+    },
+}
+
+print(yaml.safe_dump(secret, sort_keys=False))
+PY
+)"
+    echo "$SECRET_YAML" | kubectl "${KUBECTL_ARGS[@]}" apply -f -
   fi
 
   # Strip protocol from repo URL — Kaniko template prepends git://

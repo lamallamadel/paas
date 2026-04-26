@@ -573,12 +573,31 @@
                       "minLength": 1
                     }
                   },
+                  "postLogoutRedirectUris": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
                   "webOrigins": {
                     "type": "array",
                     "items": {
                       "type": "string",
                       "minLength": 1
                     }
+                  },
+                  "deviceAuthorizationFlowEnabled": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "directAccessGrantsEnabled": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "serviceAccountsEnabled": {
+                    "type": "boolean",
+                    "default": false
                   }
                 }
               }
@@ -997,6 +1016,13 @@
                     ]
                   },
                   "redirectUris": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "postLogoutRedirectUris": {
                     "type": "array",
                     "items": {
                       "type": "string",

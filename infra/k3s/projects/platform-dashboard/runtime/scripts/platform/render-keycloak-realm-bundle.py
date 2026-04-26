@@ -23,7 +23,9 @@ if len(sys.argv) != 3:
 
 project_path = Path(sys.argv[1]).resolve()
 out_dir = Path(sys.argv[2]).resolve()
-root = Path(__file__).resolve().parents[2]
+
+# Use script directory for reliable relative pathing
+script_dir = Path(__file__).resolve().parent
 
 project = yaml.safe_load(project_path.read_text())
 project_name = project["name"]
@@ -39,7 +41,7 @@ secret_name = shared.get("secretName", f"{project_name}-keycloak-credentials")
 
 out_dir.mkdir(parents=True, exist_ok=True)
 
-render_realm = root / "scripts" / "platform" / "render-realm-json.py"
+render_realm = script_dir / "render-realm-json.py"
 realm_json = subprocess.check_output(
     [sys.executable, str(render_realm), str(project_path)],
     text=True,

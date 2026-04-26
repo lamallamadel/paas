@@ -7,7 +7,7 @@ cd "$ROOT_DIR"
 usage() {
   cat <<'EOF'
 usage:
-  bash infra/scripts/paas/paas.sh create  <app-name> [--profile nginx] [--image <image>] [--port <port>] [--host <host>] [--replicas <n>] [--cpu-request <cpu>] [--cpu-limit <cpu>] [--memory-request <mem>] [--memory-limit <mem>] [--source image|git|local] [--repo <url>] [--ref <branch>] [--dockerfile <path>] [--context <path>] [--registry <prefix>]
+  bash infra/scripts/paas/paas.sh create  <app-name> [--profile nginx] [--image <image>] [--port <port>] [--host <host>] [--replicas <n>] [--cpu-request <cpu>] [--cpu-limit <cpu>] [--memory-request <mem>] [--memory-limit <mem>] [--source image|git|local] [--repo <url>] [--ref <branch>] [--dockerfile <path>] [--context <path>] [--registry <prefix>] [--namespace <ns>]
   bash infra/scripts/paas/paas.sh build   <app-contract.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh ps      [kubeconfig-path]
   bash infra/scripts/paas/paas.sh info    <app-contract.yaml> [kubeconfig-path]
@@ -35,6 +35,7 @@ project commands:
   bash infra/scripts/paas/paas.sh project info     <project.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh project validate <project.yaml>
   bash infra/scripts/paas/paas.sh project render   <project.yaml> [output-dir]
+  bash infra/scripts/paas/paas.sh project theme-render <project.yaml> [output-root]
   bash infra/scripts/paas/paas.sh project deploy   <project.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh project status   <project.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh project doctor   <project.yaml> [kubeconfig-path]
@@ -110,6 +111,7 @@ VALIDATOR="infra/scripts/platform/validate-app-contract.py"
 PROJECT_VALIDATOR="infra/scripts/platform/validate-project-contract.py"
 BUNDLER="infra/scripts/platform/render-app-bundle.py"
 PROJECT_BUNDLER="infra/scripts/platform/render-project-bundle.py"
+PROJECT_THEME_RENDERER="infra/scripts/platform/render-keycloak-theme.py"
 JSON_HELPER="infra/scripts/paas/paas_json.py"
 DEFAULT_KUBECONFIG="${KUBECONFIG:-}"
 if [[ -z "$DEFAULT_KUBECONFIG" && -f "$HOME/.kube/config" ]]; then
@@ -126,6 +128,7 @@ usage:
   bash infra/scripts/paas/paas.sh project info     <project.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh project validate <project.yaml>
   bash infra/scripts/paas/paas.sh project render   <project.yaml> [output-dir]
+  bash infra/scripts/paas/paas.sh project theme-render <project.yaml> [output-root]
   bash infra/scripts/paas/paas.sh project deploy   <project.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh project status   <project.yaml> [kubeconfig-path]
   bash infra/scripts/paas/paas.sh project doctor   <project.yaml> [kubeconfig-path]
@@ -327,6 +330,16 @@ print(json.dumps({'outputDir': '$OUT_DIR', 'files': files}))
       else
         echo
         echo "Bundle rendered in: $OUT_DIR"
+      fi
+      ;;
+
+    theme-render)
+      OUT_ROOT="${4:-infra/platform-auth/generated-themes}"
+      python3 "$PROJECT_VALIDATOR" "$PROJECT_ABS"
+      if [[ "$OUTPUT_FORMAT" == "json" ]]; then
+        python3 "$PROJECT_THEME_RENDERER" "$PROJECT_ABS" --output-root "$OUT_ROOT" --json
+      else
+        python3 "$PROJECT_THEME_RENDERER" "$PROJECT_ABS" --output-root "$OUT_ROOT"
       fi
       ;;
 
@@ -708,6 +721,7 @@ if [[ "$CMD" == "create" ]]; then
   SOURCE_DOCKERFILE="Dockerfile"
   SOURCE_CONTEXT="."
   SOURCE_REGISTRY="${PAAS_REGISTRY:-}"
+  CUSTOM_NAMESPACE=""
 
   shift 2
   while [[ $# -gt 0 ]]; do
@@ -715,6 +729,11 @@ if [[ "$CMD" == "create" ]]; then
       --profile)
         PROFILE="${2:-}"
         [[ -n "$PROFILE" ]] || { echo "ERROR: missing value for --profile" >&2; exit 1; }
+        shift 2
+        ;;
+      --namespace)
+        CUSTOM_NAMESPACE="${2:-}"
+        [[ -n "$CUSTOM_NAMESPACE" ]] || { echo "ERROR: missing value for --namespace" >&2; exit 1; }
         shift 2
         ;;
       --image)
@@ -795,6 +814,11 @@ if [[ "$CMD" == "create" ]]; then
     esac
   done
 
+  if [[ -n "$CUSTOM_NAMESPACE" ]] && ! [[ "$CUSTOM_NAMESPACE" =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]]; then
+    echo "ERROR: invalid namespace: $CUSTOM_NAMESPACE" >&2
+    exit 1
+  fi
+
   case "$SOURCE_TYPE" in
     image|git|local) ;;
     *)
@@ -852,6 +876,7 @@ if [[ "$CMD" == "create" ]]; then
   fi
 
   [[ -n "$HOST" ]] || HOST="$NEW_APP_NAME.dev.local"
+  APP_NAMESPACE="${CUSTOM_NAMESPACE:-project-$NEW_APP_NAME}"
 
   TARGET_PATH="infra/platform-contract/examples/${NEW_APP_NAME}.app.yaml"
 
@@ -860,124 +885,94 @@ if [[ "$CMD" == "create" ]]; then
     exit 1
   fi
 
-  # Build the optional source block
-  SOURCE_BLOCK=""
-  if [[ "$SOURCE_TYPE" == "git" ]]; then
-    SOURCE_BLOCK="
-source:
-  type: git
-  repo: $SOURCE_REPO
-  ref: $SOURCE_REF
-  dockerfile: $SOURCE_DOCKERFILE
-  context: $SOURCE_CONTEXT
-  registry: $SOURCE_REGISTRY"
-  elif [[ "$SOURCE_TYPE" == "local" ]]; then
-    SOURCE_BLOCK="
-source:
-  type: local"
-    [[ -n "$SOURCE_DOCKERFILE" && "$SOURCE_DOCKERFILE" != "Dockerfile" ]] && SOURCE_BLOCK+="
-  dockerfile: $SOURCE_DOCKERFILE"
-    [[ -n "$SOURCE_REGISTRY" ]] && SOURCE_BLOCK+="
-  registry: $SOURCE_REGISTRY"
+  TARGET_PATH="infra/platform-contract/examples/${NEW_APP_NAME}.app.yaml"
+
+  if [[ -e "$TARGET_PATH" ]]; then
+    echo "ERROR: app contract already exists: $TARGET_PATH" >&2
+    exit 1
   fi
 
-  if [[ "$PROFILE" == "nginx" ]]; then
-    cat > "$TARGET_PATH" <<EOF
-name: $NEW_APP_NAME
-namespace: project-$NEW_APP_NAME
-scope: project
-image: $IMAGE
-replicas: $REPLICAS
-${SOURCE_BLOCK:+$SOURCE_BLOCK
+  # Generate robust YAML via Python
+  export NEW_APP_NAME APP_NAMESPACE IMAGE REPLICAS PROFILE PORT HOST SOURCE_TYPE SOURCE_REPO SOURCE_REF SOURCE_DOCKERFILE SOURCE_CONTEXT SOURCE_REGISTRY CPU_REQUEST CPU_LIMIT MEMORY_REQUEST MEMORY_LIMIT
+  python3 - <<'PY' > "$TARGET_PATH"
+import os, yaml
+
+def get_env(key, default=""):
+    return os.environ.get(key, default)
+
+app = {
+    "name": get_env("NEW_APP_NAME"),
+    "namespace": get_env("APP_NAMESPACE"),
+    "scope": "project",
+    "image": get_env("IMAGE"),
+    "replicas": int(get_env("REPLICAS", "1")),
+    "containerName": "app",
+    "port": int(get_env("PORT")) if get_env("PORT") else 8080,
 }
-containerName: app
-port: $PORT
 
-service:
-  port: $PORT
+source_type = get_env("SOURCE_TYPE", "image")
+if source_type in ["git", "local"]:
+    app["source"] = {"type": source_type}
+    if source_type == "git":
+        app["source"].update({
+            "repo": get_env("SOURCE_REPO"),
+            "ref": get_env("SOURCE_REF"),
+            "dockerfile": get_env("SOURCE_DOCKERFILE"),
+            "context": get_env("SOURCE_CONTEXT"),
+            "registry": get_env("SOURCE_REGISTRY"),
+        })
+    elif source_type == "local":
+        if get_env("SOURCE_DOCKERFILE") and get_env("SOURCE_DOCKERFILE") != "Dockerfile":
+            app["source"]["dockerfile"] = get_env("SOURCE_DOCKERFILE")
+        if get_env("SOURCE_REGISTRY"):
+            app["source"]["registry"] = get_env("SOURCE_REGISTRY")
 
-resources:
-  requests:
-    cpu: "$CPU_REQUEST"
-    memory: "$MEMORY_REQUEST"
-  limits:
-    cpu: "$CPU_LIMIT"
-    memory: "$MEMORY_LIMIT"
-
-healthPath: /
-
-readinessProbe:
-  httpGet:
-    path: /
-    port: $PORT
-
-livenessProbe:
-  httpGet:
-    path: /
-    port: $PORT
-
-extraVolumes:
-  - name: nginx-cache
-    emptyDir: {}
-  - name: nginx-run
-    emptyDir: {}
-
-extraVolumeMounts:
-  - name: nginx-cache
-    mountPath: /var/cache/nginx
-  - name: nginx-run
-    mountPath: /run
-
-ingress:
-  host: $HOST
-  className: traefik
-EOF
-  else
-    cat > "$TARGET_PATH" <<EOF
-name: $NEW_APP_NAME
-namespace: project-$NEW_APP_NAME
-scope: project
-image: $IMAGE
-replicas: $REPLICAS
-${SOURCE_BLOCK:+$SOURCE_BLOCK
+app["resources"] = {
+    "requests": {
+        "cpu": get_env("CPU_REQUEST"),
+        "memory": get_env("MEMORY_REQUEST"),
+    },
+    "limits": {
+        "cpu": get_env("CPU_LIMIT"),
+        "memory": get_env("MEMORY_LIMIT"),
+    }
 }
-containerName: app
-port: $PORT
 
-service:
-  port: $PORT
+app["service"] = {"port": app["port"]}
+app["healthPath"] = "/"
 
-resources:
-  requests:
-    cpu: "$CPU_REQUEST"
-    memory: "$MEMORY_REQUEST"
-  limits:
-    cpu: "$CPU_LIMIT"
-    memory: "$MEMORY_LIMIT"
+for probe in ["readinessProbe", "livenessProbe"]:
+    app[probe] = {
+        "httpGet": {
+            "path": "/",
+            "port": app["port"]
+        }
+    }
 
-healthPath: /
+if get_env("PROFILE") == "nginx":
+    app["extraVolumes"] = [
+        {"name": "nginx-cache", "emptyDir": {}},
+        {"name": "nginx-run", "emptyDir": {}}
+    ]
+    app["extraVolumeMounts"] = [
+        {"name": "nginx-cache", "mountPath": "/var/cache/nginx"},
+        {"name": "nginx-run", "mountPath": "/run"}
+    ]
 
-readinessProbe:
-  httpGet:
-    path: /
-    port: $PORT
+app["ingress"] = {
+    "host": get_env("HOST"),
+    "className": "traefik",
+}
 
-livenessProbe:
-  httpGet:
-    path: /
-    port: $PORT
-
-ingress:
-  host: $HOST
-  className: traefik
-EOF
-  fi
+print(yaml.safe_dump(app, sort_keys=False))
+PY
 
   if [[ "$OUTPUT_FORMAT" == "json" ]]; then
     python3 -c "
 import json
 print(json.dumps({
     'name': '''$NEW_APP_NAME''',
+    'namespace': '''$APP_NAMESPACE''',
     'contractPath': '''$TARGET_PATH''',
     'profile': '''$PROFILE''',
     'source': '''$SOURCE_TYPE''',
@@ -1256,7 +1251,14 @@ print(json.dumps({'outputDir': '$OUT_DIR', 'files': files}))
     ;;
 
   deploy)
-    KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
+    KUBECONFIG_PATH="${4:-$DEFAULT_KUBECONFIG}"
+    # Ignore --namespace if passed to deploy
+    if [[ "$3" == "--namespace" ]]; then
+        shift
+    else
+        KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
+    fi
+
     if [[ "$OUTPUT_FORMAT" == "json" ]]; then
       python3 "$JSON_HELPER" deploy --app "$APP_ABS" --kubeconfig "$KUBECONFIG_PATH" --root "$ROOT_DIR"
       exit $?
