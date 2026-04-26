@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireIdentity } from "@/lib/require-identity";
+import { canPerformAction, forbiddenActionResponse } from "@/lib/action-guard";
 import { getAppInfo } from "@/lib/paas-cli";
 import { invalidAppNameResponse } from "@/lib/validate-name";
 import { RANGE_SECONDS } from "@/lib/time-ranges";
@@ -26,6 +28,14 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ name: string }> }
 ) {
+  const identity = await requireIdentity(request);
+  if (!identity.authenticated) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!canPerformAction("logs", identity.roles)) {
+    return NextResponse.json(forbiddenActionResponse("logs", identity.roles), { status: 403 });
+  }
+
   const { name } = await params;
   const bad = invalidAppNameResponse(name);
   if (bad) return bad;
