@@ -1251,7 +1251,14 @@ print(json.dumps({'outputDir': '$OUT_DIR', 'files': files}))
     ;;
 
   deploy)
-    KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
+    KUBECONFIG_PATH="${4:-$DEFAULT_KUBECONFIG}"
+    # Ignore --namespace if passed to deploy
+    if [[ "$3" == "--namespace" ]]; then
+        shift
+    else
+        KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
+    fi
+
     if [[ "$OUTPUT_FORMAT" == "json" ]]; then
       python3 "$JSON_HELPER" deploy --app "$APP_ABS" --kubeconfig "$KUBECONFIG_PATH" --root "$ROOT_DIR"
       exit $?
