@@ -5,7 +5,10 @@ import fs from "fs";
 import os from "os";
 import path from "path";
 import { buildContractYaml, type ContractDraftInput } from "@/lib/contract-draft";
-import { validateContractViaControlPlane } from "@/lib/control-plane-client";
+import {
+  createAppContractViaControlPlane,
+  validateContractViaControlPlane,
+} from "@/lib/control-plane-client";
 import { validateAppContractFile } from "@/lib/contract-validator";
 
 export const dynamic = "force-dynamic";
@@ -20,49 +23,74 @@ export async function POST(request: NextRequest) {
   }
 
   const body = (await request.json()) as ContractDraftInput;
-  const yaml = buildContractYaml(body);
 
   try {
-    const controlPlaneResult = await validateContractViaControlPlane({
-      kind: "app",
-      yaml,
+    const controlPlaneAppContract = await createAppContractViaControlPlane({
+      ...body,
+      write: false,
     });
 
-    if (controlPlaneResult) {
+    if (controlPlaneAppContract) {
+      const validation = controlPlaneAppContract.validation;
       return NextResponse.json({
-        ...controlPlaneResult,
-        yaml,
-        validationSource: "control-plane",
+        valid: Boolean(validation?.valid && controlPlaneAppContract.success),
+        errors: validation?.errors ?? (controlPlaneAppContract.error ? [controlPlaneAppContract.error] : []),
+        warnings: [
+          ...(validation?.warnings ?? []),
+          ...(controlPlaneAppContract.warnings ?? []),
+        ],
+        output: validation?.output ?? "",
+        yaml: controlPlaneAppContract.yaml ?? "",
+        validationSource: "control-plane-app-contract",
       });
     }
   } catch (error) {
     const message =
-      error instanceof Error ? error.message : "control-plane validation failed";
+      error instanceof Error ? error.message : "control-plane app contract creation failed";
 
-    const legacy = validateDraftLocally(body, yaml);
+    const legacy = validateDraftLocally(body);
     return NextResponse.json({
       ...legacy,
-      warnings: [`Control-plane unavailable, used legacy validator: ${message}`],
-      yaml,
+      warnings: [`Control-plane unavailable, used legacy contract builder: ${message}`],
       validationSource: "legacy-fallback",
     });
   }
 
-  const result = validateDraftLocally(body, yaml);
+  const legacyYaml = buildContractYaml(body);
+
+  try {
+    const controlPlaneValidation = await validateContractViaControlPlane({
+      kind: "app",
+      yaml: legacyYaml,
+    });
+
+    if (controlPlaneValidation) {
+      return NextResponse.json({
+        ...controlPlaneValidation,
+        yaml: legacyYaml,
+        validationSource: "control-plane-validation",
+      });
+    }
+  } catch {
+    // Fall through to local legacy validation.
+  }
+
   return NextResponse.json({
-    ...result,
-    yaml,
+    ...validateDraftLocally(body, legacyYaml),
     validationSource: "legacy",
   });
 }
 
-function validateDraftLocally(body: ContractDraftInput, yaml: string) {
+function validateDraftLocally(body: ContractDraftInput, yaml = buildContractYaml(body)) {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "dashboard-contract-"));
   const tempFile = path.join(tempDir, `${body.name || "draft"}.app.yaml`);
 
   try {
     fs.writeFileSync(tempFile, yaml, "utf-8");
-    return validateAppContractFile(tempFile);
+    return {
+      ...validateAppContractFile(tempFile),
+      yaml,
+    };
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }

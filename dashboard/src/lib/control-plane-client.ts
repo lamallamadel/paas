@@ -10,10 +10,23 @@ export type ControlPlaneValidationResult = {
   normalizedYaml?: string | null;
 };
 
+export type ControlPlaneAppContractResult = {
+  success: boolean;
+  name?: string;
+  namespace?: string;
+  contractPath?: string | null;
+  yaml?: string;
+  validation?: ControlPlaneValidationResult;
+  warnings?: string[];
+  error?: string;
+};
+
 type ValidateContractInput = {
   kind: ControlPlaneContractKind;
   yaml: string;
 };
+
+type CreateAppContractInput = Record<string, unknown>;
 
 function controlPlaneBaseUrl(): string | null {
   const raw = process.env.CONTROL_PLANE_URL || process.env.PAAS_CONTROL_PLANE_URL || "";
@@ -26,9 +39,7 @@ function timeoutMs(): number {
   return Number.isFinite(raw) && raw > 0 ? raw : 3000;
 }
 
-export async function validateContractViaControlPlane(
-  input: ValidateContractInput
-): Promise<ControlPlaneValidationResult | null> {
+async function postControlPlane<T>(path: string, input: unknown): Promise<T | null> {
   const baseUrl = controlPlaneBaseUrl();
   if (!baseUrl) {
     return null;
@@ -38,7 +49,7 @@ export async function validateContractViaControlPlane(
   const timeout = setTimeout(() => controller.abort(), timeoutMs());
 
   try {
-    const response = await fetch(`${baseUrl}/v1/contracts/validate`, {
+    const response = await fetch(`${baseUrl}${path}`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -50,22 +61,78 @@ export async function validateContractViaControlPlane(
     if (!response.ok) {
       const body = await response.text().catch(() => "");
       throw new Error(
-        `control-plane validation failed with HTTP ${response.status}${body ? `: ${body}` : ""}`
+        `control-plane request failed with HTTP ${response.status}${body ? `: ${body}` : ""}`
       );
     }
 
-    const payload = (await response.json()) as ControlPlaneValidationResult;
-    return {
-      valid: Boolean(payload.valid),
-      kind: payload.kind,
-      path: payload.path,
-      errors: Array.isArray(payload.errors) ? payload.errors : [],
-      warnings: Array.isArray(payload.warnings) ? payload.warnings : [],
-      output: typeof payload.output === "string" ? payload.output : "",
-      normalizedYaml:
-        typeof payload.normalizedYaml === "string" ? payload.normalizedYaml : null,
-    };
+    return (await response.json()) as T;
   } finally {
     clearTimeout(timeout);
   }
+}
+
+export async function validateContractViaControlPlane(
+  input: ValidateContractInput
+): Promise<ControlPlaneValidationResult | null> {
+  const payload = await postControlPlane<ControlPlaneValidationResult>(
+    "/v1/contracts/validate",
+    input
+  );
+
+  if (!payload) {
+    return null;
+  }
+
+  return {
+    valid: Boolean(payload.valid),
+    kind: payload.kind,
+    path: payload.path,
+    errors: Array.isArray(payload.errors) ? payload.errors : [],
+    warnings: Array.isArray(payload.warnings) ? payload.warnings : [],
+    output: typeof payload.output === "string" ? payload.output : "",
+    normalizedYaml:
+      typeof payload.normalizedYaml === "string" ? payload.normalizedYaml : null,
+  };
+}
+
+export async function createAppContractViaControlPlane(
+  input: CreateAppContractInput
+): Promise<ControlPlaneAppContractResult | null> {
+  const payload = await postControlPlane<ControlPlaneAppContractResult>(
+    "/v1/apps/contract",
+    input
+  );
+
+  if (!payload) {
+    return null;
+  }
+
+  return {
+    success: Boolean(payload.success),
+    name: payload.name,
+    namespace: payload.namespace,
+    contractPath: payload.contractPath ?? null,
+    yaml: typeof payload.yaml === "string" ? payload.yaml : "",
+    validation: payload.validation
+      ? {
+          valid: Boolean(payload.validation.valid),
+          kind: payload.validation.kind,
+          path: payload.validation.path,
+          errors: Array.isArray(payload.validation.errors) ? payload.validation.errors : [],
+          warnings: Array.isArray(payload.validation.warnings)
+            ? payload.validation.warnings
+            : [],
+          output:
+            typeof payload.validation.output === "string"
+              ? payload.validation.output
+              : "",
+          normalizedYaml:
+            typeof payload.validation.normalizedYaml === "string"
+              ? payload.validation.normalizedYaml
+              : null,
+        }
+      : undefined,
+    warnings: Array.isArray(payload.warnings) ? payload.warnings : [],
+    error: typeof payload.error === "string" ? payload.error : undefined,
+  };
 }
