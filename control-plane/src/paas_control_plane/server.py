@@ -17,6 +17,7 @@ from .project_readonly import list_projects_json, project_diff_json, project_doc
 from .project_operations import delete_project_json, deploy_project_json
 from .project_services import add_service_json, attach_service_json, detach_service_json, remove_service_json, service_info_json
 from .project_topology import project_topology_json
+from .platform_readonly import platform_module_json
 from .contract_validation import (
     validate_contract_file,
     validate_contract_yaml,
@@ -39,6 +40,11 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
 
         if path == "/health":
             self.write_json(200, {"status": "ok", "service": "paas-control-plane"})
+            return
+
+        platform_match = self.match_platform_readonly_path(path)
+        if platform_match:
+            self.handle_platform_readonly(platform_match)
             return
 
         app_match = self.match_app_readonly_path(path)
@@ -100,6 +106,12 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
 
 
 
+    def match_platform_readonly_path(self, path: str) -> str | None:
+        parts = [part for part in path.split("/") if part]
+        if len(parts) == 3 and parts[0] == "v1" and parts[1] == "platform" and parts[2] in {"database", "cache", "storage", "edge", "observability"}:
+            return parts[2]
+        return None
+
     def match_app_readonly_path(self, path: str) -> tuple[str | None, str] | None:
         parts = [part for part in path.split("/") if part]
         if len(parts) == 2 and parts[0] == "v1" and parts[1] == "apps":
@@ -147,6 +159,14 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
         if len(parts) == 4 and parts[0] == "v1" and parts[1] == "projects" and parts[3] == "apps":
             return parts[2]
         return None
+
+    def handle_platform_readonly(self, module: str) -> None:
+        try:
+            self.write_json(200, platform_module_json(ROOT_DIR, module))
+        except subprocess.TimeoutExpired:
+            self.write_json(504, {"error": "control-plane runtime command timed out"})
+        except Exception as exc:
+            self.write_json(500, {"error": str(exc)})
 
     def handle_app_readonly(self, app_name: str | None, view: str) -> None:
         try:

@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
 import { canPerformAction, forbiddenActionResponse } from "@/lib/action-guard";
 import { kubectlJson } from "@/lib/kubectl";
+import { getPlatformModuleViaControlPlane } from "@/lib/control-plane-client";
 
 export const dynamic = "force-dynamic";
 
@@ -47,6 +48,11 @@ export async function GET(request: NextRequest) {
   }
   if (!canPerformAction("get", identity.roles)) {
     return NextResponse.json(forbiddenActionResponse("get", identity.roles), { status: 403 });
+  }
+
+  const controlPlaneResult = await getPlatformModuleViaControlPlane("database").catch(() => null);
+  if (controlPlaneResult) {
+    return NextResponse.json(controlPlaneResult);
   }
 
   try {

@@ -2,6 +2,8 @@ import type { ActionResult, AppDiffPayload, AppDoctorPayload, AppEventsPayload, 
 
 export type ControlPlaneContractKind = "app" | "project";
 
+export type PlatformModulePayload = Record<string, unknown>;
+
 export type AppLogsPayload = {
   name?: string;
   namespace?: string;
@@ -499,5 +501,14 @@ export async function getProjectTopologyViaControlPlane(
 ): Promise<TopologyData | null> {
   return getControlPlane<TopologyData>(
     `/v1/projects/${encodeURIComponent(projectName)}/topology`
+  );
+}
+
+
+export async function getPlatformModuleViaControlPlane(
+  module: "database" | "cache" | "storage" | "edge" | "observability"
+): Promise<PlatformModulePayload | null> {
+  return getControlPlane<PlatformModulePayload>(
+    `/v1/platform/${encodeURIComponent(module)}`
   );
 }

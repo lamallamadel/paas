@@ -58,6 +58,46 @@ paths:
         "409":
           description: Contract already exists
 
+  /v1/platform/database:
+    get:
+      summary: Get platform database status
+      operationId: getPlatformDatabase
+      responses:
+        "200":
+          description: Platform database status
+
+  /v1/platform/cache:
+    get:
+      summary: Get platform cache status
+      operationId: getPlatformCache
+      responses:
+        "200":
+          description: Platform cache status
+
+  /v1/platform/storage:
+    get:
+      summary: Get platform storage status
+      operationId: getPlatformStorage
+      responses:
+        "200":
+          description: Platform storage status
+
+  /v1/platform/edge:
+    get:
+      summary: Get platform edge status
+      operationId: getPlatformEdge
+      responses:
+        "200":
+          description: Platform edge status
+
+  /v1/platform/observability:
+    get:
+      summary: Get platform observability status
+      operationId: getPlatformObservability
+      responses:
+        "200":
+          description: Platform observability status
+
   /v1/apps:
     get:
       summary: List apps
