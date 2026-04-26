@@ -50,6 +50,9 @@ jobs:
       - name: Check PaaS JSON contracts
         run: bash infra/scripts/ci/check-paas-json.sh
 
+      - name: Check control-plane boundaries
+        run: bash infra/scripts/ci/check-control-plane-boundaries.sh
+
       - name: Install dashboard dependencies
         run: npm --prefix dashboard ci
 
@@ -92,6 +95,7 @@ jobs:
         run: |
           bash -n infra/scripts/ci/check-forbidden-tracked-files.sh
           bash -n infra/scripts/ci/check-paas-json.sh
+          bash -n infra/scripts/ci/check-control-plane-boundaries.sh
           bash -n infra/scripts/ci/check-kustomize-builds.sh
           bash -n infra/scripts/ci/check-ghost-registry-api.sh
           bash -n infra/scripts/ci/check-platform-dashboard-ui.sh
