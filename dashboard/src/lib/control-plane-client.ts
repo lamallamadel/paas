@@ -12,6 +12,14 @@ export type AppLogsPayload = {
   previous?: boolean;
 };
 
+export type AppMetricsSeriesPayload = {
+  name: string;
+  namespace: string;
+  range: string;
+  series: Array<{ metric: string; values: [number, string][] }>;
+  warnings?: string[];
+};
+
 export type ControlPlaneValidationResult = {
   valid: boolean;
   kind?: string;
@@ -412,5 +420,23 @@ export async function getAppLogsViaControlPlane(
   const query = params.toString();
   return getControlPlane<AppLogsPayload>(
     `/v1/apps/${encodeURIComponent(appName)}/logs${query ? `?${query}` : ""}`
+  );
+}
+
+
+export async function getAppMetricsSeriesViaControlPlane(
+  appName: string,
+  input: { range?: string; metrics?: string[] } = {}
+): Promise<AppMetricsSeriesPayload | null> {
+  const params = new URLSearchParams();
+  if (input.range) {
+    params.set("range", input.range);
+  }
+  if (input.metrics?.length) {
+    params.set("metrics", input.metrics.join(","));
+  }
+  const query = params.toString();
+  return getControlPlane<AppMetricsSeriesPayload>(
+    `/v1/apps/${encodeURIComponent(appName)}/metrics-series${query ? `?${query}` : ""}`
   );
 }

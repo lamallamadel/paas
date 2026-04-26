@@ -165,6 +165,32 @@ paths:
         "404":
           description: App not found
 
+  /v1/apps/{appName}/metrics-series:
+    get:
+      summary: Get app metrics series
+      operationId: getAppMetricsSeries
+      parameters:
+        - name: appName
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: range
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: metrics
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: App metrics series
+        "404":
+          description: App not found
+
   /v1/apps/{appName}/status:
     get:
       summary: Get app status

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
 import { canPerformAction, forbiddenActionResponse } from "@/lib/action-guard";
 import { getAppInfo } from "@/lib/paas-cli";
+import { getAppMetricsSeriesViaControlPlane } from "@/lib/control-plane-client";
 import { invalidAppNameResponse } from "@/lib/validate-name";
 import { RANGE_SECONDS } from "@/lib/time-ranges";
 
@@ -98,6 +99,14 @@ export async function GET(
       { error: "No valid metrics requested" },
       { status: 400 }
     );
+  }
+
+  const controlPlaneResult = await getAppMetricsSeriesViaControlPlane(name, {
+    range,
+    metrics: requestedMetrics,
+  }).catch(() => null);
+  if (controlPlaneResult) {
+    return NextResponse.json(controlPlaneResult);
   }
 
   let namespace: string;
