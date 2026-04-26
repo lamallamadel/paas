@@ -138,7 +138,19 @@ for c in clients_cfg:
     if redirect_uris:
         kc_client["redirectUris"] = redirect_uris
         if not post_logout_uris:
-            post_logout_uris = [uri.rstrip("*") + "*" if not uri.endswith("*") else uri for uri in redirect_uris]
+            # Generate broader post-logout wildcards from redirect URIs
+            # e.g. http://domain/api/auth/callback -> http://domain/*
+            post_logout_uris = []
+            for uri in redirect_uris:
+                try:
+                    from urllib.parse import urlparse
+                    parsed = urlparse(uri)
+                    if parsed.netloc:
+                        base = f"{parsed.scheme}://{parsed.netloc}/*"
+                        if base not in post_logout_uris:
+                            post_logout_uris.append(base)
+                except:
+                    post_logout_uris.append(uri.rstrip("*") + "*" if not uri.endswith("*") else uri)
             
     if post_logout_uris:
         logout_uris = "##".join(post_logout_uris)

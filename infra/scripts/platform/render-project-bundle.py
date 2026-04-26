@@ -30,7 +30,8 @@ if len(sys.argv) != 3:
 project_path = Path(sys.argv[1]).resolve()
 out_dir = Path(sys.argv[2]).resolve()
 
-root = Path(__file__).resolve().parents[2]
+# Repository root (parents[3] because script is in infra/scripts/platform/)
+root = Path(__file__).resolve().parents[3]
 
 project = yaml.safe_load(project_path.read_text())
 project_name = project["name"]
@@ -203,10 +204,10 @@ if allow_traefik and has_ingress:
 
 # ── 5. Service manifests ──────────────────────────────────────────────
 service_renderers = {
-    "postgres": root / "scripts" / "platform" / "renderers" / "render-service-postgres.py",
-    "redis": root / "scripts" / "platform" / "renderers" / "render-service-redis.py",
-    "minio": root / "scripts" / "platform" / "renderers" / "render-service-minio.py",
-    "nats": root / "scripts" / "platform" / "renderers" / "render-service-nats.py",
+    "postgres": Path(__file__).resolve().parent / "renderers" / "render-service-postgres.py",
+    "redis": Path(__file__).resolve().parent / "renderers" / "render-service-redis.py",
+    "minio": Path(__file__).resolve().parent / "renderers" / "render-service-minio.py",
+    "nats": Path(__file__).resolve().parent / "renderers" / "render-service-nats.py",
 }
 
 services_cfg = project.get("services") or {}
@@ -229,7 +230,7 @@ for svc_name, renderer_path in service_renderers.items():
 
 
 # ── 6. Per-app rendering ──────────────────────────────────────────────
-app_bundler = root / "scripts" / "platform" / "render-app-bundle.py"
+app_bundler = Path(__file__).resolve().parent / "render-app-bundle.py"
 
 for app_def in apps:
     if not isinstance(app_def, dict):
@@ -297,7 +298,7 @@ for app_def in apps:
 
 
 # ── 7. Telemetry ──────────────────────────────────────────────────────
-telemetry_renderer = root / "scripts" / "platform" / "renderers" / "render-telemetry.py"
+telemetry_renderer = Path(__file__).resolve().parent / "renderers" / "render-telemetry.py"
 telemetry = project.get("telemetry") or {}
 if telemetry.get("metrics", True):
     result = subprocess.run(
@@ -314,7 +315,7 @@ if telemetry.get("metrics", True):
 # ── 7b. Shared Keycloak realm provisioning artifacts ───────────────────
 kc_cfg = services_cfg.get("keycloak") or {}
 if kc_cfg.get("mode", "none") != "none":
-    kc_renderer = root / "scripts" / "platform" / "render-keycloak-realm-bundle.py"
+    kc_renderer = Path(__file__).resolve().parent / "render-keycloak-realm-bundle.py"
     kc_out = out_dir / "_platform_shared_keycloak"
     result = subprocess.run(
         [sys.executable, str(kc_renderer), str(project_path), str(kc_out)],
