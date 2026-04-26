@@ -20,6 +20,9 @@ type RoleSession = Session & {
 
 const externalIssuer = process.env.KEYCLOAK_ISSUER!;
 const internalIssuer = process.env.KEYCLOAK_INTERNAL_ISSUER || externalIssuer;
+const nextAuthUrl = process.env.NEXTAUTH_URL || "";
+const useSecureCookies = nextAuthUrl.startsWith("https://");
+const cookiePrefix = useSecureCookies ? "__Secure-" : "";
 
 const keycloakProvider = () => ({
   id: "keycloak",
@@ -48,6 +51,56 @@ const keycloakProvider = () => ({
 
 export const authOptions: NextAuthOptions = {
   providers: authEnabled ? [keycloakProvider()] : [],
+
+  useSecureCookies,
+
+  cookies: {
+    state: {
+      name: `${cookiePrefix}next-auth.state`,
+      options: {
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/",
+        secure: useSecureCookies,
+      },
+    },
+    pkceCodeVerifier: {
+      name: `${cookiePrefix}next-auth.pkce.code_verifier`,
+      options: {
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/",
+        secure: useSecureCookies,
+      },
+    },
+    callbackUrl: {
+      name: `${cookiePrefix}next-auth.callback-url`,
+      options: {
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/",
+        secure: useSecureCookies,
+      },
+    },
+    csrfToken: {
+      name: `${cookiePrefix}next-auth.csrf-token`,
+      options: {
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/",
+        secure: useSecureCookies,
+      },
+    },
+    sessionToken: {
+      name: `${cookiePrefix}next-auth.session-token`,
+      options: {
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/",
+        secure: useSecureCookies,
+      },
+    },
+  },
 
   session: {
     strategy: "jwt",
