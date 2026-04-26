@@ -252,10 +252,20 @@ def main() -> None:
         img_dir,
     )
 
-    (out_dir / "theme.properties").write_text(
+    theme_properties = (
         "parent=keycloak\n"
         "import=common/keycloak\n"
         "styles=css/login.css\n"
+    )
+
+    # Keycloak login themes are type-scoped:
+    # <theme>/login/theme.properties must define parent/import/styles.
+    # Without this, Keycloak cannot inherit login.ftl/error.ftl from parent=keycloak.
+    (login_dir / "theme.properties").write_text(theme_properties)
+
+    # Root marker for repository tooling only.
+    (out_dir / "theme.properties").write_text(
+        "# Generated marker. Keycloak login config is in login/theme.properties.\n"
     )
 
     (css_dir / "login.css").write_text(render_css(primary, accent, logo_name))

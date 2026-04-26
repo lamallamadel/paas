@@ -153,12 +153,12 @@ def iter_theme_dirs(roots: Iterable[Path]) -> list[Path]:
         if not root.exists():
             continue
 
-        if (root / "theme.properties").is_file():
+        if (root / "login" / "theme.properties").is_file() or (root / "theme.properties").is_file():
             theme_dirs.append(root)
             continue
 
         for child in sorted(root.iterdir()):
-            if child.is_dir() and (child / "theme.properties").is_file():
+            if child.is_dir() and ((child / "login" / "theme.properties").is_file() or (child / "theme.properties").is_file()):
                 theme_dirs.append(child)
 
     return theme_dirs
@@ -185,10 +185,10 @@ def validate_theme(
     if not theme_dir.is_dir():
         return [f"{theme_dir}: theme directory not found"]
 
-    props = theme_dir / "theme.properties"
+    props = theme_dir / "login" / "theme.properties"
 
     if not props.is_file():
-        errors.append(f"{theme_dir}: missing theme.properties")
+        errors.append(f"{theme_dir}: missing login/theme.properties")
     else:
         props_text = read_text(props, errors)
         if "parent=" not in props_text:
@@ -228,8 +228,8 @@ def validate_theme(
         if size > max_file_bytes:
             errors.append(f"{path}: file too large ({size} bytes > {max_file_bytes})")
 
-        if path.name == "theme.properties" and path.parent != theme_dir:
-            errors.append(f"{path}: theme.properties must be at the theme root")
+        if path.name == "theme.properties" and path.parent not in {theme_dir, theme_dir / "login"}:
+            errors.append(f"{path}: theme.properties must be at the theme root or login/theme.properties")
 
         data = path.read_bytes()
         detected = sniff_mime(path, data)
