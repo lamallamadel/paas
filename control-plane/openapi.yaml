@@ -1,0 +1,136 @@
+openapi: 3.0.3
+info:
+  title: PaaS Control Plane API
+  version: 0.1.0
+  description: Governed control-plane API for PaaS product operations.
+
+paths:
+  /health:
+    get:
+      summary: Health check
+      operationId: getHealth
+      responses:
+        "200":
+          description: Control plane is healthy
+
+  /v1/operations:
+    post:
+      summary: Create an operation
+      operationId: createOperation
+      responses:
+        "202":
+          description: Operation accepted
+
+  /v1/operations/{operationId}:
+    get:
+      summary: Get operation status
+      operationId: getOperation
+      parameters:
+        - name: operationId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Operation state
+        "404":
+          description: Operation not found
+
+  /v1/contracts/validate:
+    post:
+      summary: Validate an app or project contract draft
+      operationId: validateContract
+      responses:
+        "200":
+          description: Validation result
+
+  /v1/apps:
+    post:
+      summary: Create an app
+      operationId: createApp
+      responses:
+        "202":
+          description: App creation operation accepted
+
+  /v1/apps/{appName}/deploy:
+    post:
+      summary: Deploy an app
+      operationId: deployApp
+      parameters:
+        - name: appName
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "202":
+          description: Deploy operation accepted
+
+  /v1/apps/{appName}/status:
+    get:
+      summary: Get app status
+      operationId: getAppStatus
+      parameters:
+        - name: appName
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: App status
+
+  /v1/projects/{projectName}/apps:
+    post:
+      summary: Add an app to a project
+      operationId: addProjectApp
+      parameters:
+        - name: projectName
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "202":
+          description: Project app operation accepted
+
+components:
+  schemas:
+    Operation:
+      type: object
+      required:
+        - operationId
+        - type
+        - status
+        - createdAt
+      properties:
+        operationId:
+          type: string
+        type:
+          type: string
+        status:
+          type: string
+          enum:
+            - queued
+            - running
+            - succeeded
+            - failed
+            - cancelled
+        actor:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+        result:
+          type: object
+          nullable: true
+          additionalProperties: true
+        error:
+          type: string
+          nullable: true
