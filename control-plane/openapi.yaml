@@ -144,6 +144,27 @@ paths:
         "200":
           description: Delete result
 
+  /v1/apps/{appName}/logs:
+    get:
+      summary: Get app logs
+      operationId: getAppLogs
+      parameters:
+        - name: appName
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: previous
+          in: query
+          required: false
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: App logs
+        "404":
+          description: App not found
+
   /v1/apps/{appName}/status:
     get:
       summary: Get app status

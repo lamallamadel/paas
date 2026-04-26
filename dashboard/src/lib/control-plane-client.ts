@@ -2,6 +2,16 @@ import type { ActionResult, AppDiffPayload, AppDoctorPayload, AppEventsPayload, 
 
 export type ControlPlaneContractKind = "app" | "project";
 
+export type AppLogsPayload = {
+  name?: string;
+  namespace?: string;
+  pod?: string | null;
+  container?: string | null;
+  lines?: string[];
+  output?: string;
+  previous?: boolean;
+};
+
 export type ControlPlaneValidationResult = {
   valid: boolean;
   kind?: string;
@@ -387,5 +397,20 @@ export async function deleteProjectViaControlPlane(
   return postControlPlane<RmResult>(
     `/v1/projects/${encodeURIComponent(projectName)}/delete`,
     input
+  );
+}
+
+
+export async function getAppLogsViaControlPlane(
+  appName: string,
+  input: { previous?: boolean } = {}
+): Promise<AppLogsPayload | null> {
+  const params = new URLSearchParams();
+  if (input.previous) {
+    params.set("previous", "true");
+  }
+  const query = params.toString();
+  return getControlPlane<AppLogsPayload>(
+    `/v1/apps/${encodeURIComponent(appName)}/logs${query ? `?${query}` : ""}`
   );
 }
