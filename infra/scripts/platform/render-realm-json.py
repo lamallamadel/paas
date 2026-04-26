@@ -114,15 +114,17 @@ for c in clients_cfg:
         kc_client["publicClient"] = True
         kc_client["bearerOnly"] = False
         kc_client["standardFlowEnabled"] = True
-        kc_client["directAccessGrantsEnabled"] = False
+        kc_client["directAccessGrantsEnabled"] = c.get("directAccessGrantsEnabled", False)
         kc_client["serviceAccountsEnabled"] = False
         kc_client["implicitFlowEnabled"] = False
+        if c.get("deviceAuthorizationFlowEnabled"):
+            kc_client.setdefault("attributes", {})["device.authorization.flow.enabled"] = "true"
     elif client_type == "confidential":
         kc_client["publicClient"] = False
         kc_client["bearerOnly"] = False
         kc_client["standardFlowEnabled"] = True
-        kc_client["directAccessGrantsEnabled"] = False
-        kc_client["serviceAccountsEnabled"] = False
+        kc_client["directAccessGrantsEnabled"] = c.get("directAccessGrantsEnabled", False)
+        kc_client["serviceAccountsEnabled"] = c.get("serviceAccountsEnabled", False)
         kc_client["implicitFlowEnabled"] = False
         kc_client["secret"] = f"__{client_id.upper().replace('-', '_')}_CLIENT_SECRET__"
     elif client_type == "bearer-only":

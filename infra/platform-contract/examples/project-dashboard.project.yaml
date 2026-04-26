@@ -57,6 +57,10 @@ services:
         webOrigins:
           - "http://localhost:3000"
           - "http://dashboard.dev.local"
+      - clientId: paas-cli
+        clientType: public
+        deviceAuthorizationFlowEnabled: true
+        directAccessGrantsEnabled: true
 
 telemetry:
   metrics: true
