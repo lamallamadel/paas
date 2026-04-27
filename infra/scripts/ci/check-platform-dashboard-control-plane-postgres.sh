@@ -29,7 +29,10 @@ select_pod() {
 }
 
 control_plane_pod="$(select_pod 'app.kubernetes.io/name=paas-control-plane')"
-worker_pod="$(select_pod 'app.kubernetes.io/name=paas-control-plane-operations-worker')"
+worker_pods="$(
+  kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" get pods     -l app.kubernetes.io/name=paas-control-plane-operations-worker     -o jsonpath='{range .items[?(@.status.phase=="Running")]}{.metadata.name}{"\n"}{end}'     | sort
+)"
+worker_pod="$(printf '%s\n' "$worker_pods" | sed '/^$/d' | head -n 1)"
 dashboard_pod="$(select_pod 'app.kubernetes.io/name=paas-dashboard')"
 
 if [[ -z "$control_plane_pod" || -z "$worker_pod" || -z "$dashboard_pod" ]]; then
@@ -39,7 +42,7 @@ if [[ -z "$control_plane_pod" || -z "$worker_pod" || -z "$dashboard_pod" ]]; the
 fi
 
 echo "control_plane_pod=$control_plane_pod"
-echo "worker_pod=$worker_pod"
+printf 'worker_pods=%s\n' "$(printf '%s' "$worker_pods" | paste -sd ',' -)"
 echo "dashboard_pod=$dashboard_pod"
 
 echo
@@ -73,14 +76,14 @@ PY_HEALTH
 echo
 echo "== create async operation through control-plane API and let worker reconcile through postgres =="
 kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" exec -i "$dashboard_pod" -c paas-dashboard -- \
-  python3 - "$CONTROL_PLANE_URL" "$worker_pod" <<'PY_OPERATION'
+  python3 - "$CONTROL_PLANE_URL" "$(printf '%s' "$worker_pods" | paste -sd ',' -)" <<'PY_OPERATION'
 import json
 import sys
 import time
 import urllib.request
 
 base = sys.argv[1].rstrip("/")
-expected_worker = sys.argv[2]
+expected_workers = {item for item in sys.argv[2].split(",") if item}
 
 def request(method, path, payload=None):
     data = None if payload is None else json.dumps(payload).encode()
@@ -124,8 +127,8 @@ for _ in range(40):
 if not final or final.get("status") != "succeeded":
     raise SystemExit(f"operation did not succeed: {final}")
 
-if final.get("leaseWorkerId") != expected_worker:
-    raise SystemExit(f"unexpected lease worker; expected={expected_worker} final={final}")
+if final.get("leaseWorkerId") not in expected_workers:
+    raise SystemExit(f"unexpected lease worker; expected one of={sorted(expected_workers)} final={final}")
 
 result = final.get("result")
 if not isinstance(result, dict) or result.get("status") != "ok":

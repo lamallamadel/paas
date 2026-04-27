@@ -11,11 +11,14 @@ required_markers=(
   "kind: Deployment"
   "name: paas-control-plane-operations-worker"
   "app.kubernetes.io/component: operations-worker"
-  "replicas: 1"
+  "replicas: 2"
   "type: Recreate"
   "image: ghcr.io/lamallamadel/paas-control-plane:dev"
   "operations-worker.py"
   "PAAS_WORKER_ID"
+  "paas-dashboard-postgres-secret"
+  "PAAS_OPERATION_STORE_TABLE"
+  "PAAS_OPERATION_STORE_BACKEND"
   "PAAS_OPERATIONS_DIR: /operations"
   "PAAS_DASHBOARD_OPERATION_EXECUTION: async"
   "name: platform-dashboard-runtime-control-plane-src"
@@ -26,7 +29,6 @@ required_markers=(
   "kind: PersistentVolumeClaim"
   "name: platform-dashboard-operations"
   "claimName: platform-dashboard-operations"
-  "mountPath: /operations"
 )
 
 for marker in "${required_markers[@]}"; do

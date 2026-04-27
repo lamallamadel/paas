@@ -12,7 +12,7 @@ metadata:
     project.name: platform-dashboard
     environment: dev
 spec:
-  replicas: 1
+  replicas: 2
   strategy:
     type: Recreate
   selector:
@@ -43,9 +43,6 @@ spec:
       volumes:
         - name: platform-repo
           emptyDir: {}
-        - name: operations-store
-          persistentVolumeClaim:
-            claimName: platform-dashboard-operations
         - name: runtime-paas
           configMap:
             name: platform-dashboard-runtime-paas
@@ -91,7 +88,6 @@ spec:
               mkdir -p /platform/infra/platform-contract/examples
               mkdir -p /platform/infra/platform-contract/templates
               mkdir -p /platform/.paas/audit
-              mkdir -p /operations
               mkdir -p /platform/.kube
               mkdir -p /platform/control-plane/src/paas_control_plane
               mkdir -p /platform/control-plane/scripts
@@ -108,8 +104,6 @@ spec:
           volumeMounts:
             - name: platform-repo
               mountPath: /platform
-            - name: operations-store
-              mountPath: /operations
             - name: runtime-paas
               mountPath: /runtime-src/paas
             - name: runtime-platform
@@ -175,8 +169,6 @@ spec:
           volumeMounts:
             - name: platform-repo
               mountPath: /platform
-            - name: operations-store
-              mountPath: /operations
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
