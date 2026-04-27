@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ServiceInfoPayload } from "@/lib/types";
 import { KeycloakThemePreview } from "@/components/keycloak-theme-preview";
+import { extractOperationSummary, type OperationSummaryInfo } from "@/lib/operation-result";
+import { OperationSummary } from "./operation-summary";
 
 const STATUS_STYLES: Record<string, { badge: string; dot: string; label: string }> = {
   running: { badge: "bg-emerald-500/10 text-emerald-300 border-emerald-500/20", dot: "bg-emerald-500", label: "Running" },
@@ -46,6 +48,7 @@ export function ServiceDetailView({
 
   // Action error (replaces alert())
   const [actionError, setActionError] = useState<string | null>(null);
+  const [lastOperation, setLastOperation] = useState<OperationSummaryInfo | null>(null);
 
   const prevRef = useRef("");
 
@@ -79,6 +82,7 @@ export function ServiceDetailView({
   async function handleAttach() {
     if (!attachApp) return;
     setAttaching(true);
+    setLastOperation(null);
     try {
       const res = await fetch(
         `/api/projects/${projectName}/services/${serviceType}/attach`,
@@ -89,6 +93,8 @@ export function ServiceDetailView({
         }
       );
       const data = await res.json();
+      const operation = extractOperationSummary(data);
+      if (operation) setLastOperation(operation);
       if (!data.success) throw new Error(data.error);
       setShowAttach(false);
       setAttachApp("");
@@ -104,6 +110,7 @@ export function ServiceDetailView({
 
   async function handleDetach(appName: string) {
     setDetaching(appName);
+    setLastOperation(null);
     try {
       const res = await fetch(
         `/api/projects/${projectName}/services/${serviceType}/detach`,
@@ -114,6 +121,8 @@ export function ServiceDetailView({
         }
       );
       const data = await res.json();
+      const operation = extractOperationSummary(data);
+      if (operation) setLastOperation(operation);
       if (!data.success) throw new Error(data.error);
       setActionError(null);
       fetchInfo();
@@ -126,12 +135,15 @@ export function ServiceDetailView({
 
   async function handleDelete() {
     setDeleting(true);
+    setLastOperation(null);
     try {
       const res = await fetch(
         `/api/projects/${projectName}/services/${serviceType}`,
         { method: "DELETE" }
       );
       const data = await res.json();
+      const operation = extractOperationSummary(data);
+      if (operation) setLastOperation(operation);
       if (!data.success) throw new Error(data.error);
       router.push(`/projects/${projectName}/services`);
     } catch (err) {
@@ -193,6 +205,8 @@ export function ServiceDetailView({
           ))}
         </div>
       )}
+
+      <OperationSummary operation={lastOperation} />
 
       {/* Action error banner */}
       {actionError && (

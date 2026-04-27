@@ -6,6 +6,8 @@ import type { AppInfo, EnvVar } from "@/lib/types";
 import { useToast } from "./toast-provider";
 import { useSession } from "next-auth/react";
 import { canAccessUiAction } from "@/lib/ui-permissions";
+import { extractOperationSummary, type OperationSummaryInfo } from "@/lib/operation-result";
+import { OperationSummary } from "./operation-summary";
 
 export function AppSettingsView({ appName }: { appName: string }) {
   const router = useRouter();
@@ -20,6 +22,7 @@ export function AppSettingsView({ appName }: { appName: string }) {
   const [confirmName, setConfirmName] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
+  const [lastOperation, setLastOperation] = useState<OperationSummaryInfo | null>(null);
 
   useEffect(() => {
     fetch(`/api/apps/${appName}`, { cache: "no-store" })
@@ -35,6 +38,7 @@ export function AppSettingsView({ appName }: { appName: string }) {
   const handleDelete = async () => {
     if (confirmName !== appName) return;
     setDeleting(true);
+    setLastOperation(null);
     try {
       const res = await fetch(`/api/apps/${appName}`, {
         method: "DELETE",
@@ -42,6 +46,8 @@ export function AppSettingsView({ appName }: { appName: string }) {
         body: JSON.stringify({ confirmName }),
       });
       const data = await res.json();
+      const operation = extractOperationSummary(data);
+      if (operation) setLastOperation(operation);
       if (!res.ok) throw new Error(data.error || "Delete failed");
       pushToast({ kind: "success", title: "Application deleted", description: appName });
       router.push("/apps");
@@ -69,9 +75,13 @@ export function AppSettingsView({ appName }: { appName: string }) {
 
   if (error || !app) {
     return (
-      <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-6 text-center shadow-[var(--shadow-sm)]">
+      <>
+        <OperationSummary operation={lastOperation} />
+
+        <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-6 text-center shadow-[var(--shadow-sm)]">
         <p className="text-red-400">{error || "App not found"}</p>
-      </div>
+        </div>
+      </>
     );
   }
 

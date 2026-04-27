@@ -6,6 +6,8 @@ import type { ProjectInfo } from "@/lib/types";
 import { useToast } from "./toast-provider";
 import { useSession } from "next-auth/react";
 import { canAccessUiAction } from "@/lib/ui-permissions";
+import { extractOperationSummary, type OperationSummaryInfo } from "@/lib/operation-result";
+import { OperationSummary } from "./operation-summary";
 
 export function ProjectSettingsView({ projectName }: { projectName: string }) {
   const router = useRouter();
@@ -20,6 +22,7 @@ export function ProjectSettingsView({ projectName }: { projectName: string }) {
   const [confirmName, setConfirmName] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
+  const [lastOperation, setLastOperation] = useState<OperationSummaryInfo | null>(null);
 
   useEffect(() => {
     fetch(`/api/projects/${projectName}`, { cache: "no-store" })
@@ -35,6 +38,7 @@ export function ProjectSettingsView({ projectName }: { projectName: string }) {
   const handleDelete = async () => {
     if (confirmName !== projectName) return;
     setDeleting(true);
+    setLastOperation(null);
     try {
       const res = await fetch(`/api/projects/${projectName}`, {
         method: "DELETE",
@@ -42,6 +46,8 @@ export function ProjectSettingsView({ projectName }: { projectName: string }) {
         body: JSON.stringify({ confirmName }),
       });
       const data = await res.json();
+      const operation = extractOperationSummary(data);
+      if (operation) setLastOperation(operation);
       if (!res.ok) throw new Error(data.error || "Delete failed");
       pushToast({ kind: "success", title: "Project deleted", description: projectName });
       router.push("/projects");
@@ -69,9 +75,13 @@ export function ProjectSettingsView({ projectName }: { projectName: string }) {
 
   if (error || !project) {
     return (
-      <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-6 text-center shadow-[var(--shadow-sm)]">
+      <>
+        <OperationSummary operation={lastOperation} />
+
+        <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-6 text-center shadow-[var(--shadow-sm)]">
         <p className="text-red-400">{error || "Project not found"}</p>
-      </div>
+        </div>
+      </>
     );
   }
 

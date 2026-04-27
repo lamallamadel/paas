@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { extractOperationSummary, type OperationSummaryInfo } from "@/lib/operation-result";
+import { OperationSummary } from "./operation-summary";
 
 type ModuleStatus = "ok" | "warn" | "error";
 
@@ -18,6 +20,7 @@ export function OperatorInsights({
 }) {
   const [pendingModule, setPendingModule] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [lastOperation, setLastOperation] = useState<OperationSummaryInfo | null>(null);
 
   const insights: Insight[] = [];
 
@@ -49,6 +52,7 @@ export function OperatorInsights({
   async function handleRestart(name: string) {
     setPendingModule(name);
     setError(null);
+    setLastOperation(null);
 
     try {
       const response = await fetch("/api/platform/actions/restart", {
@@ -60,6 +64,8 @@ export function OperatorInsights({
       });
 
       const data = await response.json();
+      const operation = extractOperationSummary(data);
+      if (operation) setLastOperation(operation);
 
       if (!response.ok) {
         throw new Error(data?.detail || data?.error || "restart failed");
@@ -79,6 +85,8 @@ export function OperatorInsights({
         <div className="text-[11px] uppercase tracking-[0.16em] text-[var(--color-text-muted)]">Response guidance</div>
         <h2 className="mt-1 text-lg font-semibold">Operator Guidance</h2>
       </div>
+
+      <OperationSummary operation={lastOperation} />
 
       {error && (
         <div className="mb-3 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">

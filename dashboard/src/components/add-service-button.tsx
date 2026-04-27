@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { extractOperationSummary, type OperationSummaryInfo } from "@/lib/operation-result";
+import { OperationSummary } from "./operation-summary";
 
 const SERVICE_CATALOG = [
   {
@@ -62,6 +64,7 @@ export function AddServiceButton({
   const [preset, setPreset] = useState("small");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [lastOperation, setLastOperation] = useState<OperationSummaryInfo | null>(null);
 
   const available = SERVICE_CATALOG.filter(
     (s) => !existingServices.includes(s.type)
@@ -74,6 +77,7 @@ export function AddServiceButton({
     setMode("dedicated");
     setPreset("small");
     setError(null);
+    setLastOperation(null);
   }
 
   async function handleSubmit() {
@@ -87,6 +91,8 @@ export function AddServiceButton({
         body: JSON.stringify({ serviceType: selected, mode, options }),
       });
       const data = await res.json();
+      const operation = extractOperationSummary(data);
+      if (operation) setLastOperation(operation);
       if (!data.success) throw new Error(data.error);
       setOpen(false);
       reset();
@@ -263,7 +269,9 @@ export function AddServiceButton({
                   <span className="font-medium">{projectName}</span>
                 </div>
               </div>
-              {error && (
+              <OperationSummary operation={lastOperation} />
+
+      {error && (
                 <p className="text-sm text-red-400">{error}</p>
               )}
             </div>
