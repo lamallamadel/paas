@@ -167,6 +167,22 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             or body.get("asOperation") is True
         )
 
+    def operation_execution_fields(self, body: dict[str, Any]) -> dict[str, Any]:
+        fields: dict[str, Any] = {}
+        execution = body.get("execution")
+        if execution in {"sync", "async"}:
+            fields["execution"] = execution
+        if body.get("async") is True:
+            fields["async"] = True
+        return fields
+
+    def operation_params(self, body: dict[str, Any]) -> dict[str, Any]:
+        params = dict(body)
+        params.pop("asOperation", None)
+        params.pop("execution", None)
+        params.pop("async", None)
+        return params
+
     def match_platform_readonly_path(self, path: str) -> str | None:
         parts = [part for part in path.split("/") if part]
         if len(parts) == 3 and parts[0] == "v1" and parts[1] == "platform" and parts[2] in {"database", "cache", "storage", "edge", "observability"}:
@@ -302,6 +318,7 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
                             "type": "project.create",
                             "target": {"name": name},
                             "params": {"profile": profile} if isinstance(profile, str) else {},
+                            **self.operation_execution_fields(body),
                         },
                     ),
                 )
@@ -333,6 +350,7 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
                             "type": "platform.restart",
                             "target": {"name": name},
                             "params": {"dryRun": dry_run},
+                            **self.operation_execution_fields(body),
                         },
                     ),
                 )
@@ -422,8 +440,7 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             body = self.read_json()
             if self.wants_operation_response(body):
                 operation_type = f"app.{operation if operation != 'delete' else 'delete'}"
-                params = dict(body)
-                params.pop("asOperation", None)
+                params = self.operation_params(body)
                 self.write_json(
                     202,
                     create_operation_json(
@@ -432,6 +449,7 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
                             "type": operation_type,
                             "target": {"name": app_name},
                             "params": params,
+                            **self.operation_execution_fields(body),
                         },
                     ),
                 )
@@ -464,8 +482,7 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             body = self.read_json()
             if self.wants_operation_response(body):
                 operation_type = f"project.{operation if operation != 'delete' else 'delete'}"
-                params = dict(body)
-                params.pop("asOperation", None)
+                params = self.operation_params(body)
                 self.write_json(
                     202,
                     create_operation_json(
@@ -474,6 +491,7 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
                             "type": operation_type,
                             "target": {"name": project_name},
                             "params": params,
+                            **self.operation_execution_fields(body),
                         },
                     ),
                 )
@@ -565,8 +583,7 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
         try:
             body = self.read_json()
             if self.wants_operation_response(body):
-                params = dict(body)
-                params.pop("asOperation", None)
+                params = self.operation_params(body)
                 if service_type:
                     params.setdefault("serviceType", service_type)
                 if action == "add":
@@ -588,6 +605,7 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
                             "type": operation_type,
                             "target": {"name": project_name},
                             "params": params,
+                            **self.operation_execution_fields(body),
                         },
                     ),
                 )
@@ -666,8 +684,7 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
         try:
             body = self.read_json()
             if self.wants_operation_response(body):
-                params = dict(body)
-                params.pop("asOperation", None)
+                params = self.operation_params(body)
                 self.write_json(
                     202,
                     create_operation_json(
@@ -676,6 +693,7 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
                             "type": "project.app.addRef",
                             "target": {"name": project_name},
                             "params": params,
+                            **self.operation_execution_fields(body),
                         },
                     ),
                 )

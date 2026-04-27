@@ -60,6 +60,20 @@ type OperationDecorated<T> = T & {
   operation: OperationEnvelope<T>;
 };
 
+function dashboardOperationExecution(): "sync" | "async" {
+  return process.env.PAAS_DASHBOARD_OPERATION_EXECUTION === "async" ? "async" : "sync";
+}
+
+function operationRequest<T extends Record<string, unknown>>(
+  payload: T
+): T & { asOperation: true; execution: "sync" | "async" } {
+  return {
+    ...payload,
+    asOperation: true,
+    execution: dashboardOperationExecution(),
+  };
+}
+
 function materializeOperation<T>(operation: OperationEnvelope<T>): OperationDecorated<T> {
   const result =
     operation.result && typeof operation.result === "object"
@@ -301,7 +315,7 @@ export async function addProjectAppRefViaControlPlane(
 
   const payload = await postControlPlane<OperationEnvelope<ControlPlaneProjectAppRefResult>>(
     `/v1/projects/${encodeURIComponent(projectName)}/apps`,
-    { ...input, asOperation: true }
+    operationRequest({ ...input })
   );
 
   return payload ? materializeOperation<ControlPlaneProjectAppRefResult>(payload) : null;
@@ -423,7 +437,7 @@ export async function deployAppViaControlPlane(
 ): Promise<ActionResult | null> {
   const payload = await postControlPlane<OperationEnvelope<ActionResult>>(
     `/v1/apps/${encodeURIComponent(appName)}/deploy`,
-    { asOperation: true }
+    operationRequest({})
   );
 
   return payload ? materializeOperation<ActionResult>(payload) : null;
@@ -434,7 +448,7 @@ export async function restartAppViaControlPlane(
 ): Promise<ActionResult | null> {
   const payload = await postControlPlane<OperationEnvelope<ActionResult>>(
     `/v1/apps/${encodeURIComponent(appName)}/restart`,
-    { asOperation: true }
+    operationRequest({})
   );
 
   return payload ? materializeOperation<ActionResult>(payload) : null;
@@ -445,7 +459,7 @@ export async function refreshAppViaControlPlane(
 ): Promise<ActionResult | null> {
   const payload = await postControlPlane<OperationEnvelope<ActionResult>>(
     `/v1/apps/${encodeURIComponent(appName)}/refresh`,
-    { asOperation: true }
+    operationRequest({})
   );
 
   return payload ? materializeOperation<ActionResult>(payload) : null;
@@ -457,7 +471,7 @@ export async function deleteAppViaControlPlane(
 ): Promise<RmResult | null> {
   const payload = await postControlPlane<OperationEnvelope<RmResult>>(
     `/v1/apps/${encodeURIComponent(appName)}/delete`,
-    { ...options, asOperation: true }
+    operationRequest({ ...options })
   );
 
   return payload ? materializeOperation<RmResult>(payload) : null;
@@ -468,7 +482,7 @@ export async function deployProjectViaControlPlane(
 ): Promise<ActionResult | null> {
   const payload = await postControlPlane<OperationEnvelope<ActionResult>>(
     `/v1/projects/${encodeURIComponent(projectName)}/deploy`,
-    { asOperation: true }
+    operationRequest({})
   );
 
   return payload ? materializeOperation<ActionResult>(payload) : null;
@@ -480,7 +494,7 @@ export async function deleteProjectViaControlPlane(
 ): Promise<RmResult | null> {
   const payload = await postControlPlane<OperationEnvelope<RmResult>>(
     `/v1/projects/${encodeURIComponent(projectName)}/delete`,
-    { ...options, asOperation: true }
+    operationRequest({ ...options })
   );
 
   return payload ? materializeOperation<RmResult>(payload) : null;
@@ -534,7 +548,7 @@ export async function addServiceViaControlPlane(
 ): Promise<ServiceActionResult | null> {
   const payload = await postControlPlane<OperationEnvelope<ServiceActionResult>>(
     `/v1/projects/${encodeURIComponent(projectName)}/services`,
-    { ...input, asOperation: true }
+    operationRequest({ ...input })
   );
 
   return payload ? materializeOperation<ServiceActionResult>(payload) : null;
@@ -546,7 +560,7 @@ export async function removeServiceViaControlPlane(
 ): Promise<ServiceActionResult | null> {
   const payload = await postControlPlane<OperationEnvelope<ServiceActionResult>>(
     `/v1/projects/${encodeURIComponent(projectName)}/services/${encodeURIComponent(serviceType)}`,
-    { asOperation: true }
+    operationRequest({})
   );
 
   return payload ? materializeOperation<ServiceActionResult>(payload) : null;
@@ -559,7 +573,7 @@ export async function attachServiceViaControlPlane(
 ): Promise<ServiceActionResult | null> {
   const payload = await postControlPlane<OperationEnvelope<ServiceActionResult>>(
     `/v1/projects/${encodeURIComponent(projectName)}/services/${encodeURIComponent(serviceType)}/attach`,
-    { ...input, asOperation: true }
+    operationRequest({ ...input })
   );
 
   return payload ? materializeOperation<ServiceActionResult>(payload) : null;
@@ -572,7 +586,7 @@ export async function detachServiceViaControlPlane(
 ): Promise<ServiceActionResult | null> {
   const payload = await postControlPlane<OperationEnvelope<ServiceActionResult>>(
     `/v1/projects/${encodeURIComponent(projectName)}/services/${encodeURIComponent(serviceType)}/detach`,
-    { ...input, asOperation: true }
+    operationRequest({ ...input })
   );
 
   return payload ? materializeOperation<ServiceActionResult>(payload) : null;
@@ -601,7 +615,7 @@ export async function restartPlatformDeploymentViaControlPlane(
 ): Promise<PlatformRestartPayload | null> {
   const payload = await postControlPlane<OperationEnvelope<PlatformRestartPayload>>(
     "/v1/platform/actions/restart",
-    { ...input, asOperation: true }
+    operationRequest({ ...input })
   );
 
   return payload ? materializeOperation<PlatformRestartPayload>(payload) : null;
@@ -632,7 +646,7 @@ export async function createProjectViaControlPlane(
 ): Promise<CreateResult | null> {
   const payload = await postControlPlane<OperationEnvelope<CreateResult>>(
     "/v1/projects",
-    { ...input, asOperation: true }
+    operationRequest({ ...input })
   );
 
   return payload ? materializeOperation<CreateResult>(payload) : null;
@@ -652,7 +666,7 @@ export async function buildAppViaControlPlane(
 ): Promise<BuildResult | null> {
   const payload = await postControlPlane<OperationEnvelope<BuildResult>>(
     `/v1/apps/${encodeURIComponent(appName)}/build`,
-    { asOperation: true }
+    operationRequest({})
   );
 
   return payload ? materializeOperation<BuildResult>(payload) : null;

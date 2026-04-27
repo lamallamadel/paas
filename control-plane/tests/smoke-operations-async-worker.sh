@@ -121,5 +121,23 @@ status, reconciled = request("POST", "/v1/operations/reconcile", {"limit": 5})
 if status != 200 or reconciled.get("reconciled", 0) < 1:
     raise SystemExit(f"HTTP reconcile failed: {status} {reconciled}")
 
+status, direct = request(
+    "POST",
+    "/v1/platform/actions/restart?mode=operation",
+    {"name": "paas-dashboard", "dryRun": True, "execution": "async"},
+)
+if status != 202:
+    raise SystemExit(f"direct operation endpoint should accept async: {status} {direct}")
+if direct.get("status") != "accepted" or direct.get("execution") != "async":
+    raise SystemExit(f"direct operation endpoint did not propagate async execution: {direct}")
+
+direct_id = direct.get("operationId")
+if not isinstance(direct_id, str):
+    raise SystemExit(f"invalid direct operation id: {direct}")
+
+status, direct_after = request("POST", f"/v1/operations/{direct_id}/run", {})
+if status != 200 or direct_after.get("status") != "succeeded":
+    raise SystemExit(f"direct operation run failed: {status} {direct_after}")
+
 print("OK control-plane operations async worker smoke")
 PYHTTP

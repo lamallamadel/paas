@@ -15,20 +15,24 @@ export function extractOperationSummary(payload: unknown): OperationSummaryInfo 
   const operationType =
     typeof data.operationType === "string"
       ? data.operationType
-      : typeof data.operation === "object" &&
-          data.operation !== null &&
-          typeof (data.operation as Record<string, unknown>).type === "string"
-        ? String((data.operation as Record<string, unknown>).type)
-        : undefined;
+      : typeof data.type === "string"
+        ? data.type
+        : typeof data.operation === "object" &&
+            data.operation !== null &&
+            typeof (data.operation as Record<string, unknown>).type === "string"
+          ? String((data.operation as Record<string, unknown>).type)
+          : undefined;
 
   const operationStatus =
     typeof data.operationStatus === "string"
       ? data.operationStatus
-      : typeof data.operation === "object" &&
-          data.operation !== null &&
-          typeof (data.operation as Record<string, unknown>).status === "string"
-        ? String((data.operation as Record<string, unknown>).status)
-        : undefined;
+      : typeof data.status === "string"
+        ? data.status
+        : typeof data.operation === "object" &&
+            data.operation !== null &&
+            typeof (data.operation as Record<string, unknown>).status === "string"
+          ? String((data.operation as Record<string, unknown>).status)
+          : undefined;
 
   const operationSummary =
     typeof data.operationSummary === "string"
