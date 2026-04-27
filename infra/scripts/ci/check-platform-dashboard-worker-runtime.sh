@@ -3,101 +3,136 @@ set -euo pipefail
 
 KUBECONFIG_PATH="${KUBECONFIG:-$HOME/.kube/config}"
 NS="${PAAS_DASHBOARD_NAMESPACE:-platform-dashboard}"
-DEPLOY="${PAAS_DASHBOARD_DEPLOYMENT:-paas-dashboard}"
+DASHBOARD_DEPLOY="${PAAS_DASHBOARD_DEPLOYMENT:-paas-dashboard}"
+WORKER_DEPLOY="${PAAS_OPERATIONS_WORKER_DEPLOYMENT:-paas-control-plane-operations-worker}"
 APP_CONTAINER="${PAAS_DASHBOARD_APP_CONTAINER:-paas-dashboard}"
 WORKER_CONTAINER="${PAAS_DASHBOARD_WORKER_CONTAINER:-paas-control-plane-operations-worker}"
-SELECTOR="${PAAS_DASHBOARD_SELECTOR:-app.kubernetes.io/name=paas-dashboard}"
+DASHBOARD_SELECTOR="${PAAS_DASHBOARD_SELECTOR:-app.kubernetes.io/name=paas-dashboard}"
+WORKER_SELECTOR="${PAAS_OPERATIONS_WORKER_SELECTOR:-app.kubernetes.io/name=paas-control-plane-operations-worker}"
 
-echo "== ensure dashboard deployment exists =="
-kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" get deploy "$DEPLOY" >/dev/null
+echo "== ensure dashboard and worker deployments exist =="
+kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" get deploy "$DASHBOARD_DEPLOY" >/dev/null
+kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" get deploy "$WORKER_DEPLOY" >/dev/null
 
 echo
 echo "== wait for dashboard rollout =="
-kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" rollout status "deployment/$DEPLOY" --timeout=180s
+kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" rollout status "deployment/$DASHBOARD_DEPLOY" --timeout=180s
 
 echo
-echo "== inspect deployment containers =="
-containers="$(
-  kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" get deploy "$DEPLOY" \
+echo "== wait for worker rollout =="
+kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" rollout status "deployment/$WORKER_DEPLOY" --timeout=180s
+
+echo
+echo "== inspect dashboard containers =="
+dashboard_containers="$(
+  kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" get deploy "$DASHBOARD_DEPLOY" \
     -o jsonpath='{range .spec.template.spec.containers[*]}{.name}{"\n"}{end}'
 )"
+printf '%s\n' "$dashboard_containers"
 
-printf '%s\n' "$containers"
-
-if ! grep -Fxq "$APP_CONTAINER" <<<"$containers"; then
-  echo "ERROR: missing app container: $APP_CONTAINER" >&2
+if ! grep -Fxq "$APP_CONTAINER" <<<"$dashboard_containers"; then
+  echo "ERROR: missing dashboard app container: $APP_CONTAINER" >&2
   exit 1
 fi
 
-if ! grep -Fxq "$WORKER_CONTAINER" <<<"$containers"; then
-  echo "ERROR: missing worker container: $WORKER_CONTAINER" >&2
+if grep -Fxq "$WORKER_CONTAINER" <<<"$dashboard_containers"; then
+  echo "ERROR: worker must not remain sidecar in dashboard deployment: $WORKER_CONTAINER" >&2
   exit 1
 fi
+
+echo
+echo "== inspect worker containers =="
+worker_containers="$(
+  kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" get deploy "$WORKER_DEPLOY" \
+    -o jsonpath='{range .spec.template.spec.containers[*]}{.name}{"\n"}{end}'
+)"
+printf '%s\n' "$worker_containers"
+
+if ! grep -Fxq "$WORKER_CONTAINER" <<<"$worker_containers"; then
+  echo "ERROR: missing standalone worker container: $WORKER_CONTAINER" >&2
+  exit 1
+fi
+
+select_pod() {
+  local selector="$1"
+  kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" get pods -l "$selector" \
+    -o jsonpath='{range .items[?(@.status.phase=="Running")]}{.metadata.name}{"\n"}{end}' \
+    | head -n 1
+}
 
 echo
 echo "== select running dashboard pod =="
-pod="$(
-  kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" get pods -l "$SELECTOR" \
-    -o jsonpath='{range .items[?(@.status.phase=="Running")]}{.metadata.name}{"\n"}{end}' \
-    | head -n 1
-)"
-
-if [[ -z "$pod" ]]; then
-  echo "ERROR: no running dashboard pod found for selector $SELECTOR" >&2
-  kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" get pods -l "$SELECTOR" -o wide >&2 || true
+dashboard_pod="$(select_pod "$DASHBOARD_SELECTOR")"
+if [[ -z "$dashboard_pod" ]]; then
+  echo "ERROR: no running dashboard pod found for selector $DASHBOARD_SELECTOR" >&2
+  kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" get pods -l "$DASHBOARD_SELECTOR" -o wide >&2 || true
   exit 1
 fi
-
-echo "pod=$pod"
+echo "dashboard_pod=$dashboard_pod"
 
 echo
-echo "== inspect container readiness/restarts =="
-kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" get pod "$pod" \
+echo "== select running worker pod =="
+worker_pod="$(select_pod "$WORKER_SELECTOR")"
+if [[ -z "$worker_pod" ]]; then
+  echo "ERROR: no running worker pod found for selector $WORKER_SELECTOR" >&2
+  kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" get pods -l "$WORKER_SELECTOR" -o wide >&2 || true
+  exit 1
+fi
+echo "worker_pod=$worker_pod"
+
+echo
+echo "== inspect pod readiness/restarts =="
+kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" get pod "$dashboard_pod" \
+  -o jsonpath='{range .status.containerStatuses[*]}{.name}{" ready="}{.ready}{" restarts="}{.restartCount}{" waiting="}{.state.waiting.reason}{" terminated="}{.state.terminated.reason}{"\n"}{end}'
+kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" get pod "$worker_pod" \
   -o jsonpath='{range .status.containerStatuses[*]}{.name}{" ready="}{.ready}{" restarts="}{.restartCount}{" waiting="}{.state.waiting.reason}{" terminated="}{.state.terminated.reason}{"\n"}{end}'
 
-python3 - "$KUBECONFIG_PATH" "$NS" "$pod" "$APP_CONTAINER" "$WORKER_CONTAINER" <<'PY'
+python3 - "$KUBECONFIG_PATH" "$NS" "$dashboard_pod" "$APP_CONTAINER" "$worker_pod" "$WORKER_CONTAINER" <<'PY'
 from __future__ import annotations
 
 import json
 import subprocess
 import sys
 
-kubeconfig, ns, pod, app_container, worker_container = sys.argv[1:]
+kubeconfig, ns, dashboard_pod, app_container, worker_pod, worker_container = sys.argv[1:]
 
-raw = subprocess.check_output(
-    ["kubectl", "--kubeconfig", kubeconfig, "-n", ns, "get", "pod", pod, "-o", "json"],
-    text=True,
-)
-payload = json.loads(raw)
-statuses = {
-    item.get("name"): item
-    for item in payload.get("status", {}).get("containerStatuses", [])
-    if isinstance(item, dict)
-}
 
-for name in [app_container, worker_container]:
-    status = statuses.get(name)
+def assert_ready(pod: str, container: str) -> None:
+    raw = subprocess.check_output(
+        ["kubectl", "--kubeconfig", kubeconfig, "-n", ns, "get", "pod", pod, "-o", "json"],
+        text=True,
+    )
+    payload = json.loads(raw)
+    statuses = {
+        item.get("name"): item
+        for item in payload.get("status", {}).get("containerStatuses", [])
+        if isinstance(item, dict)
+    }
+    status = statuses.get(container)
     if not status:
-        raise SystemExit(f"missing container status: {name}")
+        raise SystemExit(f"missing container status: {pod}/{container}")
 
     waiting = (status.get("state") or {}).get("waiting") or {}
     terminated = (status.get("state") or {}).get("terminated") or {}
 
     if waiting.get("reason") in {"CrashLoopBackOff", "ImagePullBackOff", "ErrImagePull", "CreateContainerConfigError"}:
-        raise SystemExit(f"{name} unhealthy waiting reason: {waiting}")
+        raise SystemExit(f"{pod}/{container} unhealthy waiting reason: {waiting}")
 
     if terminated.get("reason") not in {None, "", "Completed"}:
-        raise SystemExit(f"{name} unhealthy terminated reason: {terminated}")
+        raise SystemExit(f"{pod}/{container} unhealthy terminated reason: {terminated}")
 
     if not status.get("ready"):
-        raise SystemExit(f"{name} is not ready: {status}")
+        raise SystemExit(f"{pod}/{container} is not ready: {status}")
 
-print("OK container statuses")
+
+assert_ready(dashboard_pod, app_container)
+assert_ready(worker_pod, worker_container)
+print("OK standalone worker and dashboard containers ready")
 PY
 
 echo
-echo "== verify worker runtime files in worker container =="
-kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" exec "$pod" -c "$WORKER_CONTAINER" -- \
+echo "== verify worker runtime files in standalone worker pod =="
+kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" exec "$worker_pod" -c "$WORKER_CONTAINER" -- \
   sh -lc '
     set -eu
     test -x /platform/control-plane/scripts/operations-worker.py
@@ -118,7 +153,7 @@ PY
 
 echo
 echo "== worker logs tail =="
-kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" logs "$pod" -c "$WORKER_CONTAINER" --tail=80 | tee /tmp/platform-dashboard-worker-runtime.log
+kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" logs "$worker_pod" -c "$WORKER_CONTAINER" --tail=80 | tee /tmp/platform-dashboard-worker-runtime.log
 
 if grep -Ei 'Traceback|CrashLoopBackOff|ModuleNotFoundError|ImportError|Permission denied' /tmp/platform-dashboard-worker-runtime.log >/dev/null; then
   echo "ERROR: suspicious worker log detected" >&2

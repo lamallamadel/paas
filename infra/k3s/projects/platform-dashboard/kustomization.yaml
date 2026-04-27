@@ -16,6 +16,7 @@ resources:
   - configmap.yaml
   - serviceaccount.yaml
   - deployment.yaml
+  - deployment-operations-worker.yaml
   - service.yaml
   - ingress.yaml
   - clusterrole.yaml

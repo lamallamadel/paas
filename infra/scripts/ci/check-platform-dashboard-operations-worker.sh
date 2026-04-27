@@ -8,9 +8,14 @@ trap 'rm -f "$TMP_MANIFEST"' EXIT
 kubectl kustomize "$ROOT_DIR/infra/k3s/projects/platform-dashboard" > "$TMP_MANIFEST"
 
 required_markers=(
+  "kind: Deployment"
   "name: paas-control-plane-operations-worker"
+  "app.kubernetes.io/component: operations-worker"
+  "replicas: 1"
+  "type: Recreate"
   "image: ghcr.io/lamallamadel/paas-dashboard:dev"
   "operations-worker.py"
+  "PAAS_WORKER_ID"
   "PAAS_OPERATIONS_DIR: /operations"
   "PAAS_DASHBOARD_OPERATION_EXECUTION: async"
   "name: platform-dashboard-runtime-control-plane-src"

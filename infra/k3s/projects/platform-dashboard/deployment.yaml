@@ -184,35 +184,3 @@ spec:
             periodSeconds: 20
             timeoutSeconds: 5
             failureThreshold: 6
-        - name: paas-control-plane-operations-worker
-          image: ghcr.io/lamallamadel/paas-dashboard:dev
-          imagePullPolicy: Always
-          command:
-            - python3
-            - /platform/control-plane/scripts/operations-worker.py
-            - --interval
-            - "2"
-            - --limit
-            - "10"
-          envFrom:
-            - configMapRef:
-                name: paas-dashboard-config
-            - secretRef:
-                name: paas-dashboard-auth-secret
-          volumeMounts:
-            - name: platform-repo
-              mountPath: /platform
-            - name: operations-store
-              mountPath: /operations
-          securityContext:
-            allowPrivilegeEscalation: false
-            capabilities:
-              drop:
-                - ALL
-          resources:
-            requests:
-              cpu: "50m"
-              memory: "96Mi"
-            limits:
-              cpu: "250m"
-              memory: "256Mi"

@@ -3,37 +3,45 @@ set -euo pipefail
 
 KUBECONFIG_PATH="${KUBECONFIG:-$HOME/.kube/config}"
 NS="${PAAS_DASHBOARD_NAMESPACE:-platform-dashboard}"
-DEPLOY="${PAAS_DASHBOARD_DEPLOYMENT:-paas-dashboard}"
+DASHBOARD_DEPLOY="${PAAS_DASHBOARD_DEPLOYMENT:-paas-dashboard}"
+WORKER_DEPLOY="${PAAS_OPERATIONS_WORKER_DEPLOYMENT:-paas-control-plane-operations-worker}"
+APP_CONTAINER="${PAAS_DASHBOARD_APP_CONTAINER:-paas-dashboard}"
 WORKER_CONTAINER="${PAAS_DASHBOARD_WORKER_CONTAINER:-paas-control-plane-operations-worker}"
-SELECTOR="${PAAS_DASHBOARD_SELECTOR:-app.kubernetes.io/name=paas-dashboard}"
+DASHBOARD_SELECTOR="${PAAS_DASHBOARD_SELECTOR:-app.kubernetes.io/name=paas-dashboard}"
+WORKER_SELECTOR="${PAAS_OPERATIONS_WORKER_SELECTOR:-app.kubernetes.io/name=paas-control-plane-operations-worker}"
 
-echo "== ensure dashboard deployment and operations PVC exist =="
-kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" get deploy "$DEPLOY" >/dev/null
+echo "== ensure dashboard deployment, worker deployment and operations PVC exist =="
+kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" get deploy "$DASHBOARD_DEPLOY" >/dev/null
+kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" get deploy "$WORKER_DEPLOY" >/dev/null
 kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" get pvc platform-dashboard-operations >/dev/null
 
 echo
-echo "== wait for dashboard rollout =="
-kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" rollout status "deployment/$DEPLOY" --timeout=180s
+echo "== wait for dashboard and worker rollouts =="
+kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" rollout status "deployment/$DASHBOARD_DEPLOY" --timeout=180s
+kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" rollout status "deployment/$WORKER_DEPLOY" --timeout=180s
 
 select_pod() {
-  kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" get pods -l "$SELECTOR" \
+  local selector="$1"
+  kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" get pods -l "$selector" \
     -o jsonpath='{range .items[?(@.status.phase=="Running")]}{.metadata.name}{"\n"}{end}' \
     | head -n 1
 }
 
 echo
-echo "== select running dashboard pod =="
-pod="$(select_pod)"
-if [[ -z "$pod" ]]; then
-  echo "ERROR: no running dashboard pod found for selector $SELECTOR" >&2
-  kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" get pods -l "$SELECTOR" -o wide >&2 || true
+echo "== select running dashboard and worker pods =="
+pod="$(select_pod "$DASHBOARD_SELECTOR")"
+worker_pod="$(select_pod "$WORKER_SELECTOR")"
+if [[ -z "$pod" || -z "$worker_pod" ]]; then
+  echo "ERROR: missing running dashboard or worker pod" >&2
+  kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" get pods -o wide >&2 || true
   exit 1
 fi
 echo "pod=$pod"
+echo "worker_pod=$worker_pod"
 
 echo
-echo "== verify operations directory mount =="
-kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" exec "$pod" -c "$WORKER_CONTAINER" -- \
+echo "== verify operations directory mount in worker pod =="
+kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" exec "$worker_pod" -c "$WORKER_CONTAINER" -- \
   sh -lc '
     set -eu
     test -d /operations
@@ -45,9 +53,9 @@ kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" exec "$pod" -c "$WORKER_CONTAIN
   '
 
 echo
-echo "== create async dry-run operation on PVC-backed store =="
+echo "== create async dry-run operation on PVC-backed store from dashboard pod =="
 operation_json="$(
-  kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" exec -i "$pod" -c "$WORKER_CONTAINER" -- \
+  kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" exec -i "$pod" -c "$APP_CONTAINER" -- \
     python3 - <<'PY_CREATE_OPERATION'
 import json
 import sys
@@ -95,7 +103,7 @@ status=""
 current_json=""
 for _ in $(seq 1 40); do
   current_json="$(
-    kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" exec -i "$pod" -c "$WORKER_CONTAINER" -- \
+    kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" exec -i "$pod" -c "$APP_CONTAINER" -- \
       python3 - "$operation_id" <<'PY_GET_OPERATION'
 import json
 import sys
@@ -129,15 +137,16 @@ fi
 
 echo
 echo "== force dashboard rollout to prove PVC persistence =="
-kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" rollout restart "deployment/$DEPLOY"
-kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" rollout status "deployment/$DEPLOY" --timeout=180s
+kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" rollout restart "deployment/$DASHBOARD_DEPLOY"
+kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" rollout status "deployment/$DASHBOARD_DEPLOY" --timeout=180s
+kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" rollout status "deployment/$WORKER_DEPLOY" --timeout=180s
 
 echo
 echo "== select new running dashboard pod =="
-new_pod="$(select_pod)"
+new_pod="$(select_pod "$DASHBOARD_SELECTOR")"
 if [[ -z "$new_pod" ]]; then
   echo "ERROR: no running dashboard pod found after rollout" >&2
-  kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" get pods -l "$SELECTOR" -o wide >&2 || true
+  kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" get pods -l "$DASHBOARD_SELECTOR" -o wide >&2 || true
   exit 1
 fi
 echo "new_pod=$new_pod"
@@ -145,7 +154,7 @@ echo "new_pod=$new_pod"
 echo
 echo "== verify operation persisted after rollout =="
 final_json="$(
-  kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" exec -i "$new_pod" -c "$WORKER_CONTAINER" -- \
+  kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" exec -i "$new_pod" -c "$APP_CONTAINER" -- \
     python3 - "$operation_id" <<'PY_GET_PERSISTED'
 import json
 import sys

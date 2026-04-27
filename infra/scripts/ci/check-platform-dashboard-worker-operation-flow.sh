@@ -3,39 +3,47 @@ set -euo pipefail
 
 KUBECONFIG_PATH="${KUBECONFIG:-$HOME/.kube/config}"
 NS="${PAAS_DASHBOARD_NAMESPACE:-platform-dashboard}"
-DEPLOY="${PAAS_DASHBOARD_DEPLOYMENT:-paas-dashboard}"
+DASHBOARD_DEPLOY="${PAAS_DASHBOARD_DEPLOYMENT:-paas-dashboard}"
+WORKER_DEPLOY="${PAAS_OPERATIONS_WORKER_DEPLOYMENT:-paas-control-plane-operations-worker}"
+APP_CONTAINER="${PAAS_DASHBOARD_APP_CONTAINER:-paas-dashboard}"
 WORKER_CONTAINER="${PAAS_DASHBOARD_WORKER_CONTAINER:-paas-control-plane-operations-worker}"
-SELECTOR="${PAAS_DASHBOARD_SELECTOR:-app.kubernetes.io/name=paas-dashboard}"
+DASHBOARD_SELECTOR="${PAAS_DASHBOARD_SELECTOR:-app.kubernetes.io/name=paas-dashboard}"
+WORKER_SELECTOR="${PAAS_OPERATIONS_WORKER_SELECTOR:-app.kubernetes.io/name=paas-control-plane-operations-worker}"
 
-echo "== ensure dashboard deployment exists =="
-kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" get deploy "$DEPLOY" >/dev/null
-
-echo
-echo "== wait for dashboard rollout =="
-kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" rollout status "deployment/$DEPLOY" --timeout=180s
+echo "== ensure dashboard and worker deployments exist =="
+kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" get deploy "$DASHBOARD_DEPLOY" >/dev/null
+kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" get deploy "$WORKER_DEPLOY" >/dev/null
 
 echo
-echo "== select running dashboard pod =="
-pod="$(
-  kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" get pods -l "$SELECTOR" \
+echo "== wait for dashboard and worker rollouts =="
+kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" rollout status "deployment/$DASHBOARD_DEPLOY" --timeout=180s
+kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" rollout status "deployment/$WORKER_DEPLOY" --timeout=180s
+
+select_pod() {
+  local selector="$1"
+  kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" get pods -l "$selector" \
     -o jsonpath='{range .items[?(@.status.phase=="Running")]}{.metadata.name}{"\n"}{end}' \
     | head -n 1
-)"
+}
 
-if [[ -z "$pod" ]]; then
-  echo "ERROR: no running dashboard pod found for selector $SELECTOR" >&2
-  kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" get pods -l "$SELECTOR" -o wide >&2 || true
+echo
+echo "== select running dashboard and worker pods =="
+dashboard_pod="$(select_pod "$DASHBOARD_SELECTOR")"
+worker_pod="$(select_pod "$WORKER_SELECTOR")"
+if [[ -z "$dashboard_pod" || -z "$worker_pod" ]]; then
+  echo "ERROR: missing running dashboard or worker pod" >&2
+  kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" get pods -o wide >&2 || true
   exit 1
 fi
-
-echo "pod=$pod"
+echo "dashboard_pod=$dashboard_pod"
+echo "worker_pod=$worker_pod"
 
 echo
 echo "== verify worker container is ready =="
-kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" get pod "$pod" \
+kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" get pod "$worker_pod" \
   -o jsonpath='{range .status.containerStatuses[*]}{.name}{" ready="}{.ready}{" restarts="}{.restartCount}{" waiting="}{.state.waiting.reason}{" terminated="}{.state.terminated.reason}{"\n"}{end}'
 
-python3 - "$KUBECONFIG_PATH" "$NS" "$pod" "$WORKER_CONTAINER" <<'PY'
+python3 - "$KUBECONFIG_PATH" "$NS" "$worker_pod" "$WORKER_CONTAINER" <<'PY'
 from __future__ import annotations
 
 import json
@@ -71,13 +79,13 @@ if terminated.get("reason") not in {None, "", "Completed"}:
 if not status.get("ready"):
     raise SystemExit(f"worker is not ready: {status}")
 
-print("OK worker container ready")
+print("OK standalone worker container ready")
 PY
 
 echo
-echo "== create async dry-run operation in shared store =="
+echo "== create async dry-run operation from dashboard pod =="
 operation_json="$(
-  kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" exec -i "$pod" -c "$WORKER_CONTAINER" -- \
+  kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" exec -i "$dashboard_pod" -c "$APP_CONTAINER" -- \
     python3 - <<'PY'
 import json
 import sys
@@ -123,11 +131,11 @@ PY
 echo "operation_id=$operation_id"
 
 echo
-echo "== wait for worker reconciliation =="
+echo "== wait for standalone worker reconciliation =="
 final_json=""
 for _ in $(seq 1 40); do
   final_json="$(
-    kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" exec -i "$pod" -c "$WORKER_CONTAINER" -- \
+    kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" exec -i "$dashboard_pod" -c "$APP_CONTAINER" -- \
       python3 - "$operation_id" <<'PY'
 import json
 import sys
@@ -163,14 +171,20 @@ done
 
 printf '%s\n' "$final_json" | tee /tmp/platform-dashboard-worker-final-operation.json
 
-python3 - <<'PY'
+python3 - "$worker_pod" <<'PY'
 import json
+import sys
 from pathlib import Path
 
+worker_pod = sys.argv[1]
 payload = json.loads(Path("/tmp/platform-dashboard-worker-final-operation.json").read_text())
 
 if payload.get("status") != "succeeded":
     raise SystemExit(f"operation did not succeed: {payload}")
+
+lease_worker_id = payload.get("leaseWorkerId")
+if lease_worker_id != worker_pod:
+    raise SystemExit(f"operation was not leased by standalone worker pod {worker_pod}: {payload}")
 
 result = payload.get("result")
 if not isinstance(result, dict):
@@ -183,12 +197,12 @@ message = result.get("message", "")
 if "dry-run restart for paas-dashboard" not in message:
     raise SystemExit(f"unexpected operation result message: {payload}")
 
-print("OK operation reconciled to succeeded")
+print("OK operation reconciled to succeeded by standalone worker")
 PY
 
 echo
 echo "== worker logs tail =="
-kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" logs "$pod" -c "$WORKER_CONTAINER" --tail=120 | tee /tmp/platform-dashboard-worker-operation-flow.log
+kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" logs "$worker_pod" -c "$WORKER_CONTAINER" --tail=120 | tee /tmp/platform-dashboard-worker-operation-flow.log
 
 if grep -Ei 'Traceback|CrashLoopBackOff|ModuleNotFoundError|ImportError|Permission denied' /tmp/platform-dashboard-worker-operation-flow.log >/dev/null; then
   echo "ERROR: suspicious worker log detected" >&2
