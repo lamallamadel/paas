@@ -12,6 +12,7 @@ resources:
   - networkpolicy-allow-dns.yaml
   - networkpolicy-allow-from-traefik.yaml
   - networkpolicy-allow-egress-to-auth.yaml
+  - networkpolicy-allow-egress-to-postgres.yaml
   - networkpolicy-allow-egress-https.yaml
   - configmap.yaml
   - serviceaccount.yaml

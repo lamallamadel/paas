@@ -26,6 +26,7 @@ resources:
   - auth/job-provision-realm.yaml
   - auth/networkpolicy-allow-traefik.yaml
   - networkpolicy-allow-dashboard-to-auth.yaml
+  - networkpolicy-allow-dashboard-to-postgres.yaml
   - event-bus/configmap.yaml
   - event-bus/service.yaml
   - event-bus/deployment.yaml
