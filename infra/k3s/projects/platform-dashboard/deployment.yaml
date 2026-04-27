@@ -62,6 +62,12 @@ spec:
         - name: runtime-templates
           configMap:
             name: platform-dashboard-runtime-templates
+        - name: runtime-control-plane-src
+          configMap:
+            name: platform-dashboard-runtime-control-plane-src
+        - name: runtime-control-plane-scripts
+          configMap:
+            name: platform-dashboard-runtime-control-plane-scripts
       initContainers:
         - name: prepare-platform-runtime
           image: alpine:3.20
@@ -80,7 +86,10 @@ spec:
               mkdir -p /platform/infra/platform-contract/examples
               mkdir -p /platform/infra/platform-contract/templates
               mkdir -p /platform/.paas/audit
+              mkdir -p /platform/.paas/operations
               mkdir -p /platform/.kube
+              mkdir -p /platform/control-plane/src/paas_control_plane
+              mkdir -p /platform/control-plane/scripts
               cp /runtime-src/paas/* /platform/infra/scripts/paas/
               cp /runtime-src/platform/* /platform/infra/scripts/platform/
               cp /runtime-src/project-renderers/* /platform/infra/scripts/platform/renderers/
@@ -88,6 +97,9 @@ spec:
               cp /runtime-src/contracts-examples/* /platform/infra/platform-contract/examples/
               cp /runtime-src/project-examples/* /platform/infra/platform-contract/examples/
               cp /runtime-src/templates/* /platform/infra/platform-contract/templates/
+              cp /runtime-src/control-plane-src/* /platform/control-plane/src/paas_control_plane/
+              cp /runtime-src/control-plane-scripts/* /platform/control-plane/scripts/
+              chmod +x /platform/control-plane/scripts/operations-worker.py
           volumeMounts:
             - name: platform-repo
               mountPath: /platform
@@ -105,6 +117,10 @@ spec:
               mountPath: /runtime-src/project-examples
             - name: runtime-templates
               mountPath: /runtime-src/templates
+            - name: runtime-control-plane-src
+              mountPath: /runtime-src/control-plane-src
+            - name: runtime-control-plane-scripts
+              mountPath: /runtime-src/control-plane-scripts
       containers:
         - name: paas-dashboard
           image: ghcr.io/lamallamadel/paas-dashboard:dev
@@ -147,3 +163,33 @@ spec:
               port: http
             initialDelaySeconds: 15
             periodSeconds: 20
+        - name: paas-control-plane-operations-worker
+          image: ghcr.io/lamallamadel/paas-dashboard:dev
+          imagePullPolicy: Always
+          command:
+            - python3
+            - /platform/control-plane/scripts/operations-worker.py
+            - --interval
+            - "2"
+            - --limit
+            - "10"
+          envFrom:
+            - configMapRef:
+                name: paas-dashboard-config
+            - secretRef:
+                name: paas-dashboard-auth-secret
+          volumeMounts:
+            - name: platform-repo
+              mountPath: /platform
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "96Mi"
+            limits:
+              cpu: "250m"
+              memory: "256Mi"

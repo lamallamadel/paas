@@ -71,3 +71,29 @@ configMapGenerator:
       - ghost-registry.app.yaml=runtime/platform-contract/examples/ghost-registry.app.yaml
       - project-pilot.app.yaml=runtime/platform-contract/examples/project-pilot.app.yaml
       - redis.app.yaml=runtime/platform-contract/examples/redis.app.yaml
+
+  - name: platform-dashboard-runtime-control-plane-src
+    files:
+      - __init__.py=runtime/control-plane/src/paas_control_plane/__init__.py
+      - app_build.py=runtime/control-plane/src/paas_control_plane/app_build.py
+      - app_contract.py=runtime/control-plane/src/paas_control_plane/app_contract.py
+      - app_logs.py=runtime/control-plane/src/paas_control_plane/app_logs.py
+      - app_manifests.py=runtime/control-plane/src/paas_control_plane/app_manifests.py
+      - app_metrics_series.py=runtime/control-plane/src/paas_control_plane/app_metrics_series.py
+      - app_operations.py=runtime/control-plane/src/paas_control_plane/app_operations.py
+      - app_readonly.py=runtime/control-plane/src/paas_control_plane/app_readonly.py
+      - contract_validation.py=runtime/control-plane/src/paas_control_plane/contract_validation.py
+      - operation_store.py=runtime/control-plane/src/paas_control_plane/operation_store.py
+      - platform_actions.py=runtime/control-plane/src/paas_control_plane/platform_actions.py
+      - platform_readonly.py=runtime/control-plane/src/paas_control_plane/platform_readonly.py
+      - project_contract.py=runtime/control-plane/src/paas_control_plane/project_contract.py
+      - project_create.py=runtime/control-plane/src/paas_control_plane/project_create.py
+      - project_operations.py=runtime/control-plane/src/paas_control_plane/project_operations.py
+      - project_readonly.py=runtime/control-plane/src/paas_control_plane/project_readonly.py
+      - project_services.py=runtime/control-plane/src/paas_control_plane/project_services.py
+      - project_theme_preview.py=runtime/control-plane/src/paas_control_plane/project_theme_preview.py
+      - project_topology.py=runtime/control-plane/src/paas_control_plane/project_topology.py
+      - server.py=runtime/control-plane/src/paas_control_plane/server.py
+  - name: platform-dashboard-runtime-control-plane-scripts
+    files:
+      - operations-worker.py=runtime/control-plane/scripts/operations-worker.py

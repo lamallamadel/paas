@@ -11,6 +11,8 @@ mkdir -p "$TARGET_DIR/scripts/platform"
 mkdir -p "$TARGET_DIR/scripts/platform/renderers"
 mkdir -p "$TARGET_DIR/platform-contract/examples"
 mkdir -p "$TARGET_DIR/platform-contract/templates"
+mkdir -p "$TARGET_DIR/control-plane/src/paas_control_plane"
+mkdir -p "$TARGET_DIR/control-plane/scripts"
 
 cp "$ROOT_DIR/infra/scripts/paas/paas.sh" "$TARGET_DIR/scripts/paas/"
 cp "$ROOT_DIR/infra/scripts/paas/build.sh" "$TARGET_DIR/scripts/paas/"
@@ -22,5 +24,7 @@ cp "$ROOT_DIR/infra/platform-contract/project-contract.schema.json" "$TARGET_DIR
 cp "$ROOT_DIR"/infra/platform-contract/templates/*.yaml "$TARGET_DIR/platform-contract/templates/"
 cp "$ROOT_DIR"/infra/platform-contract/examples/*.app.yaml "$TARGET_DIR/platform-contract/examples/"
 cp "$ROOT_DIR"/infra/platform-contract/examples/*.project.yaml "$TARGET_DIR/platform-contract/examples/"
+cp "$ROOT_DIR"/control-plane/src/paas_control_plane/*.py "$TARGET_DIR/control-plane/src/paas_control_plane/"
+cp "$ROOT_DIR/control-plane/scripts/operations-worker.py" "$TARGET_DIR/control-plane/scripts/"
 
 echo "runtime assets synced to $TARGET_DIR"
