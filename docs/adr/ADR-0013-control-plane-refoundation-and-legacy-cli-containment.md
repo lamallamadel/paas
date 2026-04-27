@@ -206,9 +206,9 @@ Dashboard and CLI that consume a governed control-plane.
 
 ## Implementation Status
 
-Accepted and partially implemented.
+Accepted and implemented through the control-plane refoundation, async operations, Postgres operation store, dedicated control-plane API and DB-backed multi-worker worker phases.
 
-Implemented as in control-plane refoundation commits up to:
+Implemented as of commits up to:
 
 - `eeac534` — add durable typed operations
 - `8670886` — add operation mode to mutations
@@ -223,6 +223,15 @@ Implemented as in control-plane refoundation commits up to:
 - `9d0a7e6` — add Dashboard worker post-deploy smoke
 - `cfef2ff` — harden Dashboard health probes
 - `b835715` — persist Dashboard operations on PVC
+- `4d47d02` — record operations PVC persistence
+- `f16cdc9` — add operation locking lease V0
+- `b3edfe8` — recover stale operation locks
+- `bcfd536` — run operations worker as standalone deployment
+- `c435e1d` — allow Dashboard worker Postgres connectivity
+- `527b855` — add dedicated worker image
+- `5658e6c` — add Postgres operation store backend
+- `20b1bea` — run control-plane API with Postgres operations store
+- `8fe5e1c` — enable Postgres-backed multi-worker operations
 
 Completed:
 
@@ -243,60 +252,76 @@ Completed:
 - Dashboard polls operation status for pending operations.
 - Async operation execution exists through `execution: "async"` / `async: true`.
 - `operations-worker.py` reconciles accepted operations.
-- K3s Dashboard runtime runs `paas-control-plane-operations-worker` as a sidecar.
-- Dashboard K3s runtime uses `PAAS_DASHBOARD_OPERATION_EXECUTION=async`.
-- Dashboard and worker share a PVC-backed operations store mounted at `/operations`.
+- Dedicated control-plane image exists as `ghcr.io/lamallamadel/paas-control-plane:dev`.
+- Dedicated Dashboard image remains separate as `ghcr.io/lamallamadel/paas-dashboard:dev`.
+- K3s runs a standalone `paas-control-plane` Deployment and internal Service on port `8787`.
+- Dashboard uses `PAAS_CONTROL_PLANE_URL=http://paas-control-plane.platform-dashboard.svc.cluster.local:8787`.
+- Dashboard remains an HTTP client of the control-plane and does not carry the Postgres operation-store driver.
+- K3s runs `paas-control-plane-operations-worker` as a standalone Deployment.
 - Worker runtime files are packaged through generated runtime ConfigMaps and copied by the initContainer.
-- `platform-dashboard-operations` PVC provides V0 persistence for operation records.
-- `PAAS_OPERATIONS_DIR=/operations` points the operation store to the PVC mount.
-- The Dashboard Deployment uses `strategy.type=Recreate` to avoid RWO PVC rolling-update conflicts.
-- CI validates the rendered worker manifest.
-- Post-deploy runtime smokes validate the worker in a real K3s cluster.
-- Operation flow smoke validates `accepted -> succeeded` on the real cluster.
-- Operation persistence smoke validates that an operation remains readable after a Dashboard rollout restart.
+- Dashboard K3s runtime uses `PAAS_DASHBOARD_OPERATION_EXECUTION=async`.
+- Postgres operation store backend exists behind `PAAS_OPERATION_STORE_BACKEND=postgres`.
+- Active K3s control-plane API and worker use `PAAS_OPERATION_STORE_BACKEND=postgres`.
+- Active operation table is `paas_operations`.
+- `pg8000` is available in the control-plane image.
+- `paas-dashboard-postgres-secret` mirrors the required Postgres credentials into the `platform-dashboard` namespace.
+- DB-backed operation leasing records `leaseWorkerId`, `leaseAcquiredAt` and `leaseReleasedAt`.
+- Stale-lock recovery exists for operation leases.
+- Multi-worker production semantics are enabled with `paas-control-plane-operations-worker` replicas set to `2`.
+- Control-plane API and worker no longer mount the RWO `/operations` PVC in Postgres mode.
+- The legacy `platform-dashboard-operations` PVC may still exist, but it is no longer the active operation store for control-plane API or worker.
+- Exact-once DB claim behavior is validated by a concurrent Postgres operation-store smoke.
+- Multi-worker semantics are validated by a real cluster smoke creating multiple async operations and verifying DB-backed final states and lease ownership.
+- Postgres persistence is validated across control-plane and worker rollout restarts.
+- Control-plane Postgres E2E smoke validates Dashboard pod -> control-plane API -> Postgres store -> worker reconciliation.
 - Dashboard health probes were hardened with `startupProbe` and less aggressive readiness/liveness thresholds.
 
 Runtime validation evidence:
 
-```text
-paas-dashboard ready=true restarts=0
-paas-control-plane-operations-worker ready=true restarts=0
-worker runtime import OK
-operation accepted -> succeeded
-operation persisted across rollout
-result.status=ok
-post-deploy smoke OK
-```
+    paas-control-plane ready=true restarts=0
+    paas-control-plane-operations-worker replicas=2 ready=true restarts=0
+    paas-dashboard ready=true restarts=0
+    worker runtime import OK
+    worker postgres driver pg8000 OK
+    CONTROL_PLANE_HEALTH_OK
+    CONTROL_PLANE_POSTGRES_OPERATION_OK
+    PG_DRIVER_OK pg8000
+    TCP_OK postgres.platform-shared.svc.cluster.local 5432
+    worker_replicas=2
+    OK DB-backed multi-worker operation states are authoritative
+    OK postgres operation store smoke
+    OK platform-dashboard postgres operation persistence smoke
+    OK operation persisted across control-plane/worker rollout
 
 Post-deploy validation commands:
 
-```bash id="bppxnq"
-infra/scripts/ci/check-platform-dashboard-worker-post-deploy.sh
-infra/scripts/ci/check-platform-dashboard-worker-operation-persistence.sh
-```
+    infra/scripts/ci/check-platform-dashboard-control-plane-postgres.sh
+    infra/scripts/ci/check-platform-dashboard-worker-multi-replica-postgres.sh
+    infra/scripts/ci/check-platform-dashboard-postgres-operation-store.sh
+    infra/scripts/ci/check-platform-dashboard-worker-operation-persistence.sh
+    infra/scripts/ci/check-platform-dashboard-worker-runtime.sh
+    infra/scripts/ci/check-platform-dashboard-postgres-connectivity.sh
 
 Partially completed:
 
-- The operation model exists and is active, with PVC-backed V0 persistence for pod replacement.
-- The worker/reconciler exists, but it is currently packaged as a Dashboard sidecar rather than a standalone control-plane worker Deployment.
-- Control-plane functionality exists as Python modules and HTTP service, but the product boundary is not yet a fully independent deployed control-plane service.
-- Dashboard and control-plane are converging, but CLI convergence is not complete.
-- Keycloak/theme synchronization as reconciled typed operations is not complete.
+- Dashboard and control-plane are converged for migrated Dashboard API surfaces, but CLI convergence is not complete.
+- Keycloak/theme synchronization exists as control-plane functionality and preview/sync surfaces, but is not yet fully modeled as reconciled typed operations.
+- The operation store is DB-backed for the active K3s control-plane and worker path, but schema migration/versioning is still V1/simple and not yet managed by a formal migration tool.
+- The legacy PVC object still exists in the namespace for compatibility/history, but it is no longer mounted by the active Postgres-backed control-plane API or worker.
 
 Not completed:
 
 - CLI has not fully converged on the control-plane API.
-- Durable operation storage is not yet backed by database or external-store semantics beyond the current PVC V0.
-- Multi-worker leasing/locking is not implemented.
 - Kubernetes-native CRD evaluation is not implemented.
-- A dedicated control-plane image and standalone worker Deployment are not implemented.
+- A Kubernetes-native reconciler/controller model is not implemented.
 - Authenticated browser-to-Dashboard end-to-end smoke for real UI-triggered operations is not implemented.
+- Formal database migration management for operation-store schema evolution is not implemented.
 - Legacy `paas.sh`, `paas_json.py`, `dashboard/src/lib/paas-cli.ts`, and `dashboard/src/lib/kubectl.ts` remain as legacy/runtime adapters, not product API route entrypoints.
 
 Current interpretation:
 
-This ADR is no longer merely proposed and no longer blocked on durable operations or a worker/reconciler V0.
+This ADR is no longer merely proposed and is no longer blocked on durable operations, worker/reconciler V0, database-backed storage, dedicated control-plane image/API, standalone worker deployment, operation locking, or multi-worker production semantics.
 
-Its containment, endpoint-migration, durable operation and K3s async worker phases are implemented and validated.
+Its containment, endpoint-migration, durable operation, async worker, Postgres operation store, dedicated control-plane API, standalone worker and DB-backed multi-worker phases are implemented and validated.
 
-The full target architecture remains partially implemented until CLI convergence, durable database/external operation storage, standalone control-plane deployment, operation locking and CRD/reconciler evaluation are completed.
+The full target architecture remains partially implemented until CLI convergence, Kubernetes-native CRD/reconciler evaluation, formal DB migration management, and remaining typed-operation expansion are completed.
