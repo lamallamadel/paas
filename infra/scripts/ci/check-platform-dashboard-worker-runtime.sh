@@ -102,7 +102,7 @@ kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" exec "$pod" -c "$WORKER_CONTAIN
     set -eu
     test -x /platform/control-plane/scripts/operations-worker.py
     test -f /platform/control-plane/src/paas_control_plane/operation_store.py
-    test -d /platform/.paas/operations
+    test -d /operations
     python3 - <<'"'"'PY'"'"'
 import sys
 from pathlib import Path

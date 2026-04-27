@@ -11,13 +11,17 @@ required_markers=(
   "name: paas-control-plane-operations-worker"
   "image: ghcr.io/lamallamadel/paas-dashboard:dev"
   "operations-worker.py"
-  "PAAS_OPERATIONS_DIR: /platform/.paas/operations"
+  "PAAS_OPERATIONS_DIR: /operations"
   "PAAS_DASHBOARD_OPERATION_EXECUTION: async"
   "name: platform-dashboard-runtime-control-plane-src"
   "name: platform-dashboard-runtime-control-plane-scripts"
   "mountPath: /runtime-src/control-plane-src"
   "mountPath: /runtime-src/control-plane-scripts"
   "mountPath: /platform"
+  "kind: PersistentVolumeClaim"
+  "name: platform-dashboard-operations"
+  "claimName: platform-dashboard-operations"
+  "mountPath: /operations"
 )
 
 for marker in "${required_markers[@]}"; do
