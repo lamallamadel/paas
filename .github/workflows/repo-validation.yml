@@ -112,6 +112,7 @@ jobs:
           bash -n infra/scripts/ci/check-paas-json.sh
           bash -n infra/scripts/ci/check-control-plane-boundaries.sh
           bash -n infra/scripts/ci/check-platform-dashboard-operations-worker.sh
+          bash -n infra/scripts/ci/check-platform-dashboard-worker-runtime.sh
           bash -n control-plane/tests/smoke-contract-validation.sh
           bash -n control-plane/tests/smoke-http.sh
           bash -n control-plane/tests/smoke-app-contract.sh
