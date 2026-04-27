@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
 import { canPerformAction, forbiddenActionResponse } from "@/lib/action-guard";
-import { getAppInfo } from "@/lib/paas-cli";
 import { getAppInfoViaControlPlane } from "@/lib/control-plane-client";
 import { invalidAppNameResponse } from "@/lib/validate-name";
 import { RANGE_SECONDS } from "@/lib/time-ranges";
@@ -51,7 +50,13 @@ export async function GET(
 
   let namespace: string;
   try {
-    const info = (await getAppInfoViaControlPlane(name).catch(() => null)) ?? getAppInfo(name);
+    const info = await getAppInfoViaControlPlane(name);
+    if (!info) {
+      return NextResponse.json(
+        { error: "Control-plane unavailable for app info", source: "control-plane" },
+        { status: 503 }
+      );
+    }
     namespace = info.namespace;
   } catch {
     return NextResponse.json({ error: "App not found" }, { status: 404 });

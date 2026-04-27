@@ -111,6 +111,18 @@ else
   echo "OK no direct kubectl process execution in API routes"
 fi
 
+section "Dashboard API legacy paas-cli boundary"
+
+if grep -RInF '@/lib/paas-cli' \
+  dashboard/src/app/api \
+  --exclude-dir=node_modules \
+  --exclude-dir=.next \
+  2>/dev/null; then
+  fail "legacy paas-cli import found in Dashboard API route"
+else
+  echo "OK no legacy paas-cli import in Dashboard API routes"
+fi
+
 section "Dashboard API mutating legacy fallback boundary"
 
 # Mutating Dashboard API routes must fail closed when the control-plane is unavailable.

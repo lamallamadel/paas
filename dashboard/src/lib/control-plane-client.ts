@@ -145,7 +145,8 @@ export type ControlPlaneProjectAppRefResult = {
 
 type ValidateContractInput = {
   kind: ControlPlaneContractKind;
-  yaml: string;
+  yaml?: string;
+  path?: string;
 };
 
 type CreateAppContractInput = Record<string, unknown>;

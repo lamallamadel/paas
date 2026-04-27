@@ -1,8 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
 import { canPerformAction, forbiddenActionResponse } from "@/lib/action-guard";
-import { validateContract } from "@/lib/paas-cli";
 import { invalidAppNameResponse } from "@/lib/validate-name";
+import { getContractPath } from "@/lib/contracts";
+import { validateContractViaControlPlane } from "@/lib/control-plane-client";
 
 export const dynamic = "force-dynamic";
 
@@ -21,9 +22,22 @@ export async function GET(
   const { name } = await params;
   const bad = invalidAppNameResponse(name);
   if (bad) return bad;
-  try {
-    return NextResponse.json(validateContract(name));
-  } catch {
+  const contractPath = getContractPath(name);
+  if (!contractPath) {
     return NextResponse.json({ error: "App not found" }, { status: 404 });
   }
+
+  const validation = await validateContractViaControlPlane({
+    kind: "app",
+    path: contractPath,
+  });
+
+  if (!validation) {
+    return NextResponse.json(
+      { error: "Control-plane unavailable for app validation", source: "control-plane" },
+      { status: 503 }
+    );
+  }
+
+  return NextResponse.json(validation);
 }
