@@ -5,7 +5,7 @@ import os
 import shutil
 import socket
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -51,19 +51,97 @@ def _worker_id() -> str:
     return f"{socket.gethostname()}:{os.getpid()}"
 
 
+def _lock_ttl_seconds() -> int:
+    raw = os.environ.get("PAAS_OPERATION_LOCK_TTL_SECONDS", "900")
+    try:
+        value = int(raw)
+    except ValueError:
+        value = 900
+    if value < 1:
+        return 1
+    if value > 86400:
+        return 86400
+    return value
+
+
+def _parse_iso_datetime(value: Any) -> datetime | None:
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
+def _lock_owner_path(lock_dir: Path) -> Path:
+    return lock_dir / "owner.json"
+
+
+def _read_lock_owner(lock_dir: Path) -> dict[str, Any]:
+    owner_path = _lock_owner_path(lock_dir)
+    try:
+        payload = json.loads(owner_path.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+    return payload if isinstance(payload, dict) else {}
+
+
+def _lock_is_stale(lock_dir: Path) -> bool:
+    ttl = _lock_ttl_seconds()
+    owner = _read_lock_owner(lock_dir)
+    acquired_at = _parse_iso_datetime(owner.get("acquiredAt"))
+    if acquired_at is not None:
+        return datetime.now(timezone.utc) - acquired_at > timedelta(seconds=ttl)
+
+    # A newly-created lock directory may exist before owner.json is written.
+    # Do not treat a missing/corrupt owner file as stale until the directory
+    # itself is older than the configured TTL.
+    try:
+        lock_age = datetime.now(timezone.utc) - datetime.fromtimestamp(lock_dir.stat().st_mtime, timezone.utc)
+    except OSError:
+        return False
+    return lock_age > timedelta(seconds=ttl)
+
+
+def _write_lock_owner(lock_dir: Path, operation_id: str, worker_id: str) -> bool:
+    owner = {
+        "operationId": operation_id,
+        "workerId": worker_id,
+        "acquiredAt": _now(),
+        "ttlSeconds": _lock_ttl_seconds(),
+    }
+    try:
+        _lock_owner_path(lock_dir).write_text(json.dumps(owner, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    except FileNotFoundError:
+        return False
+    return True
+
+
 def _acquire_operation_lock(root: Path, operation_id: str, worker_id: str) -> bool:
     lock_dir = _operation_lock_dir(root, operation_id)
+    try:
+        lock_dir.mkdir(mode=0o770)
+        if not _write_lock_owner(lock_dir, operation_id, worker_id):
+            _release_operation_lock(root, operation_id)
+            return False
+        return True
+    except FileExistsError:
+        if not _lock_is_stale(lock_dir):
+            return False
+
+    shutil.rmtree(lock_dir, ignore_errors=True)
+
     try:
         lock_dir.mkdir(mode=0o770)
     except FileExistsError:
         return False
 
-    owner = {
-        "operationId": operation_id,
-        "workerId": worker_id,
-        "acquiredAt": _now(),
-    }
-    (lock_dir / "owner.json").write_text(json.dumps(owner, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    if not _write_lock_owner(lock_dir, operation_id, worker_id):
+        _release_operation_lock(root, operation_id)
+        return False
     return True
 
 
