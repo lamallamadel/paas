@@ -10,3 +10,4 @@ resources:
   - infisicalsecret-ghost-deployments.yaml
   - infisicalsecret-ghost-gateway.yaml
   - infisicalsecret-platform-dashboard.yaml
+  - infisicalsecret-platform-dashboard-postgres.yaml

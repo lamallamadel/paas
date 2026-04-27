@@ -29,4 +29,6 @@ data:
   PAAS_AUDIT_DIR: "/platform/.paas/audit"
   PAAS_OPERATIONS_DIR: "/operations"
   PAAS_DASHBOARD_OPERATION_EXECUTION: "async"
+  PAAS_CONTROL_PLANE_URL: "http://paas-control-plane.platform-dashboard.svc.cluster.local:8787"
+  CONTROL_PLANE_TIMEOUT_MS: "5000"
   NEXTAUTH_URL: "http://dashboard.dev.local"

@@ -144,6 +144,29 @@ spec:
               valueFrom:
                 fieldRef:
                   fieldPath: metadata.name
+            - name: PAAS_OPERATION_STORE_BACKEND
+              value: postgres
+            - name: PAAS_OPERATION_STORE_TABLE
+              value: paas_operations
+            - name: PAAS_OPERATIONS_POSTGRES_HOST
+              value: postgres.platform-shared.svc.cluster.local
+            - name: PAAS_OPERATIONS_POSTGRES_PORT
+              value: "5432"
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  name: paas-dashboard-postgres-secret
+                  key: POSTGRES_DB
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: paas-dashboard-postgres-secret
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: paas-dashboard-postgres-secret
+                  key: POSTGRES_PASSWORD
           envFrom:
             - configMapRef:
                 name: paas-dashboard-config

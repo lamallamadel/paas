@@ -25,6 +25,6 @@ cp "$ROOT_DIR"/infra/platform-contract/templates/*.yaml "$TARGET_DIR/platform-co
 cp "$ROOT_DIR"/infra/platform-contract/examples/*.app.yaml "$TARGET_DIR/platform-contract/examples/"
 cp "$ROOT_DIR"/infra/platform-contract/examples/*.project.yaml "$TARGET_DIR/platform-contract/examples/"
 cp "$ROOT_DIR"/control-plane/src/paas_control_plane/*.py "$TARGET_DIR/control-plane/src/paas_control_plane/"
-cp "$ROOT_DIR/control-plane/scripts/operations-worker.py" "$TARGET_DIR/control-plane/scripts/"
+cp "$ROOT_DIR"/control-plane/scripts/*.py "$TARGET_DIR/control-plane/scripts/"
 
 echo "runtime assets synced to $TARGET_DIR"

@@ -1,0 +1,206 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: paas-control-plane
+  namespace: platform-dashboard
+  labels:
+    app.kubernetes.io/name: paas-control-plane
+    app.kubernetes.io/part-of: platform-dashboard
+    app.kubernetes.io/component: control-plane
+    app.kubernetes.io/managed-by: kustomize
+    platform.scope: shared
+    project.name: platform-dashboard
+    environment: dev
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: paas-control-plane
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: paas-control-plane
+        app.kubernetes.io/part-of: platform-dashboard
+        app.kubernetes.io/component: control-plane
+        app.kubernetes.io/managed-by: kustomize
+        platform.scope: shared
+        project.name: platform-dashboard
+        environment: dev
+      annotations:
+        secrets.infisical.com/auto-reload: "true"
+    spec:
+      serviceAccountName: platform-dashboard
+      imagePullSecrets:
+        - name: ghcr-pull-secret
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        fsGroup: 1001
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+        - name: platform-repo
+          emptyDir: {}
+        - name: operations-store
+          persistentVolumeClaim:
+            claimName: platform-dashboard-operations
+        - name: runtime-paas
+          configMap:
+            name: platform-dashboard-runtime-paas
+        - name: runtime-platform
+          configMap:
+            name: platform-dashboard-runtime-platform
+        - name: runtime-contracts
+          configMap:
+            name: platform-dashboard-runtime-contracts
+        - name: runtime-contract-examples
+          configMap:
+            name: platform-dashboard-runtime-contract-examples
+        - name: runtime-project-renderers
+          configMap:
+            name: platform-dashboard-runtime-project-renderers
+        - name: runtime-project-examples
+          configMap:
+            name: platform-dashboard-runtime-project-examples
+        - name: runtime-templates
+          configMap:
+            name: platform-dashboard-runtime-templates
+        - name: runtime-control-plane-src
+          configMap:
+            name: platform-dashboard-runtime-control-plane-src
+        - name: runtime-control-plane-scripts
+          configMap:
+            name: platform-dashboard-runtime-control-plane-scripts
+      initContainers:
+        - name: prepare-platform-runtime
+          image: alpine:3.20
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: paas-dashboard-config
+          command:
+            - /bin/sh
+            - -lc
+            - |
+              set -euo pipefail
+              mkdir -p /platform/infra/scripts/paas
+              mkdir -p /platform/infra/scripts/platform
+              mkdir -p /platform/infra/scripts/platform/renderers
+              mkdir -p /platform/infra/platform-contract/examples
+              mkdir -p /platform/infra/platform-contract/templates
+              mkdir -p /platform/.paas/audit
+              mkdir -p /operations
+              mkdir -p /platform/.kube
+              mkdir -p /platform/control-plane/src/paas_control_plane
+              mkdir -p /platform/control-plane/scripts
+              cp /runtime-src/paas/* /platform/infra/scripts/paas/
+              cp /runtime-src/platform/* /platform/infra/scripts/platform/
+              cp /runtime-src/project-renderers/* /platform/infra/scripts/platform/renderers/
+              cp /runtime-src/contracts/* /platform/infra/platform-contract/
+              cp /runtime-src/contracts-examples/* /platform/infra/platform-contract/examples/
+              cp /runtime-src/project-examples/* /platform/infra/platform-contract/examples/
+              cp /runtime-src/templates/* /platform/infra/platform-contract/templates/
+              cp /runtime-src/control-plane-src/* /platform/control-plane/src/paas_control_plane/
+              cp /runtime-src/control-plane-scripts/* /platform/control-plane/scripts/
+              chmod +x /platform/control-plane/scripts/*.py
+          volumeMounts:
+            - name: platform-repo
+              mountPath: /platform
+            - name: operations-store
+              mountPath: /operations
+            - name: runtime-paas
+              mountPath: /runtime-src/paas
+            - name: runtime-platform
+              mountPath: /runtime-src/platform
+            - name: runtime-contracts
+              mountPath: /runtime-src/contracts
+            - name: runtime-contract-examples
+              mountPath: /runtime-src/contracts-examples
+            - name: runtime-project-renderers
+              mountPath: /runtime-src/project-renderers
+            - name: runtime-project-examples
+              mountPath: /runtime-src/project-examples
+            - name: runtime-templates
+              mountPath: /runtime-src/templates
+            - name: runtime-control-plane-src
+              mountPath: /runtime-src/control-plane-src
+            - name: runtime-control-plane-scripts
+              mountPath: /runtime-src/control-plane-scripts
+      containers:
+        - name: paas-control-plane
+          image: ghcr.io/lamallamadel/paas-control-plane:dev
+          imagePullPolicy: Always
+          command:
+            - python3
+            - /platform/control-plane/scripts/serve.py
+            - --host
+            - 0.0.0.0
+            - --port
+            - "8787"
+          ports:
+            - name: http
+              containerPort: 8787
+          env:
+            - name: PAAS_OPERATION_STORE_BACKEND
+              value: postgres
+            - name: PAAS_OPERATION_STORE_TABLE
+              value: paas_operations
+            - name: PAAS_OPERATIONS_POSTGRES_HOST
+              value: postgres.platform-shared.svc.cluster.local
+            - name: PAAS_OPERATIONS_POSTGRES_PORT
+              value: "5432"
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  name: paas-dashboard-postgres-secret
+                  key: POSTGRES_DB
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: paas-dashboard-postgres-secret
+                  key: POSTGRES_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: paas-dashboard-postgres-secret
+                  key: POSTGRES_PASSWORD
+          envFrom:
+            - configMapRef:
+                name: paas-dashboard-config
+            - secretRef:
+                name: paas-dashboard-auth-secret
+          volumeMounts:
+            - name: platform-repo
+              mountPath: /platform
+            - name: operations-store
+              mountPath: /operations
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "96Mi"
+            limits:
+              cpu: "300m"
+              memory: "384Mi"

@@ -18,7 +18,9 @@ resources:
   - serviceaccount.yaml
   - deployment.yaml
   - deployment-operations-worker.yaml
+  - deployment-control-plane.yaml
   - service.yaml
+  - service-control-plane.yaml
   - ingress.yaml
   - clusterrole.yaml
   - clusterrolebinding.yaml
@@ -100,3 +102,4 @@ configMapGenerator:
   - name: platform-dashboard-runtime-control-plane-scripts
     files:
       - operations-worker.py=runtime/control-plane/scripts/operations-worker.py
+      - serve.py=runtime/control-plane/scripts/serve.py
