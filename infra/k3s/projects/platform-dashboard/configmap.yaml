@@ -28,5 +28,5 @@ data:
   PAAS_KUBECONFIG_PATH: "/platform/.kube/incluster-kubeconfig"
   PAAS_AUDIT_DIR: "/platform/.paas/audit"
   PAAS_OPERATIONS_DIR: "/platform/.paas/operations"
-  PAAS_DASHBOARD_OPERATION_EXECUTION: "sync"
+  PAAS_DASHBOARD_OPERATION_EXECUTION: "async"
   NEXTAUTH_URL: "http://dashboard.dev.local"
