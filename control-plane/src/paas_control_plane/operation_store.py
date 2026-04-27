@@ -412,3 +412,455 @@ def list_operations_json(root: Path, limit: int = 50, status: str | None = None)
         "limit": limit,
         "status": status,
     }
+
+
+# --- Operation store backend dispatch -------------------------------------------------
+#
+# The file backend remains the default and canonical V0 store.
+# The postgres backend is opt-in through:
+#
+#   PAAS_OPERATION_STORE_BACKEND=postgres
+#
+# It is intentionally implemented as an internal backend here first so the
+# public control-plane/server/worker surface stays stable while the storage
+# model evolves toward DB-backed leasing and multi-worker semantics.
+
+_file_get_operation_json = get_operation_json
+_file_create_operation_json = create_operation_json
+_file_list_operations_json = list_operations_json
+_file_run_operation_json = run_operation_json
+_file_reconcile_operations_json = reconcile_operations_json
+
+
+def _operation_store_backend() -> str:
+    backend = os.environ.get("PAAS_OPERATION_STORE_BACKEND", "file").strip().lower()
+    if backend not in {"file", "postgres"}:
+        raise ValueError(f"unsupported operation store backend: {backend}")
+    return backend
+
+
+def _pg_table_name() -> str:
+    table = os.environ.get("PAAS_OPERATION_STORE_TABLE", "paas_operations").strip()
+    if not table or not all(ch.isalnum() or ch == "_" for ch in table):
+        raise ValueError(f"invalid operation store table name: {table!r}")
+    return table
+
+
+def _pg_env(name: str, *aliases: str, default: str | None = None, required: bool = False) -> str | None:
+    for key in (name, *aliases):
+        value = os.environ.get(key)
+        if value:
+            return value
+    if required and default is None:
+        raise ValueError(f"missing required postgres configuration: {name}")
+    return default
+
+
+def _pg_connect():
+    import pg8000.dbapi
+
+    host = _pg_env("PAAS_OPERATIONS_POSTGRES_HOST", "POSTGRES_HOST", "PGHOST", default="postgres.platform-shared.svc.cluster.local")
+    port_raw = _pg_env("PAAS_OPERATIONS_POSTGRES_PORT", "POSTGRES_PORT", "PGPORT", default="5432")
+    database = _pg_env("PAAS_OPERATIONS_POSTGRES_DB", "POSTGRES_DB", "PGDATABASE", required=True)
+    user = _pg_env("PAAS_OPERATIONS_POSTGRES_USER", "POSTGRES_USER", "PGUSER", required=True)
+    password = _pg_env("PAAS_OPERATIONS_POSTGRES_PASSWORD", "POSTGRES_PASSWORD", "PGPASSWORD", required=True)
+
+    try:
+        port = int(port_raw or "5432")
+    except ValueError as exc:
+        raise ValueError(f"invalid postgres port: {port_raw}") from exc
+
+    return pg8000.dbapi.connect(
+        host=host,
+        port=port,
+        database=database,
+        user=user,
+        password=password,
+    )
+
+
+def _pg_ensure_schema(conn: Any) -> None:
+    table = _pg_table_name()
+    cursor = conn.cursor()
+    cursor.execute(
+        f"""
+        CREATE TABLE IF NOT EXISTS {table} (
+          operation_id TEXT PRIMARY KEY,
+          operation_type TEXT NOT NULL,
+          status TEXT NOT NULL,
+          execution TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          started_at TEXT,
+          finished_at TEXT,
+          lease_worker_id TEXT,
+          lease_acquired_at TEXT,
+          lease_released_at TEXT,
+          payload TEXT NOT NULL
+        )
+        """
+    )
+    cursor.execute(f"CREATE INDEX IF NOT EXISTS {table}_status_created_idx ON {table} (status, created_at DESC)")
+    cursor.execute(f"CREATE INDEX IF NOT EXISTS {table}_lease_idx ON {table} (status, lease_acquired_at)")
+    conn.commit()
+
+
+def _pg_payload(row: Any, operation_id: str) -> dict[str, Any]:
+    if row is None:
+        raise OperationNotFound(operation_id)
+    raw = row[0]
+    payload = json.loads(raw)
+    if not isinstance(payload, dict):
+        raise ValueError(f"invalid operation payload: {operation_id}")
+    return payload
+
+
+def _pg_write_operation(conn: Any, operation: dict[str, Any]) -> dict[str, Any]:
+    table = _pg_table_name()
+    cursor = conn.cursor()
+
+    operation_id = str(operation["operationId"])
+    payload = json.dumps(operation, indent=2, sort_keys=True)
+
+    cursor.execute(
+        f"""
+        INSERT INTO {table} (
+          operation_id,
+          operation_type,
+          status,
+          execution,
+          created_at,
+          updated_at,
+          started_at,
+          finished_at,
+          lease_worker_id,
+          lease_acquired_at,
+          lease_released_at,
+          payload
+        )
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        ON CONFLICT (operation_id) DO UPDATE SET
+          operation_type = EXCLUDED.operation_type,
+          status = EXCLUDED.status,
+          execution = EXCLUDED.execution,
+          updated_at = EXCLUDED.updated_at,
+          started_at = EXCLUDED.started_at,
+          finished_at = EXCLUDED.finished_at,
+          lease_worker_id = EXCLUDED.lease_worker_id,
+          lease_acquired_at = EXCLUDED.lease_acquired_at,
+          lease_released_at = EXCLUDED.lease_released_at,
+          payload = EXCLUDED.payload
+        """,
+        (
+            operation_id,
+            str(operation["type"]),
+            str(operation["status"]),
+            str(operation["execution"]),
+            str(operation.get("createdAt") or _now()),
+            str(operation.get("updatedAt") or _now()),
+            operation.get("startedAt"),
+            operation.get("finishedAt"),
+            operation.get("leaseWorkerId"),
+            operation.get("leaseAcquiredAt"),
+            operation.get("leaseReleasedAt"),
+            payload,
+        ),
+    )
+    return operation
+
+
+def _pg_get_operation_json(root: Path, operation_id: str) -> dict[str, Any]:
+    if not operation_id.startswith("op_"):
+        raise OperationNotFound(operation_id)
+
+    conn = _pg_connect()
+    try:
+        _pg_ensure_schema(conn)
+        cursor = conn.cursor()
+        cursor.execute(f"SELECT payload FROM {_pg_table_name()} WHERE operation_id = %s", (operation_id,))
+        return _pg_payload(cursor.fetchone(), operation_id)
+    finally:
+        conn.close()
+
+
+def _pg_create_operation_json(root: Path, body: dict[str, Any]) -> dict[str, Any]:
+    operation_type = body.get("type")
+    if not isinstance(operation_type, str) or not operation_type:
+        raise ValueError("operation type is required")
+
+    target = body.get("target", {})
+    if target is None:
+        target = {}
+    if not isinstance(target, dict):
+        raise ValueError("operation target must be an object")
+
+    params = body.get("params", {})
+    if params is None:
+        params = {}
+    if not isinstance(params, dict):
+        raise ValueError("operation params must be an object")
+
+    execution = body.get("execution")
+    if execution is None:
+        execution = body.get("mode")
+    async_requested = body.get("async") is True or execution == "async"
+    execution_mode = "async" if async_requested else "sync"
+
+    operation_id = f"op_{uuid.uuid4().hex}"
+    operation = _new_operation_record(operation_id, operation_type, target, params, execution_mode)
+
+    conn = _pg_connect()
+    try:
+        _pg_ensure_schema(conn)
+        _pg_write_operation(conn, operation)
+        conn.commit()
+    finally:
+        conn.close()
+
+    if async_requested:
+        return operation
+
+    return _pg_run_operation_json(root, operation_id)
+
+
+def _pg_list_operations_json(root: Path, limit: int = 50, status: str | None = None) -> dict[str, Any]:
+    if limit < 1:
+        limit = 1
+    if limit > 200:
+        limit = 200
+
+    table = _pg_table_name()
+    conn = _pg_connect()
+    try:
+        _pg_ensure_schema(conn)
+        cursor = conn.cursor()
+        if status:
+            cursor.execute(f"SELECT payload FROM {table} WHERE status = %s ORDER BY created_at DESC LIMIT {limit}", (status,))
+            total_cursor = conn.cursor()
+            total_cursor.execute(f"SELECT count(*) FROM {table} WHERE status = %s", (status,))
+        else:
+            cursor.execute(f"SELECT payload FROM {table} ORDER BY created_at DESC LIMIT {limit}")
+            total_cursor = conn.cursor()
+            total_cursor.execute(f"SELECT count(*) FROM {table}")
+
+        operations = []
+        for row in cursor.fetchall():
+            payload = json.loads(row[0])
+            if isinstance(payload, dict):
+                operations.append(payload)
+
+        total_row = total_cursor.fetchone()
+        total = int(total_row[0]) if total_row else len(operations)
+
+        return {
+            "operations": operations,
+            "count": len(operations),
+            "total": total,
+            "limit": limit,
+            "status": status,
+        }
+    finally:
+        conn.close()
+
+
+def _pg_claim_operation(conn: Any, operation_id: str, worker_id: str) -> dict[str, Any] | None:
+    table = _pg_table_name()
+    cursor = conn.cursor()
+
+    cursor.execute(f"SELECT payload FROM {table} WHERE operation_id = %s", (operation_id,))
+    operation = _pg_payload(cursor.fetchone(), operation_id)
+
+    status = operation.get("status")
+    if status not in {"accepted", "running"}:
+        return operation
+
+    now = _now()
+    stale_cutoff = (datetime.now(timezone.utc) - timedelta(seconds=_lock_ttl_seconds())).isoformat()
+
+    operation["status"] = "running"
+    operation["startedAt"] = operation.get("startedAt") or now
+    operation["leaseWorkerId"] = worker_id
+    operation["leaseAcquiredAt"] = now
+    operation["updatedAt"] = now
+
+    payload = json.dumps(operation, indent=2, sort_keys=True)
+
+    cursor.execute(
+        f"""
+        UPDATE {table}
+        SET
+          status = %s,
+          updated_at = %s,
+          started_at = %s,
+          lease_worker_id = %s,
+          lease_acquired_at = %s,
+          payload = %s
+        WHERE operation_id = %s
+          AND (
+            status = 'accepted'
+            OR (
+              status = 'running'
+              AND lease_acquired_at IS NOT NULL
+              AND lease_acquired_at < %s
+              AND finished_at IS NULL
+            )
+          )
+        """,
+        (
+            "running",
+            now,
+            operation.get("startedAt"),
+            worker_id,
+            now,
+            payload,
+            operation_id,
+            stale_cutoff,
+        ),
+    )
+
+    if cursor.rowcount != 1:
+        conn.rollback()
+        cursor = conn.cursor()
+        cursor.execute(f"SELECT payload FROM {table} WHERE operation_id = %s", (operation_id,))
+        return _pg_payload(cursor.fetchone(), operation_id)
+
+    conn.commit()
+    return operation
+
+
+def _pg_finish_operation(root: Path, operation: dict[str, Any]) -> dict[str, Any]:
+    try:
+        target = operation.get("target", {})
+        params = operation.get("params", {})
+        if not isinstance(target, dict):
+            raise ValueError("operation target must be an object")
+        if not isinstance(params, dict):
+            raise ValueError("operation params must be an object")
+
+        result = _execute_operation(root, str(operation["type"]), target, params)
+        failed = isinstance(result, dict) and (result.get("success") is False or bool(result.get("error")))
+        operation["status"] = "failed" if failed else "succeeded"
+        operation["result"] = result
+        operation["error"] = result.get("error") if failed and isinstance(result, dict) else None
+    except Exception as exc:
+        operation["status"] = "failed"
+        operation["result"] = None
+        operation["error"] = str(exc)
+
+    finished_at = _now()
+    operation["finishedAt"] = finished_at
+    operation["leaseReleasedAt"] = finished_at
+    operation["updatedAt"] = finished_at
+
+    conn = _pg_connect()
+    try:
+        _pg_ensure_schema(conn)
+        _pg_write_operation(conn, operation)
+        conn.commit()
+        return operation
+    finally:
+        conn.close()
+
+
+def _pg_run_operation_json(root: Path, operation_id: str, worker_id: str | None = None) -> dict[str, Any]:
+    lease_worker_id = worker_id or _worker_id()
+
+    conn = _pg_connect()
+    try:
+        _pg_ensure_schema(conn)
+        claimed = _pg_claim_operation(conn, operation_id, lease_worker_id)
+    finally:
+        conn.close()
+
+    if claimed is None:
+        return _pg_get_operation_json(root, operation_id)
+
+    if claimed.get("status") != "running" or claimed.get("leaseWorkerId") != lease_worker_id:
+        return claimed
+
+    return _pg_finish_operation(root, claimed)
+
+
+def _pg_claimable_operation_ids(limit: int) -> list[str]:
+    if limit < 1:
+        limit = 1
+    if limit > 100:
+        limit = 100
+
+    table = _pg_table_name()
+    stale_cutoff = (datetime.now(timezone.utc) - timedelta(seconds=_lock_ttl_seconds())).isoformat()
+
+    conn = _pg_connect()
+    try:
+        _pg_ensure_schema(conn)
+        cursor = conn.cursor()
+        cursor.execute(
+            f"""
+            SELECT operation_id
+            FROM {table}
+            WHERE status = 'accepted'
+               OR (
+                    status = 'running'
+                    AND lease_acquired_at IS NOT NULL
+                    AND lease_acquired_at < %s
+                    AND finished_at IS NULL
+                  )
+            ORDER BY created_at ASC
+            LIMIT {limit}
+            """,
+            (stale_cutoff,),
+        )
+        return [str(row[0]) for row in cursor.fetchall()]
+    finally:
+        conn.close()
+
+
+def _pg_reconcile_operations_json(root: Path, limit: int = 10) -> dict[str, Any]:
+    if limit < 1:
+        limit = 1
+    if limit > 100:
+        limit = 100
+
+    reconciled: list[dict[str, Any]] = []
+
+    for operation_id in _pg_claimable_operation_ids(limit):
+        result = _pg_run_operation_json(root, operation_id)
+        if result.get("status") in {"succeeded", "failed"}:
+            reconciled.append(result)
+
+    return {
+        "status": "ok",
+        "reconciled": len(reconciled),
+        "operations": reconciled,
+        "limit": limit,
+    }
+
+
+def get_operation_json(root: Path, operation_id: str) -> dict[str, Any]:
+    if _operation_store_backend() == "postgres":
+        return _pg_get_operation_json(root, operation_id)
+    return _file_get_operation_json(root, operation_id)
+
+
+def create_operation_json(root: Path, body: dict[str, Any]) -> dict[str, Any]:
+    if _operation_store_backend() == "postgres":
+        return _pg_create_operation_json(root, body)
+    return _file_create_operation_json(root, body)
+
+
+def list_operations_json(root: Path, limit: int = 50, status: str | None = None) -> dict[str, Any]:
+    if _operation_store_backend() == "postgres":
+        return _pg_list_operations_json(root, limit=limit, status=status)
+    return _file_list_operations_json(root, limit=limit, status=status)
+
+
+def run_operation_json(root: Path, operation_id: str, worker_id: str | None = None) -> dict[str, Any]:
+    if _operation_store_backend() == "postgres":
+        return _pg_run_operation_json(root, operation_id, worker_id=worker_id)
+    return _file_run_operation_json(root, operation_id, worker_id=worker_id)
+
+
+def reconcile_operations_json(root: Path, limit: int = 10) -> dict[str, Any]:
+    if _operation_store_backend() == "postgres":
+        return _pg_reconcile_operations_json(root, limit=limit)
+    return _file_reconcile_operations_json(root, limit=limit)
