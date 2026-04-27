@@ -53,6 +53,17 @@ if ! grep -Fxq "$WORKER_CONTAINER" <<<"$worker_containers"; then
   exit 1
 fi
 
+worker_image="$(
+  kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" get deploy "$WORKER_DEPLOY" \
+    -o jsonpath='{.spec.template.spec.containers[?(@.name=="paas-control-plane-operations-worker")].image}'
+)"
+echo "worker_image=$worker_image"
+
+if [[ "$worker_image" != "ghcr.io/lamallamadel/paas-control-plane:dev" ]]; then
+  echo "ERROR: worker must use dedicated control-plane image, got: $worker_image" >&2
+  exit 1
+fi
+
 select_pod() {
   local selector="$1"
   kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" get pods -l "$selector" \
@@ -147,7 +158,10 @@ from paas_control_plane.operation_store import list_operations_json  # noqa: E40
 
 payload = list_operations_json(Path("/platform"), limit=1)
 assert isinstance(payload, dict), payload
+import pg8000  # noqa: F401
+
 print("worker runtime import OK")
+print("worker postgres driver pg8000 OK")
 PY
   '
 

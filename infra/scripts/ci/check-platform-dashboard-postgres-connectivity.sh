@@ -60,6 +60,9 @@ port = int(sys.argv[2])
 print("resolving", host)
 print(socket.gethostbyname(host))
 
+import pg8000  # noqa: F401
+print("PG_DRIVER_OK pg8000")
+
 sock = socket.socket()
 sock.settimeout(8)
 try:

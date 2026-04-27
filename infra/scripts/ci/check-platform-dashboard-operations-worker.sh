@@ -13,7 +13,7 @@ required_markers=(
   "app.kubernetes.io/component: operations-worker"
   "replicas: 1"
   "type: Recreate"
-  "image: ghcr.io/lamallamadel/paas-dashboard:dev"
+  "image: ghcr.io/lamallamadel/paas-control-plane:dev"
   "operations-worker.py"
   "PAAS_WORKER_ID"
   "PAAS_OPERATIONS_DIR: /operations"

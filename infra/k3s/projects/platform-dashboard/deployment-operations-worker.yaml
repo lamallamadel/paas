@@ -130,7 +130,7 @@ spec:
               mountPath: /runtime-src/control-plane-scripts
       containers:
         - name: paas-control-plane-operations-worker
-          image: ghcr.io/lamallamadel/paas-dashboard:dev
+          image: ghcr.io/lamallamadel/paas-control-plane:dev
           imagePullPolicy: Always
           command:
             - python3
