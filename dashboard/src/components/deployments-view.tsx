@@ -15,6 +15,8 @@ import { canAccessUiAction } from "@/lib/ui-permissions";
 import { DeploymentPipeline } from "./deployment-pipeline";
 import { BuildOutputPanel } from "./build-output-panel";
 import { useToast } from "./toast-provider";
+import { extractOperationSummary, type OperationSummaryInfo } from "@/lib/operation-result";
+import { OperationSummary } from "./operation-summary";
 
 type Tab = "cluster" | "output";
 type DeliveryAction = "deploy" | "restart" | "refresh";
@@ -34,6 +36,7 @@ export function DeploymentsView({ appName }: { appName: string }) {
   const [buildOutput, setBuildOutput] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<DeliveryAction | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [lastOperation, setLastOperation] = useState<OperationSummaryInfo | null>(null);
 
   const prevStatusRef = useRef("");
   const prevBuildRef = useRef("");
@@ -104,6 +107,7 @@ export function DeploymentsView({ appName }: { appName: string }) {
   const runAction = async (action: DeliveryAction) => {
     setPendingAction(action);
     setActionError(null);
+    setLastOperation(null);
 
     try {
       const response = await fetch(`/api/apps/${appName}/${action}`, {
@@ -114,6 +118,9 @@ export function DeploymentsView({ appName }: { appName: string }) {
       if (!response.ok) {
         throw new Error(data.error || `${action} failed`);
       }
+
+      const operation = extractOperationSummary(data);
+      if (operation) setLastOperation(operation);
 
       if (data.output) {
         sessionStorage.setItem(`deploy-output:${appName}`, data.output);
@@ -306,6 +313,8 @@ export function DeploymentsView({ appName }: { appName: string }) {
           </div>
         </div>
       </div>
+
+      <OperationSummary operation={lastOperation} />
 
       {actionError && (
         <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300 shadow-[var(--shadow-sm)]">

@@ -6,6 +6,8 @@ import { useToast } from "./toast-provider";
 import { useSession } from "next-auth/react";
 import { canAccessUiAction } from "@/lib/ui-permissions";
 import type { AppInfo } from "@/lib/types";
+import { extractOperationSummary, type OperationSummaryInfo } from "@/lib/operation-result";
+import { OperationSummary } from "./operation-summary";
 
 export function AppActions({
   app,
@@ -21,6 +23,7 @@ export function AppActions({
 
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [lastOperation, setLastOperation] = useState<OperationSummaryInfo | null>(null);
 
   const canDeploy = canAccessUiAction("deploy", roles);
   const canRestart = canAccessUiAction("restart", roles);
@@ -71,6 +74,7 @@ export function AppActions({
   const runAction = async (action: "deploy" | "restart") => {
     setPendingAction(action);
     setError(null);
+    setLastOperation(null);
 
     try {
       const response = await fetch(`/api/apps/${app.name}/${action}`, {
@@ -82,6 +86,9 @@ export function AppActions({
       if (!response.ok) {
         throw new Error(data.error || `${action} failed`);
       }
+
+      const operation = extractOperationSummary(data);
+      if (operation) setLastOperation(operation);
 
       if (data.output) {
         sessionStorage.setItem(`deploy-output:${app.name}`, data.output);
@@ -140,6 +147,8 @@ export function AppActions({
           )}
         </div>
       </div>
+
+      <OperationSummary operation={lastOperation} />
 
       {error && (
         <div className="mt-4 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
