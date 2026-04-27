@@ -30,7 +30,7 @@ export type AppManifestsPayload = {
 
 export type AppBuildStatusPayload = Record<string, unknown>;
 
-type OperationEnvelope<T> = {
+export type OperationEnvelope<T> = {
   operationId: string;
   type: string;
   status: string;
@@ -48,6 +48,7 @@ type OperationDecorated<T> = T & {
   operationId: string;
   operationType: string;
   operationStatus: string;
+  operationSummary: string;
   operation: OperationEnvelope<T>;
 };
 
@@ -56,13 +57,15 @@ function materializeOperation<T>(operation: OperationEnvelope<T>): OperationDeco
     operation.result && typeof operation.result === "object"
       ? ({ ...(operation.result as object) } as Record<string, unknown>)
       : {};
+  const operationSummary = `Operation ${operation.operationId} · ${operation.type} · ${operation.status}`;
 
   if (!("success" in result)) {
     result.success = operation.status === "succeeded";
   }
-  if (!("output" in result)) {
-    result.output = operation.error ?? "";
-  }
+
+  const existingOutput = typeof result.output === "string" ? result.output.trim() : "";
+  result.output = existingOutput ? `${existingOutput}\n${operationSummary}` : operationSummary;
+
   if (operation.error && !("error" in result)) {
     result.error = operation.error;
   }
@@ -72,6 +75,7 @@ function materializeOperation<T>(operation: OperationEnvelope<T>): OperationDeco
     operationId: operation.operationId,
     operationType: operation.type,
     operationStatus: operation.status,
+    operationSummary,
     operation,
   };
 }
