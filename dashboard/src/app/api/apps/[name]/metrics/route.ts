@@ -1,7 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
 import { canPerformAction, forbiddenActionResponse } from "@/lib/action-guard";
-import { getAppMetrics } from "@/lib/paas-cli";
 import { getAppMetricsViaControlPlane } from "@/lib/control-plane-client";
 import { invalidAppNameResponse } from "@/lib/validate-name";
 
@@ -24,11 +23,14 @@ export async function GET(
   if (bad) return bad;
 
   try {
-    const controlPlaneResult = await getAppMetricsViaControlPlane(name).catch(() => null);
-    if (controlPlaneResult) {
-      return NextResponse.json(controlPlaneResult);
+    const controlPlaneResult = await getAppMetricsViaControlPlane(name);
+    if (!controlPlaneResult) {
+      return NextResponse.json(
+        { error: "Control-plane unavailable for app metrics", source: "control-plane" },
+        { status: 503 }
+      );
     }
-    return NextResponse.json(getAppMetrics(name));
+    return NextResponse.json(controlPlaneResult);
   } catch {
     return NextResponse.json({ error: "App not found" }, { status: 404 });
   }

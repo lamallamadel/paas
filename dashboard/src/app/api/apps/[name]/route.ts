@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
-import { getAppInfo } from "@/lib/paas-cli";
 import { deleteAppViaControlPlane, getAppInfoViaControlPlane } from "@/lib/control-plane-client";
 import { invalidAppNameResponse } from "@/lib/validate-name";
 import {
@@ -28,11 +27,14 @@ export async function GET(
   const bad = invalidAppNameResponse(name);
   if (bad) return bad;
   try {
-    const controlPlaneResult = await getAppInfoViaControlPlane(name).catch(() => null);
-    if (controlPlaneResult) {
-      return NextResponse.json(controlPlaneResult);
+    const controlPlaneResult = await getAppInfoViaControlPlane(name);
+    if (!controlPlaneResult) {
+      return NextResponse.json(
+        { error: "Control-plane unavailable for app info", source: "control-plane" },
+        { status: 503 }
+      );
     }
-    return NextResponse.json(getAppInfo(name));
+    return NextResponse.json(controlPlaneResult);
   } catch {
     return NextResponse.json({ error: "App not found" }, { status: 404 });
   }

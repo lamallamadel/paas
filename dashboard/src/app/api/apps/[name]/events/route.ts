@@ -1,7 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
 import { canPerformAction, forbiddenActionResponse } from "@/lib/action-guard";
-import { getAppEvents } from "@/lib/paas-cli";
 import { getAppEventsViaControlPlane } from "@/lib/control-plane-client";
 import { invalidAppNameResponse } from "@/lib/validate-name";
 
@@ -24,11 +23,14 @@ export async function GET(
   if (bad) return bad;
 
   try {
-    const controlPlaneResult = await getAppEventsViaControlPlane(name).catch(() => null);
-    if (controlPlaneResult) {
-      return NextResponse.json(controlPlaneResult);
+    const controlPlaneResult = await getAppEventsViaControlPlane(name);
+    if (!controlPlaneResult) {
+      return NextResponse.json(
+        { error: "Control-plane unavailable for app events", source: "control-plane" },
+        { status: 503 }
+      );
     }
-    return NextResponse.json(getAppEvents(name));
+    return NextResponse.json(controlPlaneResult);
   } catch {
     return NextResponse.json({ error: "App not found" }, { status: 404 });
   }

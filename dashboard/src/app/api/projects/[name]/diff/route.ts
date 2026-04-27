@@ -1,7 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
 import { canPerformAction, forbiddenActionResponse } from "@/lib/action-guard";
-import { getProjectDiff } from "@/lib/paas-cli";
 import { getProjectDiffViaControlPlane } from "@/lib/control-plane-client";
 import { invalidAppNameResponse } from "@/lib/validate-name";
 
@@ -24,11 +23,14 @@ export async function GET(
   if (bad) return bad;
 
   try {
-    const controlPlaneResult = await getProjectDiffViaControlPlane(name).catch(() => null);
-    if (controlPlaneResult) {
-      return NextResponse.json(controlPlaneResult);
+    const controlPlaneResult = await getProjectDiffViaControlPlane(name);
+    if (!controlPlaneResult) {
+      return NextResponse.json(
+        { error: "Control-plane unavailable for project diff", source: "control-plane" },
+        { status: 503 }
+      );
     }
-    return NextResponse.json(getProjectDiff(name));
+    return NextResponse.json(controlPlaneResult);
   } catch {
     return NextResponse.json({ error: "Project not found" }, { status: 404 });
   }

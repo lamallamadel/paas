@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
-import { getServiceInfo } from "@/lib/paas-cli";
 import { getServiceInfoViaControlPlane, removeServiceViaControlPlane } from "@/lib/control-plane-client";
 import {
   auditAction,
@@ -25,7 +24,13 @@ export async function GET(
 
   const { name, service } = await params;
   try {
-    const info = (await getServiceInfoViaControlPlane(name, service).catch(() => null)) ?? getServiceInfo(name, service);
+    const info = await getServiceInfoViaControlPlane(name, service);
+    if (!info) {
+      return NextResponse.json(
+        { error: "Control-plane unavailable for service info", source: "control-plane" },
+        { status: 503 }
+      );
+    }
     return NextResponse.json(info);
   } catch (err) {
     return NextResponse.json(

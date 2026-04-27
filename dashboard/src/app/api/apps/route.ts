@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
-import { listApps } from "@/lib/paas-cli";
 import { readOnlyErrorResponse } from "@/lib/read-only";
 import { buildAppViaControlPlane, createAppContractViaControlPlane, deployAppViaControlPlane, listAppsViaControlPlane } from "@/lib/control-plane-client";
 import { isReadOnlyMode } from "@/lib/runtime-config";
@@ -20,12 +19,15 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const controlPlaneApps = await listAppsViaControlPlane().catch(() => null);
-  if (controlPlaneApps) {
-    return NextResponse.json(controlPlaneApps);
+  const controlPlaneApps = await listAppsViaControlPlane();
+  if (!controlPlaneApps) {
+    return NextResponse.json(
+      { error: "Control-plane unavailable for app list", source: "control-plane" },
+      { status: 503 }
+    );
   }
 
-  return NextResponse.json(listApps());
+  return NextResponse.json(controlPlaneApps);
 }
 
 export async function POST(request: NextRequest) {
@@ -138,7 +140,13 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  const existing = listApps();
+  const existing = await listAppsViaControlPlane();
+  if (!existing) {
+    return NextResponse.json(
+      { error: "Control-plane unavailable for app duplicate check", source: "control-plane" },
+      { status: 503 }
+    );
+  }
   if (existing.some((app) => app.name === name)) {
     return NextResponse.json(
       { error: `App "${name}" already exists` },
