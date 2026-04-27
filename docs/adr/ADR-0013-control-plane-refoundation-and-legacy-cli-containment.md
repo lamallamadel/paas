@@ -206,40 +206,90 @@ Dashboard and CLI that consume a governed control-plane.
 
 ## Implementation Status
 
-Implemented as of control-plane refoundation commits up to:
+Accepted and partially implemented.
 
-- `9c38860` — remove legacy control-plane fallbacks from Dashboard API routes
-- `38fdfda` — normalize logs OpenAPI parameters
-- `095030b` — stream app logs follow endpoint
-- `9e4a1be` — serve app build execution endpoint
-- `99f1402` — serve app build status endpoint
+Implemented as in control-plane refoundation commits up to:
+
+- `eeac534` — add durable typed operations
+- `8670886` — add operation mode to mutations
+- `8eba09f` — add operations history
+- `8f65ffe` — add async operations worker
+- `1bd4de5` — support async operation mode in Dashboard
+- `13cae37` — run operations worker with Dashboard in K3s
+- `090ebd4` — enable async Dashboard operations in K3s
+- `a8072b4` — check Dashboard operations worker manifest in CI
+- `0d87097` — add Dashboard operations worker runtime smoke
+- `2bb7271` — add Dashboard worker operation flow smoke
+- `9d0a7e6` — add Dashboard worker post-deploy smoke
+- `cfef2ff` — harden Dashboard health probes
 
 Completed:
 
 - Control-plane HTTP service exists.
-- OpenAPI surface exists for apps, projects, platform, contracts, services, build, logs, manifests, topology, themes.
+- OpenAPI surface exists for apps, projects, platform, contracts, services, build, logs, manifests, topology, themes and operations.
 - Dashboard API routes for migrated surfaces call the control-plane instead of shelling directly.
 - Dashboard API routes no longer import `child_process`.
 - Dashboard API routes no longer import or call `kubectlJson`.
 - Boundary check enforces no direct kubectl adapter usage in `dashboard/src/app/api`.
 - Runtime script drift check is enforced.
 - Control-plane smoke coverage exists for migrated endpoints.
-- Dashboard build passes after migration.
+- Dashboard build passes in normal and async operation modes.
+- Durable typed operation records exist.
+- Operation create/get/list endpoints exist.
+- Mutating app, project, service and platform actions can return operation envelopes.
+- Dashboard displays durable operation summaries.
+- Dashboard exposes an operations history page.
+- Dashboard polls operation status for pending operations.
+- Async operation execution exists through `execution: "async"` / `async: true`.
+- `operations-worker.py` reconciles accepted operations.
+- K3s Dashboard runtime runs `paas-control-plane-operations-worker` as a sidecar.
+- Dashboard K3s runtime uses `PAAS_DASHBOARD_OPERATION_EXECUTION=async`.
+- Dashboard and worker share `/platform/.paas/operations`.
+- Worker runtime files are packaged through generated runtime ConfigMaps and copied by the initContainer.
+- CI validates the rendered worker manifest.
+- Post-deploy runtime smokes validate the worker in a real K3s cluster.
+- Operation flow smoke validates `accepted -> succeeded` on the real cluster.
+- Dashboard health probes were hardened with `startupProbe` and less aggressive readiness/liveness thresholds.
+
+Runtime validation evidence:
+
+```text
+paas-dashboard ready=true restarts=0
+paas-control-plane-operations-worker ready=true restarts=0
+worker runtime import OK
+operation accepted -> succeeded
+result.status=ok
+post-deploy smoke OK
+```
+
+Post-deploy validation command:
+
+```bash id="bppxnq"
+infra/scripts/ci/check-platform-dashboard-worker-post-deploy.sh
+```
 
 Partially completed:
 
-- Mutating actions are exposed through control-plane endpoints.
-- Build, deploy, restart, delete, attach/detach and project operations are migrated behind the control-plane boundary.
-- These are not yet fully modeled as durable typed operations with persisted operation status.
+- The operation model exists and is active, but storage is still V0 and tied to the Dashboard runtime volume.
+- The worker/reconciler exists, but it is currently packaged as a Dashboard sidecar rather than a standalone control-plane worker Deployment.
+- Control-plane functionality exists as Python modules and HTTP service, but the product boundary is not yet a fully independent deployed control-plane service.
+- Dashboard and control-plane are converging, but CLI convergence is not complete.
+- Keycloak/theme synchronization as reconciled typed operations is not complete.
 
 Not completed:
 
 - CLI has not fully converged on the control-plane API.
-- Durable operation store and operation worker/reconciler are not complete.
+- Durable operation storage is not yet backed by PVC/database semantics suitable for pod replacement.
+- Multi-worker leasing/locking is not implemented.
 - Kubernetes-native CRD evaluation is not implemented.
-- Keycloak/theme synchronization as reconciled operations is not complete.
+- A dedicated control-plane image and standalone worker Deployment are not implemented.
+- Authenticated browser-to-Dashboard end-to-end smoke for real UI-triggered operations is not implemented.
 - Legacy `paas.sh`, `paas_json.py`, `dashboard/src/lib/paas-cli.ts`, and `dashboard/src/lib/kubectl.ts` remain as legacy/runtime adapters, not product API route entrypoints.
 
 Current interpretation:
 
-This ADR is no longer merely proposed. Its containment and endpoint-migration phases are implemented, but the full target architecture remains partially implemented until durable operations, worker/reconciler, and CLI convergence are completed.
+This ADR is no longer merely proposed and no longer blocked on durable operations or a worker/reconciler V0.
+
+Its containment, endpoint-migration, durable operation and K3s async worker phases are implemented and validated.
+
+The full target architecture remains partially implemented until CLI convergence, durable external operation storage, standalone control-plane deployment, operation locking and CRD/reconciler evaluation are completed.
