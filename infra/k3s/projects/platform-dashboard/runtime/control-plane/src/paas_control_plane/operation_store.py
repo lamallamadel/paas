@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
+import socket
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -34,6 +36,39 @@ def _operation_path(root: Path, operation_id: str) -> Path:
     if not operation_id.startswith("op_"):
         raise OperationNotFound(operation_id)
     return _operations_dir(root) / f"{operation_id}.json"
+
+
+def _operation_lock_dir(root: Path, operation_id: str) -> Path:
+    if not operation_id.startswith("op_"):
+        raise OperationNotFound(operation_id)
+    return _operations_dir(root) / f"{operation_id}.lock"
+
+
+def _worker_id() -> str:
+    configured = os.environ.get("PAAS_WORKER_ID")
+    if configured:
+        return configured
+    return f"{socket.gethostname()}:{os.getpid()}"
+
+
+def _acquire_operation_lock(root: Path, operation_id: str, worker_id: str) -> bool:
+    lock_dir = _operation_lock_dir(root, operation_id)
+    try:
+        lock_dir.mkdir(mode=0o770)
+    except FileExistsError:
+        return False
+
+    owner = {
+        "operationId": operation_id,
+        "workerId": worker_id,
+        "acquiredAt": _now(),
+    }
+    (lock_dir / "owner.json").write_text(json.dumps(owner, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return True
+
+
+def _release_operation_lock(root: Path, operation_id: str) -> None:
+    shutil.rmtree(_operation_lock_dir(root, operation_id), ignore_errors=True)
 
 
 def _write_operation(root: Path, operation: dict[str, Any]) -> dict[str, Any]:
@@ -159,44 +194,55 @@ def _new_operation_record(operation_id: str, operation_type: str, target: dict[s
     }
 
 
-def run_operation_json(root: Path, operation_id: str) -> dict[str, Any]:
+def run_operation_json(root: Path, operation_id: str, worker_id: str | None = None) -> dict[str, Any]:
     operation = get_operation_json(root, operation_id)
     status = operation.get("status")
 
-    if status not in {"accepted", "running"}:
+    if status != "accepted":
         return operation
 
-    if status == "running":
-        # Single-process/local-worker safety: do not execute an already running operation twice.
-        return operation
-
-    operation["status"] = "running"
-    operation["startedAt"] = operation.get("startedAt") or _now()
-    operation["updatedAt"] = _now()
-    _write_operation(root, operation)
+    lease_worker_id = worker_id or _worker_id()
+    if not _acquire_operation_lock(root, operation_id, lease_worker_id):
+        return get_operation_json(root, operation_id)
 
     try:
-        target = operation.get("target", {})
-        params = operation.get("params", {})
-        if not isinstance(target, dict):
-            raise ValueError("operation target must be an object")
-        if not isinstance(params, dict):
-            raise ValueError("operation params must be an object")
+        operation = get_operation_json(root, operation_id)
+        if operation.get("status") != "accepted":
+            return operation
 
-        result = _execute_operation(root, str(operation["type"]), target, params)
-        failed = isinstance(result, dict) and (result.get("success") is False or bool(result.get("error")))
-        operation["status"] = "failed" if failed else "succeeded"
-        operation["result"] = result
-        operation["error"] = result.get("error") if failed and isinstance(result, dict) else None
-    except Exception as exc:
-        operation["status"] = "failed"
-        operation["result"] = None
-        operation["error"] = str(exc)
+        lease_acquired_at = _now()
+        operation["status"] = "running"
+        operation["startedAt"] = operation.get("startedAt") or lease_acquired_at
+        operation["leaseWorkerId"] = lease_worker_id
+        operation["leaseAcquiredAt"] = lease_acquired_at
+        operation["updatedAt"] = lease_acquired_at
+        _write_operation(root, operation)
 
-    operation["finishedAt"] = _now()
-    operation["updatedAt"] = _now()
-    return _write_operation(root, operation)
+        try:
+            target = operation.get("target", {})
+            params = operation.get("params", {})
+            if not isinstance(target, dict):
+                raise ValueError("operation target must be an object")
+            if not isinstance(params, dict):
+                raise ValueError("operation params must be an object")
 
+            result = _execute_operation(root, str(operation["type"]), target, params)
+            failed = isinstance(result, dict) and (result.get("success") is False or bool(result.get("error")))
+            operation["status"] = "failed" if failed else "succeeded"
+            operation["result"] = result
+            operation["error"] = result.get("error") if failed and isinstance(result, dict) else None
+        except Exception as exc:
+            operation["status"] = "failed"
+            operation["result"] = None
+            operation["error"] = str(exc)
+
+        finished_at = _now()
+        operation["finishedAt"] = finished_at
+        operation["leaseReleasedAt"] = finished_at
+        operation["updatedAt"] = finished_at
+        return _write_operation(root, operation)
+    finally:
+        _release_operation_lock(root, operation_id)
 
 def reconcile_operations_json(root: Path, limit: int = 10) -> dict[str, Any]:
     if limit < 1:
@@ -211,7 +257,9 @@ def reconcile_operations_json(root: Path, limit: int = 10) -> dict[str, Any]:
         operation_id = operation.get("operationId")
         if not isinstance(operation_id, str):
             continue
-        reconciled.append(run_operation_json(root, operation_id))
+        result = run_operation_json(root, operation_id)
+        if result.get("status") in {"succeeded", "failed"}:
+            reconciled.append(result)
 
     return {
         "status": "ok",
