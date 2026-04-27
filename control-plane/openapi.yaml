@@ -43,9 +43,72 @@ paths:
     post:
       summary: Create an operation
       operationId: createOperation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - type
+              properties:
+                type:
+                  type: string
+                  example: platform.restart
+                target:
+                  type: object
+                params:
+                  type: object
+                execution:
+                  type: string
+                  enum:
+                    - sync
+                    - async
+                async:
+                  type: boolean
       responses:
         "202":
           description: Operation accepted
+        "400":
+          description: Invalid operation request
+        "500":
+          description: Operation execution failed
+
+  /v1/operations/reconcile:
+    post:
+      summary: Reconcile accepted async operations
+      operationId: reconcileOperations
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                limit:
+                  type: integer
+                  default: 10
+      responses:
+        "200":
+          description: Reconciled operations
+        "400":
+          description: Invalid reconcile request
+
+  /v1/operations/{operationId}/run:
+    post:
+      summary: Run one accepted operation
+      operationId: runOperation
+      parameters:
+        - name: operationId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Operation after execution attempt
+        "404":
+          description: Operation not found
 
   /v1/operations/{operationId}:
     get:
@@ -59,7 +122,7 @@ paths:
             type: string
       responses:
         "200":
-          description: Operation state
+          description: Operation status
         "404":
           description: Operation not found
 

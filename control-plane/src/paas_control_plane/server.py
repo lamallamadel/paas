@@ -23,7 +23,7 @@ from .project_topology import project_topology_json
 from .project_theme_preview import project_theme_preview_json
 from .platform_readonly import platform_module_json
 from .platform_actions import platform_restart_json
-from .operation_store import OperationNotFound, create_operation_json, get_operation_json, list_operations_json
+from .operation_store import OperationNotFound, create_operation_json, get_operation_json, list_operations_json, reconcile_operations_json, run_operation_json
 from .contract_validation import (
     validate_contract_file,
     validate_contract_yaml,
@@ -86,6 +86,15 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         path = urlparse(self.path).path
 
+        if path == "/v1/operations/reconcile":
+            self.handle_reconcile_operations()
+            return
+
+        operation_run_match = self.match_operation_run_path(path)
+        if operation_run_match:
+            self.handle_run_operation(operation_run_match)
+            return
+
         if path == "/v1/operations":
             self.handle_create_operation()
             return
@@ -141,6 +150,12 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
     def match_operation_path(self, path: str) -> str | None:
         parts = [part for part in path.split("/") if part]
         if len(parts) == 3 and parts[0] == "v1" and parts[1] == "operations":
+            return unquote(parts[2])
+        return None
+
+    def match_operation_run_path(self, path: str) -> str | None:
+        parts = [part for part in path.split("/") if part]
+        if len(parts) == 4 and parts[0] == "v1" and parts[1] == "operations" and parts[3] == "run":
             return unquote(parts[2])
         return None
 
@@ -231,6 +246,29 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
         try:
             body = self.read_json()
             self.write_json(202, create_operation_json(ROOT_DIR, body))
+        except ValueError as exc:
+            self.write_json(400, {"error": str(exc)})
+        except Exception as exc:
+            self.write_json(500, {"error": str(exc)})
+
+    def handle_run_operation(self, operation_id: str) -> None:
+        try:
+            self.write_json(200, run_operation_json(ROOT_DIR, operation_id))
+        except OperationNotFound:
+            self.write_json(404, {"error": "operation not found"})
+        except Exception as exc:
+            self.write_json(500, {"error": str(exc)})
+
+    def handle_reconcile_operations(self) -> None:
+        try:
+            body = self.read_json()
+            raw_limit = body.get("limit", 10) if isinstance(body, dict) else 10
+            try:
+                limit = int(raw_limit)
+            except (TypeError, ValueError):
+                self.write_json(400, {"error": "limit must be an integer"})
+                return
+            self.write_json(200, reconcile_operations_json(ROOT_DIR, limit=limit))
         except ValueError as exc:
             self.write_json(400, {"error": str(exc)})
         except Exception as exc:

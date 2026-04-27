@@ -144,6 +144,83 @@ def _execute_operation(root: Path, operation_type: str, target: dict[str, Any], 
     raise ValueError(f"unsupported operation type: {operation_type}")
 
 
+def _new_operation_record(operation_id: str, operation_type: str, target: dict[str, Any], params: dict[str, Any], execution: str) -> dict[str, Any]:
+    return {
+        "operationId": operation_id,
+        "type": operation_type,
+        "status": "accepted",
+        "execution": execution,
+        "target": target,
+        "params": params,
+        "createdAt": _now(),
+        "updatedAt": _now(),
+        "result": None,
+        "error": None,
+    }
+
+
+def run_operation_json(root: Path, operation_id: str) -> dict[str, Any]:
+    operation = get_operation_json(root, operation_id)
+    status = operation.get("status")
+
+    if status not in {"accepted", "running"}:
+        return operation
+
+    if status == "running":
+        # Single-process/local-worker safety: do not execute an already running operation twice.
+        return operation
+
+    operation["status"] = "running"
+    operation["startedAt"] = operation.get("startedAt") or _now()
+    operation["updatedAt"] = _now()
+    _write_operation(root, operation)
+
+    try:
+        target = operation.get("target", {})
+        params = operation.get("params", {})
+        if not isinstance(target, dict):
+            raise ValueError("operation target must be an object")
+        if not isinstance(params, dict):
+            raise ValueError("operation params must be an object")
+
+        result = _execute_operation(root, str(operation["type"]), target, params)
+        failed = isinstance(result, dict) and (result.get("success") is False or bool(result.get("error")))
+        operation["status"] = "failed" if failed else "succeeded"
+        operation["result"] = result
+        operation["error"] = result.get("error") if failed and isinstance(result, dict) else None
+    except Exception as exc:
+        operation["status"] = "failed"
+        operation["result"] = None
+        operation["error"] = str(exc)
+
+    operation["finishedAt"] = _now()
+    operation["updatedAt"] = _now()
+    return _write_operation(root, operation)
+
+
+def reconcile_operations_json(root: Path, limit: int = 10) -> dict[str, Any]:
+    if limit < 1:
+        limit = 1
+    if limit > 100:
+        limit = 100
+
+    listed = list_operations_json(root, limit=limit, status="accepted")
+    reconciled: list[dict[str, Any]] = []
+
+    for operation in listed.get("operations", []):
+        operation_id = operation.get("operationId")
+        if not isinstance(operation_id, str):
+            continue
+        reconciled.append(run_operation_json(root, operation_id))
+
+    return {
+        "status": "ok",
+        "reconciled": len(reconciled),
+        "operations": reconciled,
+        "limit": limit,
+    }
+
+
 def create_operation_json(root: Path, body: dict[str, Any]) -> dict[str, Any]:
     operation_type = body.get("type")
     if not isinstance(operation_type, str) or not operation_type:
@@ -161,40 +238,20 @@ def create_operation_json(root: Path, body: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(params, dict):
         raise ValueError("operation params must be an object")
 
+    execution = body.get("execution")
+    if execution is None:
+        execution = body.get("mode")
+    async_requested = body.get("async") is True or execution == "async"
+    execution_mode = "async" if async_requested else "sync"
+
     operation_id = f"op_{uuid.uuid4().hex}"
-    operation: dict[str, Any] = {
-        "operationId": operation_id,
-        "type": operation_type,
-        "status": "accepted",
-        "target": target,
-        "params": params,
-        "createdAt": _now(),
-        "updatedAt": _now(),
-        "result": None,
-        "error": None,
-    }
+    operation = _new_operation_record(operation_id, operation_type, target, params, execution_mode)
     _write_operation(root, operation)
 
-    operation["status"] = "running"
-    operation["startedAt"] = _now()
-    operation["updatedAt"] = _now()
-    _write_operation(root, operation)
+    if async_requested:
+        return operation
 
-    try:
-        result = _execute_operation(root, operation_type, target, params)
-        failed = isinstance(result, dict) and (result.get("success") is False or bool(result.get("error")))
-        operation["status"] = "failed" if failed else "succeeded"
-        operation["result"] = result
-        operation["error"] = result.get("error") if failed and isinstance(result, dict) else None
-    except Exception as exc:
-        operation["status"] = "failed"
-        operation["result"] = None
-        operation["error"] = str(exc)
-
-    operation["finishedAt"] = _now()
-    operation["updatedAt"] = _now()
-    return _write_operation(root, operation)
-
+    return run_operation_json(root, operation_id)
 
 def list_operations_json(root: Path, limit: int = 50, status: str | None = None) -> dict[str, Any]:
     if limit < 1:
