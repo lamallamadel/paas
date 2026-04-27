@@ -4,7 +4,6 @@ import fs from "fs";
 import path from "path";
 import * as yaml from "js-yaml";
 import { getProjectContractPath } from "@/lib/contracts";
-import { createApp, buildApp, deployApp } from "@/lib/paas-cli";
 import { readOnlyErrorResponse } from "@/lib/read-only";
 import {
   addProjectAppRefViaControlPlane,
@@ -174,29 +173,8 @@ export async function POST(
     );
   }
 
-  // Step 1: Create the standalone .app.yaml via paas.sh create
-  const createArgs = [appName];
+  // Step 1: Create the standalone .app.yaml through the control-plane.
   const projectNamespace = resolveProjectNamespace(contract, projectName);
-  createArgs.push("--namespace", projectNamespace);
-
-  if (profile && profile !== "default") createArgs.push("--profile", profile);
-  if (sourceType && sourceType !== "image") createArgs.push("--source", sourceType);
-  if (sourceType === "git") {
-    if (repo) createArgs.push("--repo", repo);
-    if (ref) createArgs.push("--ref", ref);
-    if (dockerfile) createArgs.push("--dockerfile", dockerfile);
-    if (context) createArgs.push("--context", context);
-    if (registry) createArgs.push("--registry", registry);
-  } else {
-    if (image) createArgs.push("--image", image);
-  }
-  if (port) createArgs.push("--port", String(port));
-  if (host) createArgs.push("--host", host);
-  if (replicas) createArgs.push("--replicas", String(replicas));
-  if (cpuRequest) createArgs.push("--cpu-request", String(cpuRequest));
-  if (cpuLimit) createArgs.push("--cpu-limit", String(cpuLimit));
-  if (memoryRequest) createArgs.push("--memory-request", String(memoryRequest));
-  if (memoryLimit) createArgs.push("--memory-limit", String(memoryLimit));
 
   let createResult: { contractPath?: string; source: "control-plane" | "legacy" };
   try {
@@ -235,10 +213,15 @@ export async function POST(
         source: "control-plane",
       };
     } else {
-      createResult = {
-        ...createApp(createArgs),
-        source: "legacy",
-      };
+      const message = "Control-plane unavailable for project app contract creation";
+      auditAction({
+        action: "project:create-app",
+        appName: `${projectName}/${appName}`,
+        requesterId,
+        outcome: "error",
+        detail: message,
+      });
+      return NextResponse.json({ error: message, source: "control-plane" }, { status: 503 });
     }
   } catch (error) {
     const errorMessage =
@@ -253,21 +236,8 @@ export async function POST(
     return NextResponse.json({ error: errorMessage }, { status: 500 });
   }
 
-  // Step 2: Add ref to the project's .project.yaml.
-  // Prefer the control-plane boundary; keep legacy local write as fallback while migrating.
-  let projectUpdateSource: "control-plane" | "legacy" = "legacy";
-  const legacyUpdateProjectContract = () => {
-    apps.push({ ref: createResult.contractPath });
-    contract.apps = apps;
-
-    const newYaml = yaml.dump(contract, {
-      lineWidth: -1,
-      noRefs: true,
-      quotingType: '"',
-    });
-    fs.writeFileSync(absPath, newYaml, "utf-8");
-  };
-
+  // Step 2: Add ref to the project's .project.yaml through the control-plane.
+  const projectUpdateSource = "control-plane" as const;
   try {
     const controlPlaneProjectUpdate = await addProjectAppRefViaControlPlane(projectName, {
       projectPath: relPath,
@@ -275,32 +245,35 @@ export async function POST(
       write: true,
     });
 
-    if (controlPlaneProjectUpdate) {
-      if (!controlPlaneProjectUpdate.success) {
-        const detail =
-          controlPlaneProjectUpdate.error ||
-          controlPlaneProjectUpdate.validation?.errors?.join("; ") ||
-          "Control-plane failed to update project contract";
-        throw new Error(detail);
-      }
-      projectUpdateSource = "control-plane";
-    } else {
-      legacyUpdateProjectContract();
+    if (!controlPlaneProjectUpdate) {
+      const message = "Control-plane unavailable for project app reference update";
+      auditAction({
+        action: "project:create-app",
+        appName: `${projectName}/${appName}`,
+        requesterId,
+        outcome: "error",
+        detail: message,
+      });
+      return NextResponse.json({ error: message, source: "control-plane" }, { status: 503 });
+    }
+
+    if (!controlPlaneProjectUpdate.success) {
+      const detail =
+        controlPlaneProjectUpdate.error ||
+        controlPlaneProjectUpdate.validation?.errors?.join("; ") ||
+        "Control-plane failed to update project contract";
+      throw new Error(detail);
     }
   } catch (error) {
-    try {
-      legacyUpdateProjectContract();
-    } catch {
-      const errorMessage =
-        error instanceof Error ? error.message : "control-plane project update failed";
-      return NextResponse.json(
-        {
-          error: "App contract created but failed to update project contract",
-          detail: errorMessage,
-        },
-        { status: 500 }
-      );
-    }
+    const errorMessage =
+      error instanceof Error ? error.message : "control-plane project update failed";
+    return NextResponse.json(
+      {
+        error: "App contract created but failed to update project contract",
+        detail: errorMessage,
+      },
+      { status: 500 }
+    );
   }
 
   let deployed = false;
@@ -314,11 +287,14 @@ export async function POST(
     // Build first for git-source apps (image is a placeholder until build runs)
     if (!deployWarning && sourceType === "git") {
       try {
-        const controlPlaneBuild = await buildAppViaControlPlane(appName).catch(() => null);
-        const buildResult = controlPlaneBuild ?? buildApp(appName);
-        output += buildResult.output || "";
-        if (!buildResult.success) {
-          deployWarning = "App created but build failed: " + (buildResult.output || "unknown error");
+        const buildResult = await buildAppViaControlPlane(appName);
+        if (!buildResult) {
+          deployWarning = "App created but control-plane unavailable for build";
+        } else {
+          output += buildResult.output || "";
+          if (!buildResult.success) {
+            deployWarning = "App created but build failed: " + (buildResult.output || "unknown error");
+          }
         }
       } catch (error) {
         deployWarning =
@@ -328,12 +304,15 @@ export async function POST(
 
     if (!deployWarning) {
       try {
-        const controlPlaneDeploy = await deployAppViaControlPlane(appName).catch(() => null);
-        const deployResult = controlPlaneDeploy ?? deployApp(appName);
-        deployed = deployResult.success;
-        if (deployResult.output) output += (output ? "\n" : "") + deployResult.output;
-        if (!deployResult.success) {
-          deployWarning = "App created but deploy returned errors";
+        const deployResult = await deployAppViaControlPlane(appName);
+        if (!deployResult) {
+          deployWarning = "App created but control-plane unavailable for deploy";
+        } else {
+          deployed = deployResult.success;
+          if (deployResult.output) output += (output ? "\n" : "") + deployResult.output;
+          if (!deployResult.success) {
+            deployWarning = "App created but deploy returned errors";
+          }
         }
       } catch (error) {
         deployWarning =

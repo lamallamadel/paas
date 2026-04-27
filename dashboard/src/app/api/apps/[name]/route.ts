@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
-import { deleteApp, getAppInfo } from "@/lib/paas-cli";
+import { getAppInfo } from "@/lib/paas-cli";
 import { deleteAppViaControlPlane, getAppInfoViaControlPlane } from "@/lib/control-plane-client";
 import { invalidAppNameResponse } from "@/lib/validate-name";
 import {
@@ -88,8 +88,18 @@ export async function DELETE(
   }
 
   try {
-    const controlPlaneResult = await deleteAppViaControlPlane(name, { purge: body.purge === true }).catch(() => null);
-    const result = controlPlaneResult ?? deleteApp(name, { purge: body.purge === true });
+    const result = await deleteAppViaControlPlane(name, { purge: body.purge === true });
+    if (!result) {
+      const message = "Control-plane unavailable for delete";
+      auditAction({
+        action: "delete",
+        appName: name,
+        requesterId,
+        outcome: "error",
+        detail: message,
+      });
+      return NextResponse.json({ error: message, source: "control-plane" }, { status: 503 });
+    }
     auditAction({
       action: "delete",
       appName: name,

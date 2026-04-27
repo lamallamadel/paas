@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
-import { refreshApp } from "@/lib/paas-cli";
 import { refreshAppViaControlPlane } from "@/lib/control-plane-client";
 import { invalidAppNameResponse } from "@/lib/validate-name";
 import {
@@ -63,8 +62,18 @@ export async function POST(
   }
 
   try {
-    const controlPlaneResult = await refreshAppViaControlPlane(name).catch(() => null);
-    const result = controlPlaneResult ?? refreshApp(name);
+    const result = await refreshAppViaControlPlane(name);
+    if (!result) {
+      const message = "Control-plane unavailable for refresh";
+      auditAction({
+        action: "refresh",
+        appName: name,
+        requesterId,
+        outcome: "error",
+        detail: message,
+      });
+      return NextResponse.json({ error: message, source: "control-plane" }, { status: 503 });
+    }
     auditAction({
       action: "refresh",
       appName: name,

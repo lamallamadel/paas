@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
-import { restartApp } from "@/lib/paas-cli";
 import { restartAppViaControlPlane } from "@/lib/control-plane-client";
 import { invalidAppNameResponse } from "@/lib/validate-name";
 import {
@@ -63,8 +62,18 @@ export async function POST(
   }
 
   try {
-    const controlPlaneResult = await restartAppViaControlPlane(name).catch(() => null);
-    const result = controlPlaneResult ?? restartApp(name);
+    const result = await restartAppViaControlPlane(name);
+    if (!result) {
+      const message = "Control-plane unavailable for restart";
+      auditAction({
+        action: "restart",
+        appName: name,
+        requesterId,
+        outcome: "error",
+        detail: message,
+      });
+      return NextResponse.json({ error: message, source: "control-plane" }, { status: 503 });
+    }
     auditAction({
       action: "restart",
       appName: name,

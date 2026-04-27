@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
-import { attachService } from "@/lib/paas-cli";
 import { attachServiceViaControlPlane } from "@/lib/control-plane-client";
 import {
   auditAction,
@@ -54,8 +53,18 @@ export async function POST(
   }
 
   try {
-    const controlPlaneResult = await attachServiceViaControlPlane(projectName, service, { appName, alias, theme }).catch(() => null);
-    const result = controlPlaneResult ?? attachService(projectName, service, appName, alias, theme);
+    const result = await attachServiceViaControlPlane(projectName, service, { appName, alias, theme });
+    if (!result) {
+      const message = "Control-plane unavailable for attach service";
+      auditAction({
+        action: "project:attach-service",
+        appName: `${projectName}/${service} -> ${appName}`,
+        requesterId,
+        outcome: "error",
+        detail: message,
+      });
+      return NextResponse.json({ error: message, source: "control-plane" }, { status: 503 });
+    }
     if (!result.success) {
       auditAction({
         action: "project:attach-service",

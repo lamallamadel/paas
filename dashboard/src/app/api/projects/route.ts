@@ -85,13 +85,20 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // Use control-plane first, then keep legacy paas.sh fallback.
-  const { createProject } = await import("@/lib/paas-cli");
-
-  let result;
+  let result: unknown;
   try {
-    const controlPlaneResult = await createProjectViaControlPlane({ name, profile }).catch(() => null);
-    result = controlPlaneResult ?? createProject(name, profile);
+    result = await createProjectViaControlPlane({ name, profile });
+    if (!result) {
+      const message = "Control-plane unavailable for project create";
+      auditAction({
+        action: "project:create",
+        appName: name,
+        requesterId,
+        outcome: "error",
+        detail: message,
+      });
+      return NextResponse.json({ error: message, source: "control-plane" }, { status: 503 });
+    }
   } catch (error) {
     const errorMessage =
       error instanceof Error ? error.message : "Failed to create project";

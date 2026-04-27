@@ -111,6 +111,20 @@ else
   echo "OK no direct kubectl process execution in API routes"
 fi
 
+section "Dashboard API mutating legacy fallback boundary"
+
+# Mutating Dashboard API routes must fail closed when the control-plane is unavailable.
+# Read-only legacy fallbacks are still tolerated during the next convergence tranche.
+if grep -RInE 'controlPlaneBuild \?\?|controlPlaneDeploy \?\?|createApp\(args\)|createApp\(createArgs\)|buildApp\(name\)|buildApp\(appName\)|deployApp\(name\)|deployApp\(appName\)|restartApp\(name\)|refreshApp\(name\)|deleteApp\(name|deployProject\(name\)|deleteProject\(name|createProject\(name|addService\(projectName|removeService\(projectName|attachService\(projectName|detachService\(projectName|legacyUpdateProjectContract|source: "legacy"' \
+  dashboard/src/app/api \
+  --exclude-dir=node_modules \
+  --exclude-dir=.next \
+  2>/dev/null; then
+  fail "mutating legacy fallback found in Dashboard API route"
+else
+  echo "OK no mutating legacy fallback in Dashboard API routes"
+fi
+
 section "Sensitive API routes identity guard coverage"
 
 while IFS= read -r f; do

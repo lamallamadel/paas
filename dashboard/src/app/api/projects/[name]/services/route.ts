@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
-import { addService } from "@/lib/paas-cli";
 import { addServiceViaControlPlane } from "@/lib/control-plane-client";
 import {
   auditAction,
@@ -61,8 +60,18 @@ export async function POST(
   }
 
   try {
-    const controlPlaneResult = await addServiceViaControlPlane(projectName, { serviceType, mode, options }).catch(() => null);
-    const result = controlPlaneResult ?? addService(projectName, serviceType, mode, options);
+    const result = await addServiceViaControlPlane(projectName, { serviceType, mode, options });
+    if (!result) {
+      const message = "Control-plane unavailable for add service";
+      auditAction({
+        action: "project:add-service",
+        appName: `${projectName}/${serviceType}`,
+        requesterId,
+        outcome: "error",
+        detail: message,
+      });
+      return NextResponse.json({ error: message, source: "control-plane" }, { status: 503 });
+    }
     if (!result.success) {
       auditAction({
         action: "project:add-service",

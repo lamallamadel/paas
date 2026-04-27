@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
-import { listApps, createApp, buildApp, deployApp } from "@/lib/paas-cli";
+import { listApps } from "@/lib/paas-cli";
 import { readOnlyErrorResponse } from "@/lib/read-only";
 import { buildAppViaControlPlane, createAppContractViaControlPlane, deployAppViaControlPlane, listAppsViaControlPlane } from "@/lib/control-plane-client";
 import { isReadOnlyMode } from "@/lib/runtime-config";
@@ -145,27 +145,6 @@ export async function POST(request: NextRequest) {
       { status: 409 }
     );
   }
-
-  const args = [name];
-  if (profile && profile !== "default") args.push("--profile", profile);
-  if (sourceType && sourceType !== "image") args.push("--source", sourceType);
-  if (sourceType === "git") {
-    if (repo) args.push("--repo", repo);
-    if (ref) args.push("--ref", ref);
-    if (dockerfile) args.push("--dockerfile", dockerfile);
-    if (context) args.push("--context", context);
-    if (registry) args.push("--registry", registry);
-  } else {
-    if (image) args.push("--image", image);
-  }
-  if (port) args.push("--port", String(port));
-  if (host) args.push("--host", host);
-  if (replicas) args.push("--replicas", String(replicas));
-  if (cpuRequest) args.push("--cpu-request", String(cpuRequest));
-  if (cpuLimit) args.push("--cpu-limit", String(cpuLimit));
-  if (memoryRequest) args.push("--memory-request", String(memoryRequest));
-  if (memoryLimit) args.push("--memory-limit", String(memoryLimit));
-
   let createResult: { contractPath?: string; source: "control-plane" | "legacy" };
   try {
     const controlPlaneResult = await createAppContractViaControlPlane({
@@ -202,10 +181,15 @@ export async function POST(request: NextRequest) {
         source: "control-plane",
       };
     } else {
-      createResult = {
-        ...createApp(args),
-        source: "legacy",
-      };
+      const message = "Control-plane unavailable for app contract creation";
+      auditAction({
+        action: "create",
+        appName: name,
+        requesterId,
+        outcome: "error",
+        detail: message,
+      });
+      return NextResponse.json({ error: message, source: "control-plane" }, { status: 503 });
     }
   } catch (error) {
     const errorMessage =
@@ -228,11 +212,14 @@ export async function POST(request: NextRequest) {
     // Build first for git-source apps (image is a placeholder until build runs)
     if (sourceType === "git") {
       try {
-        const controlPlaneBuild = await buildAppViaControlPlane(name).catch(() => null);
-        const buildResult = controlPlaneBuild ?? buildApp(name);
-        output += buildResult.output || "";
-        if (!buildResult.success) {
-          deployWarning = "App created but build failed: " + (buildResult.output || "unknown error");
+        const buildResult = await buildAppViaControlPlane(name);
+        if (!buildResult) {
+          deployWarning = "App created but control-plane unavailable for build";
+        } else {
+          output += buildResult.output || "";
+          if (!buildResult.success) {
+            deployWarning = "App created but build failed: " + (buildResult.output || "unknown error");
+          }
         }
       } catch (error) {
         deployWarning =
@@ -242,12 +229,15 @@ export async function POST(request: NextRequest) {
 
     if (!deployWarning) {
       try {
-        const controlPlaneDeploy = await deployAppViaControlPlane(name).catch(() => null);
-        const deployResult = controlPlaneDeploy ?? deployApp(name);
-        deployed = deployResult.success;
-        if (deployResult.output) output += (output ? "\n" : "") + deployResult.output;
-        if (!deployResult.success) {
-          deployWarning = "App created but deploy returned errors";
+        const deployResult = await deployAppViaControlPlane(name);
+        if (!deployResult) {
+          deployWarning = "App created but control-plane unavailable for deploy";
+        } else {
+          deployed = deployResult.success;
+          if (deployResult.output) output += (output ? "\n" : "") + deployResult.output;
+          if (!deployResult.success) {
+            deployWarning = "App created but deploy returned errors";
+          }
         }
       } catch (error) {
         deployWarning =

@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
-import { deployApp } from "@/lib/paas-cli";
 import { deployAppViaControlPlane } from "@/lib/control-plane-client";
 import { invalidAppNameResponse } from "@/lib/validate-name";
 import {
@@ -63,8 +62,18 @@ export async function POST(
   }
 
   try {
-    const controlPlaneResult = await deployAppViaControlPlane(name).catch(() => null);
-    const result = controlPlaneResult ?? deployApp(name);
+    const result = await deployAppViaControlPlane(name);
+    if (!result) {
+      const message = "Control-plane unavailable for deploy";
+      auditAction({
+        action: "deploy",
+        appName: name,
+        requesterId,
+        outcome: "error",
+        detail: message,
+      });
+      return NextResponse.json({ error: message, source: "control-plane" }, { status: 503 });
+    }
     auditAction({
       action: "deploy",
       appName: name,

@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
-import { detachService } from "@/lib/paas-cli";
 import { detachServiceViaControlPlane } from "@/lib/control-plane-client";
 import {
   auditAction,
@@ -54,8 +53,18 @@ export async function POST(
   }
 
   try {
-    const controlPlaneResult = await detachServiceViaControlPlane(projectName, service, { appName }).catch(() => null);
-    const result = controlPlaneResult ?? detachService(projectName, service, appName);
+    const result = await detachServiceViaControlPlane(projectName, service, { appName });
+    if (!result) {
+      const message = "Control-plane unavailable for detach service";
+      auditAction({
+        action: "project:detach-service",
+        appName: `${projectName}/${service} -> ${appName}`,
+        requesterId,
+        outcome: "error",
+        detail: message,
+      });
+      return NextResponse.json({ error: message, source: "control-plane" }, { status: 503 });
+    }
     if (!result.success) {
       auditAction({
         action: "project:detach-service",
