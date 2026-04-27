@@ -30,6 +30,14 @@ export type AppManifestsPayload = {
 
 export type AppBuildStatusPayload = Record<string, unknown>;
 
+export type OperationsListPayload = {
+  operations: Array<OperationEnvelope<Record<string, unknown>>>;
+  count: number;
+  total: number;
+  limit: number;
+  status?: string | null;
+};
+
 export type OperationEnvelope<T> = {
   operationId: string;
   type: string;
@@ -681,5 +689,20 @@ export async function getOperationViaControlPlane(
 ): Promise<OperationEnvelope<Record<string, unknown>> | null> {
   return getControlPlane<OperationEnvelope<Record<string, unknown>>>(
     `/v1/operations/${encodeURIComponent(operationId)}`
+  );
+}
+
+
+export async function listOperationsViaControlPlane(input: {
+  limit?: number;
+  status?: string;
+} = {}): Promise<OperationsListPayload | null> {
+  const params = new URLSearchParams();
+  if (input.limit) params.set("limit", String(input.limit));
+  if (input.status) params.set("status", input.status);
+
+  const query = params.toString();
+  return getControlPlane<OperationsListPayload>(
+    `/v1/operations${query ? `?${query}` : ""}`
   );
 }

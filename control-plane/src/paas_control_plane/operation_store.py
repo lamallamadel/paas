@@ -194,3 +194,38 @@ def create_operation_json(root: Path, body: dict[str, Any]) -> dict[str, Any]:
     operation["finishedAt"] = _now()
     operation["updatedAt"] = _now()
     return _write_operation(root, operation)
+
+
+def list_operations_json(root: Path, limit: int = 50, status: str | None = None) -> dict[str, Any]:
+    if limit < 1:
+        limit = 1
+    if limit > 200:
+        limit = 200
+
+    operations: list[dict[str, Any]] = []
+    for path in _operations_dir(root).glob("op_*.json"):
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+
+        if not isinstance(payload, dict):
+            continue
+
+        if status and payload.get("status") != status:
+            continue
+
+        operations.append(payload)
+
+    operations.sort(
+        key=lambda item: str(item.get("createdAt") or item.get("updatedAt") or ""),
+        reverse=True,
+    )
+
+    return {
+        "operations": operations[:limit],
+        "count": min(len(operations), limit),
+        "total": len(operations),
+        "limit": limit,
+        "status": status,
+    }

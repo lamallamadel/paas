@@ -14,6 +14,32 @@ paths:
           description: Control plane is healthy
 
   /v1/operations:
+    get:
+      summary: List recent operations
+      operationId: listOperations
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 50
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - accepted
+              - running
+              - succeeded
+              - failed
+      responses:
+        "200":
+          description: Recent operations
+        "400":
+          description: Invalid query
+
     post:
       summary: Create an operation
       operationId: createOperation

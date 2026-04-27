@@ -23,7 +23,7 @@ from .project_topology import project_topology_json
 from .project_theme_preview import project_theme_preview_json
 from .platform_readonly import platform_module_json
 from .platform_actions import platform_restart_json
-from .operation_store import OperationNotFound, create_operation_json, get_operation_json
+from .operation_store import OperationNotFound, create_operation_json, get_operation_json, list_operations_json
 from .contract_validation import (
     validate_contract_file,
     validate_contract_yaml,
@@ -46,6 +46,10 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
 
         if path == "/health":
             self.write_json(200, {"status": "ok", "service": "paas-control-plane"})
+            return
+
+        if path == "/v1/operations":
+            self.handle_list_operations()
             return
 
         operation_match = self.match_operation_path(path)
@@ -207,6 +211,21 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
         if len(parts) == 4 and parts[0] == "v1" and parts[1] == "projects" and parts[3] == "apps":
             return parts[2]
         return None
+
+    def handle_list_operations(self) -> None:
+        try:
+            query = parse_qs(urlparse(self.path).query)
+            raw_limit = query.get("limit", ["50"])[0]
+            raw_status = query.get("status", [None])[0]
+            try:
+                limit = int(raw_limit)
+            except ValueError:
+                self.write_json(400, {"error": "limit must be an integer"})
+                return
+            status = raw_status if raw_status in {"accepted", "running", "succeeded", "failed"} else None
+            self.write_json(200, list_operations_json(ROOT_DIR, limit=limit, status=status))
+        except Exception as exc:
+            self.write_json(500, {"error": str(exc)})
 
     def handle_create_operation(self) -> None:
         try:
