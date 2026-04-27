@@ -222,6 +222,7 @@ Implemented as in control-plane refoundation commits up to:
 - `2bb7271` — add Dashboard worker operation flow smoke
 - `9d0a7e6` — add Dashboard worker post-deploy smoke
 - `cfef2ff` — harden Dashboard health probes
+- `b835715` — persist Dashboard operations on PVC
 
 Completed:
 
@@ -244,11 +245,15 @@ Completed:
 - `operations-worker.py` reconciles accepted operations.
 - K3s Dashboard runtime runs `paas-control-plane-operations-worker` as a sidecar.
 - Dashboard K3s runtime uses `PAAS_DASHBOARD_OPERATION_EXECUTION=async`.
-- Dashboard and worker share `/platform/.paas/operations`.
+- Dashboard and worker share a PVC-backed operations store mounted at `/operations`.
 - Worker runtime files are packaged through generated runtime ConfigMaps and copied by the initContainer.
+- `platform-dashboard-operations` PVC provides V0 persistence for operation records.
+- `PAAS_OPERATIONS_DIR=/operations` points the operation store to the PVC mount.
+- The Dashboard Deployment uses `strategy.type=Recreate` to avoid RWO PVC rolling-update conflicts.
 - CI validates the rendered worker manifest.
 - Post-deploy runtime smokes validate the worker in a real K3s cluster.
 - Operation flow smoke validates `accepted -> succeeded` on the real cluster.
+- Operation persistence smoke validates that an operation remains readable after a Dashboard rollout restart.
 - Dashboard health probes were hardened with `startupProbe` and less aggressive readiness/liveness thresholds.
 
 Runtime validation evidence:
@@ -258,19 +263,21 @@ paas-dashboard ready=true restarts=0
 paas-control-plane-operations-worker ready=true restarts=0
 worker runtime import OK
 operation accepted -> succeeded
+operation persisted across rollout
 result.status=ok
 post-deploy smoke OK
 ```
 
-Post-deploy validation command:
+Post-deploy validation commands:
 
 ```bash id="bppxnq"
 infra/scripts/ci/check-platform-dashboard-worker-post-deploy.sh
+infra/scripts/ci/check-platform-dashboard-worker-operation-persistence.sh
 ```
 
 Partially completed:
 
-- The operation model exists and is active, but storage is still V0 and tied to the Dashboard runtime volume.
+- The operation model exists and is active, with PVC-backed V0 persistence for pod replacement.
 - The worker/reconciler exists, but it is currently packaged as a Dashboard sidecar rather than a standalone control-plane worker Deployment.
 - Control-plane functionality exists as Python modules and HTTP service, but the product boundary is not yet a fully independent deployed control-plane service.
 - Dashboard and control-plane are converging, but CLI convergence is not complete.
@@ -279,7 +286,7 @@ Partially completed:
 Not completed:
 
 - CLI has not fully converged on the control-plane API.
-- Durable operation storage is not yet backed by PVC/database semantics suitable for pod replacement.
+- Durable operation storage is not yet backed by database or external-store semantics beyond the current PVC V0.
 - Multi-worker leasing/locking is not implemented.
 - Kubernetes-native CRD evaluation is not implemented.
 - A dedicated control-plane image and standalone worker Deployment are not implemented.
@@ -292,4 +299,4 @@ This ADR is no longer merely proposed and no longer blocked on durable operation
 
 Its containment, endpoint-migration, durable operation and K3s async worker phases are implemented and validated.
 
-The full target architecture remains partially implemented until CLI convergence, durable external operation storage, standalone control-plane deployment, operation locking and CRD/reconciler evaluation are completed.
+The full target architecture remains partially implemented until CLI convergence, durable database/external operation storage, standalone control-plane deployment, operation locking and CRD/reconciler evaluation are completed.
