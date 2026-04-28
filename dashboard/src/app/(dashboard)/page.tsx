@@ -1,29 +1,34 @@
 import Link from "next/link";
-import { listProjectContracts } from "@/lib/contracts";
-import { getProjectInfo, listApps } from "@/lib/paas-cli";
 import { isReadOnlyMode } from "@/lib/runtime-config";
 import { ProjectCard } from "@/components/project-card";
 import { HealthStrip } from "@/components/health-strip";
 import type { ProjectInfo } from "@/lib/types";
+import {
+  getProjectInfoViaControlPlane,
+  listAppsViaControlPlane,
+  listProjectsViaControlPlane,
+} from "@/lib/control-plane-client";
 
 export const dynamic = "force-dynamic";
 
-export default function HomePage() {
+export default async function HomePage() {
   const readOnly = isReadOnlyMode;
-  const apps = listApps();
+  const apps = (await listAppsViaControlPlane()) ?? [];
 
-  const contracts = listProjectContracts();
-  const projects: ProjectInfo[] = contracts
-    .map((contract) => {
-      try {
-        return getProjectInfo(contract.contractPath);
-      } catch {
-        return null;
-      }
-    })
+  const projectList = await listProjectsViaControlPlane();
+  const projectRefs = projectList?.items ?? [];
+
+  const projects = (
+    await Promise.all(
+      projectRefs.map(async (item) => {
+        const name = item.projectName || item.name;
+        if (!name) return null;
+        return getProjectInfoViaControlPlane(name).catch(() => null);
+      })
+    )
+  )
     .filter((p): p is ProjectInfo => p !== null)
     .sort((a, b) => a.name.localeCompare(b.name));
-
 
   const sortedProjects = [...projects].sort((a, b) => {
     const priority = (p: ProjectInfo) =>
@@ -47,7 +52,6 @@ export default function HomePage() {
 
   return (
     <div className="space-y-8">
-      {/* Hero section */}
       <section className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-2)] p-6 shadow-[var(--shadow-sm)]">
         <div className="flex flex-col gap-1">
           <div className="text-ui-section">
@@ -72,8 +76,6 @@ export default function HomePage() {
         </div>
       </section>
 
-
-      {/* Needs attention */}
       {projects.some((p) => p.status !== "running") && (
         <section className="rounded-2xl border border-amber-500/20 bg-[var(--color-warning-highlight)]/35 p-5">
           <div className="mb-4 flex items-end justify-between gap-4">
@@ -97,8 +99,6 @@ export default function HomePage() {
         </section>
       )}
 
-
-      {/* Projects grid */}
       <section>
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-semibold">Projects</h2>
@@ -124,7 +124,6 @@ export default function HomePage() {
         )}
       </section>
 
-      {/* Quick links */}
       <section>
         <h2 className="text-lg font-semibold mb-3">Quick Links</h2>
         <div className="grid gap-3 sm:grid-cols-3">

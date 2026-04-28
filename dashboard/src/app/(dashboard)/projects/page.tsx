@@ -1,22 +1,27 @@
 import Link from "next/link";
-import { listProjectContracts } from "@/lib/contracts";
-import { getProjectInfo } from "@/lib/paas-cli";
 import { ProjectCard } from "@/components/project-card";
 import { isReadOnlyMode } from "@/lib/runtime-config";
 import type { ProjectInfo } from "@/lib/types";
+import {
+  getProjectInfoViaControlPlane,
+  listProjectsViaControlPlane,
+} from "@/lib/control-plane-client";
 
 export const dynamic = "force-dynamic";
 
-export default function ProjectsPage() {
-  const contracts = listProjectContracts();
-  const projects: ProjectInfo[] = contracts
-    .map((contract) => {
-      try {
-        return getProjectInfo(contract.contractPath);
-      } catch {
-        return null;
-      }
-    })
+export default async function ProjectsPage() {
+  const projectList = await listProjectsViaControlPlane();
+  const projectRefs = projectList?.items ?? [];
+
+  const projects = (
+    await Promise.all(
+      projectRefs.map(async (item) => {
+        const name = item.projectName || item.name;
+        if (!name) return null;
+        return getProjectInfoViaControlPlane(name).catch(() => null);
+      })
+    )
+  )
     .filter((p): p is ProjectInfo => p !== null)
     .sort((a, b) => a.name.localeCompare(b.name));
 

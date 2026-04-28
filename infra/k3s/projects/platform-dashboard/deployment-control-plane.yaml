@@ -101,6 +101,35 @@ spec:
               cp /runtime-src/control-plane-src/* /platform/control-plane/src/paas_control_plane/
               cp /runtime-src/control-plane-scripts/* /platform/control-plane/scripts/
               chmod +x /platform/control-plane/scripts/*.py
+              if [ "${PAAS_K8S_AUTH_MODE:-}" = "incluster" ]; then
+                KUBE_HOST="${KUBERNETES_SERVICE_HOST:?missing KUBERNETES_SERVICE_HOST}"
+                KUBE_PORT="${KUBERNETES_SERVICE_PORT_HTTPS:-443}"
+                TOKEN_PATH="/var/run/secrets/kubernetes.io/serviceaccount/token"
+                CA_PATH="/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+                NAMESPACE_PATH="/var/run/secrets/kubernetes.io/serviceaccount/namespace"
+                KUBECONFIG_OUT="${PAAS_KUBECONFIG_PATH:-/platform/.kube/incluster-kubeconfig}"
+                mkdir -p "$(dirname "$KUBECONFIG_OUT")"
+                {
+                  printf '%s\n' 'apiVersion: v1'
+                  printf '%s\n' 'kind: Config'
+                  printf '%s\n' 'clusters:'
+                  printf '%s\n' '- name: in-cluster'
+                  printf '%s\n' '  cluster:'
+                  printf '%s\n' "    certificate-authority: ${CA_PATH}"
+                  printf '%s\n' "    server: https://${KUBE_HOST}:${KUBE_PORT}"
+                  printf '%s\n' 'contexts:'
+                  printf '%s\n' '- name: in-cluster'
+                  printf '%s\n' '  context:'
+                  printf '%s\n' '    cluster: in-cluster'
+                  printf '%s\n' "    namespace: $(cat "${NAMESPACE_PATH}")"
+                  printf '%s\n' '    user: in-cluster'
+                  printf '%s\n' 'current-context: in-cluster'
+                  printf '%s\n' 'users:'
+                  printf '%s\n' '- name: in-cluster'
+                  printf '%s\n' '  user:'
+                  printf '%s\n' "    tokenFile: ${TOKEN_PATH}"
+                } > "$KUBECONFIG_OUT"
+              fi
           volumeMounts:
             - name: platform-repo
               mountPath: /platform
