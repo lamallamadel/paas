@@ -9,6 +9,7 @@ from typing import Any
 import yaml
 
 from .project_contract import find_project_contract
+from .contract_registry import restore_contracts
 
 
 def _examples_dir(root: Path) -> Path:
@@ -23,6 +24,7 @@ def _load_yaml(path: Path) -> dict[str, Any]:
 
 
 def list_project_contracts(root: Path) -> list[tuple[str, Path]]:
+    restore_contracts(root, kind="project")
     projects: list[tuple[str, Path]] = []
     for path in sorted(_examples_dir(root).glob("*.project.yaml")):
         try:
@@ -166,10 +168,29 @@ def _fallback_project_list(root: Path) -> dict[str, Any]:
 
 
 def list_projects_json(root: Path) -> dict[str, Any]:
+    restore_contracts(root, kind="project")
+    fallback = _fallback_project_list(root)
+
     try:
-        return _run_runtime_command(root, "project_list")
+        payload = _run_runtime_command(root, "project_list")
     except Exception:
-        return _fallback_project_list(root)
+        return fallback
+
+    items = payload.get("items") if isinstance(payload, dict) else None
+    if isinstance(items, list) and items:
+        return payload
+
+    fallback_items = fallback.get("items") if isinstance(fallback, dict) else None
+    if isinstance(fallback_items, list) and fallback_items:
+        warnings: list[str] = []
+        if isinstance(payload, dict):
+            raw_warnings = payload.get("warnings")
+            if isinstance(raw_warnings, list):
+                warnings.extend(str(item) for item in raw_warnings)
+        warnings.append("Project list sourced from contract registry fallback")
+        return {**fallback, "warnings": warnings}
+
+    return payload
 
 
 def project_info_json(root: Path, project_name: str) -> dict[str, Any]:

@@ -116,6 +116,7 @@ jobs:
           bash -n infra/scripts/ci/check-platform-dashboard-worker-operation-flow.sh
           bash -n infra/scripts/ci/check-platform-dashboard-worker-operation-persistence.sh
           bash -n infra/scripts/ci/check-platform-dashboard-worker-post-deploy.sh
+          bash -n infra/scripts/ci/check-platform-dashboard-contract-store-e2e.sh
           bash -n control-plane/tests/smoke-contract-validation.sh
           bash -n control-plane/tests/smoke-http.sh
           bash -n control-plane/tests/smoke-app-contract.sh

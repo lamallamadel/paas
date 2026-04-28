@@ -7,6 +7,8 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from .contract_registry import upsert_contract_file
+
 
 PROJECT_NAME_RE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
 ALLOWED_PROFILES = {"default", "web", "api"}
@@ -92,4 +94,5 @@ def create_project_json(root: Path, name: str, profile: str | None = None) -> di
     payload.setdefault("name", name)
     payload.setdefault("contractPath", str(target))
     payload.setdefault("profile", normalized_profile)
+    payload["contractRegistered"] = upsert_contract_file(root, "project", name, target)
     return payload
