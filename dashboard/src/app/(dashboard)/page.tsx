@@ -13,21 +13,30 @@ export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   const readOnly = isReadOnlyMode;
-  const apps = (await listAppsViaControlPlane()) ?? [];
+  const apps = (await listAppsViaControlPlane().catch((error) => {
+    console.error("HOME_PAGE_LIST_APPS_ERROR", error);
+    return [];
+  })) ?? [];
 
-  const projectList = await listProjectsViaControlPlane();
-  const projectRefs = projectList?.items ?? [];
+  const projectList = await listProjectsViaControlPlane().catch((error) => {
+    console.error("HOME_PAGE_LIST_PROJECTS_ERROR", error);
+    return null;
+  });
+  const projectRefs = Array.isArray(projectList?.items) ? projectList.items : [];
 
   const projects = (
     await Promise.all(
       projectRefs.map(async (item) => {
         const name = item.projectName || item.name;
         if (!name) return null;
-        return getProjectInfoViaControlPlane(name).catch(() => null);
+        return getProjectInfoViaControlPlane(name).catch((error) => {
+          console.error("HOME_PAGE_GET_PROJECT_ERROR", name, error);
+          return null;
+        });
       })
     )
   )
-    .filter((p): p is ProjectInfo => p !== null)
+    .filter((p): p is ProjectInfo => Boolean(p && typeof p.name === "string"))
     .sort((a, b) => a.name.localeCompare(b.name));
 
   const sortedProjects = [...projects].sort((a, b) => {
