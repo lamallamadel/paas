@@ -8,7 +8,7 @@ from typing import Any
 import yaml
 
 from .contract_validation import ValidationResult, validate_contract_file
-from .contract_registry import restore_contract
+from .contract_registry import restore_contract, upsert_contract_file
 
 
 @dataclass(frozen=True)
@@ -103,6 +103,7 @@ def add_app_ref_to_project_contract(
 
     if write:
         project_path.write_text(yaml_text, encoding="utf-8")
+        upsert_contract_file(root, "project", project_name, project_path)
         validation = validate_contract_file(project_path, "project", root)
     else:
         with tempfile.TemporaryDirectory(prefix="paas-control-plane-project-") as tmp:

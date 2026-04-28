@@ -273,28 +273,29 @@ def build_status(app_path: str, kubeconfig_path: str | None) -> tuple[dict[str, 
         return payload, EXIT_WARN
 
     label = f"app.kubernetes.io/name={name}"
-    queries = {
-        "deployments": ["-n", namespace, "get", "deploy", "-l", label],
-        "pods": ["-n", namespace, "get", "pods", "-l", label],
-        "services": ["-n", namespace, "get", "svc", "-l", label],
-        "ingresses": ["-n", namespace, "get", "ingress", "-l", label],
-        "pvcs": ["-n", namespace, "get", "pvc", "-l", label],
-    }
+    
+    result, error = kubectl_json(kubeconfig_path, ["-n", namespace, "get", "deploy,pods,svc,ingress,pvc", "-l", label])
+    
+    if error:
+        payload["warnings"].append(f"resources: {error}")
+    else:
+        grouped = {
+            "Deployment": {"items": []},
+            "Pod": {"items": []},
+            "Service": {"items": []},
+            "Ingress": {"items": []},
+            "PersistentVolumeClaim": {"items": []},
+        }
+        for item in (result or {}).get("items", []):
+            kind = item.get("kind")
+            if kind in grouped:
+                grouped[kind]["items"].append(item)
 
-    mapping = {
-        "deployments": map_deployments,
-        "pods": map_pods,
-        "services": map_services,
-        "ingresses": map_ingresses,
-        "pvcs": map_pvcs,
-    }
-
-    for key, args in queries.items():
-        result, error = kubectl_json(kubeconfig_path, args)
-        if error:
-            payload["warnings"].append(f"{key}: {error}")
-            continue
-        payload[key] = mapping[key](result or {})
+        payload["deployments"] = map_deployments(grouped["Deployment"])
+        payload["pods"] = map_pods(grouped["Pod"])
+        payload["services"] = map_services(grouped["Service"])
+        payload["ingresses"] = map_ingresses(grouped["Ingress"])
+        payload["pvcs"] = map_pvcs(grouped["PersistentVolumeClaim"])
 
     payload["status"] = summarize_status(payload["deployments"], payload["pods"])
     exit_code = EXIT_WARN if payload["warnings"] else EXIT_OK
@@ -1346,28 +1347,28 @@ def build_project_status(
         payload["warnings"] = warnings
         return payload, EXIT_WARN
 
-    queries = {
-        "deployments": ["-n", namespace, "get", "deploy"],
-        "pods": ["-n", namespace, "get", "pods"],
-        "services": ["-n", namespace, "get", "svc"],
-        "ingresses": ["-n", namespace, "get", "ingress"],
-        "pvcs": ["-n", namespace, "get", "pvc"],
-    }
+    result, error = kubectl_json(kubeconfig_path, ["-n", namespace, "get", "deploy,pods,svc,ingress,pvc"])
 
-    mapping = {
-        "deployments": map_deployments,
-        "pods": map_pods,
-        "services": map_services,
-        "ingresses": map_ingresses,
-        "pvcs": map_pvcs,
-    }
+    if error:
+        payload["warnings"].append(f"resources: {error}")
+    else:
+        grouped = {
+            "Deployment": {"items": []},
+            "Pod": {"items": []},
+            "Service": {"items": []},
+            "Ingress": {"items": []},
+            "PersistentVolumeClaim": {"items": []},
+        }
+        for item in (result or {}).get("items", []):
+            kind = item.get("kind")
+            if kind in grouped:
+                grouped[kind]["items"].append(item)
 
-    for key, args in queries.items():
-        result, error = kubectl_json(kubeconfig_path, args)
-        if error:
-            payload["warnings"].append(f"{key}: {error}")
-            continue
-        payload[key] = mapping[key](result or {})
+        payload["deployments"] = map_deployments(grouped["Deployment"])
+        payload["pods"] = map_pods(grouped["Pod"])
+        payload["services"] = map_services(grouped["Service"])
+        payload["ingresses"] = map_ingresses(grouped["Ingress"])
+        payload["pvcs"] = map_pvcs(grouped["PersistentVolumeClaim"])
 
     payload["status"] = summarize_status(payload["deployments"], payload["pods"])
     payload["apps"] = app_names

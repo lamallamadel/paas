@@ -145,7 +145,7 @@ def _run_runtime_command(
     return _extract_json_object(result.stdout)
 
 
-def _fallback_project_list(root: Path) -> dict[str, Any]:
+def _contract_project_list(root: Path) -> dict[str, Any]:
     items: list[dict[str, Any]] = []
     for name, path in list_project_contracts(root):
         try:
@@ -160,7 +160,7 @@ def _fallback_project_list(root: Path) -> dict[str, Any]:
                 "scope": data.get("scope", "project"),
                 "projectName": name,
                 "creationTimestamp": None,
-                "warnings": ["Unable to resolve project list via control-plane runtime helper"],
+                "warnings": [],
             }
         )
     items.sort(key=lambda item: str(item.get("name") or ""))
@@ -169,26 +169,37 @@ def _fallback_project_list(root: Path) -> dict[str, Any]:
 
 def list_projects_json(root: Path) -> dict[str, Any]:
     restore_contracts(root, kind="project")
-    contract_payload = _fallback_project_list(root)
-    contract_items = contract_payload.get("items") if isinstance(contract_payload, dict) else None
+    contract_payload = _contract_project_list(root)
+    contract_items = contract_payload.get("items") if isinstance(contract_payload, dict) else []
+    
+    # Map contract projects by their project name
+    project_map = {item["projectName"]: item for item in contract_items}
 
-    # Product project inventory is contract/registry-first.
-    # Kubernetes namespaces are live-state enrichment, not the product source of truth.
-    if isinstance(contract_items, list) and contract_items:
-        warnings: list[str] = []
-        try:
-            runtime_payload = _run_runtime_command(root, "project_list")
-            raw_warnings = runtime_payload.get("warnings") if isinstance(runtime_payload, dict) else None
-            if isinstance(raw_warnings, list):
-                warnings.extend(str(item) for item in raw_warnings)
-        except Exception as exc:
-            warnings.append(str(exc))
-        return {**contract_payload, "warnings": warnings}
-
+    warnings: list[str] = []
     try:
-        return _run_runtime_command(root, "project_list")
-    except Exception:
-        return contract_payload
+        runtime_payload = _run_runtime_command(root, "project_list")
+        runtime_items = runtime_payload.get("items") if isinstance(runtime_payload, dict) else []
+        raw_warnings = runtime_payload.get("warnings") if isinstance(runtime_payload, dict) else []
+        if isinstance(raw_warnings, list):
+            warnings.extend(str(item) for item in raw_warnings)
+            
+        # Merge live k3s data (like creationTimestamp) into the contract-defined items
+        for runtime_item in runtime_items:
+            proj_name = runtime_item.get("projectName")
+            if proj_name and proj_name in project_map:
+                project_map[proj_name]["creationTimestamp"] = runtime_item.get("creationTimestamp")
+                project_map[proj_name]["scope"] = runtime_item.get("scope") or project_map[proj_name]["scope"]
+            elif proj_name:
+                # Discovered a namespace in K3s that isn't in the registry
+                project_map[proj_name] = runtime_item
+                
+    except Exception as exc:
+        warnings.append(f"Unable to resolve live project list via control-plane runtime helper: {exc}")
+        
+    merged_items = list(project_map.values())
+    merged_items.sort(key=lambda item: str(item.get("name") or ""))
+
+    return {"items": merged_items, "warnings": warnings}
 
 
 def project_info_json(root: Path, project_name: str) -> dict[str, Any]:

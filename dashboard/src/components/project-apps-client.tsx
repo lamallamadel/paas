@@ -27,7 +27,8 @@ export function ProjectAppsClient({
       const projectData = await apiGet<ProjectInfo>(`/api/projects/${name}`);
       setProject(projectData);
       
-      const appDetails: (AppInfo | null)[] = [];
+      const appDetails: AppInfo[] = [];
+      setApps([]);
       for (const appName of projectData.apps || []) {
         try {
           const detail = await apiGet<AppInfo>(`/api/apps/${appName}`);
@@ -46,9 +47,8 @@ export function ProjectAppsClient({
             live: { deployments: [], pods: [], services: [], ingresses: [], pvcs: [] }
           } as AppInfo);
         }
+        setApps([...appDetails]);
       }
-
-      setApps(appDetails.filter((a): a is AppInfo => a !== null));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load project apps");
     } finally {

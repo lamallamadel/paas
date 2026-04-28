@@ -8,7 +8,7 @@ from typing import Any
 import yaml
 
 from .contract_validation import ValidationResult, validate_contract_file
-
+from .contract_registry import upsert_contract_file
 
 APP_NAME_RE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
 
@@ -167,6 +167,7 @@ def create_app_contract(
         if target.exists():
             raise FileExistsError(f"app contract already exists: {target}")
         target.write_text(yaml_text, encoding="utf-8")
+        upsert_contract_file(root, "app", name, target)
         validation = validate_contract_file(target, "app", root)
         return AppContractCreateResult(
             success=validation.valid,

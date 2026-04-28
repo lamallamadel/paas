@@ -24,7 +24,8 @@ export function HomeDashboardClient({ readOnly }: { readOnly: boolean }) {
       const projectList = await apiGet<ProjectListPayload>("/api/projects");
       const projectRefs = Array.isArray(projectList?.items) ? projectList.items : [];
       
-      const projectDetails: (ProjectInfo | null)[] = [];
+      const projectDetails: ProjectInfo[] = [];
+      setProjects([]);
       // Fetch sequentially to prevent overwhelming the control plane with parallel kubectl commands
       for (const item of projectRefs) {
         const name = item.projectName || item.name;
@@ -46,9 +47,9 @@ export function HomeDashboardClient({ readOnly }: { readOnly: boolean }) {
             live: { deployments: [], pods: [], services: [], ingresses: [], pvcs: [] }
           } as ProjectInfo);
         }
+        // Update state incrementally
+        setProjects([...projectDetails]);
       }
-
-      setProjects(projectDetails.filter((p): p is ProjectInfo => p !== null));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load projects list");
       setLoading(false);

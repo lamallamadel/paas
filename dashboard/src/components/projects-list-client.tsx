@@ -20,7 +20,8 @@ export function ProjectsListClient({ readOnly }: { readOnly: boolean }) {
       const projectList = await apiGet<ProjectListPayload>("/api/projects");
       const projectRefs = Array.isArray(projectList?.items) ? projectList.items : [];
       
-      const projectDetails: (ProjectInfo | null)[] = [];
+      const projectDetails: ProjectInfo[] = [];
+      setProjects([]);
       for (const item of projectRefs) {
         const name = item.projectName || item.name;
         if (!name) continue;
@@ -41,13 +42,11 @@ export function ProjectsListClient({ readOnly }: { readOnly: boolean }) {
             live: { deployments: [], pods: [], services: [], ingresses: [], pvcs: [] }
           } as ProjectInfo);
         }
+        
+        setProjects(
+          [...projectDetails].sort((a, b) => a.name.localeCompare(b.name))
+        );
       }
-
-      setProjects(
-        projectDetails
-          .filter((p): p is ProjectInfo => p !== null)
-          .sort((a, b) => a.name.localeCompare(b.name))
-      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load projects");
     } finally {

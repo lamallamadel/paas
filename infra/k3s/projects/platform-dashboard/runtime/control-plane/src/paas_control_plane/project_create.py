@@ -56,43 +56,45 @@ def create_project_json(root: Path, name: str, profile: str | None = None) -> di
     if target.exists():
         raise FileExistsError(f"Project contract already exists: {target}")
 
-    script = root / "infra" / "scripts" / "paas" / "paas.sh"
-    if not script.exists():
-        raise FileNotFoundError(f"paas script not found: {script}")
-
-    args = ["bash", str(script), "project", "create", name]
-    if normalized_profile != "default":
-        args.extend(["--profile", normalized_profile])
-
-    result = subprocess.run(
-        args,
-        cwd=str(root),
-        env=_shell_env(),
-        text=True,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        check=False,
-        timeout=60,
-    )
-
-    combined = "\n".join(part for part in [result.stdout.strip(), result.stderr.strip()] if part)
-
-    if result.returncode != 0:
-        raise RuntimeError(combined or f"project create failed with code {result.returncode}")
-
-    try:
-        payload = _extract_json_object(result.stdout)
-    except Exception:
-        payload = {
-            "success": target.exists(),
-            "name": name,
-            "contractPath": str(target),
-            "output": combined,
-        }
-
-    payload.setdefault("success", True)
-    payload.setdefault("name", name)
-    payload.setdefault("contractPath", str(target))
-    payload.setdefault("profile", normalized_profile)
-    payload["contractRegistered"] = upsert_contract_file(root, "project", name, target)
-    return payload
+    import yaml
+    
+    contract = {
+        "name": name,
+        "displayName": f"{name.title()} Project",
+        "description": "",
+        "scope": "project",
+        "quotas": {
+            "requests.cpu": "1",
+            "requests.memory": "1Gi",
+            "limits.cpu": "2",
+            "limits.memory": "2Gi",
+            "pods": "10",
+            "services": "5",
+            "persistentvolumeclaims": "5",
+        },
+        "limits": {
+            "defaultRequest": {"cpu": "100m", "memory": "128Mi"},
+            "default": {"cpu": "500m", "memory": "512Mi"},
+        },
+        "networkPolicies": {
+            "denyAll": True,
+            "allowDns": True,
+            "allowFromTraefik": True,
+        },
+        "telemetry": {"metrics": True, "logs": True},
+        "apps": [],
+    }
+    
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(yaml.safe_dump(contract, sort_keys=False, default_flow_style=False), encoding="utf-8")
+    
+    registered = upsert_contract_file(root, "project", name, target)
+    
+    return {
+        "success": True,
+        "name": name,
+        "contractPath": str(target),
+        "profile": normalized_profile,
+        "contractRegistered": registered,
+        "output": f"created: {target}",
+    }
