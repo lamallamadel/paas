@@ -169,28 +169,26 @@ def _fallback_project_list(root: Path) -> dict[str, Any]:
 
 def list_projects_json(root: Path) -> dict[str, Any]:
     restore_contracts(root, kind="project")
-    fallback = _fallback_project_list(root)
+    contract_payload = _fallback_project_list(root)
+    contract_items = contract_payload.get("items") if isinstance(contract_payload, dict) else None
 
-    try:
-        payload = _run_runtime_command(root, "project_list")
-    except Exception:
-        return fallback
-
-    items = payload.get("items") if isinstance(payload, dict) else None
-    if isinstance(items, list) and items:
-        return payload
-
-    fallback_items = fallback.get("items") if isinstance(fallback, dict) else None
-    if isinstance(fallback_items, list) and fallback_items:
+    # Product project inventory is contract/registry-first.
+    # Kubernetes namespaces are live-state enrichment, not the product source of truth.
+    if isinstance(contract_items, list) and contract_items:
         warnings: list[str] = []
-        if isinstance(payload, dict):
-            raw_warnings = payload.get("warnings")
+        try:
+            runtime_payload = _run_runtime_command(root, "project_list")
+            raw_warnings = runtime_payload.get("warnings") if isinstance(runtime_payload, dict) else None
             if isinstance(raw_warnings, list):
                 warnings.extend(str(item) for item in raw_warnings)
-        warnings.append("Project list sourced from contract registry fallback")
-        return {**fallback, "warnings": warnings}
+        except Exception as exc:
+            warnings.append(str(exc))
+        return {**contract_payload, "warnings": warnings}
 
-    return payload
+    try:
+        return _run_runtime_command(root, "project_list")
+    except Exception:
+        return contract_payload
 
 
 def project_info_json(root: Path, project_name: str) -> dict[str, Any]:
