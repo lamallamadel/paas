@@ -13,34 +13,55 @@ export function HomeDashboardClient({ readOnly }: { readOnly: boolean }) {
   const [apps, setApps] = useState<AppInfo[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [appsError, setAppsError] = useState(false);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
     setError(null);
-    try {
-      const [projectList, allApps] = await Promise.all([
-        apiGet<ProjectListPayload>("/api/projects"),
-        apiGet<AppInfo[]>("/api/apps")
-      ]);
+    setAppsError(false);
 
+    try {
+      const projectList = await apiGet<ProjectListPayload>("/api/projects");
       const projectRefs = Array.isArray(projectList?.items) ? projectList.items : [];
       
-      const projectDetails = await Promise.all(
-        projectRefs.map(async (item) => {
-          const name = item.projectName || item.name;
-          try {
-            return await apiGet<ProjectInfo>(`/api/projects/${name}`);
-          } catch (err) {
-            console.error(`Failed to fetch project ${name}:`, err);
-            return null;
-          }
-        })
-      );
+      const projectDetails: (ProjectInfo | null)[] = [];
+      // Fetch sequentially to prevent overwhelming the control plane with parallel kubectl commands
+      for (const item of projectRefs) {
+        const name = item.projectName || item.name;
+        if (!name) continue;
+        try {
+          const detail = await apiGet<ProjectInfo>(`/api/projects/${name}`);
+          projectDetails.push(detail);
+        } catch (err) {
+          console.error(`Failed to fetch project ${name}:`, err);
+          projectDetails.push({
+            name,
+            namespace: "unknown",
+            scope: item.scope || "project",
+            contract: "unknown",
+            apps: [],
+            services: {},
+            warnings: [`Failed to load project details for ${name}`],
+            status: "error",
+            live: { deployments: [], pods: [], services: [], ingresses: [], pvcs: [] }
+          } as ProjectInfo);
+        }
+      }
 
       setProjects(projectDetails.filter((p): p is ProjectInfo => p !== null));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load projects list");
+      setLoading(false);
+      return;
+    }
+
+    try {
+      const allApps = await apiGet<AppInfo[]>("/api/apps");
       setApps(allApps || []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load dashboard data");
+      console.error("Failed to fetch apps:", err);
+      setAppsError(true);
+      setApps([]);
     } finally {
       setLoading(false);
     }
@@ -81,6 +102,11 @@ export function HomeDashboardClient({ readOnly }: { readOnly: boolean }) {
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500">
+      {appsError && (
+        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-300 mb-6">
+          Warning: Application metrics are currently unavailable. The control plane might be unreachable.
+        </div>
+      )}
       <section className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-2)] p-6 shadow-[var(--shadow-sm)]">
         <div className="flex flex-col gap-1">
           <div className="text-ui-section">
@@ -98,10 +124,10 @@ export function HomeDashboardClient({ readOnly }: { readOnly: boolean }) {
 
         <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
           <Metric label="Projects" value={projects.length} />
-          <Metric label="Total Apps" value={totalApps} />
-          <Metric label="Running" value={runningApps} tone="success" />
+          <Metric label="Total Apps" value={appsError ? 0 : totalApps} tone={appsError ? "error" : "default"} />
+          <Metric label="Running" value={appsError ? 0 : runningApps} tone={appsError ? "error" : "success"} />
           <Metric label="Services" value={totalServices} tone="accent" />
-          <Metric label="Errors" value={errorApps} tone={errorApps > 0 ? "error" : "default"} />
+          <Metric label="Errors" value={appsError ? 0 : errorApps} tone={appsError ? "error" : (errorApps > 0 ? "error" : "default")} />
         </div>
       </section>
 

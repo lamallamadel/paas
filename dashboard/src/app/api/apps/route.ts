@@ -19,15 +19,19 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const controlPlaneApps = await listAppsViaControlPlane();
-  if (!controlPlaneApps) {
-    return NextResponse.json(
-      { error: "Control-plane unavailable for app list", source: "control-plane" },
-      { status: 503 }
-    );
+  try {
+    const controlPlaneApps = await listAppsViaControlPlane();
+    if (!controlPlaneApps) {
+      return NextResponse.json(
+        { error: "Control-plane unavailable for app list", source: "control-plane" },
+        { status: 503 }
+      );
+    }
+    return NextResponse.json(controlPlaneApps);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Failed to list applications";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
-
-  return NextResponse.json(controlPlaneApps);
 }
 
 export async function POST(request: NextRequest) {

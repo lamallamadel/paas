@@ -20,17 +20,28 @@ export function ProjectsListClient({ readOnly }: { readOnly: boolean }) {
       const projectList = await apiGet<ProjectListPayload>("/api/projects");
       const projectRefs = Array.isArray(projectList?.items) ? projectList.items : [];
       
-      const projectDetails = await Promise.all(
-        projectRefs.map(async (item) => {
-          const name = item.projectName || item.name;
-          try {
-            return await apiGet<ProjectInfo>(`/api/projects/${name}`);
-          } catch (err) {
-            console.error(`Failed to fetch project ${name}:`, err);
-            return null;
-          }
-        })
-      );
+      const projectDetails: (ProjectInfo | null)[] = [];
+      for (const item of projectRefs) {
+        const name = item.projectName || item.name;
+        if (!name) continue;
+        try {
+          const detail = await apiGet<ProjectInfo>(`/api/projects/${name}`);
+          projectDetails.push(detail);
+        } catch (err) {
+          console.error(`Failed to fetch project ${name}:`, err);
+          projectDetails.push({
+            name,
+            namespace: "unknown",
+            scope: item.scope || "project",
+            contract: "unknown",
+            apps: [],
+            services: {},
+            warnings: [`Failed to load project details for ${name}`],
+            status: "error",
+            live: { deployments: [], pods: [], services: [], ingresses: [], pvcs: [] }
+          } as ProjectInfo);
+        }
+      }
 
       setProjects(
         projectDetails

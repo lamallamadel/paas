@@ -35,8 +35,14 @@ export async function GET(
       );
     }
     return NextResponse.json(controlPlaneResult);
-  } catch {
-    return NextResponse.json({ error: "App not found" }, { status: 404 });
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("HTTP 404")) {
+      return NextResponse.json({ error: "App not found" }, { status: 404 });
+    }
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "Failed to load app details" },
+      { status: 500 }
+    );
   }
 }
 

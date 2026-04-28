@@ -27,16 +27,26 @@ export function ProjectAppsClient({
       const projectData = await apiGet<ProjectInfo>(`/api/projects/${name}`);
       setProject(projectData);
       
-      const appDetails = await Promise.all(
-        (projectData.apps || []).map(async (appName) => {
-          try {
-            return await apiGet<AppInfo>(`/api/apps/${appName}`);
-          } catch (err) {
-            console.error(`Failed to fetch app ${appName}:`, err);
-            return null;
-          }
-        })
-      );
+      const appDetails: (AppInfo | null)[] = [];
+      for (const appName of projectData.apps || []) {
+        try {
+          const detail = await apiGet<AppInfo>(`/api/apps/${appName}`);
+          appDetails.push(detail);
+        } catch (err) {
+          console.error(`Failed to fetch app ${appName}:`, err);
+          appDetails.push({
+            name: appName,
+            namespace: "unknown",
+            image: "unknown",
+            status: "error",
+            warnings: [`Failed to load app details for ${appName}`],
+            url: null,
+            profile: "default",
+            contract: "unknown",
+            live: { deployments: [], pods: [], services: [], ingresses: [], pvcs: [] }
+          } as AppInfo);
+        }
+      }
 
       setApps(appDetails.filter((a): a is AppInfo => a !== null));
     } catch (err) {
