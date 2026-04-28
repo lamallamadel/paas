@@ -1,9 +1,12 @@
-import { getProjectInfo, getAppInfo } from "@/lib/paas-cli";
 import { notFound } from "next/navigation";
 import { AppCard } from "@/components/app-card";
 import { isReadOnlyMode } from "@/lib/runtime-config";
 import Link from "next/link";
 import type { AppInfo } from "@/lib/types";
+import {
+  getAppInfoViaControlPlane,
+  getProjectInfoViaControlPlane,
+} from "@/lib/control-plane-client";
 
 export const dynamic = "force-dynamic";
 
@@ -13,22 +16,17 @@ export default async function ProjectAppsPage({
   params: Promise<{ name: string }>;
 }) {
   const { name } = await params;
-  let project;
-  try {
-    project = getProjectInfo(name);
-  } catch {
+  const project = await getProjectInfoViaControlPlane(name);
+
+  if (!project) {
     notFound();
   }
 
-  const apps: AppInfo[] = (project.apps ?? [])
-    .map((appName) => {
-      try {
-        return getAppInfo(appName);
-      } catch {
-        return null;
-      }
-    })
-    .filter((a): a is AppInfo => a !== null);
+  const apps: AppInfo[] = [];
+  for (const appName of project.apps ?? []) {
+    const app = await getAppInfoViaControlPlane(appName).catch(() => null);
+    if (app) apps.push(app);
+  }
 
   return (
     <div className="space-y-4">

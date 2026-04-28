@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getProjectInfo } from "@/lib/paas-cli";
+import { getProjectInfoViaControlPlane } from "@/lib/control-plane-client";
 import { notFound } from "next/navigation";
 import { AddServiceButton } from "@/components/add-service-button";
 
@@ -58,10 +58,9 @@ export default async function ProjectServicesPage({
   params: Promise<{ name: string }>;
 }) {
   const { name } = await params;
-  let project;
-  try {
-    project = getProjectInfo(name);
-  } catch {
+  const project = await getProjectInfoViaControlPlane(name);
+
+  if (!project) {
     notFound();
   }
 
