@@ -1,13 +1,17 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import type { AppInfo } from "@/lib/types";
-import { Search } from "lucide-react";
+import { Search, Rocket } from "lucide-react";
 import { AppCard } from "./app-card";
+import { apiGet } from "@/lib/ui-api";
+import { LoadingPanel, ErrorPanel, EmptyState } from "./ui-state";
 
-export function AppsList({ initialApps }: { initialApps: AppInfo[] }) {
-  const [apps, setApps] = useState(initialApps);
-  const [loading, setLoading] = useState(false);
+export function AppsList() {
+  const [apps, setApps] = useState<AppInfo[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | AppInfo["status"]>("all");
@@ -16,38 +20,26 @@ export function AppsList({ initialApps }: { initialApps: AppInfo[] }) {
   const [pinsReady, setPinsReady] = useState(false);
   const searchRef = useRef<HTMLInputElement | null>(null);
 
+  const refresh = async (isInitial = false) => {
+    if (isInitial) setLoading(true);
+    else setRefreshing(true);
+    
+    try {
+      const data = await apiGet<AppInfo[]>("/api/apps");
+      setApps(data || []);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load applications");
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
+
   useEffect(() => {
-    let active = true;
-
-    const refresh = async () => {
-      setLoading(true);
-      try {
-        const response = await fetch("/api/apps", { cache: "no-store" });
-        const data = await response.json();
-        if (!response.ok) {
-          throw new Error(data.error || "Failed to load applications");
-        }
-        if (active) {
-          setApps(data);
-          setError(null);
-        }
-      } catch (err) {
-        if (active) {
-          setError(err instanceof Error ? err.message : "Failed to refresh applications");
-        }
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
-      }
-    };
-
-    refresh();
-    const timer = window.setInterval(refresh, 10_000);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-    };
+    refresh(true);
+    const timer = window.setInterval(() => refresh(false), 15_000);
+    return () => window.clearInterval(timer);
   }, []);
 
   useEffect(() => {
@@ -140,13 +132,16 @@ export function AppsList({ initialApps }: { initialApps: AppInfo[] }) {
     unknown: apps.filter((app) => app.status === "unknown").length,
   };
 
+  if (loading) return <LoadingPanel message="Discovering applications..." />;
+  if (error && apps.length === 0) return <ErrorPanel message={error} onRetry={() => refresh(true)} />;
+
   return (
-    <div>
+    <div className="animate-in fade-in duration-500">
       <div className="mb-4 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-sm)]">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-end xl:justify-between">
           <div className="space-y-3 flex-1">
             <div className="flex flex-wrap items-center gap-2 text-[11px] uppercase tracking-[0.16em] text-[var(--color-text-muted)]">
-              <span>{loading ? "Refreshing..." : "Auto-refresh every 10s"}</span>
+              <span>{refreshing ? "Refreshing..." : "Auto-refresh every 15s"}</span>
               <span>·</span>
               <span>{filteredApps.length} visible</span>
               <span>·</span>
@@ -206,20 +201,31 @@ export function AppsList({ initialApps }: { initialApps: AppInfo[] }) {
       </div>
 
       {error && (
-        <div className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-300">
-          {error}
+        <div className="mb-4 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+          Background refresh failed: {error}
         </div>
       )}
 
       {filteredApps.length === 0 ? (
-        <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-12 text-center">
-          <p className="text-[var(--color-text-muted)]">
-            No applications match the current filters. Create one from the dashboard or with{" "}
-            <code className="text-sm bg-[var(--color-bg)] px-2 py-0.5 rounded">
-              paas create &lt;app-name&gt;
-            </code>
-          </p>
-        </div>
+        <EmptyState
+          icon={<Rocket className="h-10 w-10 text-[var(--color-text-muted)] opacity-50" />}
+          title={apps.length === 0 ? "No applications discovered" : "No results match filters"}
+          message={
+            apps.length === 0 
+              ? "Create your first application contract to see it here and manage its lifecycle."
+              : "Try adjusting your search query or filters to find the application you are looking for."
+          }
+          action={
+             apps.length === 0 && (
+               <Link
+                 href="/apps/new"
+                 className="inline-flex items-center gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2 text-sm font-medium hover:bg-[var(--color-surface-hover)] transition-colors"
+               >
+                 Create App
+               </Link>
+             )
+          }
+        />
       ) : (
         <div className="grid gap-2.5">
           {filteredApps.map((app) => (

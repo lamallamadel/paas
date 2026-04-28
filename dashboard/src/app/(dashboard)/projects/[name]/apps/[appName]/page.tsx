@@ -1,7 +1,5 @@
-import { getAppInfo } from "@/lib/paas-cli";
-import { notFound } from "next/navigation";
-import { AppOverview } from "@/components/app-overview";
 import { isReadOnlyMode } from "@/lib/runtime-config";
+import { AppDetailClient } from "@/components/app-detail-client";
 
 export const dynamic = "force-dynamic";
 
@@ -11,10 +9,7 @@ export default async function ProjectAppDetailPage({
   params: Promise<{ name: string; appName: string }>;
 }) {
   const { appName } = await params;
-  try {
-    const app = getAppInfo(appName);
-    return <AppOverview initialApp={app} readOnly={isReadOnlyMode} />;
-  } catch {
-    notFound();
-  }
+  const readOnly = isReadOnlyMode;
+  
+  return <AppDetailClient name={appName} readOnly={readOnly} />;
 }
