@@ -10,4 +10,8 @@ worker_count         = 2
 image                = "ubuntu-24.04"
 ssh_keys             = []
 
+# Required — no default, restrict to your operator IP(s)
+ssh_allowed_cidrs     = ["YOUR_IP/32"]
+k8s_api_allowed_cidrs = ["YOUR_IP/32"]
+
 # export TF_VAR_hcloud_token=...

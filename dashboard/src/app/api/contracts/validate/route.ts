@@ -1,15 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
 import { canPerformAction, forbiddenActionResponse } from "@/lib/action-guard";
-import fs from "fs";
-import os from "os";
-import path from "path";
 import { buildContractYaml, type ContractDraftInput } from "@/lib/contract-draft";
 import {
   createAppContractViaControlPlane,
   validateContractViaControlPlane,
 } from "@/lib/control-plane-client";
-import { validateAppContractFile } from "@/lib/contract-validator";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +20,7 @@ export async function POST(request: NextRequest) {
 
   const body = (await request.json()) as ContractDraftInput;
 
+  // Primary path: ask the control-plane to build and validate the contract.
   try {
     const controlPlaneAppContract = await createAppContractViaControlPlane({
       ...body,
@@ -48,50 +45,43 @@ export async function POST(request: NextRequest) {
     const message =
       error instanceof Error ? error.message : "control-plane app contract creation failed";
 
-    const legacy = validateDraftLocally(body);
-    return NextResponse.json({
-      ...legacy,
-      warnings: [`Control-plane unavailable, used legacy contract builder: ${message}`],
-      validationSource: "legacy-fallback",
-    });
-  }
-
-  const legacyYaml = buildContractYaml(body);
-
-  try {
-    const controlPlaneValidation = await validateContractViaControlPlane({
-      kind: "app",
-      yaml: legacyYaml,
-    });
-
-    if (controlPlaneValidation) {
-      return NextResponse.json({
-        ...controlPlaneValidation,
+    // Fallback: build YAML locally and ask control-plane to validate it.
+    const legacyYaml = buildContractYaml(body);
+    try {
+      const controlPlaneValidation = await validateContractViaControlPlane({
+        kind: "app",
         yaml: legacyYaml,
-        validationSource: "control-plane-validation",
       });
+
+      if (controlPlaneValidation) {
+        return NextResponse.json({
+          ...controlPlaneValidation,
+          yaml: legacyYaml,
+          warnings: [
+            ...(controlPlaneValidation.warnings ?? []),
+            `Used local contract builder (control-plane app-contract unavailable): ${message}`,
+          ],
+          validationSource: "control-plane-validation",
+        });
+      }
+    } catch {
+      // Both control-plane paths failed — surface a clear error.
     }
-  } catch {
-    // Fall through to local legacy validation.
+
+    return NextResponse.json(
+      {
+        error: "Control-plane unavailable — contract validation is not possible.",
+        detail: message,
+      },
+      { status: 503 }
+    );
   }
 
-  return NextResponse.json({
-    ...validateDraftLocally(body, legacyYaml),
-    validationSource: "legacy",
-  });
-}
-
-function validateDraftLocally(body: ContractDraftInput, yaml = buildContractYaml(body)) {
-  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "dashboard-contract-"));
-  const tempFile = path.join(tempDir, `${body.name || "draft"}.app.yaml`);
-
-  try {
-    fs.writeFileSync(tempFile, yaml, "utf-8");
-    return {
-      ...validateAppContractFile(tempFile),
-      yaml,
-    };
-  } finally {
-    fs.rmSync(tempDir, { recursive: true, force: true });
-  }
+  // createAppContractViaControlPlane returned null (no CONTROL_PLANE_URL configured).
+  return NextResponse.json(
+    {
+      error: "No control-plane configured. Set CONTROL_PLANE_URL to enable contract validation.",
+    },
+    { status: 503 }
+  );
 }

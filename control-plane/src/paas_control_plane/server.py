@@ -337,6 +337,7 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
         try:
             body = self.read_json()
             name = body.get("name")
+            namespace = body.get("namespace")
             if not isinstance(name, str) or not name:
                 self.write_json(400, {"error": "missing name"})
                 return
@@ -348,14 +349,14 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
                         ROOT_DIR,
                         {
                             "type": "platform.restart",
-                            "target": {"name": name},
+                            "target": {"name": name, "namespace": namespace},
                             "params": {"dryRun": dry_run},
                             **self.operation_execution_fields(body),
                         },
                     ),
                 )
                 return
-            self.write_json(200, platform_restart_json(ROOT_DIR, name, dry_run=dry_run))
+            self.write_json(200, platform_restart_json(ROOT_DIR, name, namespace=namespace, dry_run=dry_run))
         except subprocess.TimeoutExpired:
             self.write_json(504, {"error": "control-plane runtime command timed out"})
         except Exception as exc:
@@ -588,7 +589,7 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
                     params.setdefault("serviceType", service_type)
                 if action == "add":
                     operation_type = "project.service.add"
-                elif action == "info":
+                elif action == "remove":
                     operation_type = "project.service.remove"
                 elif action == "attach":
                     operation_type = "project.service.attach"
@@ -641,6 +642,10 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
                 return
 
             if action == "info":
+                self.write_json(200, service_info_json(ROOT_DIR, project_name, service_type))
+                return
+
+            if action == "remove":
                 self.write_json(200, remove_service_json(ROOT_DIR, project_name, service_type))
                 return
 
@@ -807,7 +812,10 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
                 process.terminate()
 
     def log_message(self, fmt: str, *args: Any) -> None:
-        return
+        import sys
+        import datetime
+        ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        print(f"{ts} {fmt % args}", file=sys.stderr, flush=True)
 
 
 def run(host: str = "127.0.0.1", port: int = 8787) -> None:

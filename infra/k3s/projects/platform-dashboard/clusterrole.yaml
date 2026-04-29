@@ -1,7 +1,7 @@
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: platform-dashboard-deployer
+  name: platform-dashboard-reader
 rules:
   - apiGroups: [""]
     resources:
@@ -11,16 +11,6 @@ rules:
       - limitranges
       - secrets
       - configmaps
-    verbs:
-      - get
-      - list
-      - watch
-      - create
-      - update
-      - patch
-      - delete
-  - apiGroups: [""]
-    resources:
       - pods
       - pods/log
       - endpoints
@@ -38,10 +28,6 @@ rules:
       - get
       - list
       - watch
-      - create
-      - update
-      - patch
-      - delete
   - apiGroups: ["batch"]
     resources:
       - jobs
@@ -49,10 +35,6 @@ rules:
       - get
       - list
       - watch
-      - create
-      - update
-      - patch
-      - delete
   - apiGroups: ["networking.k8s.io"]
     resources:
       - ingresses
@@ -61,7 +43,3 @@ rules:
       - get
       - list
       - watch
-      - create
-      - update
-      - patch
-      - delete

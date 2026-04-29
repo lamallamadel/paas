@@ -5,12 +5,25 @@ export type PlatformRole =
   | "viewer";
 
 export type PlatformPermission =
+  // App-level
   | "apps:read"
   | "apps:diagnose"
   | "apps:create"
   | "apps:deploy"
   | "apps:restart"
-  | "apps:delete";
+  | "apps:delete"
+  // Project-level
+  | "projects:read"
+  | "projects:create"
+  | "projects:deploy"
+  | "projects:delete"
+  // Service-level
+  | "services:manage"
+  // Platform-level
+  | "platform:read"
+  | "platform:restart"
+  // Operations
+  | "operations:read";
 
 export const ROLE_PERMISSIONS: Record<PlatformRole, PlatformPermission[]> = {
   "platform-admin": [
@@ -20,6 +33,14 @@ export const ROLE_PERMISSIONS: Record<PlatformRole, PlatformPermission[]> = {
     "apps:deploy",
     "apps:restart",
     "apps:delete",
+    "projects:read",
+    "projects:create",
+    "projects:deploy",
+    "projects:delete",
+    "services:manage",
+    "platform:read",
+    "platform:restart",
+    "operations:read",
   ],
   operator: [
     "apps:read",
@@ -27,17 +48,30 @@ export const ROLE_PERMISSIONS: Record<PlatformRole, PlatformPermission[]> = {
     "apps:create",
     "apps:deploy",
     "apps:restart",
+    "projects:read",
+    "projects:create",
+    "projects:deploy",
+    "services:manage",
+    "platform:read",
+    "operations:read",
   ],
   auditor: [
     "apps:read",
     "apps:diagnose",
+    "projects:read",
+    "platform:read",
+    "operations:read",
   ],
   viewer: [
     "apps:read",
+    "projects:read",
+    "platform:read",
+    "operations:read",
   ],
 };
 
 export const ACTION_PERMISSIONS: Record<string, PlatformPermission> = {
+  // App actions
   get: "apps:read",
   list: "apps:read",
   manifests: "apps:read",
@@ -51,10 +85,32 @@ export const ACTION_PERMISSIONS: Record<string, PlatformPermission> = {
   refresh: "apps:deploy",
   restart: "apps:restart",
   delete: "apps:delete",
+  build: "apps:deploy",
 
-  // Aliases used by project/service routes.
-  update: "apps:deploy",
-  destroy: "apps:delete",
+  // Project actions
+  "project:read": "projects:read",
+  "project:create": "projects:create",
+  "project:deploy": "projects:deploy",
+  "project:delete": "projects:delete",
+  "project:status": "projects:read",
+  "project:events": "projects:read",
+  "project:diff": "apps:diagnose",
+  "project:doctor": "apps:diagnose",
+  "project:topology": "projects:read",
+
+  // Service actions
+  "service:get": "services:manage",
+  "service:add": "services:manage",
+  "service:remove": "services:manage",
+  "service:attach": "services:manage",
+  "service:detach": "services:manage",
+
+  // Platform actions
+  "platform:read": "platform:read",
+  "platform:restart": "platform:restart",
+
+  // Operations
+  "operations:read": "operations:read",
 };
 
 export function normalizeRoles(input: unknown): PlatformRole[] {

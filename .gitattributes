@@ -1,0 +1,2 @@
+# Mark runtime mirror as generated — collapse in GitHub diffs
+infra/k3s/projects/platform-dashboard/runtime/** linguist-generated=true

@@ -36,28 +36,28 @@ Observation :
 
 
 ### `platform-observability`
-Statut : foundation
+Statut : implémenté
 Profil : shared
 Rôle :
 - namespace mutualisé pour la couche d'observabilité
-- cible pour `Prometheus`, `Grafana`, `Loki`
+- héberge `Prometheus`, `Grafana`, `Loki`, `Promtail`
 
 Observation :
 - foundation namespace/quota/limits/networkpolicy matérialisée
-- aucun workload observability matérialisé à ce stade
+- workloads matérialisés : Prometheus (deployment/pvc/service/configmap), Grafana (deployment/pvc/service/configmap/secret), Loki (deployment/pvc/service/configmap/networkpolicy), Promtail (daemonset/configmap/rbac/networkpolicies)
 
 ### `platform-dashboard`
-Statut : scaffold
+Statut : implémenté
 Profil : app
 Rôle :
-- workload dashboard d'administration de la plateforme
-- future UI self-hosted du PaaS
+- workload dashboard d'administration de la plateforme (readwrite mode)
+- déploie dashboard + control-plane + operations-worker
 
 Observation :
-- structure K3s initiale matérialisée dans le repo
-- onboarding prévu d'abord en mode lecture seule
-- dépendances runtime externes encore à expliciter avant activation complète
-- smoke UI dédié prévu :
+- manifests complets matérialisés : dashboard, control-plane, operations-worker
+- RBAC scindé : reader (base) + deployer (overlays/readwrite/)
+- runtime packaging via `sync-runtime-assets.sh` + configMapGenerator
+- smoke UI dédié :
   `infra/scripts/ci/check-platform-dashboard-ui.sh`
 
 ### `project-pilot`

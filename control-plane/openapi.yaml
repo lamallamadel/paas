@@ -206,12 +206,9 @@ paths:
       responses:
         "200":
           description: App list
-    post:
-      summary: Create an app
-      operationId: createApp
-      responses:
-        "202":
-          description: App creation operation accepted
+  # NOTE: App creation is performed via POST /v1/apps/contract (renders or writes an
+  # app contract YAML) followed by POST /v1/apps/{appName}/deploy.  There is no
+  # single POST /v1/apps endpoint that atomically creates and deploys an app.
 
   /v1/apps/{appName}:
     get:
@@ -757,11 +754,10 @@ components:
         status:
           type: string
           enum:
-            - queued
+            - accepted
             - running
             - succeeded
             - failed
-            - cancelled
         actor:
           type: string
           nullable: true

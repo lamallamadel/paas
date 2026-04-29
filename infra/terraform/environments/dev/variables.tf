@@ -72,19 +72,17 @@ variable "ssh_keys" {
 
 
 variable "ssh_allowed_cidrs" {
-  description = "CIDRs allowed to reach SSH"
+  description = "CIDRs allowed to reach SSH — no default, must be explicitly provided via .tfvars"
   type        = list(string)
-  default     = ["0.0.0.0/0", "::/0"]
 }
 
 variable "http_allowed_cidrs" {
-  description = "CIDRs allowed to reach HTTP ingress"
+  description = "CIDRs allowed to reach HTTP ingress (intentionally open for public web traffic)"
   type        = list(string)
   default     = ["0.0.0.0/0", "::/0"]
 }
 
 variable "k8s_api_allowed_cidrs" {
-  description = "CIDRs allowed to reach Kubernetes API on control-plane"
+  description = "CIDRs allowed to reach Kubernetes API on control-plane — no default, must be explicitly provided via .tfvars"
   type        = list(string)
-  default     = ["0.0.0.0/0", "::/0"]
 }

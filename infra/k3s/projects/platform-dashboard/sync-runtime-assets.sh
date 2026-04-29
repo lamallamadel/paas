@@ -27,4 +27,15 @@ cp "$ROOT_DIR"/infra/platform-contract/examples/*.project.yaml "$TARGET_DIR/plat
 cp "$ROOT_DIR"/control-plane/src/paas_control_plane/*.py "$TARGET_DIR/control-plane/src/paas_control_plane/"
 cp "$ROOT_DIR"/control-plane/scripts/*.py "$TARGET_DIR/control-plane/scripts/"
 
+# Copy the generated marker
+cp "$ROOT_DIR/infra/k3s/projects/platform-dashboard/runtime/GENERATED.md" "$TARGET_DIR/GENERATED.md" 2>/dev/null \
+  || cat > "$TARGET_DIR/GENERATED.md" <<'MARKER'
+# ⚠️ GENERATED — DO NOT EDIT
+
+This directory is a mirror of canonical sources, synced by:
+  bash infra/k3s/projects/platform-dashboard/sync-runtime-assets.sh
+
+Edit the originals, then re-run the sync script.
+MARKER
+
 echo "runtime assets synced to $TARGET_DIR"

@@ -205,7 +205,8 @@ def _options(params: dict[str, Any]) -> list[str]:
 def _execute_operation(root: Path, operation_type: str, target: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]:
     if operation_type == "platform.restart":
         name = _target_name(target, params)
-        return platform_restart_json(root, name, dry_run=params.get("dryRun") is True)
+        namespace = _string(target.get("namespace")) or _string(params.get("namespace"))
+        return platform_restart_json(root, name, namespace=namespace, dry_run=params.get("dryRun") is True)
 
     if operation_type == "app.build":
         return build_app_json(root, _target_name(target, params))

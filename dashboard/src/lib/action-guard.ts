@@ -1,6 +1,3 @@
-import fs from "fs";
-import path from "path";
-import { auditDir } from "./runtime-config";
 export {
   canPerformAction,
   forbiddenActionResponse,
@@ -11,8 +8,6 @@ export {
   type PlatformRole,
 } from "./permissions";
 
-const AUDIT_DIR = auditDir;
-const AUDIT_LOG = path.join(AUDIT_DIR, "dashboard-actions.log");
 const WINDOW_MS = 60_000;
 const MAX_ACTIONS_PER_WINDOW = 10;
 const hits = new Map<string, number[]>();
@@ -42,12 +37,10 @@ export function auditAction(entry: {
   outcome: "success" | "error" | "rate_limited" | "forbidden";
   detail?: string;
 }) {
-  fs.mkdirSync(AUDIT_DIR, { recursive: true });
-  fs.appendFileSync(
-    AUDIT_LOG,
-    `${JSON.stringify({
+  console.log(
+    JSON.stringify({
       ts: new Date().toISOString(),
       ...entry,
-    })}\n`
+    })
   );
 }

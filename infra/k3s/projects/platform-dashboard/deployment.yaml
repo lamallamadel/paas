@@ -130,7 +130,7 @@ spec:
               mountPath: /runtime-src/control-plane-scripts
       containers:
         - name: paas-dashboard
-          image: ghcr.io/lamallamadel/paas-dashboard:dev
+          image: ghcr.io/lamallamadel/paas-dashboard:dev  # dev-only — see docs/conventions/IMAGE-TAG-POLICY.md
           imagePullPolicy: Always
           command:
             - bash

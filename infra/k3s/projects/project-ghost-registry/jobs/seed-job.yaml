@@ -13,7 +13,7 @@ spec:
       serviceAccountName: ghost-registry
       containers:
         - name: seed
-          image: ghcr.io/lamallamadel/ghost-registry:dev
+          image: ghcr.io/lamallamadel/ghost-registry:dev  # dev-only — see docs/conventions/IMAGE-TAG-POLICY.md
           command: ["node","/app/db/seed.js"]
           volumeMounts:
             - name: registry-data

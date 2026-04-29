@@ -7,6 +7,7 @@ from typing import Any
 
 import yaml
 
+from ._runtime import safe_path_under_root
 from .contract_validation import ValidationResult, validate_contract_file
 from .contract_registry import upsert_contract_file
 
@@ -161,8 +162,9 @@ def create_app_contract(
     namespace = str(contract["namespace"])
 
     if write:
-        target = Path(output_path) if output_path else root / "infra/platform-contract/examples" / f"{name}.app.yaml"
-        target = target if target.is_absolute() else root / target
+        raw_target = Path(output_path) if output_path else root / "infra/platform-contract/examples" / f"{name}.app.yaml"
+        raw_target = raw_target if raw_target.is_absolute() else root / raw_target
+        target = safe_path_under_root(root, raw_target)
         target.parent.mkdir(parents=True, exist_ok=True)
         if target.exists():
             raise FileExistsError(f"app contract already exists: {target}")

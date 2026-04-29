@@ -18,6 +18,9 @@ export async function GET(request: NextRequest) {
   if (!identity.authenticated) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  if (!canPerformAction("project:read", identity.roles)) {
+    return NextResponse.json(forbiddenActionResponse("project:read", identity.roles), { status: 403 });
+  }
 
   try {
     const controlPlaneResult = await listProjectsViaControlPlane();
@@ -43,15 +46,15 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  if (!canPerformAction("create", identity.roles)) {
+  if (!canPerformAction("project:create", identity.roles)) {
     auditAction({
       action: "project:create",
       appName: "<new-project>",
       requesterId,
       outcome: "forbidden",
-      detail: JSON.stringify(forbiddenActionResponse("create", identity.roles)),
+      detail: JSON.stringify(forbiddenActionResponse("project:create", identity.roles)),
     });
-    return NextResponse.json(forbiddenActionResponse("create", identity.roles), {
+    return NextResponse.json(forbiddenActionResponse("project:create", identity.roles), {
       status: 403,
     });
   }

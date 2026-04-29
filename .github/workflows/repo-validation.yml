@@ -44,6 +44,9 @@ jobs:
       - name: Validate and render app contracts
         run: bash infra/scripts/ci/check-app-contracts.sh
 
+      - name: Check runtime mirror freshness
+        run: bash infra/scripts/ci/check-runtime-mirror-freshness.sh
+
       - name: Validate project contracts
         run: bash infra/scripts/ci/check-project-contracts.sh
 
@@ -117,6 +120,7 @@ jobs:
           bash -n infra/scripts/ci/check-platform-dashboard-worker-operation-persistence.sh
           bash -n infra/scripts/ci/check-platform-dashboard-worker-post-deploy.sh
           bash -n infra/scripts/ci/check-platform-dashboard-contract-store-e2e.sh
+          bash -n infra/scripts/ci/check-runtime-mirror-freshness.sh
           bash -n control-plane/tests/smoke-contract-validation.sh
           bash -n control-plane/tests/smoke-http.sh
           bash -n control-plane/tests/smoke-app-contract.sh

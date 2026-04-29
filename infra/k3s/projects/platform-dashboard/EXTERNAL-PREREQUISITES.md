@@ -4,17 +4,17 @@ This project is the K3s-side scaffold for the dashboard workload.
 
 ## Current status
 
-This project is intentionally introduced first as a **read-only scaffold** aligned with the repository project template.
+This project deploys the dashboard workload in **readwrite mode** with control-plane and operations-worker sidecar deployments, aligned with the repository project template.
 
 It provides:
 
 - namespace
 - quotas and limits
 - network policies
-- deployment/service/ingress
-- ServiceAccount and read-only cluster RBAC
+- deployment/service/ingress (dashboard, control-plane, operations-worker)
+- ServiceAccount and tiered cluster RBAC (reader base + deployer overlay)
 
-It does **not** yet make the in-cluster dashboard fully operational for write/admin flows.
+Write/admin flows are enabled through the `overlays/readwrite/` kustomize overlay which adds deployer-level RBAC.
 
 ## Required before live enablement
 
@@ -73,7 +73,7 @@ The mirrored runtime payload is also the contract used by the dashboard for the 
 The scaffold now targets **in-cluster authentication first** through:
 
 - `ServiceAccount`
-- read-only `ClusterRole`
+- reader `ClusterRole` (base) + deployer `ClusterRole` (readwrite overlay)
 - `PAAS_K8S_AUTH_MODE=incluster`
 - generated kubeconfig written to `PAAS_KUBECONFIG_PATH`
 
@@ -135,17 +135,17 @@ Plan a dedicated dashboard smoke check rather than relying only on the generic p
 
 The dedicated smoke now expects:
 
-- `/api/health` to report `mode=readonly`
-- the root page to expose the read-only banner
-- the root page to hide the create action
+- `/api/health` to report `mode=readwrite`
+- the root page to expose the dashboard UI
+- write actions (create/deploy/restart) to be functional when deployer RBAC is bound
 
 ### 6. Write/admin flows
 
-Create/deploy/restart/delete flows should remain disabled in production until:
+Write flows are now deployed via the readwrite overlay. For production hardening:
 
-- repo write strategy is explicit,
-- cluster write RBAC is explicitly designed,
-- audit/storage implications are reviewed.
+- review repo write strategy before enabling in non-dev environments,
+- deployer RBAC is separated into `overlays/readwrite/` — omit the overlay for read-only deployments,
+- audit logs are written to `PAAS_AUDIT_DIR` and operations are persisted in the Postgres-backed operation store.
 
 
 ### `paas-dashboard-auth-secret`

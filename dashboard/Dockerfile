@@ -16,15 +16,12 @@ RUN sed -i "s/hostname *= *.*/hostname = \"0.0.0.0\"/" .next/standalone/server.j
 FROM base AS runner
 WORKDIR /app
 ENV NODE_ENV=production
-RUN apk add --no-cache bash python3 py3-pip kubectl \
-    && python3 -m pip install --break-system-packages --no-cache-dir pyyaml jsonschema \
-    && addgroup --system --gid 1001 nodejs \
+RUN addgroup --system --gid 1001 nodejs \
     && adduser --system --uid 1001 nextjs
 COPY --from=builder /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/scripts ./scripts
-USER root
 RUN chmod +x /app/scripts/start-dashboard.sh
 USER nextjs
 EXPOSE 3000
