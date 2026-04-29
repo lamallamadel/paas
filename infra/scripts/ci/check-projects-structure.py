@@ -28,6 +28,8 @@ def tracked_project_dirs(root: Path):
         if not line:
             continue
         p = Path(line).parent
+        if p.parent != root:
+            continue
         if p.name == "_template":
             continue
         if p not in dirs:
