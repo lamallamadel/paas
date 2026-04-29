@@ -2,6 +2,10 @@ FROM python:3.12-alpine
 
 WORKDIR /opt/paas
 
+# NOTE: This Dockerfile is deliberately non-autonomous. 
+# It provides only the Python environment and dependencies (pg8000, pyyaml, etc.).
+# The actual control-plane application code and infrastructure scripts are
+# injected at runtime via Kubernetes ConfigMaps (see deployment-control-plane.yaml).
 ENV PYTHONUNBUFFERED=1
 ENV PYTHONPATH=/opt/paas/control-plane/src
 
