@@ -26,4 +26,4 @@ RUN chmod +x /app/scripts/start-dashboard.sh
 USER nextjs
 EXPOSE 3000
 ENV PORT=3000
-CMD ["bash", "./scripts/start-dashboard.sh"]
+CMD ["sh", "./scripts/start-dashboard.sh"]
