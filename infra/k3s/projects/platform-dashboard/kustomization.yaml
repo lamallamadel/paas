@@ -24,6 +24,8 @@ resources:
   - ingress.yaml
   - clusterrole.yaml
   - clusterrolebinding.yaml
+  - clusterrole-deployer.yaml
+  - clusterrolebinding-deployer.yaml
 
 generatorOptions:
   disableNameSuffixHash: true

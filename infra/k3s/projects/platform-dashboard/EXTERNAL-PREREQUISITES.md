@@ -4,7 +4,7 @@ This project is the K3s-side scaffold for the dashboard workload.
 
 ## Current status
 
-This project deploys the dashboard workload in **readwrite mode** with control-plane and operations-worker sidecar deployments, aligned with the repository project template.
+This project deploys the dashboard workload in **operator-capable mode** with control-plane and operations-worker sidecar deployments, aligned with the repository project template.
 
 It provides:
 
@@ -14,7 +14,7 @@ It provides:
 - deployment/service/ingress (dashboard, control-plane, operations-worker)
 - ServiceAccount and tiered cluster RBAC (reader base + deployer overlay)
 
-Write/admin flows are enabled through the `overlays/readwrite/` kustomize overlay which adds deployer-level RBAC.
+Write/admin flows are enabled through the `overlays/operator/` kustomize overlay which adds deployer-level RBAC.
 
 ## Required before live enablement
 
@@ -57,7 +57,7 @@ The current scaffold now addresses this by:
 - preparing writable paths for audit and generated kubeconfig content;
 - starting the dashboard through `dashboard/scripts/start-dashboard.sh`.
 
-This removes the previous hard dependency on outbound git access from the pod for read-only mode.
+This removes the previous hard dependency on outbound git access from the pod for observer mode.
 
 To refresh the mirrored runtime payload from the repo sources, use:
 
@@ -73,7 +73,7 @@ The mirrored runtime payload is also the contract used by the dashboard for the 
 The scaffold now targets **in-cluster authentication first** through:
 
 - `ServiceAccount`
-- reader `ClusterRole` (base) + deployer `ClusterRole` (readwrite overlay)
+- reader `ClusterRole` + deployer `ClusterRole` in the base kustomization
 - `PAAS_K8S_AUTH_MODE=incluster`
 - generated kubeconfig written to `PAAS_KUBECONFIG_PATH`
 
@@ -135,16 +135,16 @@ Plan a dedicated dashboard smoke check rather than relying only on the generic p
 
 The dedicated smoke now expects:
 
-- `/api/health` to report `mode=readwrite`
+- `/api/health` to report service health only
 - the root page to expose the dashboard UI
 - write actions (create/deploy/restart) to be functional when deployer RBAC is bound
 
 ### 6. Write/admin flows
 
-Write flows are now deployed via the readwrite overlay. For production hardening:
+Write flows are now covered by the deployer RBAC included in the base kustomization. For production hardening:
 
 - review repo write strategy before enabling in non-dev environments,
-- deployer RBAC is separated into `overlays/readwrite/` — omit the overlay for read-only deployments,
+- deployer RBAC is separated into `overlays/operator/` — omit the overlay for observer deployments,
 - audit logs are written to `PAAS_AUDIT_DIR` and operations are persisted in the Postgres-backed operation store.
 
 
@@ -193,4 +193,3 @@ Expected sequence:
 4. refresh dashboard runtime assets when repo runtime scripts change.
 
 This keeps the dashboard/runtime documentation aligned with the actual PaaS Keycloak project flow already implemented in the repo.
-

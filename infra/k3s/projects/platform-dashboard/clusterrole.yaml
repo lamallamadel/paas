@@ -9,7 +9,6 @@ rules:
       - services
       - resourcequotas
       - limitranges
-      - secrets
       - configmaps
       - pods
       - pods/log

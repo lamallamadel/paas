@@ -50,12 +50,12 @@ Observation :
 Statut : implémenté
 Profil : app
 Rôle :
-- workload dashboard d'administration de la plateforme (readwrite mode)
+- workload dashboard d'administration de la plateforme (operator-capable mode)
 - déploie dashboard + control-plane + operations-worker
 
 Observation :
 - manifests complets matérialisés : dashboard, control-plane, operations-worker
-- RBAC scindé : reader (base) + deployer (overlays/readwrite/)
+- RBAC scindé : reader (base) + deployer (overlays/operator/)
 - runtime packaging via `sync-runtime-assets.sh` + configMapGenerator
 - smoke UI dédié :
   `infra/scripts/ci/check-platform-dashboard-ui.sh`
