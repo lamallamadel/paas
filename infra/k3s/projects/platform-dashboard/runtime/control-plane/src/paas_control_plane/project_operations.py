@@ -1,42 +1,14 @@
 from __future__ import annotations
 
 import json
-import os
 import subprocess
 from pathlib import Path
 from typing import Any
 
-from .project_contract import find_project_contract
+from ._runtime import command_timeout_seconds, kubeconfig, shell_env
+from .project_readonly import find_project_contract
 
 
-def _kubeconfig(root: Path) -> str:
-    explicit = os.environ.get("PAAS_KUBECONFIG_PATH")
-    if explicit is not None:
-        return explicit
-    kubeconfig_env = os.environ.get("KUBECONFIG")
-    if kubeconfig_env:
-        return kubeconfig_env
-    if os.environ.get("PAAS_K8S_AUTH_MODE") == "incluster":
-        return ""
-    return str(root / ".kube" / "paas-dev-k3s.yaml")
-
-
-def _timeout_seconds() -> float:
-    raw = os.environ.get("PAAS_CONTROL_PLANE_COMMAND_TIMEOUT_MS", "180000")
-    try:
-        timeout_ms = int(raw)
-    except ValueError:
-        timeout_ms = 180000
-    return max(timeout_ms, 1000) / 1000
-
-
-def _shell_env(kubeconfig: str) -> dict[str, str]:
-    env = dict(os.environ)
-    home = env.get("HOME", "/home/ubuntu")
-    env["PATH"] = f"{home}/bin:{env.get('PATH', '')}"
-    if kubeconfig:
-        env["KUBECONFIG"] = kubeconfig
-    return env
 
 
 def _extract_json_object(output: str) -> dict[str, Any]:
@@ -72,35 +44,35 @@ def _run_operation(
     if command not in {"project_deploy", "project_rm"}:
         raise ValueError(f"unsupported project operation command: {command}")
 
-    project_path = find_project_contract(root, project_name)
+    contract_path = find_project_contract(root, project_name)
     helper = root / "infra" / "scripts" / "paas" / "paas_json.py"
     if not helper.exists():
         raise FileNotFoundError(f"paas JSON helper not found: {helper}")
 
-    kubeconfig = _kubeconfig(root)
+    kube_path = kubeconfig(root)
     args = [
         "python3",
         str(helper),
         command,
-        "--app",
-        str(project_path),
+        "--project",
+        str(contract_path),
         "--root",
         str(root),
     ]
     if command == "project_rm" and purge:
         args.append("--purge")
-    if kubeconfig:
-        args.extend(["--kubeconfig", kubeconfig])
+    if kube_path:
+        args.extend(["--kubeconfig", kube_path])
 
     result = subprocess.run(
         args,
         cwd=str(root),
-        env=_shell_env(kubeconfig),
+        env=shell_env(kube_path),
         text=True,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         check=False,
-        timeout=_timeout_seconds(),
+        timeout=command_timeout_seconds(),
     )
 
     combined = "\n".join(part for part in [result.stdout.strip(), result.stderr.strip()] if part)

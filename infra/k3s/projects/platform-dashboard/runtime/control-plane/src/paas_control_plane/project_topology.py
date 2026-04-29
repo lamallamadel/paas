@@ -1,35 +1,17 @@
 from __future__ import annotations
 
 import json
-import os
 import subprocess
 from pathlib import Path
 from typing import Any
+
+from ._runtime import kubeconfig, shell_env
 
 import yaml
 
 from .project_contract import find_project_contract
 
 
-def _kubeconfig(root: Path) -> str:
-    explicit = os.environ.get("PAAS_KUBECONFIG_PATH")
-    if explicit is not None:
-        return explicit
-    kubeconfig_env = os.environ.get("KUBECONFIG")
-    if kubeconfig_env:
-        return kubeconfig_env
-    if os.environ.get("PAAS_K8S_AUTH_MODE") == "incluster":
-        return ""
-    return str(root / ".kube" / "paas-dev-k3s.yaml")
-
-
-def _shell_env(kubeconfig: str) -> dict[str, str]:
-    env = dict(os.environ)
-    home = env.get("HOME", "/home/ubuntu")
-    env["PATH"] = f"{home}/bin:{env.get('PATH', '')}"
-    if kubeconfig:
-        env["KUBECONFIG"] = kubeconfig
-    return env
 
 
 def _load_project(root: Path, project_name: str) -> dict[str, Any]:
@@ -49,18 +31,18 @@ def _project_namespace(project: dict[str, Any], project_name: str) -> str:
 
 
 def _kubectl_pods_by_app(root: Path, namespace: str) -> dict[str, str]:
-    kubeconfig = _kubeconfig(root)
+    kube_path = kubeconfig(root)
     args = ["kubectl", "get", "pods", "-n", namespace, "-o", "json"]
 
     result = subprocess.run(
         args,
         cwd=str(root),
-        env=_shell_env(kubeconfig),
+        env=shell_env(kube_path),
         text=True,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         check=False,
-        timeout=30,
+        timeout=15,
     )
     if result.returncode != 0 or not result.stdout.strip():
         return {}

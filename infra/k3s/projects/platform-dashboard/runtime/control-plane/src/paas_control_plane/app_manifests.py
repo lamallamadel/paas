@@ -1,19 +1,12 @@
 from __future__ import annotations
 
-import os
 import shutil
 import subprocess
 from pathlib import Path
 from typing import Any
 
+from ._runtime import shell_env
 from .app_readonly import find_app_contract
-
-
-def _shell_env() -> dict[str, str]:
-    env = dict(os.environ)
-    home = env.get("HOME", "/home/ubuntu")
-    env["PATH"] = f"{home}/bin:{env.get('PATH', '')}"
-    return env
 
 
 def app_manifests_json(root: Path, app_name: str) -> dict[str, Any]:
@@ -30,12 +23,12 @@ def app_manifests_json(root: Path, app_name: str) -> dict[str, Any]:
     result = subprocess.run(
         ["bash", str(render_script), "render", str(contract_path), str(output_dir)],
         cwd=str(root),
-        env=_shell_env(),
+        env=shell_env(""),
         text=True,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         check=False,
-        timeout=60,
+        timeout=30,
     )
 
     if result.returncode != 0:

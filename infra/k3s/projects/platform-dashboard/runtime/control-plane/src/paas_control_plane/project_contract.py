@@ -7,6 +7,7 @@ from typing import Any
 
 import yaml
 
+from ._runtime import safe_path_under_root
 from .contract_validation import ValidationResult, validate_contract_file
 from .contract_registry import restore_contract, upsert_contract_file
 
@@ -61,9 +62,10 @@ def add_app_ref_to_project_contract(
     project_name_raw = input_data.get("projectName")
 
     if project_path_raw:
-        project_path = Path(str(project_path_raw))
-        if not project_path.is_absolute():
-            project_path = root / project_path
+        raw = Path(str(project_path_raw))
+        if not raw.is_absolute():
+            raw = root / raw
+        project_path = safe_path_under_root(root, raw)
     elif project_name_raw:
         project_path = find_project_contract(root, str(project_name_raw))
     else:

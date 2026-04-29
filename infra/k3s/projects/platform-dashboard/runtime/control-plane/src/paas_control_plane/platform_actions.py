@@ -1,47 +1,31 @@
 from __future__ import annotations
 
-import os
 import subprocess
 from pathlib import Path
 from typing import Any
 
-
-def _kubeconfig(root: Path) -> str:
-    explicit = os.environ.get("PAAS_KUBECONFIG_PATH")
-    if explicit is not None:
-        return explicit
-    kubeconfig_env = os.environ.get("KUBECONFIG")
-    if kubeconfig_env:
-        return kubeconfig_env
-    if os.environ.get("PAAS_K8S_AUTH_MODE") == "incluster":
-        return ""
-    return str(root / ".kube" / "paas-dev-k3s.yaml")
+from ._runtime import kubeconfig, shell_env
 
 
-def _shell_env(kubeconfig: str) -> dict[str, str]:
-    env = dict(os.environ)
-    home = env.get("HOME", "/home/ubuntu")
-    env["PATH"] = f"{home}/bin:{env.get('PATH', '')}"
-    if kubeconfig:
-        env["KUBECONFIG"] = kubeconfig
-    return env
-
-
-def platform_restart_json(root: Path, name: str, *, dry_run: bool = False) -> dict[str, Any]:
+def platform_restart_json(root: Path, name: str, *, namespace: str | None = None, dry_run: bool = False) -> dict[str, Any]:
     if not name:
         raise ValueError("missing name")
 
     if dry_run:
         return {
             "status": "ok",
-            "message": f"dry-run restart for {name}",
+            "message": f"dry-run restart for {name} in namespace {namespace or 'default'}",
         }
 
-    kubeconfig = _kubeconfig(root)
+    kube_path = kubeconfig(root)
+    args = ["kubectl", "rollout", "restart", "deployment", name, "-o", "json"]
+    if namespace:
+        args.extend(["-n", namespace])
+
     result = subprocess.run(
-        ["kubectl", "rollout", "restart", "deployment", name, "-o", "json"],
+        args,
         cwd=str(root),
-        env=_shell_env(kubeconfig),
+        env=shell_env(kube_path),
         text=True,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
