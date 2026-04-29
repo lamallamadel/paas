@@ -133,7 +133,7 @@ spec:
           image: ghcr.io/lamallamadel/paas-dashboard:dev  # dev-only — see docs/conventions/IMAGE-TAG-POLICY.md
           imagePullPolicy: Always
           command:
-            - bash
+            - sh
             - /app/scripts/start-dashboard.sh
           ports:
             - name: http
