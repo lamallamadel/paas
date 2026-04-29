@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
-import { getKeycloakThemePreview } from "@/lib/keycloak-theme-preview";
 import { invalidAppNameResponse } from "@/lib/validate-name";
 import { getProjectThemePreviewViaControlPlane } from "@/lib/control-plane-client";
 
@@ -23,20 +22,28 @@ export async function POST(
 
   try {
     const appName = typeof body.appName === "string" ? body.appName : null;
-    const controlPlanePreview = await getProjectThemePreviewViaControlPlane(name, { appName }).catch(() => null);
-    if (controlPlanePreview) {
-      return NextResponse.json(controlPlanePreview);
+    const controlPlanePreview = await getProjectThemePreviewViaControlPlane(name, { appName });
+
+    if (!controlPlanePreview) {
+      return NextResponse.json(
+        {
+          error: "No control-plane configured. Set CONTROL_PLANE_URL to enable theme preview.",
+        },
+        { status: 503 }
+      );
     }
 
-    const preview = getKeycloakThemePreview(name, {
-      appName,
-    });
-
-    return NextResponse.json(preview);
+    return NextResponse.json(controlPlanePreview);
   } catch (error) {
     const message =
-      error instanceof Error ? error.message : "Failed to render theme preview";
+      error instanceof Error ? error.message : "Failed to render theme preview through control-plane";
 
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json(
+      {
+        error: "Control-plane unavailable — theme preview is not possible.",
+        detail: message,
+      },
+      { status: 503 }
+    );
   }
 }
