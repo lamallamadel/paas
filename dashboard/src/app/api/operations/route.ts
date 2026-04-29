@@ -11,8 +11,8 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  if (!canPerformAction("get", identity.roles)) {
-    return NextResponse.json(forbiddenActionResponse("get", identity.roles), { status: 403 });
+  if (!canPerformAction("operations:read", identity.roles)) {
+    return NextResponse.json(forbiddenActionResponse("operations:read", identity.roles), { status: 403 });
   }
 
   const url = new URL(request.url);

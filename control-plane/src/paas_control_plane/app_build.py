@@ -1,13 +1,13 @@
 from __future__ import annotations
 
 import json
-import os
 import subprocess
 from pathlib import Path
 from typing import Any
 
 import yaml
 
+from ._runtime import kubeconfig, shell_env
 from .app_readonly import find_app_contract
 
 
@@ -15,33 +15,14 @@ def _is_placeholder_image(value: Any) -> bool:
     return isinstance(value, str) and "<will-be-set-by-build>" in value
 
 
-def _kubeconfig(root: Path) -> str:
-    explicit = os.environ.get("PAAS_KUBECONFIG_PATH")
-    if explicit is not None:
-        return explicit
-    kubeconfig_env = os.environ.get("KUBECONFIG")
-    if kubeconfig_env:
-        return kubeconfig_env
-    if os.environ.get("PAAS_K8S_AUTH_MODE") == "incluster":
-        return ""
-    return str(root / ".kube" / "paas-dev-k3s.yaml")
-
-
-def _shell_env(kubeconfig: str) -> dict[str, str]:
-    env = dict(os.environ)
-    home = env.get("HOME", "/home/ubuntu")
-    env["PATH"] = f"{home}/bin:{env.get('PATH', '')}"
-    if kubeconfig:
-        env["KUBECONFIG"] = kubeconfig
-    return env
 
 
 def _kubectl_json(root: Path, args: list[str]) -> dict[str, Any]:
-    kubeconfig = _kubeconfig(root)
+    kube_path = kubeconfig(root)
     result = subprocess.run(
         ["kubectl", *args],
         cwd=str(root),
-        env=_shell_env(kubeconfig),
+        env=shell_env(kube_path),
         text=True,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,

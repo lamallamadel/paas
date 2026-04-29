@@ -19,15 +19,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  if (!canPerformAction("restart", identity.roles)) {
+  if (!canPerformAction("platform:restart", identity.roles)) {
     auditAction({
       action: "platform-restart",
       appName: "<platform>",
       requesterId,
       outcome: "forbidden",
-      detail: JSON.stringify(forbiddenActionResponse("restart", identity.roles)),
+      detail: JSON.stringify(forbiddenActionResponse("platform:restart", identity.roles)),
     });
-    return NextResponse.json(forbiddenActionResponse("restart", identity.roles), {
+    return NextResponse.json(forbiddenActionResponse("platform:restart", identity.roles), {
       status: 403,
     });
   }

@@ -25,14 +25,14 @@ export async function POST(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  if (!canPerformAction("create", identity.roles)) {
+  if (!canPerformAction("service:add", identity.roles)) {
     auditAction({
       action: "project:add-service",
       appName: `${projectName}/service`,
       requesterId,
       outcome: "forbidden",
     });
-    return NextResponse.json(forbiddenActionResponse("create", identity.roles), {
+    return NextResponse.json(forbiddenActionResponse("service:add", identity.roles), {
       status: 403,
     });
   }

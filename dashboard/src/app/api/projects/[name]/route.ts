@@ -23,6 +23,10 @@ export async function GET(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  if (!canPerformAction("project:read", identity.roles)) {
+    return NextResponse.json(forbiddenActionResponse("project:read", identity.roles), { status: 403 });
+  }
+
   const { name } = await params;
   const bad = invalidAppNameResponse(name);
   if (bad) return bad;
@@ -60,15 +64,15 @@ export async function DELETE(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  if (!canPerformAction("delete", identity.roles)) {
+  if (!canPerformAction("project:delete", identity.roles)) {
     auditAction({
       action: "project:delete",
       appName: name,
       requesterId,
       outcome: "forbidden",
-      detail: JSON.stringify(forbiddenActionResponse("delete", identity.roles)),
+      detail: JSON.stringify(forbiddenActionResponse("project:delete", identity.roles)),
     });
-    return NextResponse.json(forbiddenActionResponse("delete", identity.roles), {
+    return NextResponse.json(forbiddenActionResponse("project:delete", identity.roles), {
       status: 403,
     });
   }

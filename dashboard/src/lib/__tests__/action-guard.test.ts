@@ -42,16 +42,32 @@ describe("getPermissionsForRoles", () => {
     expect(perms).toContain("apps:create");
     expect(perms).toContain("apps:restart");
     expect(perms).toContain("apps:diagnose");
+    expect(perms).toContain("projects:read");
+    expect(perms).toContain("projects:create");
+    expect(perms).toContain("projects:deploy");
+    expect(perms).toContain("projects:delete");
+    expect(perms).toContain("services:manage");
+    expect(perms).toContain("platform:read");
+    expect(perms).toContain("platform:restart");
+    expect(perms).toContain("operations:read");
   });
 
-  it("viewer only gets apps:read", () => {
+  it("viewer gets basic read permissions", () => {
     const perms = getPermissionsForRoles(["viewer"]);
-    expect(perms).toEqual(["apps:read"]);
+    expect(perms).toContain("apps:read");
+    expect(perms).toContain("projects:read");
+    expect(perms).toContain("platform:read");
+    expect(perms).toContain("operations:read");
+    expect(perms).toHaveLength(4);
   });
 
-  it("operator cannot delete", () => {
+  it("operator permissions and restrictions", () => {
     const perms = getPermissionsForRoles(["operator"]);
     expect(perms).not.toContain("apps:delete");
+    expect(perms).not.toContain("projects:delete");
+    expect(perms).not.toContain("platform:restart");
+    expect(perms).toContain("apps:deploy");
+    expect(perms).toContain("projects:create");
   });
 });
 
