@@ -18,7 +18,6 @@ data:
   NODE_ENV: "production"
   PORT: "3000"
   LOG_LEVEL: "info"
-  DASHBOARD_MODE: "readwrite"
   AUTH_MODE: "required"
   PAAS_K8S_AUTH_MODE: "incluster"
   PAAS_NAMESPACE: "platform-dashboard"

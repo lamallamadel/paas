@@ -8,10 +8,10 @@ import { ProjectStatusBanner } from "./project-status-banner";
 
 export function ProjectOverview({
   initialProject,
-  readOnly,
+  readOnly = false,
 }: {
   initialProject: ProjectInfo;
-  readOnly: boolean;
+  readOnly?: boolean;
 }) {
   const [project, setProject] = useState(initialProject);
   const [deploying, setDeploying] = useState(false);

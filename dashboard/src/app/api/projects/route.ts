@@ -1,8 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
 import { createProjectViaControlPlane, listProjectsViaControlPlane } from "@/lib/control-plane-client";
-import { readOnlyErrorResponse } from "@/lib/read-only";
-import { isReadOnlyMode } from "@/lib/runtime-config";
 import {
   auditAction,
   canPerformAction,
@@ -57,10 +55,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(forbiddenActionResponse("project:create", identity.roles), {
       status: 403,
     });
-  }
-
-  if (isReadOnlyMode) {
-    return NextResponse.json(readOnlyErrorResponse(), { status: 409 });
   }
 
   if (!checkRateLimit("project:create", requesterId)) {
@@ -118,7 +112,6 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ error: errorMessage }, { status: 500 });
   }
-
 
   auditAction({
     action: "project:create",

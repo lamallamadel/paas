@@ -8,10 +8,10 @@ import { apiGet } from "@/lib/ui-api";
 
 export function ProjectDetailClient({ 
   name, 
-  readOnly 
+  readOnly = false 
 }: { 
   name: string; 
-  readOnly: boolean;
+  readOnly?: boolean;
 }) {
   const [project, setProject] = useState<ProjectInfo | null>(null);
   const [loading, setLoading] = useState(true);

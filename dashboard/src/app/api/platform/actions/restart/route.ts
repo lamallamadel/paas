@@ -1,7 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
-import { readOnlyErrorResponse } from "@/lib/read-only";
-import { isReadOnlyMode } from "@/lib/runtime-config";
 import { restartPlatformDeploymentViaControlPlane } from "@/lib/control-plane-client";
 import {
   canPerformAction,
@@ -30,10 +28,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(forbiddenActionResponse("platform:restart", identity.roles), {
       status: 403,
     });
-  }
-
-  if (isReadOnlyMode) {
-    return NextResponse.json(readOnlyErrorResponse(), { status: 409 });
   }
 
   if (!checkRateLimit("restart", requesterId)) {

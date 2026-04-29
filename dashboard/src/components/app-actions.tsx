@@ -11,10 +11,10 @@ import { OperationSummary } from "./operation-summary";
 
 export function AppActions({
   app,
-  readOnly,
+  readOnly = false,
 }: {
   app: AppInfo;
-  readOnly: boolean;
+  readOnly?: boolean;
 }) {
   const router = useRouter();
   const { pushToast } = useToast();

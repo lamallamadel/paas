@@ -10,10 +10,10 @@ import { Rocket, Plus } from "lucide-react";
 
 export function ProjectAppsClient({ 
   name, 
-  readOnly 
+  readOnly = false 
 }: { 
   name: string; 
-  readOnly: boolean;
+  readOnly?: boolean;
 }) {
   const [project, setProject] = useState<ProjectInfo | null>(null);
   const [apps, setApps] = useState<AppInfo[]>([]);

@@ -9,8 +9,6 @@ import {
   forbiddenActionResponse,
   getRequesterId,
 } from "@/lib/action-guard";
-import { readOnlyErrorResponse } from "@/lib/read-only";
-import { isReadOnlyMode } from "@/lib/runtime-config";
 
 export const dynamic = "force-dynamic";
 
@@ -40,10 +38,6 @@ export async function POST(
     return NextResponse.json(forbiddenActionResponse("project:deploy", identity.roles), {
       status: 403,
     });
-  }
-
-  if (isReadOnlyMode) {
-    return NextResponse.json(readOnlyErrorResponse(), { status: 409 });
   }
 
   if (!checkRateLimit("project:deploy", requesterId)) {

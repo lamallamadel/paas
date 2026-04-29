@@ -8,7 +8,7 @@ import { LoadingPanel, ErrorPanel } from "@/components/ui-state";
 import { apiGet } from "@/lib/ui-api";
 import type { ProjectInfo, AppInfo, ProjectListPayload } from "@/lib/types";
 
-export function HomeDashboardClient({ readOnly }: { readOnly: boolean }) {
+export function HomeDashboardClient({ readOnly = false }: { readOnly?: boolean }) {
   const [projects, setProjects] = useState<ProjectInfo[]>([]);
   const [apps, setApps] = useState<AppInfo[]>([]);
   const [loading, setLoading] = useState(true);

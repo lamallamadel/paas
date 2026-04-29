@@ -4,14 +4,13 @@ import fs from "fs";
 import path from "path";
 import * as yaml from "js-yaml";
 import { getProjectContractPath } from "@/lib/contracts";
-import { readOnlyErrorResponse } from "@/lib/read-only";
 import {
   addProjectAppRefViaControlPlane,
   buildAppViaControlPlane,
   createAppContractViaControlPlane,
   deployAppViaControlPlane,
 } from "@/lib/control-plane-client";
-import { isReadOnlyMode, repoRoot } from "@/lib/runtime-config";
+import { repoRoot } from "@/lib/runtime-config";
 import {
   auditAction,
   canPerformAction,
@@ -64,10 +63,6 @@ export async function POST(
     return NextResponse.json(forbiddenActionResponse("create", identity.roles), {
       status: 403,
     });
-  }
-
-  if (isReadOnlyMode) {
-    return NextResponse.json(readOnlyErrorResponse(), { status: 409 });
   }
 
   if (!checkRateLimit("create", requesterId)) {

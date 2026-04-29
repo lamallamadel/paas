@@ -8,10 +8,10 @@ import { AppStatusBanner } from "./app-status-banner";
 
 export function AppOverview({
   initialApp,
-  readOnly,
+  readOnly = false,
 }: {
   initialApp: AppInfo;
-  readOnly: boolean;
+  readOnly?: boolean;
 }) {
   const [app, setApp] = useState(initialApp);
   const [loading, setLoading] = useState(false);

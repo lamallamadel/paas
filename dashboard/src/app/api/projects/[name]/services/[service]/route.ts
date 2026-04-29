@@ -8,8 +8,6 @@ import {
   forbiddenActionResponse,
   getRequesterId,
 } from "@/lib/action-guard";
-import { isReadOnlyMode } from "@/lib/runtime-config";
-import { readOnlyErrorResponse } from "@/lib/read-only";
 
 export const dynamic = "force-dynamic";
 
@@ -62,10 +60,6 @@ export async function DELETE(
     return NextResponse.json(forbiddenActionResponse("destroy", identity.roles), {
       status: 403,
     });
-  }
-
-  if (isReadOnlyMode) {
-    return NextResponse.json(readOnlyErrorResponse(), { status: 409 });
   }
 
   if (!checkRateLimit("destroy", requesterId)) {

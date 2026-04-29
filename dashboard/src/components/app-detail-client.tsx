@@ -8,10 +8,10 @@ import { apiGet } from "@/lib/ui-api";
 
 export function AppDetailClient({ 
   name, 
-  readOnly 
+  readOnly = false 
 }: { 
   name: string; 
-  readOnly: boolean;
+  readOnly?: boolean;
 }) {
   const [app, setApp] = useState<AppInfo | null>(null);
   const [loading, setLoading] = useState(true);

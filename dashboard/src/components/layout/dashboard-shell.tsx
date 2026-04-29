@@ -4,10 +4,10 @@ import { SidebarShell } from "./sidebar-shell";
 
 export function DashboardShell({
   children,
-  readOnly,
+  readOnly = false,
 }: {
   children: React.ReactNode;
-  readOnly: boolean;
+  readOnly?: boolean;
 }) {
   return (
     <div className="min-h-screen bg-[var(--color-bg)] xl:flex">

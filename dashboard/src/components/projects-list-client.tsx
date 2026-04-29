@@ -8,7 +8,7 @@ import { apiGet } from "@/lib/ui-api";
 import type { ProjectInfo, ProjectListPayload } from "@/lib/types";
 import { Plus, FolderKanban } from "lucide-react";
 
-export function ProjectsListClient({ readOnly }: { readOnly: boolean }) {
+export function ProjectsListClient({ readOnly = false }: { readOnly?: boolean }) {
   const [projects, setProjects] = useState<ProjectInfo[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

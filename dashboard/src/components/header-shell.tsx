@@ -17,10 +17,10 @@ import {
 
 export function HeaderShell({
   authEnabled,
-  readOnly,
+  readOnly = false,
 }: {
   authEnabled: boolean;
-  readOnly: boolean;
+  readOnly?: boolean;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
