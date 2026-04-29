@@ -60,7 +60,7 @@ describe("requireIdentity", () => {
       email: "test@example.com",
       sub: "123",
       roles: ["operator"],
-    } as any);
+    } as unknown as import("next-auth/jwt").JWT);
 
     const identity = await requireIdentity(mockRequest);
     expect(identity.authenticated).toBe(true);
