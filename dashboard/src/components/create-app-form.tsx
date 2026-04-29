@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { buildContractYaml, type SourceType } from "@/lib/contract-draft";
+import { type SourceType } from "@/lib/contract-draft";
 import { ContractPreview } from "./contract-preview";
 import { useToast } from "./toast-provider";
 
@@ -42,6 +42,7 @@ export function CreateAppForm({ projectName }: { projectName?: string } = {}) {
   const [warning, setWarning] = useState<string | null>(null);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const [isValid, setIsValid] = useState<boolean | null>(null);
+  const [previewYaml, setPreviewYaml] = useState("");
   const [form, setForm] = useState<FormData>({
     name: "",
     profile: "default",
@@ -128,7 +129,6 @@ export function CreateAppForm({ projectName }: { projectName?: string } = {}) {
   };
 
   const defaultPort = form.profile === "nginx" ? "80" : "8080";
-  const previewYaml = useMemo(() => buildContractYaml(form), [form]);
 
   const isValidName = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(form.name);
   const hasValidSource =
@@ -155,6 +155,7 @@ export function CreateAppForm({ projectName }: { projectName?: string } = {}) {
     if (!form.name || !isValidName) {
       setIsValid(null);
       setValidationErrors([]);
+      setPreviewYaml("");
       return;
     }
 
@@ -172,10 +173,12 @@ export function CreateAppForm({ projectName }: { projectName?: string } = {}) {
         }
         setIsValid(Boolean(data.valid));
         setValidationErrors(data.errors ?? []);
+        setPreviewYaml(typeof data.yaml === "string" ? data.yaml : "");
       } catch {
         if (active) {
           setIsValid(false);
           setValidationErrors(["Unable to validate draft contract"]);
+          setPreviewYaml("");
         }
       }
     }, 400);
