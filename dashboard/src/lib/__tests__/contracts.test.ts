@@ -8,7 +8,12 @@ vi.mock("../runtime-config", () => ({
   repoRoot: "/tmp/test-repo",
 }));
 
-import { listContracts, getContractPath } from "../contracts";
+import {
+  listContracts,
+  getContractPath,
+  listProjectContracts,
+  getProjectContractPath,
+} from "../contracts";
 
 const CONTRACTS_DIR = "/tmp/test-contracts";
 
@@ -72,5 +77,29 @@ describe("getContractPath", () => {
 
   it("returns null for non-existent app", () => {
     expect(getContractPath("does-not-exist")).toBeNull();
+  });
+});
+
+describe("listProjectContracts", () => {
+  it("returns project contracts from .project.yaml files", () => {
+    fs.writeFileSync(
+      path.join(CONTRACTS_DIR, "my-proj.project.yaml"),
+      "name: my-proj\nnamespace: project-my-proj\n"
+    );
+    const result = listProjectContracts();
+    expect(result).toHaveLength(1);
+    expect(result[0].name).toBe("my-proj");
+    expect(result[0].contractPath).toContain("my-proj.project.yaml");
+  });
+});
+
+describe("getProjectContractPath", () => {
+  it("returns path for existing project", () => {
+    fs.writeFileSync(
+      path.join(CONTRACTS_DIR, "target.project.yaml"),
+      "name: target\n"
+    );
+    const result = getProjectContractPath("target");
+    expect(result).toContain("target.project.yaml");
   });
 });

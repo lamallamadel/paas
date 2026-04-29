@@ -7,7 +7,7 @@ from typing import Any
 
 import yaml
 
-from ._runtime import kubeconfig, shell_env, timeout_seconds
+from ._runtime import kubeconfig, shell_env, command_timeout_seconds
 from .contract_registry import restore_contracts
 from .project_contract import find_project_contract
 
@@ -106,7 +106,7 @@ def _run_runtime_command(
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         check=False,
-        timeout=timeout_seconds(),
+        timeout=command_timeout_seconds(),
     )
 
     if result.returncode not in _allowed_exit_codes(command):

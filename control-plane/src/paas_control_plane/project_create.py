@@ -1,9 +1,7 @@
 from __future__ import annotations
 
 import json
-import os
 import re
-import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -12,36 +10,6 @@ from .contract_registry import upsert_contract_file
 
 PROJECT_NAME_RE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
 ALLOWED_PROFILES = {"default", "web", "api"}
-
-
-def _shell_env() -> dict[str, str]:
-    env = dict(os.environ)
-    home = env.get("HOME", "/home/ubuntu")
-    env["PATH"] = f"{home}/bin:{env.get('PATH', '')}"
-    return env
-
-
-def _extract_json_object(output: str) -> dict[str, Any]:
-    trimmed = output.strip()
-    if not trimmed:
-        raise ValueError("empty JSON output from project create")
-
-    lines = trimmed.splitlines()
-    for index in range(len(lines) - 1, -1, -1):
-        candidate = "\n".join(lines[index:]).strip()
-        if not candidate.startswith("{"):
-            continue
-        try:
-            payload = json.loads(candidate)
-        except json.JSONDecodeError:
-            continue
-        if isinstance(payload, dict):
-            return payload
-
-    payload = json.loads(trimmed)
-    if not isinstance(payload, dict):
-        raise ValueError("project create JSON output must be an object")
-    return payload
 
 
 def create_project_json(root: Path, name: str, profile: str | None = None) -> dict[str, Any]:

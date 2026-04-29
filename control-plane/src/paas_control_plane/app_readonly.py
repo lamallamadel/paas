@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 import json
-import os
 import subprocess
 from pathlib import Path
 from typing import Any
 
 import yaml
+
+from ._runtime import command_timeout_seconds, kubeconfig, shell_env
 
 
 def _examples_dir(root: Path) -> Path:
@@ -50,36 +51,6 @@ def list_app_contracts(root: Path) -> list[tuple[str, Path]]:
     return apps
 
 
-def _kubeconfig(root: Path) -> str:
-    explicit = os.environ.get("PAAS_KUBECONFIG_PATH")
-    if explicit is not None:
-        return explicit
-    kubeconfig_env = os.environ.get("KUBECONFIG")
-    if kubeconfig_env:
-        return kubeconfig_env
-    if os.environ.get("PAAS_K8S_AUTH_MODE") == "incluster":
-        return ""
-    return str(root / ".kube" / "paas-dev-k3s.yaml")
-
-
-def _timeout_seconds() -> float:
-    raw = os.environ.get("PAAS_CONTROL_PLANE_COMMAND_TIMEOUT_MS", "45000")
-    try:
-        timeout_ms = int(raw)
-    except ValueError:
-        timeout_ms = 45000
-    return max(timeout_ms, 1000) / 1000
-
-
-def _shell_env(kubeconfig: str) -> dict[str, str]:
-    env = dict(os.environ)
-    home = env.get("HOME", "/home/ubuntu")
-    env["PATH"] = f"{home}/bin:{env.get('PATH', '')}"
-    if kubeconfig:
-        env["KUBECONFIG"] = kubeconfig
-    return env
-
-
 def _extract_json(output: str) -> dict[str, Any]:
     trimmed = output.strip()
     if not trimmed:
@@ -117,7 +88,7 @@ def _run_runtime_command(root: Path, command: str, contract_path: Path) -> dict[
     if not helper.exists():
         raise FileNotFoundError(f"paas JSON helper not found: {helper}")
 
-    kubeconfig = _kubeconfig(root)
+    kube_path = kubeconfig(root)
     args = [
         "python3",
         str(helper),
@@ -127,18 +98,18 @@ def _run_runtime_command(root: Path, command: str, contract_path: Path) -> dict[
         "--root",
         str(root),
     ]
-    if kubeconfig:
-        args.extend(["--kubeconfig", kubeconfig])
+    if kube_path:
+        args.extend(["--kubeconfig", kube_path])
 
     result = subprocess.run(
         args,
         cwd=str(root),
-        env=_shell_env(kubeconfig),
+        env=shell_env(kube_path),
         text=True,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         check=False,
-        timeout=_timeout_seconds(),
+        timeout=command_timeout_seconds(),
     )
 
     if result.returncode not in _allowed_exit_codes(command):

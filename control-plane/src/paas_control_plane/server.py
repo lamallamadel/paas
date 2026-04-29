@@ -81,7 +81,7 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             self.handle_project_readonly(project_name, view)
             return
 
-        self.write_json(404, {"error": "not found"})
+        self.write_json(404, {\"success\": False, \"error\": "not found"})
 
     def do_POST(self) -> None:
         path = urlparse(self.path).path
@@ -143,7 +143,7 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             self.handle_add_project_app_ref(project_app_match)
             return
 
-        self.write_json(404, {"error": "not found"})
+        self.write_json(404, {\"success\": False, \"error\": "not found"})
 
 
 
@@ -251,29 +251,29 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             try:
                 limit = int(raw_limit)
             except ValueError:
-                self.write_json(400, {"error": "limit must be an integer"})
+                self.write_json(400, {\"success\": False, \"error\": "limit must be an integer"})
                 return
             status = raw_status if raw_status in {"accepted", "running", "succeeded", "failed"} else None
             self.write_json(200, list_operations_json(ROOT_DIR, limit=limit, status=status))
         except Exception as exc:
-            self.write_json(500, {"error": str(exc)})
+            self.write_json(500, {\"success\": False, \"error\": str(exc)})
 
     def handle_create_operation(self) -> None:
         try:
             body = self.read_json()
             self.write_json(202, create_operation_json(ROOT_DIR, body))
         except ValueError as exc:
-            self.write_json(400, {"error": str(exc)})
+            self.write_json(400, {\"success\": False, \"error\": str(exc)})
         except Exception as exc:
-            self.write_json(500, {"error": str(exc)})
+            self.write_json(500, {\"success\": False, \"error\": str(exc)})
 
     def handle_run_operation(self, operation_id: str) -> None:
         try:
             self.write_json(200, run_operation_json(ROOT_DIR, operation_id))
         except OperationNotFound:
-            self.write_json(404, {"error": "operation not found"})
+            self.write_json(404, {\"success\": False, \"error\": "operation not found"})
         except Exception as exc:
-            self.write_json(500, {"error": str(exc)})
+            self.write_json(500, {\"success\": False, \"error\": str(exc)})
 
     def handle_reconcile_operations(self) -> None:
         try:
@@ -282,21 +282,21 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             try:
                 limit = int(raw_limit)
             except (TypeError, ValueError):
-                self.write_json(400, {"error": "limit must be an integer"})
+                self.write_json(400, {\"success\": False, \"error\": "limit must be an integer"})
                 return
             self.write_json(200, reconcile_operations_json(ROOT_DIR, limit=limit))
         except ValueError as exc:
-            self.write_json(400, {"error": str(exc)})
+            self.write_json(400, {\"success\": False, \"error\": str(exc)})
         except Exception as exc:
-            self.write_json(500, {"error": str(exc)})
+            self.write_json(500, {\"success\": False, \"error\": str(exc)})
 
     def handle_get_operation(self, operation_id: str) -> None:
         try:
             self.write_json(200, get_operation_json(ROOT_DIR, operation_id))
         except OperationNotFound:
-            self.write_json(404, {"error": "operation not found"})
+            self.write_json(404, {\"success\": False, \"error\": "operation not found"})
         except Exception as exc:
-            self.write_json(500, {"error": str(exc)})
+            self.write_json(500, {\"success\": False, \"error\": str(exc)})
 
     def handle_create_project(self) -> None:
         try:
@@ -304,10 +304,10 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             name = body.get("name")
             profile = body.get("profile")
             if not isinstance(name, str) or not name:
-                self.write_json(400, {"error": "name is required"})
+                self.write_json(400, {\"success\": False, \"error\": "name is required"})
                 return
             if profile is not None and not isinstance(profile, str):
-                self.write_json(400, {"error": "profile must be a string"})
+                self.write_json(400, {\"success\": False, \"error\": "profile must be a string"})
                 return
             if self.wants_operation_response(body):
                 self.write_json(
@@ -325,13 +325,13 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
                 return
             self.write_json(200, create_project_json(ROOT_DIR, name, profile))
         except FileExistsError as exc:
-            self.write_json(409, {"error": str(exc)})
+            self.write_json(409, {\"success\": False, \"error\": str(exc)})
         except ValueError as exc:
-            self.write_json(400, {"error": str(exc)})
+            self.write_json(400, {\"success\": False, \"error\": str(exc)})
         except subprocess.TimeoutExpired:
-            self.write_json(504, {"error": "control-plane runtime command timed out"})
+            self.write_json(504, {\"success\": False, \"error\": "control-plane runtime command timed out"})
         except Exception as exc:
-            self.write_json(500, {"error": str(exc)})
+            self.write_json(500, {\"success\": False, \"error\": str(exc)})
 
     def handle_platform_restart(self) -> None:
         try:
@@ -339,7 +339,7 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             name = body.get("name")
             namespace = body.get("namespace")
             if not isinstance(name, str) or not name:
-                self.write_json(400, {"error": "missing name"})
+                self.write_json(400, {\"success\": False, \"error\": "missing name"})
                 return
             dry_run = body.get("dryRun") is True
             if self.wants_operation_response(body):
@@ -358,17 +358,17 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
                 return
             self.write_json(200, platform_restart_json(ROOT_DIR, name, namespace=namespace, dry_run=dry_run))
         except subprocess.TimeoutExpired:
-            self.write_json(504, {"error": "control-plane runtime command timed out"})
+            self.write_json(504, {\"success\": False, \"error\": "control-plane runtime command timed out"})
         except Exception as exc:
-            self.write_json(500, {"error": "restart failed", "detail": str(exc)})
+            self.write_json(500, {\"success\": False, \"error\": "restart failed", "detail": str(exc)})
 
     def handle_platform_readonly(self, module: str) -> None:
         try:
             self.write_json(200, platform_module_json(ROOT_DIR, module))
         except subprocess.TimeoutExpired:
-            self.write_json(504, {"error": "control-plane runtime command timed out"})
+            self.write_json(504, {\"success\": False, \"error\": "control-plane runtime command timed out"})
         except Exception as exc:
-            self.write_json(500, {"error": str(exc)})
+            self.write_json(500, {\"success\": False, \"error\": str(exc)})
 
     def handle_app_readonly(self, app_name: str | None, view: str) -> None:
         try:
@@ -376,7 +376,7 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
                 self.write_json(200, list_apps_json(ROOT_DIR))
                 return
             if not app_name:
-                self.write_json(400, {"error": "app name is required"})
+                self.write_json(400, {\"success\": False, \"error\": "app name is required"})
                 return
             if view == "info":
                 self.write_json(200, app_info_json(ROOT_DIR, app_name))
@@ -428,13 +428,13 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             if view == "build":
                 self.write_json(200, app_build_status_json(ROOT_DIR, app_name))
                 return
-            self.write_json(404, {"error": "not found"})
+            self.write_json(404, {\"success\": False, \"error\": "not found"})
         except FileNotFoundError as exc:
-            self.write_json(404, {"error": str(exc)})
+            self.write_json(404, {\"success\": False, \"error\": str(exc)})
         except subprocess.TimeoutExpired:
-            self.write_json(504, {"error": "control-plane runtime command timed out"})
+            self.write_json(504, {\"success\": False, \"error\": "control-plane runtime command timed out"})
         except Exception as exc:
-            self.write_json(500, {"error": str(exc)})
+            self.write_json(500, {\"success\": False, \"error\": str(exc)})
 
     def handle_app_operation(self, app_name: str, operation: str) -> None:
         try:
@@ -470,7 +470,7 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             if operation == "delete":
                 self.write_json(200, delete_app_json(ROOT_DIR, app_name, purge=bool(body.get("purge", False))))
                 return
-            self.write_json(404, {"error": "not found"})
+            self.write_json(404, {\"success\": False, \"error\": "not found"})
         except FileNotFoundError as exc:
             self.write_json(404, {"success": False, "error": str(exc)})
         except subprocess.TimeoutExpired:
@@ -503,7 +503,7 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             if operation == "delete":
                 self.write_json(200, delete_project_json(ROOT_DIR, project_name, purge=bool(body.get("purge", False))))
                 return
-            self.write_json(404, {"error": "not found"})
+            self.write_json(404, {\"success\": False, \"error\": "not found"})
         except FileNotFoundError as exc:
             self.write_json(404, {"success": False, "error": str(exc)})
         except subprocess.TimeoutExpired:
@@ -517,7 +517,7 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
                 self.write_json(200, list_projects_json(ROOT_DIR))
                 return
             if not project_name:
-                self.write_json(400, {"error": "project name is required"})
+                self.write_json(400, {\"success\": False, \"error\": "project name is required"})
                 return
             if view == "info":
                 self.write_json(200, project_info_json(ROOT_DIR, project_name))
@@ -537,13 +537,13 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             if view == "topology":
                 self.write_json(200, project_topology_json(ROOT_DIR, project_name))
                 return
-            self.write_json(404, {"error": "not found"})
+            self.write_json(404, {\"success\": False, \"error\": "not found"})
         except FileNotFoundError as exc:
-            self.write_json(404, {"error": str(exc)})
+            self.write_json(404, {\"success\": False, \"error\": str(exc)})
         except subprocess.TimeoutExpired:
-            self.write_json(504, {"error": "control-plane runtime command timed out"})
+            self.write_json(504, {\"success\": False, \"error\": "control-plane runtime command timed out"})
         except Exception as exc:
-            self.write_json(500, {"error": str(exc)})
+            self.write_json(500, {\"success\": False, \"error\": str(exc)})
 
     def handle_project_theme_preview(self, project_name: str) -> None:
         try:
@@ -558,22 +558,22 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
                 ),
             )
         except FileNotFoundError as exc:
-            self.write_json(404, {"error": str(exc)})
+            self.write_json(404, {\"success\": False, \"error\": str(exc)})
         except Exception as exc:
-            self.write_json(500, {"error": str(exc)})
+            self.write_json(500, {\"success\": False, \"error\": str(exc)})
 
     def handle_project_service_info(self, project_name: str, service_type: str | None) -> None:
         try:
             if not service_type:
-                self.write_json(400, {"error": "service type is required"})
+                self.write_json(400, {\"success\": False, \"error\": "service type is required"})
                 return
             self.write_json(200, service_info_json(ROOT_DIR, project_name, service_type))
         except FileNotFoundError as exc:
-            self.write_json(404, {"error": str(exc)})
+            self.write_json(404, {\"success\": False, \"error\": str(exc)})
         except subprocess.TimeoutExpired:
-            self.write_json(504, {"error": "control-plane runtime command timed out"})
+            self.write_json(504, {\"success\": False, \"error\": "control-plane runtime command timed out"})
         except Exception as exc:
-            self.write_json(500, {"error": str(exc)})
+            self.write_json(500, {\"success\": False, \"error\": str(exc)})
 
     def handle_project_service_action(
         self,
@@ -596,7 +596,7 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
                 elif action == "detach":
                     operation_type = "project.service.detach"
                 else:
-                    self.write_json(404, {"error": "not found"})
+                    self.write_json(404, {\"success\": False, \"error\": "not found"})
                     return
                 self.write_json(
                     202,
@@ -677,7 +677,7 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
                 self.write_json(200, detach_service_json(ROOT_DIR, project_name, service_type, app_name))
                 return
 
-            self.write_json(404, {"error": "not found"})
+            self.write_json(404, {\"success\": False, \"error\": "not found"})
         except FileNotFoundError as exc:
             self.write_json(404, {"success": False, "error": str(exc)})
         except subprocess.TimeoutExpired:
@@ -736,7 +736,7 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             body = self.read_json()
             kind = body.get("kind")
             if kind not in ("app", "project"):
-                self.write_json(400, {"error": "kind must be app or project"})
+                self.write_json(400, {\"success\": False, \"error\": "kind must be app or project"})
                 return
 
             if isinstance(body.get("yaml"), str):
@@ -744,12 +744,12 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             elif isinstance(body.get("path"), str):
                 result = validate_contract_file(body["path"], kind, ROOT_DIR)
             else:
-                self.write_json(400, {"error": "request must include yaml or path"})
+                self.write_json(400, {\"success\": False, \"error\": "request must include yaml or path"})
                 return
 
             self.write_json(200, validation_result_dict(result))
         except Exception as exc:
-            self.write_json(500, {"error": str(exc)})
+            self.write_json(500, {\"success\": False, \"error\": str(exc)})
 
     def read_json(self) -> dict[str, Any]:
         size = int(self.headers.get("content-length", "0") or "0")
