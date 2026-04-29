@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT_DIR"
 
-TMP_DIR="$(mktemp -d)"
+TMP_DIR="$(mktemp -d -p $ROOT_DIR)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 PROJECT_COPY="$TMP_DIR/project-dashboard.project.yaml"

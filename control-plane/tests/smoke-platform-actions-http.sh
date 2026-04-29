@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT_DIR"
 
-TMP_DIR="$(mktemp -d)"
+TMP_DIR="$(mktemp -d -p $ROOT_DIR)"
 PORT="${PAAS_CONTROL_PLANE_SMOKE_PORT:-8799}"
 LOG_FILE="/tmp/paas-control-plane-platform-actions-http.log"
 export PAAS_KUBECONFIG_PATH="$TMP_DIR/missing-kubeconfig.yaml"
