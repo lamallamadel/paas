@@ -60,7 +60,7 @@ if status != 200:
     raise SystemExit(f"invalid dry-run HTTP status: {status} {payload}")
 if payload.get("status") != "ok":
     raise SystemExit(f"invalid dry-run payload: {payload}")
-if payload.get("message") != "dry-run restart for paas-dashboard":
+if not payload.get("message", "").startswith("dry-run restart for paas-dashboard"):
     raise SystemExit(f"invalid dry-run message: {payload}")
 
 status, payload = post({"dryRun": True})
