@@ -2,8 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
 import { canPerformAction, forbiddenActionResponse } from "@/lib/action-guard";
 import { invalidAppNameResponse } from "@/lib/validate-name";
-import { getContractPath } from "@/lib/contracts";
-import { validateContractViaControlPlane } from "@/lib/control-plane-client";
+import { getAppInfoViaControlPlane, validateContractViaControlPlane } from "@/lib/control-plane-client";
 
 export const dynamic = "force-dynamic";
 
@@ -22,9 +21,25 @@ export async function GET(
   const { name } = await params;
   const bad = invalidAppNameResponse(name);
   if (bad) return bad;
-  const contractPath = getContractPath(name);
+  const appInfo = await getAppInfoViaControlPlane(name);
+  if (!appInfo) {
+    return NextResponse.json(
+      { error: "Control-plane unavailable for app lookup", source: "control-plane" },
+      { status: 503 }
+    );
+  }
+
+  const appInfoRecord = appInfo as unknown as Record<string, unknown>;
+  const contractPath =
+    typeof appInfoRecord.contractPath === "string"
+      ? appInfoRecord.contractPath
+      : "";
+
   if (!contractPath) {
-    return NextResponse.json({ error: "App not found" }, { status: 404 });
+    return NextResponse.json(
+      { error: "App contract path not available from control-plane", source: "control-plane" },
+      { status: 404 }
+    );
   }
 
   const validation = await validateContractViaControlPlane({
