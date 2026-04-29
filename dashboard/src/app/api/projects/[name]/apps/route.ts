@@ -1,16 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
-import fs from "fs";
-import path from "path";
-import * as yaml from "js-yaml";
-import { getProjectContractPath } from "@/lib/contracts";
 import {
   addProjectAppRefViaControlPlane,
   buildAppViaControlPlane,
   createAppContractViaControlPlane,
   deployAppViaControlPlane,
 } from "@/lib/control-plane-client";
-import { repoRoot } from "@/lib/runtime-config";
 import {
   auditAction,
   canPerformAction,
@@ -20,26 +15,6 @@ import {
 } from "@/lib/action-guard";
 
 export const dynamic = "force-dynamic";
-
-function resolveProjectNamespace(
-  contract: Record<string, unknown>,
-  projectName: string
-): string {
-  const namespace = contract.namespace;
-  if (
-    namespace &&
-    typeof namespace === "object" &&
-    "name" in namespace &&
-    typeof namespace.name === "string" &&
-    namespace.name
-  ) {
-    return namespace.name;
-  }
-
-  return contract.scope === "platform"
-    ? `platform-${projectName}`
-    : `project-${projectName}`;
-}
 
 export async function POST(
   request: NextRequest,
@@ -129,53 +104,13 @@ export async function POST(
     );
   }
 
-  // Find the project contract file
-  const relPath = getProjectContractPath(projectName);
-  if (!relPath) {
-    return NextResponse.json(
-      { error: `Project "${projectName}" not found` },
-      { status: 404 }
-    );
-  }
-
-  const absPath = path.join(repoRoot, relPath);
-  let raw: string;
-  try {
-    raw = fs.readFileSync(absPath, "utf-8");
-  } catch {
-    return NextResponse.json(
-      { error: "Failed to read project contract" },
-      { status: 500 }
-    );
-  }
-
-  let contract: Record<string, unknown>;
-  try {
-    contract = yaml.load(raw) as Record<string, unknown>;
-  } catch {
-    return NextResponse.json(
-      { error: "Failed to parse project contract" },
-      { status: 500 }
-    );
-  }
-
-  // Check for duplicate app name in project
-  const apps = (contract.apps as Array<Record<string, unknown>>) || [];
-  if (apps.some((a) => a.name === appName || (a.ref && String(a.ref).includes(`${appName}.app.yaml`)))) {
-    return NextResponse.json(
-      { error: `App "${appName}" already exists in project "${projectName}"` },
-      { status: 409 }
-    );
-  }
-
   // Step 1: Create the standalone .app.yaml through the control-plane.
-  const projectNamespace = resolveProjectNamespace(contract, projectName);
 
   let createResult: { contractPath?: string; source: "control-plane" | "legacy" };
   try {
     const controlPlaneResult = await createAppContractViaControlPlane({
       name: appName,
-      namespace: projectNamespace,
+      projectName,
       profile,
       sourceType: sourceType || "image",
       image,
@@ -235,7 +170,6 @@ export async function POST(
   const projectUpdateSource = "control-plane" as const;
   try {
     const controlPlaneProjectUpdate = await addProjectAppRefViaControlPlane(projectName, {
-      projectPath: relPath,
       appRef: createResult.contractPath,
       write: true,
     });

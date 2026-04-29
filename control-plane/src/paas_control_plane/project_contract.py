@@ -49,6 +49,41 @@ def find_project_contract(root: Path, project_name: str) -> Path:
     raise FileNotFoundError(f"project contract not found for project: {project_name}")
 
 
+
+def resolve_project_namespace(root: Path, project_name: str) -> str:
+    project_path = find_project_contract(root, project_name)
+    project = _load_yaml(project_path)
+
+    namespace = project.get("namespace")
+    if isinstance(namespace, dict) and isinstance(namespace.get("name"), str) and namespace["name"].strip():
+        return namespace["name"].strip()
+
+    scope = str(project.get("scope") or "project")
+    return f"platform-{project_name}" if scope == "platform" else f"project-{project_name}"
+
+
+def project_contains_app(root: Path, project_name: str, app_name: str, app_ref: str | None = None) -> bool:
+    project_path = find_project_contract(root, project_name)
+    project = _load_yaml(project_path)
+    apps = project.get("apps") or []
+
+    if not isinstance(apps, list):
+        raise ValueError("project apps must be a list")
+
+    for item in apps:
+        if not isinstance(item, dict):
+            continue
+        if item.get("name") == app_name:
+            return True
+        ref = item.get("ref")
+        if isinstance(ref, str):
+            if app_ref and ref == app_ref:
+                return True
+            if ref.endswith(f"/{app_name}.app.yaml") or ref == f"{app_name}.app.yaml":
+                return True
+
+    return False
+
 def add_app_ref_to_project_contract(
     input_data: dict[str, Any],
     root: Path,

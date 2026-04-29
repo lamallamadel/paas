@@ -10,6 +10,7 @@ import yaml
 from ._runtime import safe_path_under_root
 from .contract_validation import ValidationResult, validate_contract_file
 from .contract_registry import upsert_contract_file
+from .project_contract import project_contains_app, resolve_project_namespace
 
 APP_NAME_RE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
 
@@ -53,7 +54,12 @@ def build_app_contract_dict(input_data: dict[str, Any]) -> dict[str, Any]:
 
     port = _int(input_data, "port", 80 if profile == "nginx" else 8080)
     replicas = _int(input_data, "replicas", 1)
-    namespace = _string(input_data, "namespace", f"project-{name}").strip() or f"project-{name}"
+    namespace = _string(input_data, "namespace").strip()
+    project_name = _string(input_data, "projectName").strip()
+    if not namespace and project_name:
+        namespace = resolve_project_namespace(Path(str(input_data.get("_root"))), project_name)
+    if not namespace:
+        namespace = f"project-{name}"
     host = _string(input_data, "host", f"{name}.dev.local").strip() or f"{name}.dev.local"
 
     image = _string(input_data, "image", "").strip()
@@ -141,9 +147,12 @@ def build_app_contract_dict(input_data: dict[str, Any]) -> dict[str, Any]:
     return contract
 
 
-def build_app_contract_yaml(input_data: dict[str, Any]) -> str:
+def build_app_contract_yaml(input_data: dict[str, Any], root: Path | None = None) -> str:
+    enriched = dict(input_data)
+    if root is not None:
+        enriched["_root"] = str(root)
     return yaml.safe_dump(
-        build_app_contract_dict(input_data),
+        build_app_contract_dict(enriched),
         sort_keys=False,
         allow_unicode=True,
         width=120,
@@ -156,10 +165,14 @@ def create_app_contract(
     output_path: str | Path | None = None,
     write: bool = False,
 ) -> AppContractCreateResult:
-    yaml_text = build_app_contract_yaml(input_data)
+    yaml_text = build_app_contract_yaml(input_data, root)
     contract = yaml.safe_load(yaml_text)
     name = str(contract["name"])
     namespace = str(contract["namespace"])
+
+    project_name = _string(input_data, "projectName").strip()
+    if project_name and project_contains_app(root, project_name, name):
+        raise FileExistsError(f'app "{name}" already exists in project "{project_name}"')
 
     if write:
         raw_target = Path(output_path) if output_path else root / "infra/platform-contract/examples" / f"{name}.app.yaml"
