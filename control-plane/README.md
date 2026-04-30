@@ -12,7 +12,19 @@ Dashboard / CLI -> Control Plane API -> Operation Worker / Reconciler -> Adapter
 
 ## Status
 
-Skeleton only.
+Active transitional control-plane.
+
+Validated scope:
+- Dashboard API routes use the control-plane boundary for migrated surfaces.
+- Mutating HTTP requests are enqueued as operations.
+- The operations worker executes accepted operations.
+- Runtime calls are isolated behind control-plane adapters.
+
+Known remaining structural debt:
+- `infra/scripts` remains the real operational engine.
+- `paas.sh`, `paas_json.py`, validators and `kubectl` are still used behind adapters.
+- The runtime mirror under `infra/k3s/projects/platform-dashboard/runtime` still exists.
+- CLI convergence is not complete.
 
 ## Responsibilities
 
