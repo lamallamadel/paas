@@ -1,6 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
-import { attachServiceViaControlPlane } from "@/lib/control-plane-client";
+import {
+  attachServiceViaControlPlane,
+  operationHttpStatus,
+} from "@/lib/control-plane-client";
 import {
   auditAction,
   canPerformAction,
@@ -77,7 +80,7 @@ export async function POST(
       outcome: "success",
     });
 
-    return NextResponse.json(result);
+    return NextResponse.json(result, { status: operationHttpStatus(result) });
   } catch (err) {
     const errorMessage = err instanceof Error ? err.message : "Failed to attach service";
     auditAction({

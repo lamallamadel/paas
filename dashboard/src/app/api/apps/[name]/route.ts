@@ -1,6 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
-import { deleteAppViaControlPlane, getAppInfoViaControlPlane } from "@/lib/control-plane-client";
+import {
+  deleteAppViaControlPlane,
+  getAppInfoViaControlPlane,
+  operationHttpStatus,
+} from "@/lib/control-plane-client";
 import { invalidAppNameResponse } from "@/lib/validate-name";
 import {
   auditAction,
@@ -112,7 +116,7 @@ export async function DELETE(
     if (!result.success) {
       return NextResponse.json(result, { status: 500 });
     }
-    return NextResponse.json(result);
+    return NextResponse.json(result, { status: operationHttpStatus(result) });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Delete failed";
     auditAction({

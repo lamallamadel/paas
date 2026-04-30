@@ -1,6 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
-import { getServiceInfoViaControlPlane, removeServiceViaControlPlane } from "@/lib/control-plane-client";
+import {
+  getServiceInfoViaControlPlane,
+  removeServiceViaControlPlane,
+  operationHttpStatus,
+} from "@/lib/control-plane-client";
 import {
   auditAction,
   canPerformAction,
@@ -97,7 +101,7 @@ export async function DELETE(
       outcome: "success",
     });
 
-    return NextResponse.json(result);
+    return NextResponse.json(result, { status: operationHttpStatus(result) });
   } catch (err) {
     const errorMessage = err instanceof Error ? err.message : "Failed to remove service";
     auditAction({

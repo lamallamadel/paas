@@ -1,6 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
-import { createProjectViaControlPlane, listProjectsViaControlPlane } from "@/lib/control-plane-client";
+import {
+  createProjectViaControlPlane,
+  listProjectsViaControlPlane,
+  operationHttpStatus,
+} from "@/lib/control-plane-client";
 import {
   auditAction,
   canPerformAction,
@@ -120,5 +124,5 @@ export async function POST(request: NextRequest) {
     outcome: "success",
   });
 
-  return NextResponse.json(result);
+  return NextResponse.json(result, { status: operationHttpStatus(result, 201) });
 }

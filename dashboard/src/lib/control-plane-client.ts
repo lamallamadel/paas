@@ -78,11 +78,17 @@ function materializeOperation<T>(operation: OperationEnvelope<T>): OperationDeco
   const result =
     operation.result && typeof operation.result === "object"
       ? ({ ...(operation.result as object) } as Record<string, unknown>)
-      : {};
-  const operationSummary = `Operation ${operation.operationId} · ${operation.type} · ${operation.status}`;
+      : ({ ...(operation as object) } as Record<string, unknown>);
+
+  const operationSummary = operation.operationId
+    ? `Operation ${operation.operationId} · ${operation.type} · ${operation.status}`
+    : "Operation completed";
 
   if (!("success" in result)) {
-    result.success = operation.status === "succeeded";
+    result.success =
+      operation.status === "succeeded" ||
+      operation.status === "accepted" ||
+      operation.status === "running";
   }
 
   const existingOutput = typeof result.output === "string" ? result.output.trim() : "";
@@ -100,6 +106,28 @@ function materializeOperation<T>(operation: OperationEnvelope<T>): OperationDeco
     operationSummary,
     operation,
   };
+}
+
+
+export function operationHttpStatus(
+  result: unknown,
+  completedStatus: 200 | 201 = 200
+): 200 | 201 | 202 {
+  if (
+    result &&
+    typeof result === "object" &&
+    "operationStatus" in result
+  ) {
+    const operationStatus = String(
+      (result as { operationStatus?: unknown }).operationStatus ?? ""
+    );
+
+    if (operationStatus === "accepted" || operationStatus === "running") {
+      return 202;
+    }
+  }
+
+  return completedStatus;
 }
 
 

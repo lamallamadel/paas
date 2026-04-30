@@ -49,6 +49,20 @@ export function ProjectSettingsView({ projectName }: { projectName: string }) {
       const operation = extractOperationSummary(data);
       if (operation) setLastOperation(operation);
       if (!res.ok) throw new Error(data.error || "Delete failed");
+
+      const pending =
+        operation?.operationStatus === "accepted" ||
+        operation?.operationStatus === "running";
+
+      if (pending) {
+        pushToast({
+          kind: "success",
+          title: "Project deletion accepted",
+          description: operation.operationId,
+        });
+        return;
+      }
+
       pushToast({ kind: "success", title: "Project deleted", description: projectName });
       router.push("/projects");
     } catch (err) {
@@ -101,6 +115,8 @@ export function ProjectSettingsView({ projectName }: { projectName: string }) {
 
   return (
     <div className="space-y-6">
+      <OperationSummary operation={lastOperation} />
+
       {/* Configuration */}
       <div className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-sm)]">
         <div className="border-b border-[var(--color-border)] px-4 py-3">
