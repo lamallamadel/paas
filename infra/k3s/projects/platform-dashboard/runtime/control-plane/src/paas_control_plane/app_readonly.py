@@ -328,6 +328,107 @@ def _direct_app_status(root: Path, contract_path: Path) -> dict[str, Any]:
     return payload
 
 
+def _direct_app_health(root: Path, contract_path: Path) -> dict[str, Any]:
+    doc = _load_yaml(contract_path)
+    name = str(doc.get("name") or contract_path.name.removesuffix(".app.yaml"))
+    namespace = str(doc.get("namespace") or "unknown")
+    health_path = doc.get("healthPath", "/")
+
+    payload: dict[str, Any] = {
+        "name": name,
+        "namespace": namespace,
+        "healthPath": health_path,
+        "warnings": [],
+        "healthy": None,
+        "podConditions": [],
+        "probes": {
+            "readiness": None,
+            "liveness": None,
+        },
+    }
+
+    if namespace == "unknown":
+        payload["warnings"].append("app namespace is not defined in contract")
+        return payload
+
+    label = f"app.kubernetes.io/name={name}"
+    pods_result, pods_error = try_kubectl_json(
+        root,
+        ["-n", namespace, "get", "pods", "-l", label, "-o", "json"],
+    )
+
+    if pods_error:
+        payload["warnings"].append(f"pods: {pods_error}")
+        return payload
+
+    all_ready = True
+    any_pod = False
+
+    for item in (pods_result or {}).get("items", []):
+        if not isinstance(item, dict):
+            continue
+
+        any_pod = True
+        metadata = item.get("metadata") if isinstance(item.get("metadata"), dict) else {}
+        status_obj = item.get("status") if isinstance(item.get("status"), dict) else {}
+        spec = item.get("spec") if isinstance(item.get("spec"), dict) else {}
+
+        pod_name = metadata.get("name", "")
+        phase = status_obj.get("phase", "Unknown")
+        conditions = status_obj.get("conditions") or []
+        if not isinstance(conditions, list):
+            conditions = []
+
+        ready_cond = next(
+            (condition for condition in conditions if isinstance(condition, dict) and condition.get("type") == "Ready"),
+            None,
+        )
+        containers_ready_cond = next(
+            (condition for condition in conditions if isinstance(condition, dict) and condition.get("type") == "ContainersReady"),
+            None,
+        )
+
+        is_ready = isinstance(ready_cond, dict) and ready_cond.get("status") == "True"
+        if not is_ready:
+            all_ready = False
+
+        payload["podConditions"].append({
+            "pod": pod_name,
+            "phase": phase,
+            "ready": bool(is_ready),
+            "containersReady": bool(
+                isinstance(containers_ready_cond, dict)
+                and containers_ready_cond.get("status") == "True"
+            ),
+            "message": ready_cond.get("message") if isinstance(ready_cond, dict) else None,
+        })
+
+        containers = spec.get("containers") or []
+        if containers and payload["probes"]["readiness"] is None:
+            container = containers[0] if isinstance(containers[0], dict) else {}
+            readiness_probe = container.get("readinessProbe") if isinstance(container, dict) else None
+            liveness_probe = container.get("livenessProbe") if isinstance(container, dict) else None
+
+            if isinstance(readiness_probe, dict):
+                http_get = readiness_probe.get("httpGet") if isinstance(readiness_probe.get("httpGet"), dict) else {}
+                payload["probes"]["readiness"] = {
+                    "path": http_get.get("path"),
+                    "port": http_get.get("port"),
+                    "periodSeconds": readiness_probe.get("periodSeconds"),
+                }
+
+            if isinstance(liveness_probe, dict):
+                http_get = liveness_probe.get("httpGet") if isinstance(liveness_probe.get("httpGet"), dict) else {}
+                payload["probes"]["liveness"] = {
+                    "path": http_get.get("path"),
+                    "port": http_get.get("port"),
+                    "periodSeconds": liveness_probe.get("periodSeconds"),
+                }
+
+    payload["healthy"] = all_ready and any_pod
+    return payload
+
+
 def _map_app_events(doc: dict[str, Any]) -> list[dict[str, Any]]:
     items: list[dict[str, Any]] = []
     for item in doc.get("items", []):
@@ -430,7 +531,7 @@ def list_apps_json(root: Path) -> dict[str, Any]:
 
 def app_health_json(root: Path, app_name: str) -> dict[str, Any]:
     contract_path = find_app_contract(root, app_name)
-    return _run_runtime_command(root, "health", contract_path)
+    return _direct_app_health(root, contract_path)
 
 
 def app_events_json(root: Path, app_name: str) -> dict[str, Any]:
