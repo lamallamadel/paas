@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-from .legacy_runtime import run_paas_json_required
-from .k8s_runtime import try_kubectl_json
+from ._runtime import shell_env
+from .k8s_runtime import run_kubectl, try_kubectl_json
 from .contract_registry import restore_contracts
 from .project_contract import find_project_contract
 
@@ -35,36 +36,6 @@ def list_project_contracts(root: Path) -> list[tuple[str, Path]]:
     return projects
 
 
-
-
-def _allowed_exit_codes(command: str) -> set[int]:
-    if command in {"project_doctor", "project_diff"}:
-        return {0, 1, 2}
-    return {0, 2}
-
-
-def _run_runtime_command(
-    root: Path,
-    command: str,
-    project_path: Path | None = None,
-) -> dict[str, Any]:
-    if command not in {
-        "project_list",
-        "project_info",
-        "project_status",
-        "project_events",
-        "project_doctor",
-        "project_diff",
-    }:
-        raise ValueError(f"unsupported project readonly command: {command}")
-
-    selector = ("--app", project_path) if project_path is not None else None
-    return run_paas_json_required(
-        root,
-        command,
-        selector=selector,
-        allowed_exit_codes=_allowed_exit_codes(command),
-    )
 
 
 def _resolve_project_namespace(doc: dict[str, Any]) -> str:
@@ -525,11 +496,194 @@ def project_events_json(root: Path, project_name: str) -> dict[str, Any]:
     return _direct_project_events(root, project_path)
 
 
+def _run_local_jsonless_command(root: Path, args: list[str], *, timeout: float = 60) -> tuple[int, str, str]:
+    result = subprocess.run(
+        args,
+        cwd=str(root),
+        env=shell_env(""),
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        check=False,
+        timeout=timeout,
+    )
+    return result.returncode, result.stdout, result.stderr
+
+
+def _combined_message(stdout: str, stderr: str, fallback: str) -> str:
+    return "\n".join(part for part in [stdout.strip(), stderr.strip()] if part).strip() or fallback
+
+
+def _project_render_dir(root: Path, doc: dict[str, Any]) -> Path:
+    return root / ".paas" / "rendered" / f"project-{doc['name']}"
+
+
+def _direct_project_doctor(root: Path, project_path: Path) -> dict[str, Any]:
+    doc = _load_yaml(project_path)
+    name = str(doc.get("name") or project_path.name.removesuffix(".project.yaml"))
+    namespace = _resolve_project_namespace(doc)
+    validator = root / "infra" / "scripts" / "platform" / "validate-project-contract.py"
+    bundler = root / "infra" / "scripts" / "platform" / "render-project-bundle.py"
+    out_dir = _project_render_dir(root, doc)
+
+    steps: list[dict[str, Any]] = []
+
+    validate_code, validate_stdout, validate_stderr = _run_local_jsonless_command(
+        root,
+        ["python3", str(validator), str(project_path)],
+    )
+    if validate_code == 0:
+        steps.append({"name": "Contract validation", "status": "ok", "message": "Contract is valid"})
+    else:
+        steps.append({
+            "name": "Contract validation",
+            "status": "error",
+            "message": _combined_message(validate_stdout, validate_stderr, "Validation failed"),
+        })
+
+    if validate_code == 0:
+        out_dir.parent.mkdir(parents=True, exist_ok=True)
+        render_code, render_stdout, render_stderr = _run_local_jsonless_command(
+            root,
+            ["python3", str(bundler), str(project_path), str(out_dir)],
+        )
+        if render_code == 0:
+            steps.append({"name": "Bundle render", "status": "ok", "message": "Render succeeded"})
+
+            kustomize_code, kustomize_stdout, kustomize_stderr = run_kubectl(
+                root,
+                ["kustomize", str(out_dir)],
+            )
+            if kustomize_code == 0:
+                steps.append({"name": "Kustomize build", "status": "ok", "message": "Build succeeded"})
+            else:
+                steps.append({
+                    "name": "Kustomize build",
+                    "status": "error",
+                    "message": _combined_message(kustomize_stdout, kustomize_stderr, "Build failed"),
+                })
+        else:
+            steps.append({
+                "name": "Bundle render",
+                "status": "error",
+                "message": _combined_message(render_stdout, render_stderr, "Render failed"),
+            })
+
+    version_code, version_stdout, version_stderr = run_kubectl(
+        root,
+        ["version", "--client=false", "-o", "json"],
+        timeout=10,
+    )
+    if version_code != 0:
+        steps.append({
+            "name": "Cluster connectivity",
+            "status": "warn",
+            "message": _combined_message(version_stdout, version_stderr, "Cluster is not reachable"),
+        })
+    else:
+        steps.append({"name": "Cluster connectivity", "status": "ok", "message": "Cluster reachable"})
+        status_payload = _direct_project_status(root, project_path)
+        deployments = status_payload.get("deployments", [])
+        pods = status_payload.get("pods", [])
+        if deployments or pods:
+            steps.append({
+                "name": "Live resources",
+                "status": "ok",
+                "message": f"{len(deployments)} deployment(s), {len(pods)} pod(s)",
+            })
+        else:
+            steps.append({
+                "name": "Live resources",
+                "status": "warn",
+                "message": "No live resources found in cluster for this project",
+            })
+
+    statuses = {str(step.get("status")) for step in steps}
+    if "error" in statuses:
+        overall = "error"
+    elif "warn" in statuses:
+        overall = "warn"
+    else:
+        overall = "ok"
+
+    return {
+        "name": name,
+        "namespace": namespace,
+        "contract": str(project_path.resolve()),
+        "rendered": str(out_dir),
+        "overallStatus": overall,
+        "steps": steps,
+    }
+
+
+def _direct_project_diff(root: Path, project_path: Path) -> dict[str, Any]:
+    doc = _load_yaml(project_path)
+    name = str(doc.get("name") or project_path.name.removesuffix(".project.yaml"))
+    namespace = _resolve_project_namespace(doc)
+    validator = root / "infra" / "scripts" / "platform" / "validate-project-contract.py"
+    bundler = root / "infra" / "scripts" / "platform" / "render-project-bundle.py"
+    out_dir = _project_render_dir(root, doc)
+
+    payload: dict[str, Any] = {
+        "name": name,
+        "namespace": namespace,
+        "contract": str(project_path.resolve()),
+        "rendered": str(out_dir),
+        "warnings": [],
+        "hasChanges": False,
+        "diff": "",
+    }
+
+    validate_code, validate_stdout, validate_stderr = _run_local_jsonless_command(
+        root,
+        ["python3", str(validator), str(project_path)],
+    )
+    if validate_code != 0:
+        payload["warnings"] = [_combined_message(validate_stdout, validate_stderr, "Validation failed")]
+        return payload
+
+    out_dir.parent.mkdir(parents=True, exist_ok=True)
+    render_code, render_stdout, render_stderr = _run_local_jsonless_command(
+        root,
+        ["python3", str(bundler), str(project_path), str(out_dir)],
+    )
+    if render_code != 0:
+        payload["warnings"] = [_combined_message(render_stdout, render_stderr, "Render failed")]
+        return payload
+
+    version_code, version_stdout, version_stderr = run_kubectl(
+        root,
+        ["version", "--client=false", "-o", "json"],
+        timeout=10,
+    )
+    if version_code != 0:
+        payload["warnings"] = [_combined_message(version_stdout, version_stderr, "Cluster is not reachable")]
+        return payload
+
+    diff_code, diff_stdout, diff_stderr = run_kubectl(
+        root,
+        ["diff", "-k", str(out_dir)],
+    )
+    diff_output = _combined_message(diff_stdout, diff_stderr, "")
+    payload["diff"] = diff_output
+
+    if diff_code == 0:
+        payload["hasChanges"] = False
+        return payload
+
+    if diff_code == 1:
+        payload["hasChanges"] = True
+        return payload
+
+    payload["warnings"] = [diff_output or "kubectl diff failed"]
+    return payload
+
+
 def project_doctor_json(root: Path, project_name: str) -> dict[str, Any]:
     project_path = find_project_contract(root, project_name)
-    return _run_runtime_command(root, "project_doctor", project_path)
+    return _direct_project_doctor(root, project_path)
 
 
 def project_diff_json(root: Path, project_name: str) -> dict[str, Any]:
     project_path = find_project_contract(root, project_name)
-    return _run_runtime_command(root, "project_diff", project_path)
+    return _direct_project_diff(root, project_path)
