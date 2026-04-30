@@ -73,6 +73,9 @@ jobs:
       - name: Smoke control-plane project app ref
         run: bash control-plane/tests/smoke-project-app-ref.sh
 
+      - name: Check control-plane OpenAPI route drift
+        run: bash control-plane/tests/check-openapi-routes.sh
+
       - name: Install dashboard dependencies
         run: npm --prefix dashboard ci
 
