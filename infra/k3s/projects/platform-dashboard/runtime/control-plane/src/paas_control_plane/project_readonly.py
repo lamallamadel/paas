@@ -462,15 +462,16 @@ def list_projects_json(root: Path) -> dict[str, Any]:
         if isinstance(raw_warnings, list):
             warnings.extend(str(item) for item in raw_warnings)
             
-        # Merge live k3s data (like creationTimestamp) into the contract-defined items
+        # Merge live k3s data into contract-defined projects only.
+        # Live namespaces are enrichment, not source-of-truth project definitions.
+        # App namespaces such as ghost-registry/ghost-deployments must never
+        # become project cards unless a matching .project.yaml contract exists.
         for runtime_item in runtime_items:
             proj_name = runtime_item.get("projectName")
             if proj_name and proj_name in project_map:
                 project_map[proj_name]["creationTimestamp"] = runtime_item.get("creationTimestamp")
                 project_map[proj_name]["scope"] = runtime_item.get("scope") or project_map[proj_name]["scope"]
-            elif proj_name:
-                # Discovered a namespace in K3s that isn't in the registry
-                project_map[proj_name] = runtime_item
+                project_map[proj_name]["liveNamespace"] = runtime_item.get("name")
                 
     except Exception as exc:
         warnings.append(f"Unable to resolve live project list directly: {exc}")

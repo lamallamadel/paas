@@ -59,15 +59,6 @@ export function SidebarShell({
             <span className="rounded-full border border-[var(--color-border)] px-2 py-1">
               federated
             </span>
-            <span
-              className={`rounded-full border px-2 py-1 ${
-                readOnly
-                  ? "border-amber-500/30 text-amber-300"
-                  : "border-emerald-500/30 text-emerald-300"
-              }`}
-            >
-              {readOnly ? "readonly" : "governed-write"}
-            </span>
           </div>
         )}
       </div>
