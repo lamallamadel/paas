@@ -56,7 +56,9 @@ jobs:
         run: bash infra/scripts/ci/check-paas-json.sh
 
       - name: Check control-plane boundaries
-        run: bash infra/scripts/ci/check-control-plane-boundaries.sh
+        run: |
+          bash infra/scripts/ci/check-control-plane-boundaries.sh
+          bash control-plane/tests/check-no-legacy-runtime-consumers.sh
 
       - name: Check platform dashboard operations worker
         run: bash infra/scripts/ci/check-platform-dashboard-operations-worker.sh
