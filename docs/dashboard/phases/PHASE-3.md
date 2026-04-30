@@ -20,13 +20,13 @@ Permettre d’agir sur les apps depuis le dashboard sans repasser par le termina
   - `GET /api/apps/:name/diff`
   - `GET /api/apps/:name/doctor`
 - garde-fou rate limiting simple côté serveur ;
-- audit trail JSONL dans `.paas/audit/dashboard-actions.log` ;
+- audit trail côté dashboard/control-plane pour les actions gouvernées ;
 - panneau `Quick actions` dans l’overview ;
 - pages `Diff` et `Doctor`.
 
 ## Fichiers principaux
 
-- `dashboard/src/lib/paas-cli.ts`
+- `dashboard/src/lib/control-plane-client.ts`
 - `dashboard/src/lib/action-guard.ts`
 - `dashboard/src/app/api/apps/[name]/deploy/route.ts`
 - `dashboard/src/app/api/apps/[name]/restart/route.ts`
@@ -40,8 +40,8 @@ Permettre d’agir sur les apps depuis le dashboard sans repasser par le termina
 
 ## Notes d’implémentation
 
-- Le `doctor` dashboard repose désormais sur le `doctor --output json` de la CLI au lieu d’une logique parallèle.
-- Les actions d’écriture partagent la même stratégie : rate limit → audit → exécution CLI → réponse JSON.
+- Le `doctor` dashboard passe par le control-plane ; l’implémentation runtime legacy reste contenue derrière les adapters.
+- Les actions d’écriture partagent la même stratégie : rate limit → audit → requête control-plane → opération/réponse JSON.
 - La suppression demande une confirmation explicite par le nom de l’app avant l’appel `DELETE`.
 
 ## Vérification recommandée

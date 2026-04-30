@@ -50,13 +50,13 @@ Référence : [DASHBOARD-ROADMAP.md](DASHBOARD-ROADMAP.md) pour le contexte et l
 
 ### Backend API — Lecture
 
-- [x] `src/lib/paas-cli.ts` — wrapper TypeScript qui exécute `paas.sh` et parse le JSON
+- [x] `src/lib/control-plane-client.ts` — client HTTP vers le control-plane
 - [x] `src/lib/types.ts` — types TypeScript alignés sur `app-contract.schema.json`
-- [x] `src/app/api/apps/route.ts` — `GET /api/apps` (liste des apps via `paas ps --output json`)
-- [x] `src/app/api/apps/[name]/route.ts` — `GET /api/apps/:name` (info via `paas info --output json`)
+- [x] `src/app/api/apps/route.ts` — `GET /api/apps` via le control-plane
+- [x] `src/app/api/apps/[name]/route.ts` — `GET /api/apps/:name` via le control-plane
 - [x] `src/app/api/apps/[name]/status/route.ts` — `GET /api/apps/:name/status`
 - [x] Gestion d'erreurs : codes HTTP cohérents, messages JSON structurés
-- [x] Tests unitaires du wrapper `paas-cli.ts` (mock des appels shell)
+- [x] Tests historiques du wrapper CLI ; routes dashboard migrées vers le control-plane
 
 ### Frontend — Pages
 
@@ -182,11 +182,11 @@ Référence : [DASHBOARD-ROADMAP.md](DASHBOARD-ROADMAP.md) pour le contexte et l
 
 ### Qualité
 
-- [x] Tests unitaires (Vitest) du wrapper CLI + RBAC + validation
+- [x] Tests unitaires (Vitest) RBAC + validation + chemins control-plane
 - [x] Tests E2E (Playwright) sur les flux principaux — scaffold en place
 - [ ] Tests d'accessibilité (axe-core)
 - [ ] Lighthouse score > 90 (performance, accessibility, best practices)
-- [ ] Documentation API (OpenAPI/Swagger auto-généré)
+- [x] Documentation API control-plane (`control-plane/openapi.yaml`) alignée sur les routes serveur
 
 ---
 

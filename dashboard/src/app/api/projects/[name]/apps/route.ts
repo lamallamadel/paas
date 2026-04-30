@@ -106,7 +106,7 @@ export async function POST(
 
   // Step 1: Create the standalone .app.yaml through the control-plane.
 
-  let createResult: { contractPath?: string; source: "control-plane" | "legacy" };
+  let createResult: { contractPath?: string; source: "control-plane" };
   try {
     const controlPlaneResult = await createAppContractViaControlPlane({
       name: appName,

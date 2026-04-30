@@ -2,9 +2,9 @@
 
 ## Vision
 
-Le PaaS Dashboard est une interface web self-hosted qui expose les capacités de la CLI PaaS (`infra/scripts/paas/paas.sh`) dans un navigateur, style Heroku Dashboard.
+Le PaaS Dashboard est une interface web self-hosted qui expose les capacités du control-plane PaaS dans un navigateur, style Heroku Dashboard.
 
-**Objectif** : rendre la plateforme K3s accessible sans terminal, tout en gardant la CLI comme outil de référence.
+**Objectif** : rendre la plateforme K3s accessible sans terminal, avec un dashboard web découplé de l'exécution locale et des accès Kubernetes directs.
 
 ### Ce que le dashboard est
 - Une interface web qui visualise et pilote le cycle de vie des applications
@@ -12,7 +12,7 @@ Le PaaS Dashboard est une interface web self-hosted qui expose les capacités de
 - Un workload self-hosted déployé sur la plateforme elle-même
 
 ### Ce que le dashboard n'est pas
-- Un remplacement de la CLI (la CLI reste la source of truth)
+- Un remplacement du control-plane ou du moteur runtime legacy
 - Un outil de gestion Kubernetes généraliste (Headlamp existe pour ça)
 - Un cloud public multi-tenant avec facturation
 
@@ -26,22 +26,22 @@ Le PaaS Dashboard est une interface web self-hosted qui expose les capacités de
 │  Next.js / React + Tailwind CSS     │
 │  shadcn/ui pour les composants      │
 └──────────────┬───────────────────────┘
-               │ REST / WebSocket
+               │ REST
 ┌──────────────▼───────────────────────┐
-│         Backend API (Node.js)        │
+│       Dashboard API Routes           │
 │  Next.js API Routes                 │
-│  Wrapper autour de paas.sh          │
-│  WebSocket pour logs streaming      │
+│  Client HTTP control-plane          │
+│  Auth / RBAC / API proxy            │
 └──────────────┬───────────────────────┘
-               │ shell exec + kubeconfig
+               │ Control-plane HTTP API
 ┌──────────────▼───────────────────────┐
-│     CLI PaaS existante (bash)        │
-│     + Python renderers              │
-│     + kubectl / kustomize           │
+│          PaaS Control Plane          │
+│  Operations / validators / adapters │
+│  Runtime legacy derrière adapters   │
 └──────────────────────────────────────┘
 ```
 
-**Principe clé** : le backend est un **wrapper API autour de la CLI existante**. Il ne réimplémente pas la logique — il orchestre `paas.sh` et parse ses sorties JSON.
+**Principe clé** : le dashboard web passe par le control-plane. Les scripts legacy restent le moteur opérationnel réel, mais ils sont contenus derrière les adapters du control-plane et ne sont plus appelés directement par les routes API du dashboard.
 
 ### Choix techniques
 
@@ -66,7 +66,7 @@ Le PaaS Dashboard est une interface web self-hosted qui expose les capacités de
 
 ## Mapping CLI → UI
 
-Chaque commande de la CLI PaaS est mappée vers un écran ou une action dans le dashboard :
+Chaque capacité exposée par le control-plane est mappée vers un écran ou une action dans le dashboard :
 
 | Commande CLI | Écran UI | Description |
 |---|---|---|
@@ -277,7 +277,7 @@ dashboard/
 │   │   └── contract-preview.tsx
 │   │
 │   └── lib/
-│       ├── paas-cli.ts               # Wrapper TS autour de paas.sh
+│       ├── control-plane-client.ts   # Client HTTP vers le control-plane
 │       ├── contract-parser.ts
 │       └── types.ts
 ```

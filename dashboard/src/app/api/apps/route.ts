@@ -151,7 +151,7 @@ export async function POST(request: NextRequest) {
       { status: 409 }
     );
   }
-  let createResult: { contractPath?: string; source: "control-plane" | "legacy" };
+  let createResult: { contractPath?: string; source: "control-plane" };
   try {
     const controlPlaneResult = await createAppContractViaControlPlane({
       name,

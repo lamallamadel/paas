@@ -1,17 +1,17 @@
-# Phase 1 — Fondation dashboard branchée sur la CLI
+# Phase 1 — Fondation dashboard lecture
 
 ## Objectif
 
-Transformer le prototype dashboard en vrai wrapper de la CLI PaaS pour la lecture :
+Transformer le prototype dashboard en interface de lecture structurée pour les applications PaaS :
 
 - liste d’apps ;
 - détail d’une app ;
 - statut live ;
 - healthcheck et self-hosting cohérents.
 
-## Livré
+## Livré historiquement
 
-- backend dashboard rebranché sur `paas.sh` via `dashboard/src/lib/paas-cli.ts` ;
+- premières routes dashboard de lecture ;
 - `GET /api/apps`, `GET /api/apps/:name` et `GET /api/apps/:name/status` ;
 - homepage avec auto-refresh 10s ;
 - overview d’application avec statut réel, warnings et ressources live ;
@@ -19,11 +19,20 @@ Transformer le prototype dashboard en vrai wrapper de la CLI PaaS pour la lectur
 - alignement dashboard sur le port `3000` et health path `/api/health` ;
 - build/lint du dashboard ajoutés à la CI repo.
 
-## Fichiers principaux
+## État actuel
+
+Cette phase était initialement branchée sur la CLI legacy. Le dashboard web a ensuite convergé vers le control-plane :
+
+- les routes API dashboard doivent passer par le client control-plane ;
+- le dashboard web ne doit pas exécuter `paas.sh`, `kubectl` ou accéder à `/platform` ;
+- les scripts legacy restent contenus côté control-plane/runtime adapters.
+
+## Fichiers principaux actuels
 
 - `dashboard/src/lib/types.ts`
-- `dashboard/src/lib/contracts.ts`
-- `dashboard/src/lib/paas-cli.ts`
+- `dashboard/src/lib/control-plane-client.ts`
+- `dashboard/src/lib/require-identity.ts`
+- `dashboard/src/lib/action-guard.ts`
 - `dashboard/src/app/api/apps/route.ts`
 - `dashboard/src/app/api/apps/[name]/route.ts`
 - `dashboard/src/app/api/apps/[name]/status/route.ts`
@@ -38,7 +47,7 @@ Transformer le prototype dashboard en vrai wrapper de la CLI PaaS pour la lectur
 
 ## Notes d’implémentation
 
-- Le dashboard garde un fallback léger sur les contrats connus quand une lecture CLI échoue, mais la source principale passe désormais par `paas.sh`.
+- Les routes dashboard doivent échouer proprement si le control-plane est indisponible, au lieu de réactiver un fallback shell côté dashboard.
 - Les warnings JSON issus de la phase 0 remontent dans l’UI au lieu d’être perdus.
 - La page détail poll toutes les 10 secondes pour refléter l’état live cluster quand il est disponible.
 

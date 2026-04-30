@@ -125,8 +125,8 @@ fi
 
 section "Dashboard API mutating legacy fallback boundary"
 
-# Mutating Dashboard API routes must fail closed when the control-plane is unavailable.
-# Read-only legacy fallbacks are still tolerated during the next convergence tranche.
+# Dashboard API routes must fail closed when the control-plane is unavailable.
+# Legacy source markers and direct mutating shell fallbacks are forbidden here.
 if grep -RInE 'controlPlaneBuild \?\?|controlPlaneDeploy \?\?|createApp\(args\)|createApp\(createArgs\)|buildApp\(name\)|buildApp\(appName\)|deployApp\(name\)|deployApp\(appName\)|restartApp\(name\)|refreshApp\(name\)|deleteApp\(name|deployProject\(name\)|deleteProject\(name|createProject\(name|addService\(projectName|removeService\(projectName|attachService\(projectName|detachService\(projectName|legacyUpdateProjectContract|source: "legacy"' \
   dashboard/src/app/api \
   --exclude-dir=node_modules \

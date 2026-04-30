@@ -118,19 +118,19 @@ Avant toute implémentation du dashboard, ces éléments doivent être livrés s
 | Auth Keycloak | Intégration OIDC avec le Keycloak de `platform-shared` | done |
 | RBAC | Contrôle d'accès par rôle (admin, operator, auditor, viewer) | done |
 | Search / filter | Filtrer les apps par nom, namespace, état | done |
-| Tests unitaires | Vitest — paas-cli, contracts, validate-name, action-guard | done |
+| Tests unitaires | Vitest — RBAC, validation, control-plane client, action-guard | done |
 | Tests E2E | Playwright — scaffold health, app-list, app-detail | done |
 | Favoris / pinning | Épingler des apps en haut de la liste | planned |
 | Raccourcis clavier | K pour search, R pour refresh | planned |
 | Tests d'accessibilité | axe-core | planned |
-| Documentation API | OpenAPI/Swagger auto-généré | planned |
+| Documentation API | `control-plane/openapi.yaml` aligné sur `server.py` pour la surface de routes | done |
 
 **Critères de sortie** :
 - L'accès au dashboard est protégé par auth Keycloak
 - L'UI est utilisable sur mobile
 - L'UX est fluide et cohérente
 
-**Statut** : in progress — core features done, remaining items are nice-to-have
+**Statut** : in progress — dashboard web/control-plane/RBAC tranche validée ; le projet global garde des dettes structurelles
 
 ---
 

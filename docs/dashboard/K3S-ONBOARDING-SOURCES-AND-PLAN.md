@@ -38,30 +38,27 @@ Use these as reference implementations:
 - `infra/k3s/projects/platform-shared/`
 - `infra/k3s/projects/platform-observability/`
 
-### Dashboard runtime dependencies already encoded in the app
+### Dashboard runtime boundary
 
-The dashboard currently assumes:
+Current dashboard web assumptions:
 
-- a configurable repo root available on disk;
-- `infra/scripts/paas/paas.sh` available on disk;
-- contracts under `infra/platform-contract/examples`;
-- either a kubeconfig path or default/in-cluster Kubernetes auth.
+- no local repo root is required by the web pod;
+- no direct `paas.sh` execution is allowed from dashboard API routes;
+- no direct `kubectl` access is allowed from dashboard API routes;
+- contracts and runtime execution are reached through the control-plane API.
 
-This is currently implemented in:
-
-- `dashboard/src/lib/runtime-config.ts`
-- `dashboard/src/lib/paas-cli.ts`
+Runtime execution still exists, but it is owned by the control-plane and operations-worker through contained adapters.
 
 ## Problem statement
 
-The dashboard already exists as application code, but it is not yet a real K3s project tracked under `infra/k3s/projects/`.
+The dashboard exists as application code and as a tracked K3s project under `infra/k3s/projects/platform-dashboard/`.
 
-That means:
+The remaining concern is not project discovery; it is preserving the runtime boundary:
 
-- it is not discovered by `check-projects-structure.py`;
-- it is not built by `check-kustomize-builds.sh`;
-- it cannot be applied by `apply-project.sh platform-dashboard`;
-- it does not yet conform to the project template and governance used by the rest of the platform.
+- dashboard web stays runtime-isolated;
+- control-plane owns `/platform` runtime access;
+- operations-worker executes accepted mutations;
+- CI guards must keep these boundaries from regressing.
 
 ## Target model
 
@@ -172,22 +169,23 @@ Validation:
 - `python3 infra/scripts/ci/check-projects-structure.py`
 - `bash infra/scripts/ci/check-kustomize-builds.sh`
 
-### Phase B — read-only runtime
+### Phase B — control-plane runtime boundary
 
 Goal:
 
-- deploy the dashboard as a platform app that can read cluster/app state
+- keep the dashboard deployed as a platform app while routing runtime access through the control-plane
 
 Current repo state:
 
-- write actions are controlled by dashboard permissions and Kubernetes RBAC
-- the `platform-dashboard` scaffold now targets `PAAS_K8S_AUTH_MODE=incluster` first
-- the K3s deployment clones the platform repo into `/platform` before the app starts
-- the K3s deployment generates an in-cluster kubeconfig file for the existing `kubectl`-based runtime
+- dashboard web routes use the control-plane boundary for migrated surfaces;
+- write actions are controlled by dashboard permissions and control-plane operation flow;
+- the dashboard web pod is isolated from `/platform` runtime;
+- the control-plane and operations-worker own `/platform` runtime access and generated in-cluster kubeconfig;
+- legacy `paas.sh`, `paas_json.py` and `kubectl` remain behind control-plane adapters.
 
 Enable first:
 
-- app list
+- app list through the control-plane
 - info/status
 - events
 - manifests
@@ -237,11 +235,11 @@ Recommendation:
 2. add foundation manifests
 3. add external prerequisites doc
 4. make structure and kustomize validation pass
-5. make a read-only runtime work in-cluster
-6. add ServiceAccount and read-only RBAC
-7. add a dedicated smoke check
-8. decide repo write strategy
-9. enable write/admin features only after that
+5. keep dashboard web runtime-isolated
+6. keep ServiceAccounts and RBAC split between dashboard web, control-plane and worker
+7. keep dedicated smoke/boundary checks
+8. keep repo/runtime writes behind control-plane/worker flow
+9. prevent dashboard API routes from reintroducing direct shell or Kubernetes access
 
 ## Definition of done
 
@@ -253,5 +251,6 @@ The onboarding is complete when all of the following are true:
 - it passes kustomize validation;
 - it can be applied with `apply-project.sh platform-dashboard`;
 - its external prerequisites are documented;
-- the dashboard works in-cluster at least in read-only mode;
-- write/admin actions are only enabled after repo access and RBAC are explicitly designed.
+- the dashboard web works in-cluster without direct runtime access;
+- mutating actions flow through control-plane operations and worker execution;
+- CI guards prevent direct shell, direct Kubernetes access, stale dashboard mode terminology and legacy mutating fallbacks from returning.
