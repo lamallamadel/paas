@@ -132,6 +132,10 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
         service_match = self.match_project_service_path(path)
         if service_match:
             project_name, service_type, action = service_match
+            # GET /services/{serviceType} is service info.
+            # POST /services/{serviceType} is service removal.
+            if action == "info" and service_type:
+                action = "remove"
             self.handle_project_service_action(project_name, service_type, action)
             return
 
