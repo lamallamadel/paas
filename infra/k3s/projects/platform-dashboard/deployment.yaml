@@ -29,158 +29,65 @@ spec:
         project.name: platform-dashboard
         environment: dev
       annotations:
-        secrets.infisical.com/auto-reload: "true"
+        secrets.infisical.com/auto-reload: 'true'
     spec:
       serviceAccountName: platform-dashboard
       imagePullSecrets:
-        - name: ghcr-pull-secret
+      - name: ghcr-pull-secret
       securityContext:
         runAsNonRoot: true
         runAsUser: 1001
         fsGroup: 1001
         seccompProfile:
           type: RuntimeDefault
-      volumes:
-        - name: platform-repo
-          emptyDir: {}
-        - name: operations-store
-          persistentVolumeClaim:
-            claimName: platform-dashboard-operations
-        - name: runtime-paas
-          configMap:
-            name: platform-dashboard-runtime-paas
-        - name: runtime-platform
-          configMap:
-            name: platform-dashboard-runtime-platform
-        - name: runtime-contracts
-          configMap:
-            name: platform-dashboard-runtime-contracts
-        - name: runtime-contract-examples
-          configMap:
-            name: platform-dashboard-runtime-contract-examples
-        - name: runtime-project-renderers
-          configMap:
-            name: platform-dashboard-runtime-project-renderers
-        - name: runtime-project-examples
-          configMap:
-            name: platform-dashboard-runtime-project-examples
-        - name: runtime-templates
-          configMap:
-            name: platform-dashboard-runtime-templates
-        - name: runtime-control-plane-src
-          configMap:
-            name: platform-dashboard-runtime-control-plane-src
-        - name: runtime-control-plane-scripts
-          configMap:
-            name: platform-dashboard-runtime-control-plane-scripts
-      initContainers:
-        - name: prepare-platform-runtime
-          image: alpine:3.20
-          imagePullPolicy: IfNotPresent
-          envFrom:
-            - configMapRef:
-                name: paas-dashboard-config
-          command:
-            - /bin/sh
-            - -lc
-            - |
-              set -euo pipefail
-              mkdir -p /platform/infra/scripts/paas
-              mkdir -p /platform/infra/scripts/platform
-              mkdir -p /platform/infra/scripts/platform/renderers
-              mkdir -p /platform/infra/platform-contract/examples
-              mkdir -p /platform/infra/platform-contract/templates
-              mkdir -p /platform/.paas/audit
-              mkdir -p /operations
-              mkdir -p /platform/.kube
-              mkdir -p /platform/control-plane/src/paas_control_plane
-              mkdir -p /platform/control-plane/scripts
-              cp /runtime-src/paas/* /platform/infra/scripts/paas/
-              cp /runtime-src/platform/* /platform/infra/scripts/platform/
-              cp /runtime-src/project-renderers/* /platform/infra/scripts/platform/renderers/
-              cp /runtime-src/contracts/* /platform/infra/platform-contract/
-              cp /runtime-src/contracts-examples/* /platform/infra/platform-contract/examples/
-              cp /runtime-src/project-examples/* /platform/infra/platform-contract/examples/
-              cp /runtime-src/templates/* /platform/infra/platform-contract/templates/
-              cp /runtime-src/control-plane-src/* /platform/control-plane/src/paas_control_plane/
-              cp /runtime-src/control-plane-scripts/* /platform/control-plane/scripts/
-              chmod +x /platform/control-plane/scripts/operations-worker.py
-          volumeMounts:
-            - name: platform-repo
-              mountPath: /platform
-            - name: operations-store
-              mountPath: /operations
-            - name: runtime-paas
-              mountPath: /runtime-src/paas
-            - name: runtime-platform
-              mountPath: /runtime-src/platform
-            - name: runtime-contracts
-              mountPath: /runtime-src/contracts
-            - name: runtime-contract-examples
-              mountPath: /runtime-src/contracts-examples
-            - name: runtime-project-renderers
-              mountPath: /runtime-src/project-renderers
-            - name: runtime-project-examples
-              mountPath: /runtime-src/project-examples
-            - name: runtime-templates
-              mountPath: /runtime-src/templates
-            - name: runtime-control-plane-src
-              mountPath: /runtime-src/control-plane-src
-            - name: runtime-control-plane-scripts
-              mountPath: /runtime-src/control-plane-scripts
       containers:
-        - name: paas-dashboard
-          image: ghcr.io/lamallamadel/paas-dashboard:dev  # dev-only — see docs/conventions/IMAGE-TAG-POLICY.md
-          imagePullPolicy: Always
-          command:
-            - sh
-            - /app/scripts/start-dashboard.sh
-          ports:
-            - name: http
-              containerPort: 3000
-          envFrom:
-            - configMapRef:
-                name: paas-dashboard-config
-            - secretRef:
-                name: paas-dashboard-auth-secret
-          volumeMounts:
-            - name: platform-repo
-              mountPath: /platform
-            - name: operations-store
-              mountPath: /operations
-          securityContext:
-            allowPrivilegeEscalation: false
-            capabilities:
-              drop:
-                - ALL
-          resources:
-            requests:
-              cpu: "100m"
-              memory: "128Mi"
-            limits:
-              cpu: "500m"
-              memory: "512Mi"
-          startupProbe:
-            httpGet:
-              path: /api/health
-              port: http
-            initialDelaySeconds: 5
-            periodSeconds: 5
-            timeoutSeconds: 5
-            failureThreshold: 24
-          readinessProbe:
-            httpGet:
-              path: /api/health
-              port: http
-            initialDelaySeconds: 5
-            periodSeconds: 10
-            timeoutSeconds: 5
-            failureThreshold: 6
-          livenessProbe:
-            httpGet:
-              path: /api/health
-              port: http
-            initialDelaySeconds: 30
-            periodSeconds: 20
-            timeoutSeconds: 5
-            failureThreshold: 6
+      - name: paas-dashboard
+        image: ghcr.io/lamallamadel/paas-dashboard:dev
+        imagePullPolicy: Always
+        command:
+        - sh
+        - /app/scripts/start-dashboard.sh
+        ports:
+        - name: http
+          containerPort: 3000
+        envFrom:
+        - configMapRef:
+            name: paas-dashboard-config
+        - secretRef:
+            name: paas-dashboard-auth-secret
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+        startupProbe:
+          httpGet:
+            path: /api/health
+            port: http
+          initialDelaySeconds: 5
+          periodSeconds: 5
+          timeoutSeconds: 5
+          failureThreshold: 24
+        readinessProbe:
+          httpGet:
+            path: /api/health
+            port: http
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 6
+        livenessProbe:
+          httpGet:
+            path: /api/health
+            port: http
+          initialDelaySeconds: 30
+          periodSeconds: 20
+          timeoutSeconds: 5
+          failureThreshold: 6
