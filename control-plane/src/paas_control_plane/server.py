@@ -10,19 +10,16 @@ from urllib.parse import parse_qs, unquote, urlparse
 from .app_build import app_build_status_json
 from .app_contract import app_contract_result_dict, create_app_contract
 from .app_readonly import app_diff_json, app_doctor_json, app_events_json, app_health_json, app_info_json, app_metrics_json, app_status_json, list_apps_json
-from .app_operations import build_app_json, delete_app_json, deploy_app_json, refresh_app_json, restart_app_json
 from .app_logs import app_logs_follow_process, app_logs_json
 from .app_manifests import app_manifests_json
 from .app_metrics_series import app_metrics_series_json
 from .project_contract import add_app_ref_to_project_contract, project_app_ref_result_dict
 from .project_create import create_project_json
 from .project_readonly import list_projects_json, project_diff_json, project_doctor_json, project_events_json, project_info_json, project_status_json
-from .project_operations import delete_project_json, deploy_project_json
-from .project_services import add_service_json, attach_service_json, detach_service_json, remove_service_json, service_info_json
+from .project_services import service_info_json
 from .project_topology import project_topology_json
 from .project_theme_preview import project_theme_preview_json
 from .platform_readonly import platform_module_json
-from .platform_actions import platform_restart_json
 from .operation_store import OperationNotFound, create_operation_json, get_operation_json, list_operations_json, reconcile_operations_json, run_operation_json
 from .contract_validation import (
     validate_contract_file,
@@ -305,21 +302,18 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             if profile is not None and not isinstance(profile, str):
                 self.write_json(400, {"success": False, "error": "profile must be a string"})
                 return
-            if self.wants_operation_response(body):
-                self.write_json(
-                    202,
-                    create_operation_json(
-                        ROOT_DIR,
-                        {
-                            "type": "project.create",
-                            "target": {"name": name},
-                            "params": {"profile": profile} if isinstance(profile, str) else {},
-                            **self.operation_execution_fields(body),
-                        },
-                    ),
-                )
-                return
-            self.write_json(200, create_project_json(ROOT_DIR, name, profile))
+            self.write_json(
+                202,
+                create_operation_json(
+                    ROOT_DIR,
+                    {
+                        "type": "project.create",
+                        "target": {"name": name},
+                        "params": {"profile": profile} if isinstance(profile, str) else {},
+                        **self.operation_execution_fields(body),
+                    },
+                ),
+            )
         except FileExistsError as exc:
             self.write_json(409, {"success": False, "error": str(exc)})
         except ValueError as exc:
@@ -338,21 +332,18 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
                 self.write_json(400, {"success": False, "error": "missing name"})
                 return
             dry_run = body.get("dryRun") is True
-            if self.wants_operation_response(body):
-                self.write_json(
-                    202,
-                    create_operation_json(
-                        ROOT_DIR,
-                        {
-                            "type": "platform.restart",
-                            "target": {"name": name, "namespace": namespace},
-                            "params": {"dryRun": dry_run},
-                            **self.operation_execution_fields(body),
-                        },
-                    ),
-                )
-                return
-            self.write_json(200, platform_restart_json(ROOT_DIR, name, namespace=namespace, dry_run=dry_run))
+            self.write_json(
+                202,
+                create_operation_json(
+                    ROOT_DIR,
+                    {
+                        "type": "platform.restart",
+                        "target": {"name": name, "namespace": namespace},
+                        "params": {"dryRun": dry_run},
+                        **self.operation_execution_fields(body),
+                    },
+                ),
+            )
         except subprocess.TimeoutExpired:
             self.write_json(504, {"success": False, "error": "control-plane runtime command timed out"})
         except Exception as exc:
@@ -435,38 +426,24 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
     def handle_app_operation(self, app_name: str, operation: str) -> None:
         try:
             body = self.read_json()
-            if self.wants_operation_response(body):
-                operation_type = f"app.{operation if operation != 'delete' else 'delete'}"
-                params = self.operation_params(body)
-                self.write_json(
-                    202,
-                    create_operation_json(
-                        ROOT_DIR,
-                        {
-                            "type": operation_type,
-                            "target": {"name": app_name},
-                            "params": params,
-                            **self.operation_execution_fields(body),
-                        },
-                    ),
-                )
+            if operation not in {"build", "deploy", "restart", "refresh", "delete"}:
+                self.write_json(404, {"success": False, "error": "not found"})
                 return
-            if operation == "build":
-                self.write_json(200, build_app_json(ROOT_DIR, app_name))
-                return
-            if operation == "deploy":
-                self.write_json(200, deploy_app_json(ROOT_DIR, app_name))
-                return
-            if operation == "restart":
-                self.write_json(200, restart_app_json(ROOT_DIR, app_name))
-                return
-            if operation == "refresh":
-                self.write_json(200, refresh_app_json(ROOT_DIR, app_name))
-                return
-            if operation == "delete":
-                self.write_json(200, delete_app_json(ROOT_DIR, app_name, purge=bool(body.get("purge", False))))
-                return
-            self.write_json(404, {"success": False, "error": "not found"})
+
+            operation_type = f"app.{operation}"
+            params = self.operation_params(body)
+            self.write_json(
+                202,
+                create_operation_json(
+                    ROOT_DIR,
+                    {
+                        "type": operation_type,
+                        "target": {"name": app_name},
+                        "params": params,
+                        **self.operation_execution_fields(body),
+                    },
+                ),
+            )
         except FileNotFoundError as exc:
             self.write_json(404, {"success": False, "error": str(exc)})
         except subprocess.TimeoutExpired:
@@ -477,29 +454,24 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
     def handle_project_operation(self, project_name: str, operation: str) -> None:
         try:
             body = self.read_json()
-            if self.wants_operation_response(body):
-                operation_type = f"project.{operation if operation != 'delete' else 'delete'}"
-                params = self.operation_params(body)
-                self.write_json(
-                    202,
-                    create_operation_json(
-                        ROOT_DIR,
-                        {
-                            "type": operation_type,
-                            "target": {"name": project_name},
-                            "params": params,
-                            **self.operation_execution_fields(body),
-                        },
-                    ),
-                )
+            if operation not in {"deploy", "delete"}:
+                self.write_json(404, {"success": False, "error": "not found"})
                 return
-            if operation == "deploy":
-                self.write_json(200, deploy_project_json(ROOT_DIR, project_name))
-                return
-            if operation == "delete":
-                self.write_json(200, delete_project_json(ROOT_DIR, project_name, purge=bool(body.get("purge", False))))
-                return
-            self.write_json(404, {"success": False, "error": "not found"})
+
+            operation_type = f"project.{operation}"
+            params = self.operation_params(body)
+            self.write_json(
+                202,
+                create_operation_json(
+                    ROOT_DIR,
+                    {
+                        "type": operation_type,
+                        "target": {"name": project_name},
+                        "params": params,
+                        **self.operation_execution_fields(body),
+                    },
+                ),
+            )
         except FileNotFoundError as exc:
             self.write_json(404, {"success": False, "error": str(exc)})
         except subprocess.TimeoutExpired:
@@ -579,101 +551,67 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
     ) -> None:
         try:
             body = self.read_json()
-            if self.wants_operation_response(body):
-                params = self.operation_params(body)
-                if service_type:
-                    params.setdefault("serviceType", service_type)
-                if action == "add":
-                    operation_type = "project.service.add"
-                elif action == "remove":
-                    operation_type = "project.service.remove"
-                elif action == "attach":
-                    operation_type = "project.service.attach"
-                elif action == "detach":
-                    operation_type = "project.service.detach"
-                else:
-                    self.write_json(404, {"success": False, "error": "not found"})
+
+            if action == "info":
+                if not service_type:
+                    self.write_json(400, {"success": False, "error": "service type is required"})
                     return
-                self.write_json(
-                    202,
-                    create_operation_json(
-                        ROOT_DIR,
-                        {
-                            "type": operation_type,
-                            "target": {"name": project_name},
-                            "params": params,
-                            **self.operation_execution_fields(body),
-                        },
-                    ),
-                )
+                self.write_json(200, service_info_json(ROOT_DIR, project_name, service_type))
                 return
 
             if action == "add":
                 candidate_service_type = body.get("serviceType")
-                mode = body.get("mode")
-                options = body.get("options", [])
                 if not isinstance(candidate_service_type, str) or not candidate_service_type:
                     self.write_json(400, {"success": False, "error": "serviceType is required"})
                     return
-                if not isinstance(mode, str) or not mode:
-                    self.write_json(400, {"success": False, "error": "mode is required"})
+                operation_type = "project.service.add"
+                params = self.operation_params(body)
+                params.setdefault("serviceType", candidate_service_type)
+            elif action == "remove":
+                if not service_type:
+                    self.write_json(400, {"success": False, "error": "service type is required"})
                     return
-                if not isinstance(options, list):
-                    self.write_json(400, {"success": False, "error": "options must be a list"})
+                operation_type = "project.service.remove"
+                params = self.operation_params(body)
+                params.setdefault("serviceType", service_type)
+            elif action == "attach":
+                if not service_type:
+                    self.write_json(400, {"success": False, "error": "service type is required"})
                     return
-                self.write_json(
-                    200,
-                    add_service_json(
-                        ROOT_DIR,
-                        project_name,
-                        candidate_service_type,
-                        mode,
-                        [str(item) for item in options],
-                    ),
-                )
-                return
-
-            if not service_type:
-                self.write_json(400, {"success": False, "error": "service type is required"})
-                return
-
-            if action == "info":
-                self.write_json(200, service_info_json(ROOT_DIR, project_name, service_type))
-                return
-
-            if action == "remove":
-                self.write_json(200, remove_service_json(ROOT_DIR, project_name, service_type))
-                return
-
-            if action == "attach":
                 app_name = body.get("appName")
                 if not isinstance(app_name, str) or not app_name:
                     self.write_json(400, {"success": False, "error": "appName is required"})
                     return
-                alias = body.get("alias")
-                theme = body.get("theme")
-                self.write_json(
-                    200,
-                    attach_service_json(
-                        ROOT_DIR,
-                        project_name,
-                        service_type,
-                        app_name,
-                        alias if isinstance(alias, str) and alias else None,
-                        theme if isinstance(theme, dict) else None,
-                    ),
-                )
-                return
-
-            if action == "detach":
+                operation_type = "project.service.attach"
+                params = self.operation_params(body)
+                params.setdefault("serviceType", service_type)
+            elif action == "detach":
+                if not service_type:
+                    self.write_json(400, {"success": False, "error": "service type is required"})
+                    return
                 app_name = body.get("appName")
                 if not isinstance(app_name, str) or not app_name:
                     self.write_json(400, {"success": False, "error": "appName is required"})
                     return
-                self.write_json(200, detach_service_json(ROOT_DIR, project_name, service_type, app_name))
+                operation_type = "project.service.detach"
+                params = self.operation_params(body)
+                params.setdefault("serviceType", service_type)
+            else:
+                self.write_json(404, {"success": False, "error": "not found"})
                 return
 
-            self.write_json(404, {"success": False, "error": "not found"})
+            self.write_json(
+                202,
+                create_operation_json(
+                    ROOT_DIR,
+                    {
+                        "type": operation_type,
+                        "target": {"name": project_name},
+                        "params": params,
+                        **self.operation_execution_fields(body),
+                    },
+                ),
+            )
         except FileNotFoundError as exc:
             self.write_json(404, {"success": False, "error": str(exc)})
         except subprocess.TimeoutExpired:
