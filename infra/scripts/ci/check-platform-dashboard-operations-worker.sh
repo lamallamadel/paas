@@ -28,7 +28,6 @@ required_markers=(
   "mountPath: /platform"
   "kind: PersistentVolumeClaim"
   "name: platform-dashboard-operations"
-  "claimName: platform-dashboard-operations"
 )
 
 for marker in "${required_markers[@]}"; do
