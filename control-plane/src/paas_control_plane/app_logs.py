@@ -6,10 +6,9 @@ from typing import Any
 
 import yaml
 
-from ._runtime import kubeconfig
+from ._runtime import kubeconfig, shell_env
 from .app_readonly import find_app_contract
 from .k8s_runtime import kubectl_error, run_kubectl
-from .script_runtime import popen_paas_script
 
 
 def _load_contract(contract_path: Path) -> dict[str, Any]:
@@ -121,6 +120,17 @@ def _payload(
     }
 
 
+def _error_process(message: str) -> subprocess.Popen[str]:
+    return subprocess.Popen(
+        ["python3", "-c", "import sys; print(sys.argv[1])", message],
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        stdin=subprocess.DEVNULL,
+        bufsize=1,
+    )
+
+
 def app_logs_json(root: Path, app_name: str, *, previous: bool = False) -> dict[str, Any]:
     contract_path = find_app_contract(root, app_name)
     doc = _load_contract(contract_path)
@@ -188,12 +198,47 @@ def app_logs_follow_process(
     previous: bool = False,
 ) -> subprocess.Popen[str]:
     contract_path = find_app_contract(root, app_name)
-    kube_path = kubeconfig(root)
-    args = ["logs", str(contract_path)]
-    if kube_path:
-        args.append(kube_path)
-    args.append("--follow")
-    if previous:
-        args.append("--previous")
+    doc = _load_contract(contract_path)
+    name = str(doc.get("name") or app_name)
+    namespace = str(doc.get("namespace") or "unknown")
 
-    return popen_paas_script(root, args, with_kubeconfig=True)
+    pod_name, pod_error = _select_pod(root, namespace, name, previous=previous)
+    if not pod_name:
+        return _error_process(pod_error or f"ERROR: no pods found for {name} in {namespace}")
+
+    returncode, stdout, stderr = run_kubectl(
+        root,
+        ["-n", namespace, "get", "pod", pod_name, "-o", "jsonpath={.spec.containers[0].name}"],
+    )
+    container_name = stdout.strip() if returncode == 0 else ""
+    if not container_name:
+        return _error_process(
+            kubectl_error(returncode, stdout, stderr)
+            if returncode != 0
+            else f"ERROR: no container found in pod {pod_name}"
+        )
+
+    log_args = [
+        "kubectl",
+        "-n",
+        namespace,
+        "logs",
+        pod_name,
+        "-c",
+        container_name,
+        "--tail=200",
+        "--follow",
+    ]
+    if previous:
+        log_args.append("--previous")
+
+    return subprocess.Popen(
+        log_args,
+        cwd=str(root),
+        env=shell_env(kubeconfig(root)),
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        stdin=subprocess.DEVNULL,
+        bufsize=1,
+    )
