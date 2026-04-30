@@ -4,47 +4,181 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from ._runtime import kubeconfig
-from .script_runtime import popen_paas_script
-from .legacy_runtime import combined_output, extract_json_object, run_paas_json_raw
-from .app_readonly import find_app_contract
+import yaml
 
+from ._runtime import kubeconfig
+from .app_readonly import find_app_contract
+from .k8s_runtime import kubectl_error, run_kubectl
+from .script_runtime import popen_paas_script
+
+
+def _load_contract(contract_path: Path) -> dict[str, Any]:
+    data = yaml.safe_load(contract_path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError(f"invalid app contract: {contract_path}")
+    return data
+
+
+def _select_pod(
+    root: Path,
+    namespace: str,
+    name: str,
+    *,
+    previous: bool = False,
+) -> tuple[str | None, str | None]:
+    label = f"app.kubernetes.io/name={name}"
+    last_error: str | None = None
+
+    if previous:
+        returncode, stdout, stderr = run_kubectl(
+            root,
+            [
+                "-n",
+                namespace,
+                "get",
+                "pods",
+                "-l",
+                label,
+                "-o",
+                "custom-columns=NAME:.metadata.name,RESTARTS:.status.containerStatuses[0].restartCount",
+                "--no-headers",
+            ],
+        )
+        if returncode == 0:
+            for line in stdout.strip().splitlines():
+                parts = line.split()
+                if len(parts) < 2:
+                    continue
+                try:
+                    if int(parts[1]) > 0:
+                        return parts[0], None
+                except ValueError:
+                    continue
+        else:
+            last_error = kubectl_error(returncode, stdout, stderr)
+
+    returncode, stdout, stderr = run_kubectl(
+        root,
+        [
+            "-n",
+            namespace,
+            "get",
+            "pods",
+            "-l",
+            label,
+            "-o",
+            r"go-template={{range .items}}{{.metadata.name}}|{{if .status.containerStatuses}}{{(index .status.containerStatuses 0).ready}}{{end}}{{\"\\n\"}}{{end}}",
+        ],
+    )
+    if returncode == 0:
+        for line in stdout.strip().splitlines():
+            parts = line.split("|")
+            if len(parts) >= 2 and parts[1] == "true":
+                return parts[0], None
+    else:
+        last_error = kubectl_error(returncode, stdout, stderr)
+
+    returncode, stdout, stderr = run_kubectl(
+        root,
+        [
+            "-n",
+            namespace,
+            "get",
+            "pods",
+            "-l",
+            label,
+            "-o",
+            "jsonpath={.items[0].metadata.name}",
+        ],
+    )
+    if returncode == 0:
+        pod = stdout.strip()
+        if pod:
+            return pod, None
+    else:
+        last_error = kubectl_error(returncode, stdout, stderr)
+
+    return None, last_error
+
+
+def _payload(
+    *,
+    name: str,
+    namespace: str,
+    pod: str | None,
+    container: str | None,
+    lines: list[str],
+    previous: bool,
+) -> dict[str, Any]:
+    return {
+        "name": name,
+        "namespace": namespace,
+        "pod": pod,
+        "container": container,
+        "lines": lines,
+        "previous": previous,
+        "output": "\n".join(str(line) for line in lines),
+    }
 
 
 def app_logs_json(root: Path, app_name: str, *, previous: bool = False) -> dict[str, Any]:
     contract_path = find_app_contract(root, app_name)
-    extra_args = ["--previous"] if previous else []
+    doc = _load_contract(contract_path)
+    name = str(doc.get("name") or app_name)
+    namespace = str(doc.get("namespace") or "unknown")
 
-    returncode, stdout, stderr = run_paas_json_raw(
+    pod_name, pod_error = _select_pod(root, namespace, name, previous=previous)
+    if not pod_name:
+        return _payload(
+            name=name,
+            namespace=namespace,
+            pod=None,
+            container=None,
+            lines=[pod_error or f"ERROR: no pods found for {name} in {namespace}"],
+            previous=previous,
+        )
+
+    returncode, stdout, stderr = run_kubectl(
         root,
-        "logs",
-        selector=("--app", contract_path),
-        extra_args=extra_args,
-        timeout=60,
+        ["-n", namespace, "get", "pod", pod_name, "-o", "jsonpath={.spec.containers[0].name}"],
     )
+    container_name = stdout.strip() if returncode == 0 else ""
+    if not container_name:
+        return _payload(
+            name=name,
+            namespace=namespace,
+            pod=pod_name,
+            container=None,
+            lines=[kubectl_error(returncode, stdout, stderr) if returncode != 0 else f"ERROR: no container found in pod {pod_name}"],
+            previous=previous,
+        )
 
-    try:
-        payload = extract_json_object(stdout)
-    except Exception:
-        payload = {
-            "name": app_name,
-            "namespace": "unknown",
-            "pod": None,
-            "container": None,
-            "lines": [
-                combined_output(stdout, stderr)
-                or f"paas runtime helper exited with code {returncode}"
-            ],
-        }
+    log_args = ["-n", namespace, "logs", pod_name, "-c", container_name, "--tail=200"]
+    if previous:
+        log_args.append("--previous")
 
-    lines = payload.get("lines")
-    if not isinstance(lines, list):
-        lines = []
-        payload["lines"] = lines
+    returncode, stdout, stderr = run_kubectl(root, log_args, timeout=60)
+    if returncode != 0:
+        error = kubectl_error(returncode, stdout, stderr)
+        if previous and "previous terminated container" in error.lower():
+            error = f"ERROR: no previous terminated container found for {name}"
+        return _payload(
+            name=name,
+            namespace=namespace,
+            pod=pod_name,
+            container=container_name,
+            lines=[error or "Failed to fetch logs"],
+            previous=previous,
+        )
 
-    payload["previous"] = previous
-    payload["output"] = "\n".join(str(line) for line in lines)
-    return payload
+    return _payload(
+        name=name,
+        namespace=namespace,
+        pod=pod_name,
+        container=container_name,
+        lines=stdout.splitlines(),
+        previous=previous,
+    )
 
 
 def app_logs_follow_process(
