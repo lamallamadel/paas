@@ -258,6 +258,22 @@ else
   echo "OK deployer ClusterRoleBinding binds paas-control-plane-worker"
 fi
 
+section "Operations worker deployer RBAC narrowing"
+
+if grep -qE '^      - (secrets|replicasets)$' infra/k3s/projects/platform-dashboard/clusterrole-deployer.yaml; then
+  fail "operations worker deployer RBAC must not include secrets or replicasets"
+else
+  echo "OK operations worker deployer RBAC excludes secrets and replicasets"
+fi
+
+for required_resource in serviceaccounts persistentvolumeclaims statefulsets servicemonitors; do
+  if ! grep -q "      - ${required_resource}$" infra/k3s/projects/platform-dashboard/clusterrole-deployer.yaml; then
+    fail "operations worker deployer RBAC missing required rendered resource: ${required_resource}"
+  else
+    echo "OK operations worker deployer RBAC includes ${required_resource}"
+  fi
+done
+
 if ! grep -q 'serviceAccountName: paas-control-plane' infra/k3s/projects/platform-dashboard/deployment-control-plane.yaml; then
   fail "control-plane deployment must use paas-control-plane ServiceAccount"
 else
