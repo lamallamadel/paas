@@ -7,9 +7,10 @@ rules:
     resources:
       - namespaces
       - services
+      - serviceaccounts
       - resourcequotas
       - limitranges
-      - secrets
+      - persistentvolumeclaims
       - configmaps
     verbs:
       - create
@@ -19,7 +20,7 @@ rules:
   - apiGroups: ["apps"]
     resources:
       - deployments
-      - replicasets
+      - statefulsets
     verbs:
       - create
       - update
@@ -37,6 +38,14 @@ rules:
     resources:
       - ingresses
       - networkpolicies
+    verbs:
+      - create
+      - update
+      - patch
+      - delete
+  - apiGroups: ["monitoring.coreos.com"]
+    resources:
+      - servicemonitors
     verbs:
       - create
       - update

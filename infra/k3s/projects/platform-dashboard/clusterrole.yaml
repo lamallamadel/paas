@@ -7,6 +7,7 @@ rules:
     resources:
       - namespaces
       - services
+      - serviceaccounts
       - resourcequotas
       - limitranges
       - configmaps
@@ -23,6 +24,7 @@ rules:
     resources:
       - deployments
       - replicasets
+      - statefulsets
     verbs:
       - get
       - list
@@ -38,6 +40,13 @@ rules:
     resources:
       - ingresses
       - networkpolicies
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups: ["monitoring.coreos.com"]
+    resources:
+      - servicemonitors
     verbs:
       - get
       - list
