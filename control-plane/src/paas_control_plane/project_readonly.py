@@ -325,6 +325,59 @@ def _direct_project_status(root: Path, project_path: Path) -> dict[str, Any]:
     return payload
 
 
+def _map_project_events(doc: dict[str, Any]) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = []
+    for item in doc.get("items", []):
+        if not isinstance(item, dict):
+            continue
+        involved = item.get("involvedObject") or {}
+        if not isinstance(involved, dict):
+            involved = {}
+        metadata = item.get("metadata") or {}
+        if not isinstance(metadata, dict):
+            metadata = {}
+        items.append(
+            {
+                "type": item.get("type"),
+                "reason": item.get("reason"),
+                "message": item.get("message"),
+                "count": item.get("count", 1),
+                "lastTimestamp": item.get("lastTimestamp")
+                or item.get("eventTime")
+                or metadata.get("creationTimestamp"),
+                "involvedObject": {
+                    "kind": involved.get("kind"),
+                    "name": involved.get("name"),
+                },
+            }
+        )
+    return items
+
+
+def _direct_project_events(root: Path, project_path: Path) -> dict[str, Any]:
+    doc = _load_yaml(project_path)
+    name = str(doc.get("name") or project_path.name.removesuffix(".project.yaml"))
+    namespace = _resolve_project_namespace(doc)
+
+    payload: dict[str, Any] = {
+        "name": name,
+        "namespace": namespace,
+        "warnings": [],
+        "events": [],
+    }
+
+    result, error = try_kubectl_json(
+        root,
+        ["-n", namespace, "get", "events", "--sort-by=.lastTimestamp", "-o", "json"],
+    )
+    if error:
+        payload["warnings"].append(error)
+        return payload
+
+    payload["events"] = _map_project_events(result or {})
+    return payload
+
+
 def _direct_project_info(root: Path, project_path: Path) -> dict[str, Any]:
     doc = _load_yaml(project_path)
 
@@ -436,7 +489,7 @@ def project_status_json(root: Path, project_name: str) -> dict[str, Any]:
 
 def project_events_json(root: Path, project_name: str) -> dict[str, Any]:
     project_path = find_project_contract(root, project_name)
-    return _run_runtime_command(root, "project_events", project_path)
+    return _direct_project_events(root, project_path)
 
 
 def project_doctor_json(root: Path, project_name: str) -> dict[str, Any]:

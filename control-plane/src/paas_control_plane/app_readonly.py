@@ -328,6 +328,63 @@ def _direct_app_status(root: Path, contract_path: Path) -> dict[str, Any]:
     return payload
 
 
+def _map_app_events(doc: dict[str, Any]) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = []
+    for item in doc.get("items", []):
+        if not isinstance(item, dict):
+            continue
+        involved = item.get("involvedObject") or {}
+        if not isinstance(involved, dict):
+            involved = {}
+        metadata = item.get("metadata") or {}
+        if not isinstance(metadata, dict):
+            metadata = {}
+        items.append(
+            {
+                "type": item.get("type"),
+                "reason": item.get("reason"),
+                "message": item.get("message"),
+                "count": item.get("count", 1),
+                "lastTimestamp": item.get("lastTimestamp")
+                or item.get("eventTime")
+                or metadata.get("creationTimestamp"),
+                "involvedObject": {
+                    "kind": involved.get("kind"),
+                    "name": involved.get("name"),
+                },
+            }
+        )
+    return items
+
+
+def _direct_app_events(root: Path, contract_path: Path) -> dict[str, Any]:
+    doc = _load_yaml(contract_path)
+    name = str(doc.get("name") or contract_path.name.removesuffix(".app.yaml"))
+    namespace = str(doc.get("namespace") or "unknown")
+
+    payload: dict[str, Any] = {
+        "name": name,
+        "namespace": namespace,
+        "warnings": [],
+        "events": [],
+    }
+
+    if namespace == "unknown":
+        payload["warnings"].append("app namespace is not defined in contract")
+        return payload
+
+    result, error = try_kubectl_json(
+        root,
+        ["-n", namespace, "get", "events", "--sort-by=.lastTimestamp", "-o", "json"],
+    )
+    if error:
+        payload["warnings"].append(error)
+        return payload
+
+    payload["events"] = _map_app_events(result or {})
+    return payload
+
+
 def _fallback_app_info(name: str, contract_path: Path) -> dict[str, Any]:
     return {
         "name": name,
@@ -378,7 +435,7 @@ def app_health_json(root: Path, app_name: str) -> dict[str, Any]:
 
 def app_events_json(root: Path, app_name: str) -> dict[str, Any]:
     contract_path = find_app_contract(root, app_name)
-    return _run_runtime_command(root, "events", contract_path)
+    return _direct_app_events(root, contract_path)
 
 
 def app_doctor_json(root: Path, app_name: str) -> dict[str, Any]:
