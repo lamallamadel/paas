@@ -4,7 +4,6 @@ import yaml
 from pathlib import Path
 from typing import Any
 
-from .legacy_runtime import run_paas_json
 from .project_contract import find_project_contract
 from .contract_registry import upsert_contract_file
 
@@ -48,37 +47,137 @@ SERVICE_CATEGORIES: dict[str, dict[str, Any]] = {
 
 
 
-def _run_service_command(
-    root: Path,
-    project_name: str,
-    command: str,
-    extra: list[str],
-) -> dict[str, Any]:
-    if command not in {
-        "service_info",
-        "service_add",
-        "service_remove",
-        "service_attach",
-        "service_detach",
-    }:
-        raise ValueError(f"unsupported project service command: {command}")
+def _project_app_names(doc: dict[str, Any]) -> list[str]:
+    names: list[str] = []
+    for app_entry in doc.get("apps") or []:
+        if isinstance(app_entry, dict):
+            ref = app_entry.get("ref")
+            if isinstance(ref, str) and ref:
+                names.append(Path(ref).stem.removesuffix(".app"))
+    return names
 
-    contract_path = find_project_contract(root, project_name)
 
-    return run_paas_json(
-        root,
-        command,
-        selector=("--project", contract_path),
-        extra_args=extra,
-        fallback={
-            "project": project_name,
-        },
-        fallback_message_key="error",
-    )
+def _resolve_project_app_ref(project_path: Path, ref: str) -> Path | None:
+    ref_path = Path(ref)
+    candidates = [ref_path]
+    if not ref_path.is_absolute():
+        candidates.extend([
+            project_path.parent / ref_path,
+            project_path.parents[2] / ref_path if len(project_path.parents) > 2 else project_path.parent / ref_path,
+        ])
+
+    for candidate in candidates:
+        if candidate.exists():
+            return candidate
+    return None
+
+
+def _service_attached_apps(project_path: Path, doc: dict[str, Any], service_type: str) -> list[str]:
+    attached_apps: list[str] = []
+    for app_entry in doc.get("apps") or []:
+        if not isinstance(app_entry, dict) or not isinstance(app_entry.get("ref"), str):
+            continue
+
+        app_path = _resolve_project_app_ref(project_path, app_entry["ref"])
+        if app_path is None:
+            continue
+
+        try:
+            app_doc = yaml.safe_load(app_path.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+
+        if not isinstance(app_doc, dict):
+            continue
+
+        for attached in app_doc.get("attachedServices") or []:
+            if isinstance(attached, dict) and attached.get("service") == service_type:
+                attached_apps.append(str(app_doc.get("name") or "unknown"))
+                break
+
+    return attached_apps
 
 
 def service_info_json(root: Path, project_name: str, service_type: str) -> dict[str, Any]:
-    return _run_service_command(root, project_name, "service_info", [service_type])
+    project_path = find_project_contract(root, project_name)
+    try:
+        doc = yaml.safe_load(project_path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        return {"success": False, "project": project_name, "error": f"Failed to load project contract: {exc}"}
+
+    if not isinstance(doc, dict):
+        return {"success": False, "project": project_name, "error": f"Invalid project contract: {project_path}"}
+
+    actual_project_name = str(doc.get("name") or project_name)
+    namespace_cfg = doc.get("namespace") if isinstance(doc.get("namespace"), dict) else {}
+    namespace = str(namespace_cfg.get("name") or f"project-{actual_project_name}")
+
+    services_cfg = doc.get("services") if isinstance(doc.get("services"), dict) else {}
+    svc_cfg = services_cfg.get(service_type)
+
+    if not isinstance(svc_cfg, dict) or svc_cfg.get("mode", "none") == "none":
+        return {
+            "success": False,
+            "project": actual_project_name,
+            "error": f"Service '{service_type}' is not configured for project '{actual_project_name}'",
+        }
+
+    mode = str(svc_cfg.get("mode") or "none")
+    meta = SERVICE_CATEGORIES.get(service_type, {})
+    default_port = meta.get("defaultPort", 0)
+
+    payload: dict[str, Any] = {
+        "name": service_type,
+        "projectName": actual_project_name,
+        "namespace": namespace,
+        "category": meta.get("category", "unknown"),
+        "label": meta.get("label", service_type),
+        "icon": meta.get("icon", "??"),
+        "mode": mode,
+        "connectionVars": meta.get("connectionVars", []),
+        "warnings": [],
+        "status": "configured" if mode == "shared" else "unknown",
+        "connection": {},
+        "config": svc_cfg.get(mode, {}),
+        "resources": {},
+        "storage": None,
+        "image": None,
+        "pods": [],
+        "attachedApps": _service_attached_apps(project_path, doc, service_type),
+        "allApps": _project_app_names(doc),
+    }
+
+    if mode == "dedicated":
+        dedicated = svc_cfg.get("dedicated") if isinstance(svc_cfg.get("dedicated"), dict) else {}
+        svc_name = f"{actual_project_name}-{service_type}"
+        host = f"{svc_name}.{namespace}.svc.cluster.local"
+        payload["image"] = dedicated.get("image")
+        payload["storage"] = dedicated.get("storage")
+        payload["resources"] = dedicated.get("resources", {})
+        payload["connection"] = {
+            "host": host,
+            "port": default_port,
+            "secretName": f"{actual_project_name}-db-credentials" if service_type == "postgres" else f"{actual_project_name}-{service_type}-credentials",
+            "internalUrl": f"{host}:{default_port}",
+        }
+        return payload
+
+    shared = svc_cfg.get("shared") if isinstance(svc_cfg.get("shared"), dict) else {}
+    host = shared.get("host", f"{service_type}.platform-shared.svc.cluster.local")
+    payload["connection"] = {
+        "host": host,
+        "port": default_port,
+        "secretName": shared.get("secretName", f"{actual_project_name}-db-credentials" if service_type == "postgres" else f"{actual_project_name}-{service_type}-credentials"),
+        "internalUrl": f"{host}:{default_port}",
+    }
+
+    if service_type == "postgres":
+        payload["connection"]["database"] = shared.get("database", actual_project_name)
+    if service_type == "minio":
+        payload["connection"]["endpoint"] = shared.get("endpoint")
+        payload["connection"]["bucket"] = shared.get("bucket")
+
+    return payload
 
 
 def add_service_json(
