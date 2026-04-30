@@ -1,11 +1,9 @@
 from __future__ import annotations
 
-import json
-import subprocess
 from pathlib import Path
 from typing import Any
 
-from ._runtime import kubeconfig, shell_env
+from .k8s_runtime import try_kubectl_json
 
 import yaml
 
@@ -31,25 +29,12 @@ def _project_namespace(project: dict[str, Any], project_name: str) -> str:
 
 
 def _kubectl_pods_by_app(root: Path, namespace: str) -> dict[str, str]:
-    kube_path = kubeconfig(root)
-    args = ["kubectl", "get", "pods", "-n", namespace, "-o", "json"]
-
-    result = subprocess.run(
-        args,
-        cwd=str(root),
-        env=shell_env(kube_path),
-        text=True,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        check=False,
+    payload, error = try_kubectl_json(
+        root,
+        ["get", "pods", "-n", namespace, "-o", "json"],
         timeout=15,
     )
-    if result.returncode != 0 or not result.stdout.strip():
-        return {}
-
-    try:
-        payload = json.loads(result.stdout)
-    except json.JSONDecodeError:
+    if error or not payload:
         return {}
 
     pods_by_app: dict[str, str] = {}

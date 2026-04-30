@@ -1,46 +1,15 @@
 from __future__ import annotations
 
-import json
-import subprocess
 from pathlib import Path
 from typing import Any
 
-from ._runtime import kubeconfig, shell_env
+from .k8s_runtime import try_kubectl_json
 
 
 SHARED_NAMESPACE = "platform-shared"
 
 
 
-
-def _kubectl_json(root: Path, args: list[str]) -> tuple[dict[str, Any] | None, str | None]:
-    kube_path = kubeconfig(root)
-    try:
-        result = subprocess.run(
-            ["kubectl", *args],
-            cwd=str(root),
-            env=shell_env(kube_path),
-            text=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            check=False,
-            timeout=30,
-        )
-    except Exception as exc:
-        return None, str(exc)
-
-    if result.returncode != 0:
-        return None, result.stderr.strip() or result.stdout.strip() or f"kubectl exited with {result.returncode}"
-
-    try:
-        payload = json.loads(result.stdout)
-    except json.JSONDecodeError as exc:
-        return None, f"kubectl returned invalid JSON: {exc}"
-
-    if not isinstance(payload, dict):
-        return None, "kubectl JSON output must be an object"
-
-    return payload, None
 
 
 def _pods_payload(raw: dict[str, Any] | None) -> list[dict[str, Any]]:
@@ -117,21 +86,21 @@ def _shared_component_json(
 ) -> dict[str, Any]:
     warnings: list[str] = []
 
-    pods_raw, pods_error = _kubectl_json(
+    pods_raw, pods_error = try_kubectl_json(
         root,
         ["get", "pods", "-n", SHARED_NAMESPACE, "-l", f"app.kubernetes.io/name={label_name}", "-o", "json"],
     )
     if pods_error:
         warnings.append(f"pods: {pods_error}")
 
-    svc_raw, svc_error = _kubectl_json(
+    svc_raw, svc_error = try_kubectl_json(
         root,
         ["get", "svc", service_name, "-n", SHARED_NAMESPACE, "-o", "json"],
     )
     if svc_error:
         warnings.append(f"service: {svc_error}")
 
-    pvc_raw, pvc_error = _kubectl_json(
+    pvc_raw, pvc_error = try_kubectl_json(
         root,
         ["get", "pvc", "-n", SHARED_NAMESPACE, "-l", f"app.kubernetes.io/name={label_name}", "-o", "json"],
     )
@@ -151,7 +120,7 @@ def _shared_component_json(
         payload["warnings"] = warnings
 
     if include_configmap:
-        config_raw, config_error = _kubectl_json(
+        config_raw, config_error = try_kubectl_json(
             root,
             ["get", "configmap", include_configmap, "-n", SHARED_NAMESPACE, "-o", "json"],
         )
@@ -198,7 +167,7 @@ def platform_storage_json(root: Path) -> dict[str, Any]:
 
 
 def platform_edge_json(root: Path) -> dict[str, Any]:
-    raw, error = _kubectl_json(root, ["get", "ingress", "-A", "-o", "json"])
+    raw, error = try_kubectl_json(root, ["get", "ingress", "-A", "-o", "json"])
     if error:
         return {
             "component": "edge",
@@ -266,11 +235,11 @@ def _is_observability_labels(labels: dict[str, Any] | None) -> bool:
 
 def platform_observability_json(root: Path) -> dict[str, Any]:
     warnings: list[str] = []
-    pods_raw, pods_error = _kubectl_json(root, ["get", "pods", "-A", "-o", "json"])
+    pods_raw, pods_error = try_kubectl_json(root, ["get", "pods", "-A", "-o", "json"])
     if pods_error:
         warnings.append(f"pods: {pods_error}")
 
-    services_raw, services_error = _kubectl_json(root, ["get", "svc", "-A", "-o", "json"])
+    services_raw, services_error = try_kubectl_json(root, ["get", "svc", "-A", "-o", "json"])
     if services_error:
         warnings.append(f"services: {services_error}")
 

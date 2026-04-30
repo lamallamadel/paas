@@ -1,13 +1,11 @@
 from __future__ import annotations
 
-import json
-import subprocess
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-from ._runtime import kubeconfig, shell_env
+from .k8s_runtime import run_kubectl_json
 from .app_readonly import find_app_contract
 
 
@@ -16,27 +14,6 @@ def _is_placeholder_image(value: Any) -> bool:
 
 
 
-
-def _kubectl_json(root: Path, args: list[str]) -> dict[str, Any]:
-    kube_path = kubeconfig(root)
-    result = subprocess.run(
-        ["kubectl", *args],
-        cwd=str(root),
-        env=shell_env(kube_path),
-        text=True,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        check=False,
-        timeout=30,
-    )
-    if result.returncode != 0:
-        detail = result.stderr.strip() or result.stdout.strip() or f"kubectl exited with {result.returncode}"
-        raise RuntimeError(detail)
-
-    payload = json.loads(result.stdout)
-    if not isinstance(payload, dict):
-        raise ValueError("kubectl JSON output must be an object")
-    return payload
 
 
 def app_build_status_json(root: Path, app_name: str) -> dict[str, Any]:
@@ -89,7 +66,7 @@ def app_build_status_json(root: Path, app_name: str) -> dict[str, Any]:
     namespace = str(doc.get("namespace") or "")
 
     try:
-        data = _kubectl_json(
+        data = run_kubectl_json(
             root,
             [
                 "-n",
