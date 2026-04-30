@@ -137,6 +137,101 @@ else
   echo "OK no mutating legacy fallback in Dashboard API routes"
 fi
 
+
+section "Dashboard web control-plane-only runtime boundary"
+
+if grep -RInE 'from "fs"|from '\''fs'\''|from "path"|from '\''path'\''|js-yaml|runtime-config|repoRoot|contractsDir|contract-validator|appendFileSync|mkdirSync|PAAS_SCRIPT_PATH|paas_json' \
+  dashboard/src \
+  --exclude-dir=node_modules \
+  --exclude-dir=.next \
+  --exclude='*.tsbuildinfo' \
+  2>/dev/null; then
+  fail "dashboard web source contains forbidden local runtime dependency"
+else
+  echo "OK dashboard web source has no local repo/runtime dependencies"
+fi
+
+for removed in \
+  dashboard/src/lib/contracts.ts \
+  dashboard/src/lib/runtime-config.ts \
+  dashboard/src/lib/audit-log.ts \
+  dashboard/src/lib/keycloak-theme-preview.ts
+do
+  if [[ -e "$removed" ]]; then
+    fail "removed dashboard local-runtime file is back: $removed"
+  else
+    echo "OK removed file absent: $removed"
+  fi
+done
+
+section "Dashboard web pod runtime isolation"
+
+if grep -RInE '/platform|runtime-|platform-repo|operations-store|prepare-platform-runtime|PAAS_REPO_ROOT|PAAS_SCRIPT_PATH|PAAS_CONTRACTS_DIR|PAAS_KUBECONFIG_PATH|PAAS_AUDIT_DIR|PAAS_OPERATIONS_DIR' \
+  infra/k3s/projects/platform-dashboard/deployment.yaml \
+  infra/k3s/projects/platform-dashboard/configmap.yaml \
+  2>/dev/null; then
+  fail "dashboard web deployment/configmap is coupled to platform runtime"
+else
+  echo "OK dashboard web deployment/configmap is runtime-isolated"
+fi
+
+if ! grep -q 'name: paas-dashboard-config' infra/k3s/projects/platform-dashboard/deployment.yaml; then
+  fail "dashboard web deployment does not reference paas-dashboard-config"
+else
+  echo "OK dashboard web uses paas-dashboard-config"
+fi
+
+if grep -q 'name: paas-control-plane-config' infra/k3s/projects/platform-dashboard/deployment.yaml; then
+  fail "dashboard web deployment must not consume paas-control-plane-config"
+else
+  echo "OK dashboard web does not consume paas-control-plane-config"
+fi
+
+section "Control-plane runtime ownership"
+
+for f in \
+  infra/k3s/projects/platform-dashboard/deployment-control-plane.yaml \
+  infra/k3s/projects/platform-dashboard/deployment-operations-worker.yaml
+do
+  if ! grep -q 'name: paas-control-plane-config' "$f"; then
+    fail "$f does not reference paas-control-plane-config"
+  else
+    echo "OK $f uses paas-control-plane-config"
+  fi
+
+  if ! grep -q 'mountPath: /platform' "$f"; then
+    fail "$f no longer mounts /platform runtime"
+  else
+    echo "OK $f owns /platform runtime"
+  fi
+done
+
+for required in PAAS_REPO_ROOT PAAS_SCRIPT_PATH PAAS_CONTRACTS_DIR PAAS_KUBECONFIG_PATH PAAS_OPERATIONS_DIR; do
+  if ! grep -q "$required" infra/k3s/projects/platform-dashboard/configmap-control-plane.yaml; then
+    fail "missing $required from paas-control-plane-config"
+  else
+    echo "OK control-plane config includes $required"
+  fi
+done
+
+section "Removed dashboard mode terminology"
+
+if grep -RInE 'DASHBOARD_MODE|dashboardMode|isReadOnlyMode|readOnlyErrorResponse|overlays/readwrite|readwrite|mode=readwrite|overlays/operator|deployer overlay|reader base|current dashboard code expects|repo root one level' \
+  dashboard/src \
+  infra/k3s/projects/platform-dashboard \
+  infra/k3s/projects/README.md \
+  docs/dashboard \
+  docs/adr \
+  --exclude-dir=node_modules \
+  --exclude-dir=.next \
+  --exclude-dir=runtime \
+  --exclude='*.tsbuildinfo' \
+  2>/dev/null; then
+  fail "stale dashboard mode/runtime terminology found"
+else
+  echo "OK stale dashboard mode/runtime terminology absent"
+fi
+
 section "Sensitive API routes identity guard coverage"
 
 while IFS= read -r f; do
