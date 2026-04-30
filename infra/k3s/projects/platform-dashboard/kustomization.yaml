@@ -15,6 +15,7 @@ resources:
   - networkpolicy-allow-egress-to-postgres.yaml
   - networkpolicy-allow-egress-https.yaml
   - configmap.yaml
+  - configmap-control-plane.yaml
   - serviceaccount.yaml
   - deployment.yaml
   - deployment-operations-worker.yaml

@@ -76,7 +76,7 @@ spec:
           imagePullPolicy: IfNotPresent
           envFrom:
             - configMapRef:
-                name: paas-dashboard-config
+                name: paas-control-plane-config
           command:
             - /bin/sh
             - -lc
@@ -191,7 +191,7 @@ spec:
                   key: POSTGRES_PASSWORD
           envFrom:
             - configMapRef:
-                name: paas-dashboard-config
+                name: paas-control-plane-config
             - secretRef:
                 name: paas-dashboard-auth-secret
           volumeMounts:
