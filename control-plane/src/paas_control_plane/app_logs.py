@@ -4,7 +4,8 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-from ._runtime import kubeconfig, shell_env
+from ._runtime import kubeconfig
+from .script_runtime import popen_paas_script
 from .legacy_runtime import combined_output, extract_json_object, run_paas_json_raw
 from .app_readonly import find_app_contract
 
@@ -53,25 +54,12 @@ def app_logs_follow_process(
     previous: bool = False,
 ) -> subprocess.Popen[str]:
     contract_path = find_app_contract(root, app_name)
-    script = root / "infra" / "scripts" / "paas" / "paas.sh"
-    if not script.exists():
-        raise FileNotFoundError(f"paas script not found: {script}")
-
     kube_path = kubeconfig(root)
-    args = ["bash", str(script), "logs", str(contract_path)]
+    args = ["logs", str(contract_path)]
     if kube_path:
         args.append(kube_path)
     args.append("--follow")
     if previous:
         args.append("--previous")
 
-    return subprocess.Popen(
-        args,
-        cwd=str(root),
-        env=shell_env(kube_path),
-        text=True,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        stdin=subprocess.DEVNULL,
-        bufsize=1,
-    )
+    return popen_paas_script(root, args, with_kubeconfig=True)
