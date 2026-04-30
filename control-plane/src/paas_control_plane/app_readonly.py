@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 import yaml
 
 from .legacy_runtime import run_paas_json_required
-from .k8s_runtime import try_kubectl_json
+from .k8s_runtime import run_kubectl, try_kubectl_json
 
 
 def _examples_dir(root: Path) -> Path:
@@ -549,6 +550,165 @@ def app_diff_json(root: Path, app_name: str) -> dict[str, Any]:
     return _run_runtime_command(root, "diff", contract_path)
 
 
+def _parse_cpu_millicores(value: str) -> float:
+    if value.endswith("m"):
+        return float(value[:-1])
+    if value.endswith("n"):
+        return float(value[:-1]) / 1_000_000
+    return float(value) * 1000
+
+
+def _parse_memory_mi(value: str) -> float:
+    if value.endswith("Mi"):
+        return float(value[:-2])
+    if value.endswith("Gi"):
+        return float(value[:-2]) * 1024
+    if value.endswith("Ki"):
+        return float(value[:-2]) / 1024
+    if value.endswith("M"):
+        return float(value[:-1]) * 1000000 / (1024 * 1024)
+    if value.endswith("G"):
+        return float(value[:-1]) * 1000000000 / (1024 * 1024)
+    return float(value) / (1024 * 1024)
+
+
+def _format_app_uptime(start_time: str) -> str | None:
+    try:
+        started = datetime.fromisoformat(start_time.replace("Z", "+00:00"))
+    except (ValueError, TypeError):
+        return None
+
+    delta = datetime.now(timezone.utc) - started
+    days = delta.days
+    hours = delta.seconds // 3600
+
+    if days > 0:
+        return f"{days}d {hours}h"
+    if hours > 0:
+        return f"{hours}h {(delta.seconds % 3600) // 60}m"
+    return f"{delta.seconds // 60}m"
+
+
+def _direct_app_metrics(root: Path, contract_path: Path) -> dict[str, Any]:
+    doc = _load_yaml(contract_path)
+    name = str(doc.get("name") or contract_path.name.removesuffix(".app.yaml"))
+    namespace = str(doc.get("namespace") or "unknown")
+    label = f"app.kubernetes.io/name={name}"
+
+    payload: dict[str, Any] = {
+        "name": name,
+        "namespace": namespace,
+        "warnings": [],
+        "pods": [],
+        "totals": {"cpu": "0m", "memory": "0Mi"},
+        "resources": {"requests": {}, "limits": {}},
+        "restarts": 0,
+        "uptime": None,
+    }
+
+    if namespace == "unknown":
+        payload["warnings"].append("app namespace is not defined in contract")
+        return payload
+
+    returncode, stdout, stderr = run_kubectl(
+        root,
+        ["-n", namespace, "top", "pods", "-l", label, "--no-headers"],
+    )
+
+    if returncode == 0 and stdout.strip():
+        total_cpu = 0.0
+        total_mem = 0.0
+
+        for line in stdout.strip().splitlines():
+            parts = line.split()
+            if len(parts) < 3:
+                continue
+
+            pod_name = parts[0]
+            cpu_str = parts[1]
+            mem_str = parts[2]
+
+            try:
+                cpu_val = _parse_cpu_millicores(cpu_str)
+                mem_val = _parse_memory_mi(mem_str)
+            except (TypeError, ValueError) as exc:
+                payload["warnings"].append(f"kubectl top parse: {exc}")
+                continue
+
+            total_cpu += cpu_val
+            total_mem += mem_val
+            payload["pods"].append({
+                "name": pod_name,
+                "cpu": cpu_str,
+                "memory": mem_str,
+            })
+
+        payload["totals"] = {
+            "cpu": f"{int(total_cpu)}m",
+            "memory": f"{int(total_mem)}Mi",
+        }
+    else:
+        msg = stderr.strip() or stdout.strip() or "metrics-server may not be available"
+        payload["warnings"].append(f"kubectl top: {msg}")
+
+    pods_result, pods_error = try_kubectl_json(
+        root,
+        ["-n", namespace, "get", "pods", "-l", label, "-o", "json"],
+    )
+    if pods_error:
+        payload["warnings"].append(f"pods: {pods_error}")
+    else:
+        oldest_start: str | None = None
+        total_restarts = 0
+
+        for item in (pods_result or {}).get("items", []):
+            if not isinstance(item, dict):
+                continue
+            status_obj = item.get("status") if isinstance(item.get("status"), dict) else {}
+            statuses = status_obj.get("containerStatuses") or []
+            total_restarts += sum(
+                int(status.get("restartCount", 0) or 0)
+                for status in statuses
+                if isinstance(status, dict)
+            )
+
+            start_time = status_obj.get("startTime")
+            if isinstance(start_time, str) and start_time:
+                if oldest_start is None or start_time < oldest_start:
+                    oldest_start = start_time
+
+        payload["restarts"] = total_restarts
+        if oldest_start:
+            payload["uptime"] = _format_app_uptime(oldest_start)
+
+    deploy_result, deploy_error = try_kubectl_json(
+        root,
+        ["-n", namespace, "get", "deploy", "-l", label, "-o", "json"],
+    )
+    if deploy_error:
+        payload["warnings"].append(f"deployment: {deploy_error}")
+    else:
+        for item in (deploy_result or {}).get("items", []):
+            if not isinstance(item, dict):
+                continue
+            spec = item.get("spec") if isinstance(item.get("spec"), dict) else {}
+            template = spec.get("template") if isinstance(spec.get("template"), dict) else {}
+            pod_spec = template.get("spec") if isinstance(template.get("spec"), dict) else {}
+            containers = pod_spec.get("containers") or []
+            if not containers or not isinstance(containers[0], dict):
+                continue
+            resources = containers[0].get("resources")
+            if not isinstance(resources, dict):
+                resources = {}
+            payload["resources"] = {
+                "requests": resources.get("requests", {}),
+                "limits": resources.get("limits", {}),
+            }
+            break
+
+    return payload
+
+
 def app_metrics_json(root: Path, app_name: str) -> dict[str, Any]:
     contract_path = find_app_contract(root, app_name)
-    return _run_runtime_command(root, "metrics", contract_path)
+    return _direct_app_metrics(root, contract_path)
