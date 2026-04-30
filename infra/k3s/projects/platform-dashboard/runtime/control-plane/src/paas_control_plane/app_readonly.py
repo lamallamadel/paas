@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 import yaml
 
+from ._runtime import shell_env
 from .legacy_runtime import run_paas_json_required
 from .k8s_runtime import run_kubectl, try_kubectl_json
 
@@ -540,14 +542,201 @@ def app_events_json(root: Path, app_name: str) -> dict[str, Any]:
     return _direct_app_events(root, contract_path)
 
 
+def _run_local_jsonless_command(root: Path, args: list[str], *, timeout: float = 60) -> tuple[int, str, str]:
+    result = subprocess.run(
+        args,
+        cwd=str(root),
+        env=shell_env(""),
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        check=False,
+        timeout=timeout,
+    )
+    return result.returncode, result.stdout, result.stderr
+
+
+def _combined_message(stdout: str, stderr: str, fallback: str) -> str:
+    return "\n".join(part for part in [stdout.strip(), stderr.strip()] if part).strip() or fallback
+
+
+def _app_render_dir(root: Path, doc: dict[str, Any]) -> Path:
+    return root / ".paas" / "rendered" / str(doc["name"])
+
+
+def _direct_app_doctor(root: Path, contract_path: Path) -> dict[str, Any]:
+    doc = _load_yaml(contract_path)
+    name = str(doc.get("name") or contract_path.name.removesuffix(".app.yaml"))
+    namespace = str(doc.get("namespace") or "unknown")
+    validator = root / "infra" / "scripts" / "platform" / "validate-app-contract.py"
+    bundler = root / "infra" / "scripts" / "platform" / "render-app-bundle.py"
+    out_dir = _app_render_dir(root, doc)
+
+    steps: list[dict[str, Any]] = []
+
+    validate_code, validate_stdout, validate_stderr = _run_local_jsonless_command(
+        root,
+        ["python3", str(validator), str(contract_path)],
+    )
+    if validate_code == 0:
+        steps.append({"name": "Contract validation", "status": "ok", "message": "Contract is valid"})
+    else:
+        steps.append({
+            "name": "Contract validation",
+            "status": "error",
+            "message": _combined_message(validate_stdout, validate_stderr, "Validation failed"),
+        })
+
+    if validate_code == 0:
+        out_dir.parent.mkdir(parents=True, exist_ok=True)
+        render_code, render_stdout, render_stderr = _run_local_jsonless_command(
+            root,
+            ["python3", str(bundler), str(contract_path), str(out_dir)],
+        )
+        if render_code == 0:
+            rendered_files = sorted(path.name for path in out_dir.iterdir()) if out_dir.exists() else []
+            steps.append({
+                "name": "Bundle render",
+                "status": "ok",
+                "message": f"{len(rendered_files)} files rendered",
+            })
+
+            kustomize_code, kustomize_stdout, kustomize_stderr = run_kubectl(
+                root,
+                ["kustomize", str(out_dir)],
+            )
+            if kustomize_code == 0:
+                steps.append({"name": "Kustomize build", "status": "ok", "message": "Build succeeded"})
+            else:
+                steps.append({
+                    "name": "Kustomize build",
+                    "status": "error",
+                    "message": _combined_message(kustomize_stdout, kustomize_stderr, "Build failed"),
+                })
+        else:
+            steps.append({
+                "name": "Bundle render",
+                "status": "error",
+                "message": _combined_message(render_stdout, render_stderr, "Render failed"),
+            })
+
+    version_code, version_stdout, version_stderr = run_kubectl(
+        root,
+        ["version", "--client=false", "-o", "json"],
+        timeout=10,
+    )
+    if version_code != 0:
+        steps.append({
+            "name": "Cluster connectivity",
+            "status": "warn",
+            "message": _combined_message(version_stdout, version_stderr, "Cluster is not reachable"),
+        })
+    else:
+        steps.append({"name": "Cluster connectivity", "status": "ok", "message": "Cluster reachable"})
+        status_payload = _direct_app_status(root, contract_path)
+        deployments = status_payload.get("deployments", [])
+        pods = status_payload.get("pods", [])
+        if deployments or pods:
+            steps.append({
+                "name": "Live resources",
+                "status": "ok",
+                "message": f"{len(deployments)} deployment(s), {len(pods)} pod(s)",
+            })
+        else:
+            steps.append({
+                "name": "Live resources",
+                "status": "warn",
+                "message": "No live resources found in cluster for this app",
+            })
+
+    statuses = {str(step.get("status")) for step in steps}
+    if "error" in statuses:
+        overall = "error"
+    elif "warn" in statuses:
+        overall = "warn"
+    else:
+        overall = "ok"
+
+    return {
+        "name": name,
+        "namespace": namespace,
+        "contract": str(contract_path.resolve()),
+        "rendered": str(out_dir),
+        "overallStatus": overall,
+        "steps": steps,
+    }
+
+
+def _direct_app_diff(root: Path, contract_path: Path) -> dict[str, Any]:
+    doc = _load_yaml(contract_path)
+    name = str(doc.get("name") or contract_path.name.removesuffix(".app.yaml"))
+    namespace = str(doc.get("namespace") or "unknown")
+    validator = root / "infra" / "scripts" / "platform" / "validate-app-contract.py"
+    bundler = root / "infra" / "scripts" / "platform" / "render-app-bundle.py"
+    out_dir = _app_render_dir(root, doc)
+
+    payload: dict[str, Any] = {
+        "name": name,
+        "namespace": namespace,
+        "contract": str(contract_path.resolve()),
+        "rendered": str(out_dir),
+        "warnings": [],
+        "hasChanges": False,
+        "diff": "",
+    }
+
+    validate_code, validate_stdout, validate_stderr = _run_local_jsonless_command(
+        root,
+        ["python3", str(validator), str(contract_path)],
+    )
+    if validate_code != 0:
+        payload["warnings"] = [_combined_message(validate_stdout, validate_stderr, "Validation failed")]
+        return payload
+
+    render_code, render_stdout, render_stderr = _run_local_jsonless_command(
+        root,
+        ["python3", str(bundler), str(contract_path), str(out_dir)],
+    )
+    if render_code != 0:
+        payload["warnings"] = [_combined_message(render_stdout, render_stderr, "Render failed")]
+        return payload
+
+    version_code, version_stdout, version_stderr = run_kubectl(
+        root,
+        ["version", "--client=false", "-o", "json"],
+        timeout=10,
+    )
+    if version_code != 0:
+        payload["warnings"] = [_combined_message(version_stdout, version_stderr, "Cluster is not reachable")]
+        return payload
+
+    diff_code, diff_stdout, diff_stderr = run_kubectl(
+        root,
+        ["diff", "-k", str(out_dir)],
+    )
+    diff_output = _combined_message(diff_stdout, diff_stderr, "")
+    payload["diff"] = diff_output
+
+    if diff_code == 0:
+        payload["hasChanges"] = False
+        return payload
+
+    if diff_code == 1:
+        payload["hasChanges"] = True
+        return payload
+
+    payload["warnings"] = [diff_output or "kubectl diff failed"]
+    return payload
+
+
 def app_doctor_json(root: Path, app_name: str) -> dict[str, Any]:
     contract_path = find_app_contract(root, app_name)
-    return _run_runtime_command(root, "doctor", contract_path)
+    return _direct_app_doctor(root, contract_path)
 
 
 def app_diff_json(root: Path, app_name: str) -> dict[str, Any]:
     contract_path = find_app_contract(root, app_name)
-    return _run_runtime_command(root, "diff", contract_path)
+    return _direct_app_diff(root, contract_path)
 
 
 def _parse_cpu_millicores(value: str) -> float:
