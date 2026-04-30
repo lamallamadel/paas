@@ -238,18 +238,25 @@ else
   echo "OK dashboard web ServiceAccount has no reader/deployer ClusterRoleBinding"
 fi
 
-for f in \
-  infra/k3s/projects/platform-dashboard/clusterrolebinding.yaml \
-  infra/k3s/projects/platform-dashboard/clusterrolebinding-deployer.yaml
-do
-  for bound_sa in paas-control-plane paas-control-plane-worker; do
-    if ! grep -q "name: ${bound_sa}" "$f"; then
-      fail "$f missing bound ServiceAccount: ${bound_sa}"
-    else
-      echo "OK $f binds ${bound_sa}"
-    fi
-  done
+for bound_sa in paas-control-plane paas-control-plane-worker; do
+  if ! grep -q "name: ${bound_sa}" infra/k3s/projects/platform-dashboard/clusterrolebinding.yaml; then
+    fail "reader ClusterRoleBinding missing bound ServiceAccount: ${bound_sa}"
+  else
+    echo "OK reader ClusterRoleBinding binds ${bound_sa}"
+  fi
 done
+
+if grep -q "name: paas-control-plane$" infra/k3s/projects/platform-dashboard/clusterrolebinding-deployer.yaml; then
+  fail "deployer ClusterRoleBinding must not bind paas-control-plane"
+else
+  echo "OK deployer ClusterRoleBinding does not bind paas-control-plane"
+fi
+
+if ! grep -q "name: paas-control-plane-worker" infra/k3s/projects/platform-dashboard/clusterrolebinding-deployer.yaml; then
+  fail "deployer ClusterRoleBinding missing paas-control-plane-worker"
+else
+  echo "OK deployer ClusterRoleBinding binds paas-control-plane-worker"
+fi
 
 if ! grep -q 'serviceAccountName: paas-control-plane' infra/k3s/projects/platform-dashboard/deployment-control-plane.yaml; then
   fail "control-plane deployment must use paas-control-plane ServiceAccount"
