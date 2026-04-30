@@ -6,6 +6,7 @@ from typing import Any
 import yaml
 
 from .legacy_runtime import run_paas_json_required
+from .k8s_runtime import try_kubectl_json
 
 
 def _examples_dir(root: Path) -> Path:
@@ -129,6 +130,204 @@ def _direct_app_info(root: Path, contract_path: Path) -> dict[str, Any]:
     }
 
 
+def _summarize_app_status(deployments: list[dict[str, Any]], pods: list[dict[str, Any]]) -> str:
+    if any(pod.get("phase") in {"Failed", "CrashLoopBackOff"} for pod in pods):
+        return "error"
+
+    if deployments:
+        any_ready = any(int(d.get("readyReplicas") or 0) > 0 for d in deployments)
+        any_unready = any(int(d.get("readyReplicas") or 0) < int(d.get("replicas") or 0) for d in deployments)
+        if any_ready and not any_unready:
+            return "running"
+        if any_ready or any_unready:
+            return "pending"
+
+    if pods:
+        if all(
+            int(pod.get("readyContainers") or 0) == int(pod.get("totalContainers") or 0)
+            and pod.get("phase") == "Running"
+            for pod in pods
+        ):
+            return "running"
+        return "pending"
+
+    return "unknown"
+
+
+def _map_deployments(doc: dict[str, Any]) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = []
+    for item in doc.get("items", []):
+        spec = item.get("spec", {}) if isinstance(item, dict) else {}
+        status = item.get("status", {}) if isinstance(item, dict) else {}
+        template = spec.get("template", {}) if isinstance(spec, dict) else {}
+        pod_spec = template.get("spec", {}) if isinstance(template, dict) else {}
+        containers = pod_spec.get("containers", []) if isinstance(pod_spec, dict) else []
+        metadata = item.get("metadata", {}) if isinstance(item, dict) else {}
+        items.append(
+            {
+                "name": metadata.get("name"),
+                "namespace": metadata.get("namespace"),
+                "replicas": spec.get("replicas", 0) or 0,
+                "readyReplicas": status.get("readyReplicas", 0) or 0,
+                "availableReplicas": status.get("availableReplicas", 0) or 0,
+                "updatedReplicas": status.get("updatedReplicas", 0) or 0,
+                "image": containers[0].get("image") if containers and isinstance(containers[0], dict) else None,
+                "observedGeneration": status.get("observedGeneration"),
+            }
+        )
+    return items
+
+
+def _map_pods(doc: dict[str, Any]) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = []
+    for item in doc.get("items", []):
+        metadata = item.get("metadata", {}) if isinstance(item, dict) else {}
+        status_obj = item.get("status", {}) if isinstance(item, dict) else {}
+        spec = item.get("spec", {}) if isinstance(item, dict) else {}
+        statuses = status_obj.get("containerStatuses") or []
+        ready = sum(1 for status in statuses if isinstance(status, dict) and status.get("ready"))
+        restart_count = sum(int(status.get("restartCount", 0) or 0) for status in statuses if isinstance(status, dict))
+        waiting_reason = next(
+            (
+                status.get("state", {}).get("waiting", {}).get("reason")
+                for status in statuses
+                if isinstance(status, dict) and status.get("state", {}).get("waiting", {}).get("reason")
+            ),
+            None,
+        )
+        items.append(
+            {
+                "name": metadata.get("name"),
+                "phase": waiting_reason or status_obj.get("phase"),
+                "readyContainers": ready,
+                "totalContainers": len(statuses),
+                "restartCount": restart_count,
+                "nodeName": spec.get("nodeName"),
+                "waitingReason": waiting_reason,
+            }
+        )
+    return items
+
+
+def _map_services(doc: dict[str, Any]) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = []
+    for item in doc.get("items", []):
+        metadata = item.get("metadata", {}) if isinstance(item, dict) else {}
+        spec = item.get("spec", {}) if isinstance(item, dict) else {}
+        ports: list[dict[str, Any]] = []
+        for port in spec.get("ports") or []:
+            if not isinstance(port, dict):
+                continue
+            ports.append(
+                {
+                    "name": port.get("name"),
+                    "port": port.get("port"),
+                    "targetPort": port.get("targetPort"),
+                    "protocol": port.get("protocol"),
+                }
+            )
+        items.append(
+            {
+                "name": metadata.get("name"),
+                "type": spec.get("type"),
+                "clusterIP": spec.get("clusterIP"),
+                "ports": ports,
+            }
+        )
+    return items
+
+
+def _map_ingresses(doc: dict[str, Any]) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = []
+    for item in doc.get("items", []):
+        metadata = item.get("metadata", {}) if isinstance(item, dict) else {}
+        spec = item.get("spec", {}) if isinstance(item, dict) else {}
+        rules = spec.get("rules") or []
+        items.append(
+            {
+                "name": metadata.get("name"),
+                "className": spec.get("ingressClassName"),
+                "hosts": [rule.get("host") for rule in rules if isinstance(rule, dict) and rule.get("host")],
+            }
+        )
+    return items
+
+
+def _map_pvcs(doc: dict[str, Any]) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = []
+    for item in doc.get("items", []):
+        metadata = item.get("metadata", {}) if isinstance(item, dict) else {}
+        spec = item.get("spec", {}) if isinstance(item, dict) else {}
+        status = item.get("status", {}) if isinstance(item, dict) else {}
+        items.append(
+            {
+                "name": metadata.get("name"),
+                "status": status.get("phase"),
+                "storageClassName": spec.get("storageClassName"),
+                "accessModes": status.get("accessModes") or spec.get("accessModes") or [],
+                "capacity": (status.get("capacity") or {}).get("storage"),
+            }
+        )
+    return items
+
+
+def _direct_app_status(root: Path, contract_path: Path) -> dict[str, Any]:
+    doc = _load_yaml(contract_path)
+    name = str(doc.get("name") or contract_path.name.removesuffix(".app.yaml"))
+    namespace = str(doc.get("namespace") or "unknown")
+    host = (doc.get("ingress") or {}).get("host") if isinstance(doc.get("ingress"), dict) else None
+
+    payload: dict[str, Any] = {
+        "name": name,
+        "namespace": namespace,
+        "host": host,
+        "contract": str(contract_path.resolve()),
+        "warnings": [],
+        "deployments": [],
+        "pods": [],
+        "services": [],
+        "ingresses": [],
+        "pvcs": [],
+        "status": "unknown",
+    }
+
+    if namespace == "unknown":
+        payload["warnings"].append("app namespace is not defined in contract")
+        return payload
+
+    label = f"app.kubernetes.io/name={name}"
+    result, error = try_kubectl_json(
+        root,
+        ["-n", namespace, "get", "deploy,pods,svc,ingress,pvc", "-l", label, "-o", "json"],
+    )
+
+    if error:
+        payload["warnings"].append(f"resources: {error}")
+    else:
+        grouped: dict[str, dict[str, list[dict[str, Any]]]] = {
+            "Deployment": {"items": []},
+            "Pod": {"items": []},
+            "Service": {"items": []},
+            "Ingress": {"items": []},
+            "PersistentVolumeClaim": {"items": []},
+        }
+        for item in (result or {}).get("items", []):
+            if not isinstance(item, dict):
+                continue
+            kind = item.get("kind")
+            if kind in grouped:
+                grouped[kind]["items"].append(item)
+
+        payload["deployments"] = _map_deployments(grouped["Deployment"])
+        payload["pods"] = _map_pods(grouped["Pod"])
+        payload["services"] = _map_services(grouped["Service"])
+        payload["ingresses"] = _map_ingresses(grouped["Ingress"])
+        payload["pvcs"] = _map_pvcs(grouped["PersistentVolumeClaim"])
+
+    payload["status"] = _summarize_app_status(payload["deployments"], payload["pods"])
+    return payload
+
+
 def _fallback_app_info(name: str, contract_path: Path) -> dict[str, Any]:
     return {
         "name": name,
@@ -157,7 +356,7 @@ def app_info_json(root: Path, app_name: str) -> dict[str, Any]:
 
 def app_status_json(root: Path, app_name: str) -> dict[str, Any]:
     contract_path = find_app_contract(root, app_name)
-    return _run_runtime_command(root, "status", contract_path)
+    return _direct_app_status(root, contract_path)
 
 
 def list_apps_json(root: Path) -> dict[str, Any]:
