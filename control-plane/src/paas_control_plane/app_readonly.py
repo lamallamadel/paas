@@ -8,7 +8,6 @@ from typing import Any
 import yaml
 
 from ._runtime import shell_env
-from .legacy_runtime import run_paas_json_required
 from .k8s_runtime import run_kubectl, try_kubectl_json
 
 
@@ -54,24 +53,6 @@ def list_app_contracts(root: Path) -> list[tuple[str, Path]]:
 
 
 
-def _allowed_exit_codes(command: str) -> set[int]:
-    if command in {"doctor", "diff"}:
-        return {0, 1, 2}
-    return {0, 2}
-
-
-def _run_runtime_command(root: Path, command: str, contract_path: Path) -> dict[str, Any]:
-    if command not in {"info", "status", "health", "events", "doctor", "diff", "metrics"}:
-        raise ValueError(f"unsupported app readonly command: {command}")
-
-    return run_paas_json_required(
-        root,
-        command,
-        selector=("--app", contract_path),
-        allowed_exit_codes=_allowed_exit_codes(command),
-    )
-
-
 def _app_status_fallback(doc: dict[str, Any]) -> dict[str, Any]:
     return {
         "name": doc.get("name"),
@@ -91,7 +72,7 @@ def _direct_app_info(root: Path, contract_path: Path) -> dict[str, Any]:
     name = str(doc.get("name") or contract_path.name.removesuffix(".app.yaml"))
 
     try:
-        status_payload = _run_runtime_command(root, "status", contract_path)
+        status_payload = _direct_app_status(root, contract_path)
     except Exception as exc:
         status_payload = _app_status_fallback(doc)
         status_payload["warnings"] = [f"Unable to resolve live app status via control-plane runtime helper: {exc}"]
