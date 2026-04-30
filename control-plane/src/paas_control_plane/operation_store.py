@@ -365,20 +365,13 @@ def create_operation_json(root: Path, body: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(params, dict):
         raise ValueError("operation params must be an object")
 
-    execution = body.get("execution")
-    if execution is None:
-        execution = body.get("mode")
-    async_requested = body.get("async") is True or execution == "async"
-    execution_mode = "async" if async_requested else "sync"
+    execution_mode = "async"
 
     operation_id = f"op_{uuid.uuid4().hex}"
     operation = _new_operation_record(operation_id, operation_type, target, params, execution_mode)
     _write_operation(root, operation)
 
-    if async_requested:
-        return operation
-
-    return run_operation_json(root, operation_id)
+    return operation
 
 def list_operations_json(root: Path, limit: int = 50, status: str | None = None) -> dict[str, Any]:
     if limit < 1:
@@ -601,11 +594,7 @@ def _pg_create_operation_json(root: Path, body: dict[str, Any]) -> dict[str, Any
     if not isinstance(params, dict):
         raise ValueError("operation params must be an object")
 
-    execution = body.get("execution")
-    if execution is None:
-        execution = body.get("mode")
-    async_requested = body.get("async") is True or execution == "async"
-    execution_mode = "async" if async_requested else "sync"
+    execution_mode = "async"
 
     operation_id = f"op_{uuid.uuid4().hex}"
     operation = _new_operation_record(operation_id, operation_type, target, params, execution_mode)
@@ -618,10 +607,7 @@ def _pg_create_operation_json(root: Path, body: dict[str, Any]) -> dict[str, Any
     finally:
         conn.close()
 
-    if async_requested:
-        return operation
-
-    return _pg_run_operation_json(root, operation_id)
+    return operation
 
 
 def _pg_list_operations_json(root: Path, limit: int = 50, status: str | None = None) -> dict[str, Any]:

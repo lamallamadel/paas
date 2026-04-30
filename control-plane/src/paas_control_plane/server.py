@@ -168,13 +168,9 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
         )
 
     def operation_execution_fields(self, body: dict[str, Any]) -> dict[str, Any]:
-        fields: dict[str, Any] = {}
-        execution = body.get("execution")
-        if execution in {"sync", "async"}:
-            fields["execution"] = execution
-        if body.get("async") is True:
-            fields["async"] = True
-        return fields
+        # Mutating control-plane HTTP endpoints are async-only.
+        # Only the operations worker should execute queued operations.
+        return {"execution": "async", "async": True}
 
     def operation_params(self, body: dict[str, Any]) -> dict[str, Any]:
         params = dict(body)
