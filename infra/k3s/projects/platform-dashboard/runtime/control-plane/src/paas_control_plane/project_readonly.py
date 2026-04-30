@@ -442,6 +442,39 @@ def _contract_project_list(root: Path) -> dict[str, Any]:
     return {"items": items}
 
 
+def _direct_project_list(root: Path) -> dict[str, Any]:
+    payload: dict[str, Any] = {
+        "items": [],
+        "warnings": [],
+    }
+
+    result, error = try_kubectl_json(
+        root,
+        ["get", "namespaces", "-l", "platform.scope", "-o", "json"],
+    )
+
+    if error:
+        payload["warnings"].append(error)
+        return payload
+
+    for item in (result or {}).get("items", []):
+        if not isinstance(item, dict):
+            continue
+
+        metadata = item.get("metadata") if isinstance(item.get("metadata"), dict) else {}
+        labels = metadata.get("labels") if isinstance(metadata.get("labels"), dict) else {}
+
+        payload["items"].append({
+            "name": metadata.get("name"),
+            "scope": labels.get("platform.scope"),
+            "projectName": labels.get("project.name"),
+            "creationTimestamp": metadata.get("creationTimestamp"),
+        })
+
+    payload["items"].sort(key=lambda entry: str(entry.get("name") or ""))
+    return payload
+
+
 def list_projects_json(root: Path) -> dict[str, Any]:
     restore_contracts(root, kind="project")
     contract_payload = _contract_project_list(root)
@@ -452,7 +485,7 @@ def list_projects_json(root: Path) -> dict[str, Any]:
 
     warnings: list[str] = []
     try:
-        runtime_payload = _run_runtime_command(root, "project_list")
+        runtime_payload = _direct_project_list(root)
         runtime_items = runtime_payload.get("items") if isinstance(runtime_payload, dict) else []
         raw_warnings = runtime_payload.get("warnings") if isinstance(runtime_payload, dict) else []
         if isinstance(raw_warnings, list):
@@ -469,7 +502,7 @@ def list_projects_json(root: Path) -> dict[str, Any]:
                 project_map[proj_name] = runtime_item
                 
     except Exception as exc:
-        warnings.append(f"Unable to resolve live project list via control-plane runtime helper: {exc}")
+        warnings.append(f"Unable to resolve live project list directly: {exc}")
         
     merged_items = list(project_map.values())
     merged_items.sort(key=lambda item: str(item.get("name") or ""))
