@@ -4,10 +4,11 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT_DIR"
 
-TMP_DIR="$(mktemp -d -p $ROOT_DIR)"
+TMP_DIR="$(mktemp -d -p "$ROOT_DIR")"
 PORT="${PAAS_CONTROL_PLANE_SMOKE_PORT:-8792}"
 LOG_FILE="/tmp/paas-control-plane-app-operations-http.log"
 export PAAS_KUBECONFIG_PATH="$TMP_DIR/missing-kubeconfig.yaml"
+export PAAS_OPERATIONS_DIR="$TMP_DIR/operations"
 
 APP_CONTRACT="$(find infra/platform-contract/examples -maxdepth 1 -type f -name '*.app.yaml' | sort | head -n 1)"
 if [[ -z "${APP_CONTRACT:-}" || ! -f "$APP_CONTRACT" ]]; then
@@ -58,37 +59,59 @@ import json
 import sys
 import urllib.parse
 import urllib.request
+import urllib.error
 
 port, app_name = sys.argv[1], sys.argv[2]
 encoded = urllib.parse.quote(app_name, safe="")
 
-def post(path: str, payload: dict | None = None) -> dict:
-    data = json.dumps(payload or {}).encode("utf-8")
+def request(method: str, path: str, payload: dict | None = None) -> tuple[int, dict]:
+    data = None if payload is None else json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(
         f"http://127.0.0.1:{port}{path}",
         data=data,
-        headers={"content-type": "application/json"},
-        method="POST",
+        headers={"content-type": "application/json"} if payload is not None else {},
+        method=method,
     )
-    with urllib.request.urlopen(req, timeout=60) as response:
-        return json.loads(response.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(req, timeout=20) as response:
+            return response.status, json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        raw = exc.read().decode("utf-8")
+        return exc.code, json.loads(raw) if raw else {}
 
-for operation in ["deploy", "restart", "refresh"]:
-    result = post(f"/v1/apps/{encoded}/{operation}")
-    if result.get("name") != app_name:
-        raise SystemExit(f"invalid app {operation} payload: {result}")
-    if not isinstance(result.get("success"), bool):
-        raise SystemExit(f"missing success boolean for {operation}: {result}")
-    if not isinstance(result.get("output", ""), str):
-        raise SystemExit(f"missing output string for {operation}: {result}")
+def assert_accepted(operation: str, payload: dict | None = None) -> str:
+    status, result = request("POST", f"/v1/apps/{encoded}/{operation}", payload or {})
+    expected_type = f"app.{operation}"
 
-deleted = post(f"/v1/apps/{encoded}/delete", {"purge": False})
-if deleted.get("name") != app_name:
-    raise SystemExit(f"invalid app delete payload: {deleted}")
-if not isinstance(deleted.get("success"), bool):
-    raise SystemExit(f"missing success boolean for delete: {deleted}")
-if "purged" not in deleted:
-    raise SystemExit(f"missing purged flag for delete: {deleted}")
+    if status != 202:
+        raise SystemExit(f"invalid app {operation} HTTP status: {status} {result}")
+    if result.get("type") != expected_type:
+        raise SystemExit(f"invalid app {operation} operation type: {result}")
+    if result.get("target", {}).get("name") != app_name:
+        raise SystemExit(f"invalid app {operation} target: {result}")
+    if result.get("status") != "accepted":
+        raise SystemExit(f"app {operation} should be accepted, not executed inline: {result}")
+    if result.get("execution") != "async":
+        raise SystemExit(f"app {operation} should be async: {result}")
+
+    operation_id = result.get("operationId")
+    if not isinstance(operation_id, str) or not operation_id.startswith("op_"):
+        raise SystemExit(f"invalid app {operation} operation id: {result}")
+
+    get_status, persisted = request("GET", f"/v1/operations/{operation_id}")
+    if get_status != 200:
+        raise SystemExit(f"failed to fetch app {operation} operation: {get_status} {persisted}")
+    if persisted.get("operationId") != operation_id:
+        raise SystemExit(f"persisted app {operation} operation id mismatch: {persisted}")
+    if persisted.get("status") != "accepted":
+        raise SystemExit(f"persisted app {operation} operation should remain accepted before worker: {persisted}")
+
+    return operation_id
+
+for operation in ["build", "deploy", "restart", "refresh"]:
+    assert_accepted(operation)
+
+assert_accepted("delete", {"purge": False})
 
 print("OK control-plane app operations HTTP smoke")
 PYHTTP

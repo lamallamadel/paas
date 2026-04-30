@@ -67,8 +67,10 @@ if status != 202:
     raise SystemExit(f"invalid platform restart operation status: {status} {payload}")
 if payload.get("type") != "platform.restart":
     raise SystemExit(f"invalid operation type: {payload}")
-if payload.get("status") != "succeeded":
-    raise SystemExit(f"operation did not succeed: {payload}")
+if payload.get("status") != "accepted":
+    raise SystemExit(f"operation should be accepted before worker execution: {payload}")
+if payload.get("execution") != "async":
+    raise SystemExit(f"operation should be async: {payload}")
 
 op_id = payload.get("operationId")
 if not isinstance(op_id, str):
@@ -83,10 +85,14 @@ status, direct = request(
     "/v1/platform/actions/restart",
     {"name": "paas-dashboard", "dryRun": True},
 )
-if status != 200:
-    raise SystemExit(f"direct endpoint should remain non-operation by default: {status} {direct}")
-if "operationId" in direct:
-    raise SystemExit(f"direct endpoint unexpectedly returned operation: {direct}")
+if status != 202:
+    raise SystemExit(f"platform restart endpoint should now be async-only: {status} {direct}")
+if direct.get("status") != "accepted":
+    raise SystemExit(f"platform restart direct endpoint should return accepted operation: {direct}")
+if direct.get("execution") != "async":
+    raise SystemExit(f"platform restart direct endpoint should return async operation: {direct}")
+if not isinstance(direct.get("operationId"), str):
+    raise SystemExit(f"platform restart direct endpoint missing operation id: {direct}")
 
 print("OK control-plane operations opt-in HTTP smoke")
 PYHTTP

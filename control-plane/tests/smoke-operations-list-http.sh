@@ -68,8 +68,10 @@ for name in ["paas-dashboard", "paas-control-plane"]:
             "params": {"dryRun": True},
         },
     )
-    if status != 202 or payload.get("status") != "succeeded":
-        raise SystemExit(f"operation create failed: {status} {payload}")
+    if status != 202 or payload.get("status") != "accepted":
+        raise SystemExit(f"operation create should be accepted: {status} {payload}")
+    if payload.get("execution") != "async":
+        raise SystemExit(f"operation should be async: {status} {payload}")
 
 status, listed = request("GET", "/v1/operations?limit=1")
 if status != 200:
@@ -79,13 +81,13 @@ if listed.get("count") != 1:
 if not isinstance(listed.get("operations"), list) or len(listed["operations"]) != 1:
     raise SystemExit(f"invalid operations list: {listed}")
 
-status, succeeded = request("GET", "/v1/operations?status=succeeded&limit=10")
+status, accepted = request("GET", "/v1/operations?status=accepted&limit=10")
 if status != 200:
-    raise SystemExit(f"status filter failed: {status} {succeeded}")
-if succeeded.get("total", 0) < 2:
-    raise SystemExit(f"expected at least two succeeded operations: {succeeded}")
-if any(op.get("status") != "succeeded" for op in succeeded.get("operations", [])):
-    raise SystemExit(f"status filter returned wrong status: {succeeded}")
+    raise SystemExit(f"status filter failed: {status} {accepted}")
+if accepted.get("total", 0) < 2:
+    raise SystemExit(f"expected at least two accepted operations: {accepted}")
+if any(op.get("status") != "accepted" for op in accepted.get("operations", [])):
+    raise SystemExit(f"status filter returned wrong status: {accepted}")
 
 status, bad = request("GET", "/v1/operations?limit=bad")
 if status != 400:

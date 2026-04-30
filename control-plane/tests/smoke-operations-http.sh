@@ -78,12 +78,12 @@ if not isinstance(operation_id, str) or not operation_id.startswith("op_"):
 if payload.get("type") != "platform.restart":
     raise SystemExit(f"invalid operation type: {payload}")
 
-if payload.get("status") != "succeeded":
-    raise SystemExit(f"operation did not succeed: {payload}")
-
-result = payload.get("result")
-if not isinstance(result, dict) or result.get("status") != "ok":
-    raise SystemExit(f"invalid operation result: {payload}")
+if payload.get("status") != "accepted":
+    raise SystemExit(f"operation should be accepted before worker execution: {payload}")
+if payload.get("execution") != "async":
+    raise SystemExit(f"operation should be async: {payload}")
+if payload.get("result") is not None:
+    raise SystemExit(f"accepted operation should not have an execution result yet: {payload}")
 
 status, fetched = request("GET", f"/v1/operations/{operation_id}")
 if status != 200:
@@ -91,6 +91,8 @@ if status != 200:
 
 if fetched.get("operationId") != operation_id:
     raise SystemExit(f"operation get returned wrong id: {fetched}")
+if fetched.get("status") != "accepted":
+    raise SystemExit(f"persisted operation should remain accepted before worker: {fetched}")
 
 status, bad = request("POST", "/v1/operations", {"target": {"name": "x"}})
 if status != 400:
