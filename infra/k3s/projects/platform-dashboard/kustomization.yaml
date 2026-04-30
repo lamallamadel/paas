@@ -85,6 +85,9 @@ configMapGenerator:
   - name: platform-dashboard-runtime-control-plane-src
     files:
       - __init__.py=runtime/control-plane/src/paas_control_plane/__init__.py
+      - _runtime.py=runtime/control-plane/src/paas_control_plane/_runtime.py
+      - k8s_runtime.py=runtime/control-plane/src/paas_control_plane/k8s_runtime.py
+      - validator_runtime.py=runtime/control-plane/src/paas_control_plane/validator_runtime.py
       - app_build.py=runtime/control-plane/src/paas_control_plane/app_build.py
       - app_contract.py=runtime/control-plane/src/paas_control_plane/app_contract.py
       - app_logs.py=runtime/control-plane/src/paas_control_plane/app_logs.py
