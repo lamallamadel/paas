@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import json
-import subprocess
 import tempfile
 from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import Literal
+
+from .validator_runtime import combined_output, run_validator_script
 
 
 ContractKind = Literal["app", "project"]
@@ -62,18 +63,10 @@ def validate_contract_file(path: str | Path, kind: ContractKind, root: Path | No
             output="",
         )
 
-    result = subprocess.run(
-        ["python3", str(validator), str(contract_path)],
-        cwd=str(root_dir),
-        text=True,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        check=False,
-    )
+    returncode, stdout, stderr = run_validator_script(root_dir, validator, contract_path)
+    combined = combined_output(stdout, stderr)
 
-    combined = "\n".join(part for part in [result.stdout.strip(), result.stderr.strip()] if part)
-
-    if result.returncode == 0:
+    if returncode == 0:
         return ValidationResult(
             valid=True,
             kind=kind,
@@ -87,7 +80,7 @@ def validate_contract_file(path: str | Path, kind: ContractKind, root: Path | No
         valid=False,
         kind=kind,
         path=str(contract_path),
-        errors=[combined or f"validator exited with code {result.returncode}"],
+        errors=[combined or f"validator exited with code {returncode}"],
         warnings=[],
         output=combined,
     )
