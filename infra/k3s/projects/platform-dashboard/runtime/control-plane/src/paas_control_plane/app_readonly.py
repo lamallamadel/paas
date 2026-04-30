@@ -68,6 +68,67 @@ def _run_runtime_command(root: Path, command: str, contract_path: Path) -> dict[
     )
 
 
+def _app_status_fallback(doc: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "name": doc.get("name"),
+        "namespace": doc.get("namespace", "unknown"),
+        "status": "unknown",
+        "warnings": ["Live app status is not available"],
+        "deployments": [],
+        "pods": [],
+        "services": [],
+        "ingresses": [],
+        "pvcs": [],
+    }
+
+
+def _direct_app_info(root: Path, contract_path: Path) -> dict[str, Any]:
+    doc = _load_yaml(contract_path)
+    name = str(doc.get("name") or contract_path.name.removesuffix(".app.yaml"))
+
+    try:
+        status_payload = _run_runtime_command(root, "status", contract_path)
+    except Exception as exc:
+        status_payload = _app_status_fallback(doc)
+        status_payload["warnings"] = [f"Unable to resolve live app status via control-plane runtime helper: {exc}"]
+
+    host = (doc.get("ingress") or {}).get("host") if isinstance(doc.get("ingress"), dict) else None
+    warnings = status_payload.get("warnings", [])
+    if not isinstance(warnings, list):
+        warnings = [str(warnings)]
+
+    return {
+        "name": name,
+        "namespace": doc.get("namespace", "unknown"),
+        "image": doc.get("image", "unknown"),
+        "replicas": doc.get("replicas", 1),
+        "port": doc.get("port"),
+        "host": host,
+        "url": f"http://{host}" if host else None,
+        "profile": doc.get("profile", "default"),
+        "contract": str(contract_path.resolve()),
+        "healthPath": doc.get("healthPath", "/"),
+        "scope": doc.get("scope"),
+        "ingress": doc.get("ingress"),
+        "service": doc.get("service"),
+        "resources": doc.get("resources"),
+        "configMapData": doc.get("configMapData"),
+        "pvcMounts": doc.get("pvcMounts"),
+        "secretName": doc.get("secretName"),
+        "env": doc.get("env"),
+        "deploymentStrategy": doc.get("deploymentStrategy"),
+        "warnings": warnings,
+        "status": status_payload.get("status", "unknown"),
+        "live": {
+            "deployments": status_payload.get("deployments", []),
+            "pods": status_payload.get("pods", []),
+            "services": status_payload.get("services", []),
+            "ingresses": status_payload.get("ingresses", []),
+            "pvcs": status_payload.get("pvcs", []),
+        },
+    }
+
+
 def _fallback_app_info(name: str, contract_path: Path) -> dict[str, Any]:
     return {
         "name": name,
@@ -91,7 +152,7 @@ def _fallback_app_info(name: str, contract_path: Path) -> dict[str, Any]:
 
 def app_info_json(root: Path, app_name: str) -> dict[str, Any]:
     contract_path = find_app_contract(root, app_name)
-    return _run_runtime_command(root, "info", contract_path)
+    return _direct_app_info(root, contract_path)
 
 
 def app_status_json(root: Path, app_name: str) -> dict[str, Any]:
@@ -103,7 +164,7 @@ def list_apps_json(root: Path) -> dict[str, Any]:
     items: list[dict[str, Any]] = []
     for name, contract_path in list_app_contracts(root):
         try:
-            items.append(_run_runtime_command(root, "info", contract_path))
+            items.append(_direct_app_info(root, contract_path))
         except Exception:
             items.append(_fallback_app_info(name, contract_path))
 
