@@ -316,7 +316,7 @@ Not completed:
 - A Kubernetes-native reconciler/controller model is not implemented.
 - Authenticated browser-to-Dashboard end-to-end smoke for real UI-triggered operations is not implemented.
 - Formal database migration management for operation-store schema evolution is not implemented.
-- Legacy `paas.sh`, `paas_json.py`, `dashboard/src/lib/paas-cli.ts`, and `dashboard/src/lib/kubectl.ts` remain as legacy/runtime adapters, not product API route entrypoints.
+- Legacy `paas.sh` and `paas_json.py` remain present as transitional repo/runtime assets, but production control-plane modules no longer consume `legacy_runtime.py` or `script_runtime.py`; this is enforced by `control-plane/tests/check-no-legacy-runtime-consumers.sh` in repo validation.
 
 Current interpretation:
 
@@ -325,3 +325,16 @@ This ADR is no longer merely proposed and is no longer blocked on durable operat
 Its containment, endpoint-migration, durable operation, async worker, Postgres operation store, dedicated control-plane API, standalone worker and DB-backed multi-worker phases are implemented and validated.
 
 The full target architecture remains partially implemented until CLI convergence, Kubernetes-native CRD/reconciler evaluation, formal DB migration management, and remaining typed-operation expansion are completed.
+
+## P0 Closure Addendum — Direct Control-Plane Execution
+
+The P0 refoundation tranche is closed with the following state:
+
+- dashboard web remains control-plane-only;
+- readonly app/project routes are resolved directly by typed control-plane modules;
+- app logs and logs-follow are resolved directly without `paas.sh`;
+- app/project operation execution is resolved directly without `paas_json.py`;
+- OpenAPI/server route drift is guarded;
+- production imports of `legacy_runtime.py` and `script_runtime.py` are blocked by CI.
+
+`paas.sh` and `paas_json.py` are not removed in this decision. They remain legacy transitional assets until a separate cleanup proves that no CLI, infra, generated runtime, or documentation dependency still requires them.

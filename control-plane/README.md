@@ -22,7 +22,9 @@ Validated scope:
 
 Known remaining structural debt:
 - `infra/scripts` remains the real operational engine.
-- `paas.sh`, `paas_json.py`, validators and `kubectl` are still used behind adapters.
+- Production control-plane routes no longer consume `legacy_runtime.py`, `script_runtime.py`, `paas.sh`, or `paas_json.py`.
+- `paas.sh` and `paas_json.py` remain present as transitional repo/runtime assets, but are guarded against production control-plane re-entry.
+- Validators, renderers, `kubectl`, and `build.sh` remain used directly by typed control-plane modules.
 - The runtime mirror under `infra/k3s/projects/platform-dashboard/runtime` still exists.
 - CLI convergence is not complete.
 
@@ -56,3 +58,30 @@ The product path must converge to:
 
 Dashboard -> Control Plane API
 CLI       -> Control Plane API
+
+## P0 Closure State
+
+As of `cf1b43e`, the production control-plane no longer consumes the legacy runtime wrappers.
+
+Direct control-plane ownership now covers:
+
+- app/project readonly flows: info, status, events, health, metrics, manifests, doctor and diff;
+- app logs and logs-follow;
+- app/project operation execution: build, deploy, restart, refresh and delete;
+- async operation lifecycle through the operation store and worker.
+
+The following files are intentionally still present but are not production control-plane consumers:
+
+- `control-plane/src/paas_control_plane/legacy_runtime.py`
+- `control-plane/src/paas_control_plane/script_runtime.py`
+- `infra/scripts/paas/paas.sh`
+- `infra/scripts/paas/paas_json.py`
+
+Regression protection is enforced by:
+
+- `control-plane/tests/check-no-legacy-runtime-consumers.sh`
+- `.github/workflows/repo-validation.yml`
+- `infra/scripts/ci/check-control-plane-boundaries.sh`
+- `control-plane/tests/check-openapi-routes.sh`
+
+Do not delete `paas.sh` or `paas_json.py` as part of this tranche. Their removal requires a separate inventory of remaining CLI, infra script, generated runtime, and documentation dependencies.
