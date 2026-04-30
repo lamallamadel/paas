@@ -187,6 +187,83 @@ else
   echo "OK dashboard web does not consume paas-control-plane-config"
 fi
 
+
+section "Platform-dashboard ServiceAccount split"
+
+for required_sa in paas-dashboard-web paas-control-plane paas-control-plane-worker; do
+  if ! grep -q "name: ${required_sa}" infra/k3s/projects/platform-dashboard/serviceaccount.yaml; then
+    fail "missing ServiceAccount: ${required_sa}"
+  else
+    echo "OK ServiceAccount present: ${required_sa}"
+  fi
+done
+
+if ! grep -q 'serviceAccountName: paas-dashboard-web' infra/k3s/projects/platform-dashboard/deployment.yaml; then
+  fail "dashboard web deployment must use paas-dashboard-web ServiceAccount"
+else
+  echo "OK dashboard web uses paas-dashboard-web ServiceAccount"
+fi
+
+if ! grep -q 'automountServiceAccountToken: false' infra/k3s/projects/platform-dashboard/deployment.yaml; then
+  fail "dashboard web deployment must disable service account token automount"
+else
+  echo "OK dashboard web disables service account token automount"
+fi
+
+if python3 - <<'PY_CHECK_SUBJECTS'
+from pathlib import Path
+import yaml
+
+failed = False
+for file in [
+    "infra/k3s/projects/platform-dashboard/clusterrolebinding.yaml",
+    "infra/k3s/projects/platform-dashboard/clusterrolebinding-deployer.yaml",
+]:
+    doc = yaml.safe_load(Path(file).read_text())
+    for subject in doc.get("subjects", []):
+        if subject.get("kind") == "ServiceAccount" and subject.get("name") == "platform-dashboard":
+            failed = True
+raise SystemExit(0 if failed else 1)
+PY_CHECK_SUBJECTS
+then
+  fail "RBAC bindings must not target legacy platform-dashboard ServiceAccount"
+else
+  echo "OK RBAC bindings do not target legacy platform-dashboard ServiceAccount"
+fi
+
+if grep -q 'paas-dashboard-web' infra/k3s/projects/platform-dashboard/clusterrolebinding.yaml \
+  || grep -q 'paas-dashboard-web' infra/k3s/projects/platform-dashboard/clusterrolebinding-deployer.yaml; then
+  fail "dashboard web ServiceAccount must not be bound to Kubernetes reader/deployer RBAC"
+else
+  echo "OK dashboard web ServiceAccount has no reader/deployer ClusterRoleBinding"
+fi
+
+for f in \
+  infra/k3s/projects/platform-dashboard/clusterrolebinding.yaml \
+  infra/k3s/projects/platform-dashboard/clusterrolebinding-deployer.yaml
+do
+  for bound_sa in paas-control-plane paas-control-plane-worker; do
+    if ! grep -q "name: ${bound_sa}" "$f"; then
+      fail "$f missing bound ServiceAccount: ${bound_sa}"
+    else
+      echo "OK $f binds ${bound_sa}"
+    fi
+  done
+done
+
+if ! grep -q 'serviceAccountName: paas-control-plane' infra/k3s/projects/platform-dashboard/deployment-control-plane.yaml; then
+  fail "control-plane deployment must use paas-control-plane ServiceAccount"
+else
+  echo "OK control-plane uses paas-control-plane ServiceAccount"
+fi
+
+if ! grep -q 'serviceAccountName: paas-control-plane-worker' infra/k3s/projects/platform-dashboard/deployment-operations-worker.yaml; then
+  fail "operations-worker deployment must use paas-control-plane-worker ServiceAccount"
+else
+  echo "OK operations-worker uses paas-control-plane-worker ServiceAccount"
+fi
+
+
 section "Control-plane runtime ownership"
 
 for f in \

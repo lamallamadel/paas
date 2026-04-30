@@ -31,7 +31,7 @@ spec:
       annotations:
         secrets.infisical.com/auto-reload: "true"
     spec:
-      serviceAccountName: platform-dashboard
+      serviceAccountName: paas-control-plane-worker
       imagePullSecrets:
         - name: ghcr-pull-secret
       securityContext:

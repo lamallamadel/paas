@@ -8,5 +8,8 @@ roleRef:
   name: platform-dashboard-deployer
 subjects:
   - kind: ServiceAccount
-    name: platform-dashboard
+    name: paas-control-plane
+    namespace: platform-dashboard
+  - kind: ServiceAccount
+    name: paas-control-plane-worker
     namespace: platform-dashboard
