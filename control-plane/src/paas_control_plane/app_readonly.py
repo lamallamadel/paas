@@ -1,13 +1,11 @@
 from __future__ import annotations
 
-import json
-import subprocess
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-from ._runtime import command_timeout_seconds, kubeconfig, shell_env
+from .legacy_runtime import run_paas_json_required
 
 
 def _examples_dir(root: Path) -> Path:
@@ -51,28 +49,6 @@ def list_app_contracts(root: Path) -> list[tuple[str, Path]]:
     return apps
 
 
-def _extract_json(output: str) -> dict[str, Any]:
-    trimmed = output.strip()
-    if not trimmed:
-        raise ValueError("empty JSON output from paas runtime helper")
-
-    lines = trimmed.splitlines()
-    for index in range(len(lines) - 1, -1, -1):
-        candidate = "\n".join(lines[index:]).strip()
-        if not candidate.startswith("{"):
-            continue
-        try:
-            payload = json.loads(candidate)
-        except json.JSONDecodeError:
-            continue
-        if isinstance(payload, dict):
-            return payload
-
-    payload = json.loads(trimmed)
-    if not isinstance(payload, dict):
-        raise ValueError("runtime helper JSON output must be an object")
-    return payload
-
 
 def _allowed_exit_codes(command: str) -> set[int]:
     if command in {"doctor", "diff"}:
@@ -84,39 +60,12 @@ def _run_runtime_command(root: Path, command: str, contract_path: Path) -> dict[
     if command not in {"info", "status", "health", "events", "doctor", "diff", "metrics"}:
         raise ValueError(f"unsupported app readonly command: {command}")
 
-    helper = root / "infra" / "scripts" / "paas" / "paas_json.py"
-    if not helper.exists():
-        raise FileNotFoundError(f"paas JSON helper not found: {helper}")
-
-    kube_path = kubeconfig(root)
-    args = [
-        "python3",
-        str(helper),
+    return run_paas_json_required(
+        root,
         command,
-        "--app",
-        str(contract_path),
-        "--root",
-        str(root),
-    ]
-    if kube_path:
-        args.extend(["--kubeconfig", kube_path])
-
-    result = subprocess.run(
-        args,
-        cwd=str(root),
-        env=shell_env(kube_path),
-        text=True,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        check=False,
-        timeout=command_timeout_seconds(),
+        selector=("--app", contract_path),
+        allowed_exit_codes=_allowed_exit_codes(command),
     )
-
-    if result.returncode not in _allowed_exit_codes(command):
-        combined = "\n".join(part for part in [result.stdout.strip(), result.stderr.strip()] if part)
-        raise RuntimeError(combined or f"paas runtime helper failed with code {result.returncode}")
-
-    return _extract_json(result.stdout)
 
 
 def _fallback_app_info(name: str, contract_path: Path) -> dict[str, Any]:

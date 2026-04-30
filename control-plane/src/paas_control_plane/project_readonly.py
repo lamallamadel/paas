@@ -1,13 +1,11 @@
 from __future__ import annotations
 
-import json
-import subprocess
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-from ._runtime import kubeconfig, shell_env, command_timeout_seconds
+from .legacy_runtime import run_paas_json_required
 from .contract_registry import restore_contracts
 from .project_contract import find_project_contract
 
@@ -37,28 +35,6 @@ def list_project_contracts(root: Path) -> list[tuple[str, Path]]:
 
 
 
-def _extract_json_object(output: str) -> dict[str, Any]:
-    trimmed = output.strip()
-    if not trimmed:
-        raise ValueError("empty JSON output from paas runtime helper")
-
-    lines = trimmed.splitlines()
-    for index in range(len(lines) - 1, -1, -1):
-        candidate = "\n".join(lines[index:]).strip()
-        if not candidate.startswith("{"):
-            continue
-        try:
-            payload = json.loads(candidate)
-        except json.JSONDecodeError:
-            continue
-        if isinstance(payload, dict):
-            return payload
-
-    payload = json.loads(trimmed)
-    if not isinstance(payload, dict):
-        raise ValueError("runtime helper JSON output must be an object")
-    return payload
-
 
 def _allowed_exit_codes(command: str) -> set[int]:
     if command in {"project_doctor", "project_diff"}:
@@ -81,39 +57,13 @@ def _run_runtime_command(
     }:
         raise ValueError(f"unsupported project readonly command: {command}")
 
-    helper = root / "infra" / "scripts" / "paas" / "paas_json.py"
-    if not helper.exists():
-        raise FileNotFoundError(f"paas JSON helper not found: {helper}")
-
-    kubeconfig_path = kubeconfig(root)
-    args = [
-        "python3",
-        str(helper),
+    selector = ("--app", project_path) if project_path is not None else None
+    return run_paas_json_required(
+        root,
         command,
-        "--root",
-        str(root),
-    ]
-    if project_path is not None:
-        args.extend(["--app", str(project_path)])
-    if kubeconfig_path:
-        args.extend(["--kubeconfig", kubeconfig_path])
-
-    result = subprocess.run(
-        args,
-        cwd=str(root),
-        env=shell_env(kubeconfig_path),
-        text=True,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        check=False,
-        timeout=command_timeout_seconds(),
+        selector=selector,
+        allowed_exit_codes=_allowed_exit_codes(command),
     )
-
-    if result.returncode not in _allowed_exit_codes(command):
-        combined = "\n".join(part for part in [result.stdout.strip(), result.stderr.strip()] if part)
-        raise RuntimeError(combined or f"paas runtime helper failed with code {result.returncode}")
-
-    return _extract_json_object(result.stdout)
 
 
 def _contract_project_list(root: Path) -> dict[str, Any]:
