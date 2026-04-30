@@ -66,6 +66,113 @@ def _run_runtime_command(
     )
 
 
+def _resolve_project_namespace(doc: dict[str, Any]) -> str:
+    namespace = doc.get("namespace")
+    if isinstance(namespace, dict) and namespace.get("name"):
+        return str(namespace["name"])
+    scope = str(doc.get("scope") or "project")
+    name = str(doc.get("name") or "unknown")
+    return f"platform-{name}" if scope == "platform" else f"project-{name}"
+
+
+def _project_app_names_from_contract(project_path: Path, doc: dict[str, Any]) -> list[str]:
+    names: list[str] = []
+    for app_entry in doc.get("apps") or []:
+        if not isinstance(app_entry, dict):
+            continue
+        if isinstance(app_entry.get("name"), str):
+            names.append(app_entry["name"])
+            continue
+        ref = app_entry.get("ref")
+        if not isinstance(ref, str) or not ref:
+            continue
+
+        ref_path = Path(ref)
+        candidates = [ref_path]
+        if not ref_path.is_absolute():
+            candidates.extend([
+                project_path.parent / ref_path,
+                project_path.parents[2] / ref_path if len(project_path.parents) > 2 else project_path.parent / ref_path,
+            ])
+
+        resolved = next((candidate for candidate in candidates if candidate.exists()), None)
+        if resolved is None:
+            names.append(Path(ref).stem.removesuffix(".app"))
+            continue
+
+        try:
+            app_doc = yaml.safe_load(resolved.read_text(encoding="utf-8"))
+        except Exception:
+            names.append(resolved.stem.removesuffix(".app"))
+            continue
+
+        if isinstance(app_doc, dict) and isinstance(app_doc.get("name"), str):
+            names.append(app_doc["name"])
+        else:
+            names.append(resolved.stem.removesuffix(".app"))
+
+    return names
+
+
+def _project_status_fallback(doc: dict[str, Any], project_path: Path) -> dict[str, Any]:
+    return {
+        "name": doc.get("name"),
+        "namespace": _resolve_project_namespace(doc),
+        "scope": doc.get("scope", "project"),
+        "contract": str(project_path.resolve()),
+        "apps": _project_app_names_from_contract(project_path, doc),
+        "warnings": ["Live project status is not available"],
+        "deployments": [],
+        "pods": [],
+        "services": [],
+        "ingresses": [],
+        "pvcs": [],
+        "status": "unknown",
+    }
+
+
+def _direct_project_info(root: Path, project_path: Path) -> dict[str, Any]:
+    doc = _load_yaml(project_path)
+
+    try:
+        status_payload = _run_runtime_command(root, "project_status", project_path)
+    except Exception as exc:
+        status_payload = _project_status_fallback(doc, project_path)
+        status_payload["warnings"] = [f"Unable to resolve live project status via control-plane runtime helper: {exc}"]
+
+    warnings = status_payload.get("warnings", [])
+    if not isinstance(warnings, list):
+        warnings = [str(warnings)]
+
+    services_cfg = doc.get("services") if isinstance(doc.get("services"), dict) else {}
+
+    return {
+        "name": doc.get("name"),
+        "displayName": doc.get("displayName"),
+        "description": doc.get("description"),
+        "namespace": _resolve_project_namespace(doc),
+        "scope": doc.get("scope", "project"),
+        "contract": str(project_path.resolve()),
+        "apps": _project_app_names_from_contract(project_path, doc),
+        "services": {
+            svc: cfg.get("mode", "none")
+            for svc, cfg in services_cfg.items()
+            if isinstance(cfg, dict)
+        },
+        "quotas": doc.get("quotas"),
+        "telemetry": doc.get("telemetry"),
+        "warnings": warnings,
+        "status": status_payload.get("status", "unknown"),
+        "live": {
+            "deployments": status_payload.get("deployments", []),
+            "pods": status_payload.get("pods", []),
+            "services": status_payload.get("services", []),
+            "ingresses": status_payload.get("ingresses", []),
+            "pvcs": status_payload.get("pvcs", []),
+        },
+    }
+
+
 def _contract_project_list(root: Path) -> dict[str, Any]:
     items: list[dict[str, Any]] = []
     for name, path in list_project_contracts(root):
@@ -125,7 +232,7 @@ def list_projects_json(root: Path) -> dict[str, Any]:
 
 def project_info_json(root: Path, project_name: str) -> dict[str, Any]:
     project_path = find_project_contract(root, project_name)
-    return _run_runtime_command(root, "project_info", project_path)
+    return _direct_project_info(root, project_path)
 
 
 def project_status_json(root: Path, project_name: str) -> dict[str, Any]:
