@@ -50,13 +50,15 @@ Observation :
 Statut : implémenté
 Profil : app
 Rôle :
-- workload dashboard d'administration de la plateforme (operator-capable mode)
-- déploie dashboard + control-plane + operations-worker
+- console web d'administration de la plateforme
+- déploie dashboard web + control-plane + operations-worker
 
 Observation :
-- manifests complets matérialisés : dashboard, control-plane, operations-worker
-- RBAC scindé : reader (base) + deployer (overlays/operator/)
-- runtime packaging via `sync-runtime-assets.sh` + configMapGenerator
+- manifests complets matérialisés : dashboard web, control-plane, operations-worker
+- dashboard web découplé du runtime `/platform`
+- dashboard web appelle le control-plane via API HTTP
+- RBAC base complète : reader + deployer
+- runtime packaging réservé au control-plane et à l'operations-worker via `sync-runtime-assets.sh` + configMapGenerator
 - smoke UI dédié :
   `infra/scripts/ci/check-platform-dashboard-ui.sh`
 
