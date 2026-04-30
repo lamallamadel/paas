@@ -1,49 +1,130 @@
 from __future__ import annotations
 
+import shutil
+import subprocess
 from pathlib import Path
 from typing import Any
 
-from .legacy_runtime import run_paas_json
+import yaml
+
+from ._runtime import shell_env
+from .k8s_runtime import run_kubectl
 from .project_readonly import find_project_contract
 
 
-def _run_operation(
-    root: Path,
-    command: str,
-    project_name: str,
-    *,
-    purge: bool = False,
-) -> dict[str, Any]:
-    if command not in {"project_deploy", "project_rm"}:
-        raise ValueError(f"unsupported project operation command: {command}")
+def _load_project(project_path: Path) -> dict[str, Any]:
+    data = yaml.safe_load(project_path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError(f"invalid project contract: {project_path}")
+    return data
 
-    contract_path = find_project_contract(root, project_name)
 
-    extra_args: list[str] = []
-    if command == "project_rm" and purge:
-        extra_args.append("--purge")
+def _resolve_project_namespace(doc: dict[str, Any]) -> str:
+    namespace = doc.get("namespace")
+    if isinstance(namespace, dict) and namespace.get("name"):
+        return str(namespace["name"])
+    scope = str(doc.get("scope") or "project")
+    name = str(doc.get("name") or "unknown")
+    return f"platform-{name}" if scope == "platform" else f"project-{name}"
 
-    payload = run_paas_json(
-        root,
-        command,
-        selector=("--project", contract_path),
-        extra_args=extra_args,
-        fallback={
-            "name": project_name,
-            "namespace": "unknown",
-        },
-        fallback_message_key="output",
+
+def _combined(stdout: str, stderr: str, fallback: str = "") -> str:
+    return "\n".join(part for part in [stdout.strip(), stderr.strip()] if part).strip() or fallback
+
+
+def _run_local(root: Path, args: list[str], *, timeout: float = 300) -> tuple[int, str, str]:
+    result = subprocess.run(
+        args,
+        cwd=str(root),
+        env=shell_env(""),
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        check=False,
+        timeout=timeout,
     )
+    return result.returncode, result.stdout, result.stderr
 
-    if command == "project_rm" and "purged" not in payload:
-        payload["purged"] = bool(purge)
 
-    return payload
+def _payload(doc: dict[str, Any], *, success: bool = False, output: str = "") -> dict[str, Any]:
+    return {
+        "name": doc.get("name"),
+        "namespace": _resolve_project_namespace(doc),
+        "success": success,
+        "output": output,
+    }
+
+
+def _render_dir(root: Path, doc: dict[str, Any]) -> Path:
+    return root / ".paas" / "rendered" / f"project-{doc['name']}"
+
+
+def _validate_project(root: Path, project_path: Path) -> tuple[int, str, str]:
+    validator = root / "infra" / "scripts" / "platform" / "validate-project-contract.py"
+    return _run_local(root, ["python3", str(validator), str(project_path)], timeout=120)
+
+
+def _render_project(root: Path, project_path: Path, out_dir: Path) -> tuple[int, str, str]:
+    bundler = root / "infra" / "scripts" / "platform" / "render-project-bundle.py"
+    out_dir.parent.mkdir(parents=True, exist_ok=True)
+    return _run_local(root, ["python3", str(bundler), str(project_path), str(out_dir)], timeout=120)
 
 
 def deploy_project_json(root: Path, project_name: str) -> dict[str, Any]:
-    return _run_operation(root, "project_deploy", project_name)
+    project_path = find_project_contract(root, project_name)
+    doc = _load_project(project_path)
+    out_dir = _render_dir(root, doc)
+
+    payload = _payload(doc)
+
+    validate_code, validate_stdout, validate_stderr = _validate_project(root, project_path)
+    if validate_code != 0:
+        payload["output"] = _combined(validate_stdout, validate_stderr, "Validation failed")
+        return payload
+
+    render_code, render_stdout, render_stderr = _render_project(root, project_path, out_dir)
+    if render_code != 0:
+        payload["output"] = _combined(render_stdout, render_stderr, "Render failed")
+        return payload
+
+    kustomize_code, kustomize_stdout, kustomize_stderr = run_kubectl(root, ["kustomize", str(out_dir)])
+    if kustomize_code != 0:
+        payload["output"] = _combined(kustomize_stdout, kustomize_stderr, "Kustomize build failed")
+        return payload
+
+    apply_code, apply_stdout, apply_stderr = run_kubectl(root, ["apply", "-k", str(out_dir)])
+    payload["output"] = _combined(apply_stdout, apply_stderr)
+    if apply_code != 0:
+        return payload
+
+    payload["success"] = True
+    return payload
 
 
 def delete_project_json(root: Path, project_name: str, *, purge: bool = False) -> dict[str, Any]:
-    return _run_operation(root, "project_rm", project_name, purge=purge)
+    project_path = find_project_contract(root, project_name)
+    doc = _load_project(project_path)
+    out_dir = _render_dir(root, doc)
+
+    payload = _payload(doc)
+    payload["purged"] = False
+
+    _validate_project(root, project_path)
+    _render_project(root, project_path, out_dir)
+
+    delete_code, delete_stdout, delete_stderr = run_kubectl(root, ["delete", "-k", str(out_dir)])
+    payload["output"] = _combined(delete_stdout, delete_stderr)
+
+    if out_dir.exists():
+        shutil.rmtree(out_dir)
+
+    if purge:
+        project_path.unlink(missing_ok=True)
+        payload["purged"] = True
+        payload["output"] = (payload["output"] + f"\nremoved: {project_path}").strip()
+
+    # Legacy behavior returns success=true after attempting delete, even when kubectl reports not found.
+    payload["success"] = True
+    if delete_code != 0 and not payload["output"]:
+        payload["output"] = "Delete failed"
+    return payload
