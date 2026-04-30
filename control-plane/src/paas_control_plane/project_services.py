@@ -1,12 +1,10 @@
 from __future__ import annotations
 
-import json
-import subprocess
 import yaml
 from pathlib import Path
 from typing import Any
 
-from ._runtime import command_timeout_seconds, kubeconfig, shell_env
+from .legacy_runtime import run_paas_json
 from .project_contract import find_project_contract
 from .contract_registry import upsert_contract_file
 
@@ -49,28 +47,6 @@ SERVICE_CATEGORIES: dict[str, dict[str, Any]] = {
 }
 
 
-def _extract_json_object(output: str) -> dict[str, Any]:
-    trimmed = output.strip()
-    if not trimmed:
-        raise ValueError("empty JSON output from paas runtime helper")
-
-    lines = trimmed.splitlines()
-    for index in range(len(lines) - 1, -1, -1):
-        candidate = "\n".join(lines[index:]).strip()
-        if not candidate.startswith("{"):
-            continue
-        try:
-            payload = json.loads(candidate)
-        except json.JSONDecodeError:
-            continue
-        if isinstance(payload, dict):
-            return payload
-
-    payload = json.loads(trimmed)
-    if not isinstance(payload, dict):
-        raise ValueError("runtime helper JSON output must be an object")
-    return payload
-
 
 def _run_service_command(
     root: Path,
@@ -88,47 +64,17 @@ def _run_service_command(
         raise ValueError(f"unsupported project service command: {command}")
 
     contract_path = find_project_contract(root, project_name)
-    helper = root / "infra" / "scripts" / "paas" / "paas_json.py"
-    if not helper.exists():
-        raise FileNotFoundError(f"paas JSON helper not found: {helper}")
 
-    kube_path = kubeconfig(root)
-    args = [
-        "python3",
-        str(helper),
+    return run_paas_json(
+        root,
         command,
-        "--project",
-        str(contract_path),
-        "--root",
-        str(root),
-        *extra,
-    ]
-    if kube_path:
-        args.extend(["--kubeconfig", kube_path])
-
-    result = subprocess.run(
-        args,
-        cwd=str(root),
-        env=shell_env(kube_path),
-        text=True,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        check=False,
-        timeout=command_timeout_seconds(),
-    )
-
-    combined = "\n".join(part for part in [result.stdout.strip(), result.stderr.strip()] if part)
-
-    try:
-        payload = _extract_json_object(result.stdout)
-    except Exception:
-        payload = {
-            "success": False,
+        selector=("--project", contract_path),
+        extra_args=extra,
+        fallback={
             "project": project_name,
-            "error": combined or f"paas runtime helper exited with code {result.returncode}",
-        }
-
-    return payload
+        },
+        fallback_message_key="error",
+    )
 
 
 def service_info_json(root: Path, project_name: str, service_type: str) -> dict[str, Any]:
