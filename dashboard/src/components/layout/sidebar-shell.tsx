@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { useSession } from "next-auth/react";
 import { ArrowLeft, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import {
   globalNav,
@@ -13,14 +14,23 @@ import {
 } from "@/lib/navigation";
 import { ThemeToggle } from "../theme-toggle";
 import { LogoMark } from "../logo-mark";
+import { primaryRoleLabel } from "@/lib/ui-permissions";
 
-export function SidebarShell({
-  readOnly,
-}: {
+export function SidebarShell({}: {
   readOnly: boolean;
 }) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
+  const { data: session } = useSession();
+
+  const displayName = session?.user?.name || "PaaS Admin";
+  const role = primaryRoleLabel(session?.roles);
+  const initials = displayName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("") || "PA";
 
   const projectMatch = pathname.match(/^\/projects\/([^/]+)/);
   const isProjectContext = projectMatch && projectMatch[1] !== "new";
@@ -79,11 +89,11 @@ export function SidebarShell({
           {!collapsed && (
             <div className="flex min-w-0 items-center gap-2.5">
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--color-accent)] text-xs font-semibold text-white">
-                FA
+                {initials}
               </div>
               <div className="min-w-0">
-                <div className="truncate text-sm font-medium">Fed Admin</div>
-                <div className="truncate text-xs text-[var(--color-text-muted)]">Platform Operator</div>
+                <div className="truncate text-sm font-medium">{displayName}</div>
+                <div className="truncate text-xs text-[var(--color-text-muted)]">{role}</div>
               </div>
             </div>
           )}

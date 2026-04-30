@@ -1,0 +1,8 @@
+name: paas-control-plane-operations-worker
+namespace: platform-dashboard
+partOf: dashboard
+image: ghcr.io/lamallamadel/paas-control-plane:dev
+port: 8787
+healthPath: /health
+replicas: 2
+exposure: internal

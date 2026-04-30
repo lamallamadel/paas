@@ -36,8 +36,7 @@ export function AuthStatus({ enabled }: { enabled: boolean }) {
   }
 
   const role = primaryRoleLabel(session.roles);
-  const displayName = session.user?.name || session.user?.email || "operator";
-  const email = session.user?.email || "federated session";
+  const displayName = session.user?.name || "PaaS Admin";
   const initials = displayName
     .split(/\s+/)
     .filter(Boolean)
@@ -57,7 +56,6 @@ export function AuthStatus({ enabled }: { enabled: boolean }) {
             {displayName}
           </div>
           <div className="flex items-center gap-2 text-[11px] text-[var(--color-text-muted)]">
-            <span className="truncate max-w-40">{email}</span>
             <span className="inline-flex shrink-0 items-center rounded-full border border-[var(--color-border)] px-1.5 py-0.5 uppercase tracking-[0.14em]">
               {role}
             </span>

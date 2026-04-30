@@ -17,7 +17,6 @@ import {
 
 export function HeaderShell({
   authEnabled,
-  readOnly = false,
 }: {
   authEnabled: boolean;
   readOnly?: boolean;

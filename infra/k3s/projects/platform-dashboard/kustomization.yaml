@@ -81,6 +81,9 @@ configMapGenerator:
       - ghost-registry.app.yaml=runtime/platform-contract/examples/ghost-registry.app.yaml
       - project-pilot.app.yaml=runtime/platform-contract/examples/project-pilot.app.yaml
       - redis.app.yaml=runtime/platform-contract/examples/redis.app.yaml
+      - paas-dashboard.app.yaml=runtime/platform-contract/examples/paas-dashboard.app.yaml
+      - paas-control-plane.app.yaml=runtime/platform-contract/examples/paas-control-plane.app.yaml
+      - paas-control-plane-operations-worker.app.yaml=runtime/platform-contract/examples/paas-control-plane-operations-worker.app.yaml
 
   - name: platform-dashboard-runtime-control-plane-src
     files:

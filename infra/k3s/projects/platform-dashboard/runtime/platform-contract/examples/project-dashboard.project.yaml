@@ -67,4 +67,6 @@ telemetry:
   logs: true
 
 apps:
-  - ref: dashboard/app-contract.yaml
+  - ref: paas-dashboard.app.yaml
+  - ref: paas-control-plane.app.yaml
+  - ref: paas-control-plane-operations-worker.app.yaml

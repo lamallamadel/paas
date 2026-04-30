@@ -1,0 +1,12 @@
+name: paas-dashboard
+namespace: platform-dashboard
+partOf: dashboard
+image: ghcr.io/lamallamadel/paas-dashboard:dev
+port: 3000
+healthPath: /api/health
+replicas: 1
+service:
+  port: 3000
+ingress:
+  host: dashboard.dev.local
+  className: traefik

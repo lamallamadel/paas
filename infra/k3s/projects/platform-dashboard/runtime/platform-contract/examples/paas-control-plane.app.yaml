@@ -1,0 +1,10 @@
+name: paas-control-plane
+namespace: platform-dashboard
+partOf: dashboard
+image: ghcr.io/lamallamadel/paas-control-plane:dev
+port: 8787
+healthPath: /health
+replicas: 1
+exposure: internal
+service:
+  port: 8787
