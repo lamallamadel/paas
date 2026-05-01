@@ -17,6 +17,8 @@ interface PipelineProps {
   imageConfigured?: boolean;
   imagePlaceholder?: boolean;
   deployable?: boolean;
+  activeAction?: "deploy" | "restart" | "refresh" | "operation" | null;
+  operationStatus?: string;
 }
 
 function deriveSteps(props: PipelineProps): PipelineStep[] {
@@ -30,34 +32,47 @@ function deriveSteps(props: PipelineProps): PipelineStep[] {
     imageConfigured = false,
     imagePlaceholder = false,
     deployable = false,
+    activeAction = null,
+    operationStatus = "",
   } = props;
 
   const hasDeployment = totalReplicas > 0;
   const allReady = readyReplicas === totalReplicas && totalReplicas > 0;
+  const deployOperationActive =
+    activeAction === "deploy" &&
+    ["request_sent", "accepted", "running"].includes(operationStatus);
+  const deployOperationSucceeded =
+    activeAction === "deploy" && operationStatus === "succeeded";
 
   if (sourceType === "git" || buildRequired) {
     const fetchStatus: StepStatus =
-      buildStatus === "not_started"
-        ? "pending"
-        : buildStatus === "running" || buildStatus === "succeeded" || buildStatus === "failed" || buildStatus === "pending"
+      buildStatus === "not_started" && deployOperationActive
+        ? "in_progress"
+        : buildStatus === "not_started" && deployOperationSucceeded
           ? "completed"
-          : "pending";
+          : buildStatus === "not_started"
+            ? "pending"
+            : buildStatus === "running" || buildStatus === "succeeded" || buildStatus === "failed" || buildStatus === "pending"
+              ? "completed"
+              : "pending";
 
     const buildStepStatus: StepStatus =
-      buildStatus === "succeeded"
+      buildStatus === "succeeded" || (buildStatus === "not_started" && deployOperationSucceeded)
         ? "completed"
-        : buildStatus === "running"
+        : buildStatus === "running" || (buildStatus === "not_started" && deployOperationActive)
           ? "in_progress"
           : buildStatus === "failed"
             ? "failed"
             : "pending";
 
     const pushStatus: StepStatus =
-      buildStatus === "succeeded"
+      buildStatus === "succeeded" || (buildStatus === "not_started" && deployOperationSucceeded)
         ? "completed"
         : buildStatus === "failed"
           ? "failed"
-          : "pending";
+          : buildStatus === "not_started" && deployOperationActive
+            ? "in_progress"
+            : "pending";
 
     const deployStepStatus: StepStatus =
       buildStatus === "failed"

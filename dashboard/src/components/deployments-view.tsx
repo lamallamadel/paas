@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -22,7 +21,7 @@ import {
 } from "@/lib/operation-result";
 import { OperationSummary } from "./operation-summary";
 
-type Tab = "cluster" | "output";
+type Tab = "cluster" | "output" | "logs";
 type DeliveryAction = "deploy" | "restart" | "refresh";
 
 export function DeploymentsView({ appName }: { appName: string }) {
@@ -38,6 +37,9 @@ export function DeploymentsView({ appName }: { appName: string }) {
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("cluster");
   const [buildOutput, setBuildOutput] = useState<string | null>(null);
+  const [logsOutput, setLogsOutput] = useState<string | null>(null);
+  const [logsLoading, setLogsLoading] = useState(false);
+  const [logsError, setLogsError] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<DeliveryAction | null>(null);
   const [lastAction, setLastAction] = useState<DeliveryAction | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -108,6 +110,47 @@ export function DeploymentsView({ appName }: { appName: string }) {
       window.clearInterval(timer);
     };
   }, [appName]);
+
+  useEffect(() => {
+    if (tab !== "logs") return;
+
+    let active = true;
+
+    const refreshLogs = async () => {
+      setLogsLoading(true);
+      try {
+        const response = await fetch(`/api/apps/${appName}/logs`, { cache: "no-store" });
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.error || "Failed to load logs");
+        }
+
+        if (active) {
+          const output =
+            typeof data.output === "string"
+              ? data.output
+              : Array.isArray(data.lines)
+                ? data.lines.join("\n")
+                : "";
+          setLogsOutput(output);
+          setLogsError(null);
+        }
+      } catch (err) {
+        if (active) {
+          setLogsError(err instanceof Error ? err.message : "Failed to load logs");
+        }
+      } finally {
+        if (active) setLogsLoading(false);
+      }
+    };
+
+    refreshLogs();
+    const timer = window.setInterval(refreshLogs, 10_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [appName, tab]);
 
   const runAction = async (action: DeliveryAction) => {
     setPendingAction(action);
@@ -198,6 +241,7 @@ export function DeploymentsView({ appName }: { appName: string }) {
   const tabs: { key: Tab; label: string }[] = [
     { key: "cluster", label: "Cluster Status" },
     { key: "output", label: "Build Output" },
+    { key: "logs", label: "Logs" },
   ];
 
   const topMessage =
@@ -231,6 +275,8 @@ export function DeploymentsView({ appName }: { appName: string }) {
         imageConfigured={imageConfigured}
         imagePlaceholder={imagePlaceholder}
         deployable={deployable}
+        activeAction={lastAction}
+        operationStatus={lastOperation?.operationStatus ?? (pendingAction === "deploy" ? "request_sent" : undefined)}
       />
 
       <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-sm)]">
@@ -284,39 +330,6 @@ export function DeploymentsView({ appName }: { appName: string }) {
                   disabled={pendingAction !== null}
                 />
               )}
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              <Link
-                href={`/apps/${appName}/logs`}
-                className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
-              >
-                Logs
-              </Link>
-              <Link
-                href={`/apps/${appName}/events`}
-                className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
-              >
-                Events
-              </Link>
-              <Link
-                href={`/apps/${appName}/manifests`}
-                className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
-              >
-                Manifests
-              </Link>
-              <Link
-                href={`/apps/${appName}/diff`}
-                className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
-              >
-                Diff
-              </Link>
-              <Link
-                href={`/apps/${appName}`}
-                className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
-              >
-                Overview
-              </Link>
             </div>
           </div>
         </div>
@@ -387,9 +400,65 @@ export function DeploymentsView({ appName }: { appName: string }) {
           totalReplicas={totalReplicas}
           deployable={deployable}
         />
-      ) : (
+      ) : tab === "output" ? (
         <BuildOutputPanel output={buildOutput} buildStatus={buildInfo?.status ?? "unknown"} />
+      ) : (
+        <LogsOutputPanel output={logsOutput} loading={logsLoading} error={logsError} />
       )}
+    </div>
+  );
+}
+
+function LogsOutputPanel({
+  output,
+  loading,
+  error,
+}: {
+  output: string | null;
+  loading: boolean;
+  error: string | null;
+}) {
+  if (loading && !output) {
+    return (
+      <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] p-8 text-center">
+        <div className="inline-block h-4 w-4 rounded-full border-2 border-[var(--color-accent)] border-t-transparent animate-spin" />
+        <p className="mt-3 text-sm text-[var(--color-text-muted)]">Loading logs...</p>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-6 text-sm text-red-300">
+        {error}
+      </div>
+    );
+  }
+
+  if (!output) {
+    return (
+      <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] p-8 text-center">
+        <p className="text-sm text-[var(--color-text-muted)]">
+          No runtime logs available yet.
+        </p>
+      </div>
+    );
+  }
+
+  const lines = output.split("\n").filter(Boolean);
+
+  return (
+    <div className="rounded-lg border border-[var(--color-border)] bg-[#0d1117] overflow-auto max-h-[500px]">
+      <div className="p-4 font-mono text-xs leading-relaxed">
+        {lines.map((line, i) => (
+          <div key={`${i}-${line}`} className="flex gap-3 hover:bg-white/5 px-1 -mx-1 rounded">
+            <span className="text-[var(--color-text-muted)]/40 select-none shrink-0 tabular-nums">
+              {String(i + 1).padStart(3)}
+            </span>
+            <span className="text-gray-300">{line}</span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
