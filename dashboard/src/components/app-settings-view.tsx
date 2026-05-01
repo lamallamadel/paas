@@ -49,7 +49,7 @@ export function AppSettingsView({ appName }: { appName: string }) {
       const res = await fetch(`/api/apps/${appName}`, {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ confirmName, purge: true }),
+        body: JSON.stringify({ confirmName }),
       });
       const data = await res.json();
       const operation = extractOperationSummary(data);

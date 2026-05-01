@@ -8,7 +8,7 @@ import yaml
 
 from ._runtime import shell_env
 from .k8s_runtime import run_kubectl, try_kubectl_json
-from .contract_registry import is_contract_deleted, restore_contracts
+from .contract_registry import restore_contracts
 from .project_contract import find_project_contract
 
 
@@ -32,8 +32,6 @@ def list_project_contracts(root: Path) -> list[tuple[str, Path]]:
         except Exception:
             continue
         name = str(data.get("name") or path.name.removesuffix(".project.yaml"))
-        if is_contract_deleted(root, "project", name):
-            continue
         projects.append((name, path))
     return projects
 
@@ -51,19 +49,12 @@ def _resolve_project_namespace(doc: dict[str, Any]) -> str:
 
 def _project_app_names_from_contract(project_path: Path, doc: dict[str, Any]) -> list[str]:
     names: list[str] = []
-    root = project_path.parents[3] if len(project_path.parents) > 3 else project_path.parent
-
     for app_entry in doc.get("apps") or []:
         if not isinstance(app_entry, dict):
             continue
-
         if isinstance(app_entry.get("name"), str):
-            app_name = app_entry["name"]
-            if is_contract_deleted(root, "app", app_name):
-                continue
-            names.append(app_name)
+            names.append(app_entry["name"])
             continue
-
         ref = app_entry.get("ref")
         if not isinstance(ref, str) or not ref:
             continue
@@ -78,32 +69,22 @@ def _project_app_names_from_contract(project_path: Path, doc: dict[str, Any]) ->
 
         resolved = next((candidate for candidate in candidates if candidate.exists()), None)
         if resolved is None:
-            app_name = Path(ref).name.removesuffix(".app.yaml").removesuffix(".app")
-            if is_contract_deleted(root, "app", app_name):
-                continue
-            names.append(app_name)
+            names.append(Path(ref).stem.removesuffix(".app"))
             continue
 
         try:
             app_doc = yaml.safe_load(resolved.read_text(encoding="utf-8"))
         except Exception:
-            app_name = resolved.stem.removesuffix(".app")
-            if is_contract_deleted(root, "app", app_name):
-                continue
-            names.append(app_name)
+            names.append(resolved.stem.removesuffix(".app"))
             continue
 
         if isinstance(app_doc, dict) and isinstance(app_doc.get("name"), str):
-            app_name = app_doc["name"]
+            names.append(app_doc["name"])
         else:
-            app_name = resolved.stem.removesuffix(".app")
-
-        if is_contract_deleted(root, "app", app_name):
-            continue
-
-        names.append(app_name)
+            names.append(resolved.stem.removesuffix(".app"))
 
     return names
+
 
 def _project_status_fallback(doc: dict[str, Any], project_path: Path) -> dict[str, Any]:
     return {
