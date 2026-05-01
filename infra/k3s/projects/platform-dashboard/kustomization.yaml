@@ -26,6 +26,8 @@ resources:
   - clusterrole.yaml
   - clusterrolebinding.yaml
   - clusterrole-deployer.yaml
+  - clusterrole-build-secrets.yaml
+  - clusterrolebinding-build-secrets.yaml
   - clusterrolebinding-deployer.yaml
 
 generatorOptions:
