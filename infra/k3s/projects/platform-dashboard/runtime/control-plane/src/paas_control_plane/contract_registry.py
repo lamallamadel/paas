@@ -145,20 +145,42 @@ def _name_from_yaml(yaml_text: str, fallback: str) -> str:
     return fallback
 
 
-def upsert_contract_file(root: Path, kind: str, name: str, path: Path) -> bool:
+def _kind_suffix(kind: str) -> str:
+    if kind not in {"app", "project"}:
+        raise ValueError(f"unsupported contract kind: {kind}")
+    return f".{kind}.yaml"
+
+
+def _examples_dir(root: Path) -> Path:
+    return root / "infra" / "platform-contract" / "examples"
+
+
+def _contract_path(root: Path, kind: str, name: str) -> Path:
+    return _examples_dir(root) / f"{name}{_kind_suffix(kind)}"
+
+
+def _upsert_contract_text(
+    root: Path,
+    kind: str,
+    name: str,
+    path: Path,
+    yaml_text: str,
+    *,
+    conn: Any | None = None,
+) -> bool:
     if not _enabled():
         return False
 
-    yaml_text = path.read_text(encoding="utf-8")
-    contract_name = name or _name_from_yaml(yaml_text, path.name.removesuffix(f".{kind}.yaml"))
+    contract_name = name or _name_from_yaml(yaml_text, path.name.removesuffix(_kind_suffix(kind)))
     stored_path = _relative_path(root, path)
     now = _now()
     table = _table_name()
 
-    conn = _pg_connect()
+    own_conn = conn is None
+    active_conn = conn or _pg_connect()
     try:
-        _ensure_schema(conn)
-        cursor = conn.cursor()
+        _ensure_schema(active_conn)
+        cursor = active_conn.cursor()
         cursor.execute(
             f"""
             INSERT INTO {table} (
@@ -188,10 +210,159 @@ def upsert_contract_file(root: Path, kind: str, name: str, path: Path) -> bool:
                 now,
             ),
         )
-        conn.commit()
+        if own_conn:
+            active_conn.commit()
         return True
     finally:
+        if own_conn:
+            active_conn.close()
+
+
+def list_contract_records(kind: str | None = None) -> list[dict[str, Any]]:
+    if not _enabled():
+        return []
+
+    table = _table_name()
+    conn = _pg_connect()
+    try:
+        _ensure_schema(conn)
+        cursor = conn.cursor()
+        if kind:
+            cursor.execute(
+                f"""
+                SELECT kind, name, path, yaml_text, updated_at
+                FROM {table}
+                WHERE kind = %s
+                ORDER BY name
+                """,
+                (kind,),
+            )
+        else:
+            cursor.execute(
+                f"""
+                SELECT kind, name, path, yaml_text, updated_at
+                FROM {table}
+                ORDER BY kind, name
+                """
+            )
+        rows = cursor.fetchall()
+    finally:
         conn.close()
+
+    return [
+        {
+            "kind": row[0],
+            "name": row[1],
+            "path": row[2],
+            "yamlText": row[3],
+            "updatedAt": row[4],
+        }
+        for row in rows
+    ]
+
+
+def get_contract_record(kind: str, name: str) -> dict[str, Any] | None:
+    if not _enabled():
+        return None
+
+    table = _table_name()
+    conn = _pg_connect()
+    try:
+        _ensure_schema(conn)
+        cursor = conn.cursor()
+        cursor.execute(
+            f"""
+            SELECT kind, name, path, yaml_text, updated_at
+            FROM {table}
+            WHERE kind = %s AND name = %s
+            """,
+            (kind, name),
+        )
+        row = cursor.fetchone()
+    finally:
+        conn.close()
+
+    if row is None:
+        return None
+
+    return {
+        "kind": row[0],
+        "name": row[1],
+        "path": row[2],
+        "yamlText": row[3],
+        "updatedAt": row[4],
+    }
+
+
+def materialize_contract_record(root: Path, record: dict[str, Any]) -> Path:
+    target = _safe_target(root, str(record["path"]))
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(str(record["yamlText"]), encoding="utf-8")
+    return target
+
+
+def delete_contract_record(kind: str, name: str) -> bool:
+    if not _enabled():
+        return False
+
+    table = _table_name()
+    conn = _pg_connect()
+    try:
+        _ensure_schema(conn)
+        cursor = conn.cursor()
+        cursor.execute(
+            f"DELETE FROM {table} WHERE kind = %s AND name = %s",
+            (kind, name),
+        )
+        deleted = cursor.rowcount > 0
+        conn.commit()
+        return deleted
+    finally:
+        conn.close()
+
+
+def seed_example_contracts(root: Path) -> dict[str, Any]:
+    """
+    Bootstrap only: seed example contracts into Postgres when a kind is empty.
+    After this, Postgres is the contract source of truth.
+    """
+    if not _enabled():
+        return {"enabled": False, "seeded": {"app": 0, "project": 0}}
+
+    examples = _examples_dir(root)
+    seeded = {"app": 0, "project": 0}
+    table = _table_name()
+
+    conn = _pg_connect()
+    try:
+        _ensure_schema(conn)
+        cursor = conn.cursor()
+
+        for kind in ("app", "project"):
+            cursor.execute(f"SELECT COUNT(*) FROM {table} WHERE kind = %s", (kind,))
+            current = int(cursor.fetchone()[0] or 0)
+            if current > 0:
+                continue
+
+            for path in sorted(examples.glob(f"*{_kind_suffix(kind)}")):
+                try:
+                    yaml_text = path.read_text(encoding="utf-8")
+                    name = _name_from_yaml(yaml_text, path.name.removesuffix(_kind_suffix(kind)))
+                    _upsert_contract_text(root, kind, name, path, yaml_text, conn=conn)
+                    seeded[kind] += 1
+                except Exception:
+                    continue
+
+        conn.commit()
+    finally:
+        conn.close()
+
+    return {"enabled": True, "seeded": seeded}
+
+
+def upsert_contract_file(root: Path, kind: str, name: str, path: Path) -> bool:
+    yaml_text = path.read_text(encoding="utf-8")
+    return _upsert_contract_text(root, kind, name, path, yaml_text)
 
 
 def restore_contract(root: Path, kind: str, name: str) -> Path | None:

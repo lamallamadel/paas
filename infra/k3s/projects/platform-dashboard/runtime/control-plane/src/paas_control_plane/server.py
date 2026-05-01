@@ -11,6 +11,7 @@ from .app_build import app_build_status_json
 from .app_contract import app_contract_result_dict, create_app_contract
 from .app_readonly import app_diff_json, app_doctor_json, app_events_json, app_health_json, app_info_json, app_metrics_json, app_status_json, list_apps_json
 from .app_logs import app_logs_follow_process, app_logs_json
+from .contract_registry import seed_example_contracts
 from .app_manifests import app_manifests_json
 from .app_metrics_series import app_metrics_series_json
 from .project_contract import add_app_ref_to_project_contract, project_app_ref_result_dict
@@ -757,6 +758,8 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
 
 
 def run(host: str = "127.0.0.1", port: int = 8787) -> None:
+    seed_result = seed_example_contracts(ROOT_DIR)
+    print(f"contract registry bootstrap: {seed_result}", flush=True)
     server = ThreadingHTTPServer((host, port), ControlPlaneHandler)
     print(f"paas-control-plane listening on http://{host}:{port}", flush=True)
     server.serve_forever()

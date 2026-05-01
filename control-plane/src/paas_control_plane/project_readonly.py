@@ -8,7 +8,7 @@ import yaml
 
 from ._runtime import shell_env
 from .k8s_runtime import run_kubectl, try_kubectl_json
-from .contract_registry import restore_contracts
+from .contract_registry import get_contract_record, list_contract_records, materialize_contract_record
 from .project_contract import find_project_contract
 
 
@@ -24,19 +24,12 @@ def _load_yaml(path: Path) -> dict[str, Any]:
 
 
 def list_project_contracts(root: Path) -> list[tuple[str, Path]]:
-    restore_contracts(root, kind="project")
     projects: list[tuple[str, Path]] = []
-    for path in sorted(_examples_dir(root).glob("*.project.yaml")):
-        try:
-            data = _load_yaml(path)
-        except Exception:
-            continue
-        name = str(data.get("name") or path.name.removesuffix(".project.yaml"))
+    for record in list_contract_records("project"):
+        name = str(record["name"])
+        path = materialize_contract_record(root, record)
         projects.append((name, path))
     return projects
-
-
-
 
 def _resolve_project_namespace(doc: dict[str, Any]) -> str:
     namespace = doc.get("namespace")
@@ -47,14 +40,25 @@ def _resolve_project_namespace(doc: dict[str, Any]) -> str:
     return f"platform-{name}" if scope == "platform" else f"project-{name}"
 
 
+def _app_contract_exists(app_name: str) -> bool:
+    if not app_name:
+        return False
+    return get_contract_record("app", app_name) is not None
+
+
 def _project_app_names_from_contract(project_path: Path, doc: dict[str, Any]) -> list[str]:
     names: list[str] = []
+
     for app_entry in doc.get("apps") or []:
         if not isinstance(app_entry, dict):
             continue
+
         if isinstance(app_entry.get("name"), str):
-            names.append(app_entry["name"])
+            app_name = app_entry["name"]
+            if _app_contract_exists(app_name):
+                names.append(app_name)
             continue
+
         ref = app_entry.get("ref")
         if not isinstance(ref, str) or not ref:
             continue
@@ -69,22 +73,29 @@ def _project_app_names_from_contract(project_path: Path, doc: dict[str, Any]) ->
 
         resolved = next((candidate for candidate in candidates if candidate.exists()), None)
         if resolved is None:
-            names.append(Path(ref).stem.removesuffix(".app"))
+            app_name = Path(ref).name.removesuffix(".app.yaml").removesuffix(".app")
+            if _app_contract_exists(app_name):
+                names.append(app_name)
             continue
 
         try:
             app_doc = yaml.safe_load(resolved.read_text(encoding="utf-8"))
         except Exception:
-            names.append(resolved.stem.removesuffix(".app"))
+            app_name = resolved.stem.removesuffix(".app")
+            if _app_contract_exists(app_name):
+                names.append(app_name)
             continue
 
-        if isinstance(app_doc, dict) and isinstance(app_doc.get("name"), str):
-            names.append(app_doc["name"])
-        else:
-            names.append(resolved.stem.removesuffix(".app"))
+        app_name = (
+            app_doc["name"]
+            if isinstance(app_doc, dict) and isinstance(app_doc.get("name"), str)
+            else resolved.stem.removesuffix(".app")
+        )
+
+        if _app_contract_exists(app_name):
+            names.append(app_name)
 
     return names
-
 
 def _project_status_fallback(doc: dict[str, Any], project_path: Path) -> dict[str, Any]:
     return {
@@ -447,7 +458,6 @@ def _direct_project_list(root: Path) -> dict[str, Any]:
 
 
 def list_projects_json(root: Path) -> dict[str, Any]:
-    restore_contracts(root, kind="project")
     contract_payload = _contract_project_list(root)
     contract_items = contract_payload.get("items") if isinstance(contract_payload, dict) else []
     

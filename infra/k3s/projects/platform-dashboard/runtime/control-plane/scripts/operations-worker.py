@@ -10,6 +10,7 @@ from pathlib import Path
 ROOT_DIR = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT_DIR / "control-plane" / "src"))
 
+from paas_control_plane.contract_registry import seed_example_contracts  # noqa: E402
 from paas_control_plane.operation_store import reconcile_operations_json  # noqa: E402
 
 
@@ -19,6 +20,9 @@ def main() -> int:
     parser.add_argument("--interval", type=float, default=2.0)
     parser.add_argument("--once", action="store_true")
     args = parser.parse_args()
+
+    seed_result = seed_example_contracts(ROOT_DIR)
+    print(json.dumps({"contract_registry_bootstrap": seed_result}, sort_keys=True), flush=True)
 
     while True:
         result = reconcile_operations_json(ROOT_DIR, limit=args.limit)

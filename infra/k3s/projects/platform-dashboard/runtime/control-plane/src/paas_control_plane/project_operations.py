@@ -9,6 +9,7 @@ import yaml
 
 from ._runtime import shell_env
 from .k8s_runtime import run_kubectl
+from .contract_registry import delete_contract_record
 from .project_readonly import find_project_contract
 
 
@@ -119,9 +120,11 @@ def delete_project_json(root: Path, project_name: str, *, purge: bool = False) -
         shutil.rmtree(out_dir)
 
     if purge:
+        project_name_value = str(doc.get("name") or project_name)
+        delete_contract_record("project", project_name_value)
         project_path.unlink(missing_ok=True)
         payload["purged"] = True
-        payload["output"] = (payload["output"] + f"\nremoved: {project_path}").strip()
+        payload["output"] = (payload["output"] + "\nremoved: " + str(project_path)).strip()
 
     # Legacy behavior returns success=true after attempting delete, even when kubectl reports not found.
     payload["success"] = True
