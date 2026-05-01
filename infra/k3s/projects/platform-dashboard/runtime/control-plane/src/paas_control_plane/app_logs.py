@@ -66,27 +66,6 @@ def _select_pod(
             "-l",
             label,
             "-o",
-            r"go-template={{range .items}}{{.metadata.name}}|{{if .status.containerStatuses}}{{(index .status.containerStatuses 0).ready}}{{end}}{{\"\\n\"}}{{end}}",
-        ],
-    )
-    if returncode == 0:
-        for line in stdout.strip().splitlines():
-            parts = line.split("|")
-            if len(parts) >= 2 and parts[1] == "true":
-                return parts[0], None
-    else:
-        last_error = kubectl_error(returncode, stdout, stderr)
-
-    returncode, stdout, stderr = run_kubectl(
-        root,
-        [
-            "-n",
-            namespace,
-            "get",
-            "pods",
-            "-l",
-            label,
-            "-o",
             "jsonpath={.items[*].metadata.name}",
         ],
     )
