@@ -98,6 +98,19 @@ def app_build_status_json(root: Path, app_name: str) -> dict[str, Any]:
     items.sort(key=lambda item: str((item.get("metadata") or {}).get("creationTimestamp") or ""))
 
     if not items:
+        if image_configured:
+            return {
+                "buildRequired": True,
+                "status": "succeeded",
+                "sourceType": "git",
+                "imageConfigured": True,
+                "imagePlaceholder": False,
+                "deployable": True,
+                "repoConfigured": repo_configured,
+                "reason": "Build completed and the contract image is resolved",
+                "warnings": [],
+            }
+
         return {
             "buildRequired": True,
             "status": "not_started",
