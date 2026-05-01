@@ -9,7 +9,7 @@ import yaml
 
 from ._runtime import safe_path_under_root
 from .contract_validation import ValidationResult, validate_contract_file
-from .contract_registry import upsert_contract_file
+from .contract_registry import get_contract_record, registry_enabled, upsert_contract_file
 from .project_contract import project_contains_app, resolve_project_namespace
 
 APP_NAME_RE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
@@ -179,8 +179,12 @@ def create_app_contract(
         raw_target = raw_target if raw_target.is_absolute() else root / raw_target
         target = safe_path_under_root(root, raw_target)
         target.parent.mkdir(parents=True, exist_ok=True)
-        if target.exists():
+        if registry_enabled():
+            if get_contract_record("app", name) is not None:
+                raise FileExistsError(f'app "{name}" already exists')
+        elif target.exists():
             raise FileExistsError(f"app contract already exists: {target}")
+
         target.write_text(yaml_text, encoding="utf-8")
         upsert_contract_file(root, "app", name, target)
         validation = validate_contract_file(target, "app", root)

@@ -87,13 +87,13 @@ def _select_pod(
             "-l",
             label,
             "-o",
-            "jsonpath={.items[0].metadata.name}",
+            "jsonpath={.items[*].metadata.name}",
         ],
     )
     if returncode == 0:
-        pod = stdout.strip()
-        if pod:
-            return pod, None
+        pods = stdout.strip().split()
+        if pods:
+            return pods[0], None
     else:
         last_error = kubectl_error(returncode, stdout, stderr)
 
@@ -139,14 +139,19 @@ def app_logs_json(root: Path, app_name: str, *, previous: bool = False) -> dict[
 
     pod_name, pod_error = _select_pod(root, namespace, name, previous=previous)
     if not pod_name:
-        return _payload(
-            name=name,
-            namespace=namespace,
-            pod=None,
-            container=None,
-            lines=[pod_error or f"ERROR: no pods found for {name} in {namespace}"],
-            previous=previous,
-        )
+        message = f"No runtime pods found for {name} in {namespace}"
+        return {
+            **_payload(
+                name=name,
+                namespace=namespace,
+                pod=None,
+                container=None,
+                lines=[],
+                previous=previous,
+            ),
+            "message": message,
+            "warnings": [pod_error] if pod_error else [],
+        }
 
     returncode, stdout, stderr = run_kubectl(
         root,
@@ -204,7 +209,7 @@ def app_logs_follow_process(
 
     pod_name, pod_error = _select_pod(root, namespace, name, previous=previous)
     if not pod_name:
-        return _error_process(pod_error or f"ERROR: no pods found for {name} in {namespace}")
+        return _error_process(f"No runtime pods found for {name} in {namespace}")
 
     returncode, stdout, stderr = run_kubectl(
         root,
