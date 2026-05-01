@@ -9,6 +9,9 @@ from typing import Any
 import yaml
 
 
+_DELETED_MARKER = "__PAAS_CONTRACT_DELETED__"
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
@@ -215,9 +218,82 @@ def restore_contract(root: Path, kind: str, name: str) -> Path | None:
         return None
 
     target = _safe_target(root, str(row[0]))
+    yaml_text = str(row[1])
+    if yaml_text == _DELETED_MARKER:
+        target.unlink(missing_ok=True)
+        return None
+
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(str(row[1]), encoding="utf-8")
+    target.write_text(yaml_text, encoding="utf-8")
     return target
+
+
+def is_contract_deleted(root: Path, kind: str, name: str) -> bool:
+    if not _enabled():
+        return False
+
+    table = _table_name()
+    conn = _pg_connect()
+    try:
+        _ensure_schema(conn)
+        cursor = conn.cursor()
+        cursor.execute(
+            f"SELECT yaml_text FROM {table} WHERE kind = %s AND name = %s",
+            (kind, name),
+        )
+        row = cursor.fetchone()
+    finally:
+        conn.close()
+
+    return row is not None and str(row[0]) == _DELETED_MARKER
+
+
+def delete_contract(root: Path, kind: str, name: str, path: Path | None = None) -> bool:
+    if not _enabled():
+        return False
+
+    target_path = path if path is not None else root / "infra" / "platform-contract" / "examples" / f"{name}.{kind}.yaml"
+    stored_path = _relative_path(root, target_path)
+    now = _now()
+    table = _table_name()
+
+    conn = _pg_connect()
+    try:
+        _ensure_schema(conn)
+        cursor = conn.cursor()
+        cursor.execute(
+            f"""
+            INSERT INTO {table} (
+              contract_key,
+              kind,
+              name,
+              path,
+              yaml_text,
+              created_at,
+              updated_at
+            )
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            ON CONFLICT (contract_key) DO UPDATE SET
+              kind = EXCLUDED.kind,
+              name = EXCLUDED.name,
+              path = EXCLUDED.path,
+              yaml_text = EXCLUDED.yaml_text,
+              updated_at = EXCLUDED.updated_at
+            """,
+            (
+                _contract_key(kind, name),
+                kind,
+                name,
+                stored_path,
+                _DELETED_MARKER,
+                now,
+                now,
+            ),
+        )
+        conn.commit()
+        return True
+    finally:
+        conn.close()
 
 
 def restore_contracts(root: Path, kind: str | None = None) -> int:
@@ -240,8 +316,14 @@ def restore_contracts(root: Path, kind: str | None = None) -> int:
     count = 0
     for path, yaml_text in rows:
         target = _safe_target(root, str(path))
+        text = str(yaml_text)
+
+        if text == _DELETED_MARKER:
+            target.unlink(missing_ok=True)
+            continue
+
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(str(yaml_text), encoding="utf-8")
+        target.write_text(text, encoding="utf-8")
         count += 1
     return count
 

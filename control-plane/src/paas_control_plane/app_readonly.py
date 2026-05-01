@@ -9,6 +9,7 @@ import yaml
 
 from ._runtime import shell_env
 from .k8s_runtime import run_kubectl, try_kubectl_json
+from .contract_registry import is_contract_deleted, restore_contract
 
 
 def _examples_dir(root: Path) -> Path:
@@ -23,6 +24,13 @@ def _load_yaml(path: Path) -> dict[str, Any]:
 
 
 def find_app_contract(root: Path, app_name: str) -> Path:
+    if is_contract_deleted(root, "app", app_name):
+        raise FileNotFoundError(f"app contract not found for app: {app_name}")
+
+    restored = restore_contract(root, "app", app_name)
+    if restored and restored.exists():
+        return restored
+
     examples = _examples_dir(root)
 
     for path in sorted(examples.glob("*.app.yaml")):
@@ -47,11 +55,13 @@ def list_app_contracts(root: Path) -> list[tuple[str, Path]]:
             data = _load_yaml(path)
         except Exception:
             continue
+
         name = str(data.get("name") or path.name.removesuffix(".app.yaml"))
+        if is_contract_deleted(root, "app", name):
+            continue
+
         apps.append((name, path))
     return apps
-
-
 
 def _app_status_fallback(doc: dict[str, Any]) -> dict[str, Any]:
     return {

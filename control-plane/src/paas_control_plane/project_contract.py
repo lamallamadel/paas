@@ -9,7 +9,7 @@ import yaml
 
 from ._runtime import safe_path_under_root
 from .contract_validation import ValidationResult, validate_contract_file
-from .contract_registry import restore_contract, upsert_contract_file
+from .contract_registry import is_contract_deleted, restore_contract, upsert_contract_file
 
 
 @dataclass(frozen=True)
@@ -31,6 +31,9 @@ def _load_yaml(path: Path) -> dict[str, Any]:
 
 
 def find_project_contract(root: Path, project_name: str) -> Path:
+    if is_contract_deleted(root, "project", project_name):
+        raise FileNotFoundError(f"project contract not found for project: {project_name}")
+
     restore_contract(root, "project", project_name)
     examples = root / "infra/platform-contract/examples"
 
