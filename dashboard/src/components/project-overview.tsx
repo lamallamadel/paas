@@ -5,6 +5,8 @@ import Link from "next/link";
 import type { ProjectInfo } from "@/lib/types";
 import { StatusBadge } from "./status-badge";
 import { ProjectStatusBanner } from "./project-status-banner";
+import { extractOperationSummary, type OperationSummaryInfo } from "@/lib/operation-result";
+import { OperationSummary } from "./operation-summary";
 
 export function ProjectOverview({
   initialProject,
@@ -15,6 +17,8 @@ export function ProjectOverview({
 }) {
   const [project, setProject] = useState(initialProject);
   const [deploying, setDeploying] = useState(false);
+  const [lastOperation, setLastOperation] = useState<OperationSummaryInfo | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = setInterval(async () => {
@@ -85,9 +89,19 @@ export function ProjectOverview({
             onClick={async () => {
               setDeploying(true);
               try {
-                await fetch(`/api/projects/${project.name}/deploy`, {
+                setActionError(null);
+                setLastOperation(null);
+                const response = await fetch(`/api/projects/${project.name}/deploy`, {
                   method: "POST",
                 });
+                const data = await response.json();
+                const operation = extractOperationSummary(data);
+                if (operation) setLastOperation(operation);
+                if (!response.ok) {
+                  throw new Error(data.error || "Deploy failed");
+                }
+              } catch (err) {
+                setActionError(err instanceof Error ? err.message : "Deploy failed");
               } finally {
                 setDeploying(false);
               }
@@ -113,6 +127,23 @@ export function ProjectOverview({
       </div>
 
       <ProjectStatusBanner project={project} />
+
+      <OperationSummary
+        operation={lastOperation}
+        action="deploy"
+        target={project.name}
+        requesting={deploying}
+        error={actionError}
+        onFailed={(operation) => {
+          setActionError(operation.error || operation.operationSummary || "Deploy failed");
+        }}
+      />
+
+      {actionError && (
+        <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300 shadow-[var(--shadow-sm)]">
+          {actionError}
+        </div>
+      )}
 
       {/* Stat Chips */}
       <div className="flex flex-wrap items-center gap-2">

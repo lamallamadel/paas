@@ -15,7 +15,11 @@ import { canAccessUiAction } from "@/lib/ui-permissions";
 import { DeploymentPipeline } from "./deployment-pipeline";
 import { BuildOutputPanel } from "./build-output-panel";
 import { useToast } from "./toast-provider";
-import { extractOperationSummary, type OperationSummaryInfo } from "@/lib/operation-result";
+import {
+  extractOperationSummary,
+  isPendingOperation,
+  type OperationSummaryInfo,
+} from "@/lib/operation-result";
 import { OperationSummary } from "./operation-summary";
 
 type Tab = "cluster" | "output";
@@ -35,6 +39,7 @@ export function DeploymentsView({ appName }: { appName: string }) {
   const [tab, setTab] = useState<Tab>("cluster");
   const [buildOutput, setBuildOutput] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<DeliveryAction | null>(null);
+  const [lastAction, setLastAction] = useState<DeliveryAction | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [lastOperation, setLastOperation] = useState<OperationSummaryInfo | null>(null);
 
@@ -106,6 +111,7 @@ export function DeploymentsView({ appName }: { appName: string }) {
 
   const runAction = async (action: DeliveryAction) => {
     setPendingAction(action);
+    setLastAction(action);
     setActionError(null);
     setLastOperation(null);
 
@@ -135,7 +141,9 @@ export function DeploymentsView({ appName }: { appName: string }) {
             ? "Deploy started"
             : action === "restart"
               ? "Restart started"
-              : "Refresh completed",
+              : isPendingOperation(operation)
+                ? "Refresh request accepted"
+                : "Refresh completed",
         description: appName,
       });
 
@@ -314,7 +322,16 @@ export function DeploymentsView({ appName }: { appName: string }) {
         </div>
       </div>
 
-      <OperationSummary operation={lastOperation} />
+      <OperationSummary
+        operation={lastOperation}
+        action={lastAction || "operation"}
+        target={appName}
+        requesting={pendingAction !== null}
+        error={actionError}
+        onFailed={(operation) => {
+          setActionError(operation.error || operation.operationSummary || "Operation failed");
+        }}
+      />
 
       {actionError && (
         <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300 shadow-[var(--shadow-sm)]">

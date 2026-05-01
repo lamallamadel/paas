@@ -2,12 +2,19 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import {
+  extractOperationSummary,
+  isPendingOperation,
+  type OperationSummaryInfo,
+} from "@/lib/operation-result";
+import { OperationSummary } from "@/components/operation-summary";
 
 export default function CreateProjectPage() {
   const router = useRouter();
   const [name, setName] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [lastOperation, setLastOperation] = useState<OperationSummaryInfo | null>(null);
 
   const nameValid = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(name);
 
@@ -17,6 +24,7 @@ export default function CreateProjectPage() {
 
     setSubmitting(true);
     setError(null);
+    setLastOperation(null);
 
     try {
       const response = await fetch("/api/projects", {
@@ -26,8 +34,15 @@ export default function CreateProjectPage() {
       });
 
       const data = await response.json();
+      const operation = extractOperationSummary(data);
+
       if (!response.ok) {
         throw new Error(data.error || "Failed to create project");
+      }
+
+      if (operation && isPendingOperation(operation)) {
+        setLastOperation(operation);
+        return;
       }
 
       router.push(`/projects/${name}`);
@@ -47,6 +62,18 @@ export default function CreateProjectPage() {
           policies.
         </p>
       </div>
+
+      <OperationSummary
+        operation={lastOperation}
+        action="create-project"
+        target={name}
+        requesting={submitting}
+        error={error}
+        onSucceeded={() => router.push(`/projects/${name}`)}
+        onFailed={(operation) => {
+          setError(operation.error || operation.operationSummary || "Failed to create project");
+        }}
+      />
 
       {error && (
         <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400">

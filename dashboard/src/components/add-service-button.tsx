@@ -2,7 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { extractOperationSummary, type OperationSummaryInfo } from "@/lib/operation-result";
+import {
+  extractOperationSummary,
+  isPendingOperation,
+  type OperationSummaryInfo,
+} from "@/lib/operation-result";
 import { OperationSummary } from "./operation-summary";
 
 const SERVICE_CATALOG = [
@@ -92,8 +96,13 @@ export function AddServiceButton({
       });
       const data = await res.json();
       const operation = extractOperationSummary(data);
-      if (operation) setLastOperation(operation);
       if (!data.success) throw new Error(data.error);
+
+      if (operation && isPendingOperation(operation)) {
+        setLastOperation(operation);
+        return;
+      }
+
       setOpen(false);
       reset();
       router.refresh();
@@ -269,7 +278,21 @@ export function AddServiceButton({
                   <span className="font-medium">{projectName}</span>
                 </div>
               </div>
-              <OperationSummary operation={lastOperation} />
+              <OperationSummary
+                operation={lastOperation}
+                action="add-service"
+                target={selectedSvc?.label || selected}
+                requesting={submitting}
+                error={error}
+                onSucceeded={() => {
+                  setOpen(false);
+                  reset();
+                  router.refresh();
+                }}
+                onFailed={(operation) => {
+                  setError(operation.error || operation.operationSummary || "Failed to add service");
+                }}
+              />
 
       {error && (
                 <p className="text-sm text-red-400">{error}</p>

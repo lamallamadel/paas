@@ -6,7 +6,11 @@ import type { AppInfo, EnvVar } from "@/lib/types";
 import { useToast } from "./toast-provider";
 import { useSession } from "next-auth/react";
 import { canAccessUiAction } from "@/lib/ui-permissions";
-import { extractOperationSummary, type OperationSummaryInfo } from "@/lib/operation-result";
+import {
+  extractOperationSummary,
+  isPendingOperation,
+  type OperationSummaryInfo,
+} from "@/lib/operation-result";
 import { OperationSummary } from "./operation-summary";
 
 export function AppSettingsView({ appName }: { appName: string }) {
@@ -19,6 +23,7 @@ export function AppSettingsView({ appName }: { appName: string }) {
   const [app, setApp] = useState<AppInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [confirmName, setConfirmName] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
@@ -38,6 +43,7 @@ export function AppSettingsView({ appName }: { appName: string }) {
   const handleDelete = async () => {
     if (confirmName !== appName) return;
     setDeleting(true);
+    setActionError(null);
     setLastOperation(null);
     try {
       const res = await fetch(`/api/apps/${appName}`, {
@@ -47,15 +53,27 @@ export function AppSettingsView({ appName }: { appName: string }) {
       });
       const data = await res.json();
       const operation = extractOperationSummary(data);
-      if (operation) setLastOperation(operation);
       if (!res.ok) throw new Error(data.error || "Delete failed");
+
+      if (operation && isPendingOperation(operation)) {
+        setLastOperation(operation);
+        pushToast({
+          kind: "success",
+          title: "Application deletion accepted",
+          description: operation?.operationId || "Operation accepted",
+        });
+        return;
+      }
+
       pushToast({ kind: "success", title: "Application deleted", description: appName });
       router.push("/apps");
     } catch (err) {
+      const message = err instanceof Error ? err.message : "Delete failed";
+      setActionError(message);
       pushToast({
         kind: "error",
         title: "Delete failed",
-        description: err instanceof Error ? err.message : "Delete failed",
+        description: message,
       });
     } finally {
       setDeleting(false);
@@ -76,7 +94,24 @@ export function AppSettingsView({ appName }: { appName: string }) {
   if (error || !app) {
     return (
       <>
-        <OperationSummary operation={lastOperation} />
+        <OperationSummary
+          operation={lastOperation}
+          action="delete-app"
+          target={appName}
+          requesting={deleting}
+          error={actionError}
+          onSucceeded={() => {
+            pushToast({ kind: "success", title: "Application deleted", description: appName });
+            router.push("/apps");
+          }}
+          onFailed={(operation) => {
+            pushToast({
+              kind: "error",
+              title: "Delete failed",
+              description: operation.error || operation.operationSummary || "Delete failed",
+            });
+          }}
+        />
 
         <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-6 text-center shadow-[var(--shadow-sm)]">
         <p className="text-red-400">{error || "App not found"}</p>
@@ -98,6 +133,25 @@ export function AppSettingsView({ appName }: { appName: string }) {
 
   return (
     <div className="space-y-6">
+      <OperationSummary
+        operation={lastOperation}
+        action="delete-app"
+        target={appName}
+        requesting={deleting}
+        error={actionError}
+        onSucceeded={() => {
+          pushToast({ kind: "success", title: "Application deleted", description: appName });
+          router.push("/apps");
+        }}
+        onFailed={(operation) => {
+          pushToast({
+            kind: "error",
+            title: "Delete failed",
+            description: operation.error || operation.operationSummary || "Delete failed",
+          });
+        }}
+      />
+
       {/* Configuration */}
       <div className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-sm)]">
         <div className="border-b border-[var(--color-border)] px-4 py-3">

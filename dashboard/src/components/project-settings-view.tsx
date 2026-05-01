@@ -6,7 +6,11 @@ import type { ProjectInfo } from "@/lib/types";
 import { useToast } from "./toast-provider";
 import { useSession } from "next-auth/react";
 import { canAccessUiAction } from "@/lib/ui-permissions";
-import { extractOperationSummary, type OperationSummaryInfo } from "@/lib/operation-result";
+import {
+  extractOperationSummary,
+  isPendingOperation,
+  type OperationSummaryInfo,
+} from "@/lib/operation-result";
 import { OperationSummary } from "./operation-summary";
 
 export function ProjectSettingsView({ projectName }: { projectName: string }) {
@@ -19,6 +23,7 @@ export function ProjectSettingsView({ projectName }: { projectName: string }) {
   const [project, setProject] = useState<ProjectInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [confirmName, setConfirmName] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
@@ -38,6 +43,7 @@ export function ProjectSettingsView({ projectName }: { projectName: string }) {
   const handleDelete = async () => {
     if (confirmName !== projectName) return;
     setDeleting(true);
+    setActionError(null);
     setLastOperation(null);
     try {
       const res = await fetch(`/api/projects/${projectName}`, {
@@ -47,18 +53,16 @@ export function ProjectSettingsView({ projectName }: { projectName: string }) {
       });
       const data = await res.json();
       const operation = extractOperationSummary(data);
-      if (operation) setLastOperation(operation);
       if (!res.ok) throw new Error(data.error || "Delete failed");
 
-      const pending =
-        operation?.operationStatus === "accepted" ||
-        operation?.operationStatus === "running";
+      const pending = operation ? isPendingOperation(operation) : false;
 
       if (pending) {
+        setLastOperation(operation);
         pushToast({
           kind: "success",
           title: "Project deletion accepted",
-          description: operation.operationId,
+          description: operation?.operationId || "Operation accepted",
         });
         return;
       }
@@ -66,10 +70,12 @@ export function ProjectSettingsView({ projectName }: { projectName: string }) {
       pushToast({ kind: "success", title: "Project deleted", description: projectName });
       router.push("/projects");
     } catch (err) {
+      const message = err instanceof Error ? err.message : "Delete failed";
+      setActionError(message);
       pushToast({
         kind: "error",
         title: "Delete failed",
-        description: err instanceof Error ? err.message : "Delete failed",
+        description: message,
       });
     } finally {
       setDeleting(false);
@@ -90,7 +96,24 @@ export function ProjectSettingsView({ projectName }: { projectName: string }) {
   if (error || !project) {
     return (
       <>
-        <OperationSummary operation={lastOperation} />
+        <OperationSummary
+          operation={lastOperation}
+          action="delete-project"
+          target={projectName}
+          requesting={deleting}
+          error={actionError}
+          onSucceeded={() => {
+            pushToast({ kind: "success", title: "Project deleted", description: projectName });
+            router.push("/projects");
+          }}
+          onFailed={(operation) => {
+            pushToast({
+              kind: "error",
+              title: "Delete failed",
+              description: operation.error || operation.operationSummary || "Delete failed",
+            });
+          }}
+        />
 
         <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-6 text-center shadow-[var(--shadow-sm)]">
         <p className="text-red-400">{error || "Project not found"}</p>
@@ -115,7 +138,24 @@ export function ProjectSettingsView({ projectName }: { projectName: string }) {
 
   return (
     <div className="space-y-6">
-      <OperationSummary operation={lastOperation} />
+      <OperationSummary
+        operation={lastOperation}
+        action="delete-project"
+        target={projectName}
+        requesting={deleting}
+        error={actionError}
+        onSucceeded={() => {
+          pushToast({ kind: "success", title: "Project deleted", description: projectName });
+          router.push("/projects");
+        }}
+        onFailed={(operation) => {
+          pushToast({
+            kind: "error",
+            title: "Delete failed",
+            description: operation.error || operation.operationSummary || "Delete failed",
+          });
+        }}
+      />
 
       {/* Configuration */}
       <div className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-sm)]">

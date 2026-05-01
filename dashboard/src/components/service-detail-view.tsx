@@ -4,7 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ServiceInfoPayload } from "@/lib/types";
 import { KeycloakThemePreview } from "@/components/keycloak-theme-preview";
-import { extractOperationSummary, type OperationSummaryInfo } from "@/lib/operation-result";
+import {
+  extractOperationSummary,
+  isPendingOperation,
+  type OperationSummaryInfo,
+} from "@/lib/operation-result";
 import { OperationSummary } from "./operation-summary";
 
 const STATUS_STYLES: Record<string, { badge: string; dot: string; label: string }> = {
@@ -48,6 +52,7 @@ export function ServiceDetailView({
 
   // Action error (replaces alert())
   const [actionError, setActionError] = useState<string | null>(null);
+  const [lastAction, setLastAction] = useState<"delete-service" | "attach-service" | "detach-service" | null>(null);
   const [lastOperation, setLastOperation] = useState<OperationSummaryInfo | null>(null);
 
   const prevRef = useRef("");
@@ -82,6 +87,7 @@ export function ServiceDetailView({
   async function handleAttach() {
     if (!attachApp) return;
     setAttaching(true);
+    setLastAction("attach-service");
     setLastOperation(null);
     try {
       const res = await fetch(
@@ -94,8 +100,12 @@ export function ServiceDetailView({
       );
       const data = await res.json();
       const operation = extractOperationSummary(data);
-      if (operation) setLastOperation(operation);
       if (!data.success) throw new Error(data.error);
+      if (operation && isPendingOperation(operation)) {
+        setLastOperation(operation);
+        setActionError(null);
+        return;
+      }
       setShowAttach(false);
       setAttachApp("");
       setAttachAlias("");
@@ -110,6 +120,7 @@ export function ServiceDetailView({
 
   async function handleDetach(appName: string) {
     setDetaching(appName);
+    setLastAction("detach-service");
     setLastOperation(null);
     try {
       const res = await fetch(
@@ -122,8 +133,12 @@ export function ServiceDetailView({
       );
       const data = await res.json();
       const operation = extractOperationSummary(data);
-      if (operation) setLastOperation(operation);
       if (!data.success) throw new Error(data.error);
+      if (operation && isPendingOperation(operation)) {
+        setLastOperation(operation);
+        setActionError(null);
+        return;
+      }
       setActionError(null);
       fetchInfo();
     } catch (err) {
@@ -135,6 +150,7 @@ export function ServiceDetailView({
 
   async function handleDelete() {
     setDeleting(true);
+    setLastAction("delete-service");
     setLastOperation(null);
     try {
       const res = await fetch(
@@ -143,8 +159,14 @@ export function ServiceDetailView({
       );
       const data = await res.json();
       const operation = extractOperationSummary(data);
-      if (operation) setLastOperation(operation);
       if (!data.success) throw new Error(data.error);
+
+      if (operation && isPendingOperation(operation)) {
+        setLastOperation(operation);
+        setActionError(null);
+        return;
+      }
+
       router.push(`/projects/${projectName}/services`);
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Delete failed");
@@ -206,7 +228,23 @@ export function ServiceDetailView({
         </div>
       )}
 
-      <OperationSummary operation={lastOperation} />
+      <OperationSummary
+        operation={lastOperation}
+        action={lastAction || "operation"}
+        target={serviceType}
+        requesting={attaching || deleting || detaching !== null}
+        error={actionError}
+        onSucceeded={() => {
+          if (deleting) {
+            router.push(`/projects/${projectName}/services`);
+          } else {
+            fetchInfo();
+          }
+        }}
+        onFailed={(operation) => {
+          setActionError(operation.error || operation.operationSummary || "Operation failed");
+        }}
+      />
 
       {/* Action error banner */}
       {actionError && (

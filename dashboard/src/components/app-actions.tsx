@@ -6,7 +6,11 @@ import { useToast } from "./toast-provider";
 import { useSession } from "next-auth/react";
 import { canAccessUiAction } from "@/lib/ui-permissions";
 import type { AppInfo } from "@/lib/types";
-import { extractOperationSummary, type OperationSummaryInfo } from "@/lib/operation-result";
+import {
+  extractOperationSummary,
+  isPendingOperation,
+  type OperationSummaryInfo,
+} from "@/lib/operation-result";
 import { OperationSummary } from "./operation-summary";
 
 export function AppActions({
@@ -21,7 +25,8 @@ export function AppActions({
   const { data: session } = useSession();
   const roles = session?.roles;
 
-  const [pendingAction, setPendingAction] = useState<string | null>(null);
+  const [pendingAction, setPendingAction] = useState<"deploy" | "restart" | null>(null);
+  const [lastAction, setLastAction] = useState<"deploy" | "restart" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [lastOperation, setLastOperation] = useState<OperationSummaryInfo | null>(null);
 
@@ -73,6 +78,7 @@ export function AppActions({
 
   const runAction = async (action: "deploy" | "restart") => {
     setPendingAction(action);
+    setLastAction(action);
     setError(null);
     setLastOperation(null);
 
@@ -94,10 +100,18 @@ export function AppActions({
         sessionStorage.setItem(`deploy-output:${app.name}`, data.output);
       }
 
+      const operationPending = isPendingOperation(operation);
+
       pushToast({
         kind: "success",
-        title: action === "deploy" ? "Deploy completed" : "Restart completed",
-        description: app.name,
+        title: operationPending
+          ? action === "deploy"
+            ? "Deploy request accepted"
+            : "Restart request accepted"
+          : action === "deploy"
+            ? "Deploy completed"
+            : "Restart completed",
+        description: operationPending && operation ? operation.operationId : app.name,
       });
 
       router.refresh();
@@ -148,7 +162,16 @@ export function AppActions({
         </div>
       </div>
 
-      <OperationSummary operation={lastOperation} />
+      <OperationSummary
+        operation={lastOperation}
+        action={lastAction || "operation"}
+        target={app.name}
+        requesting={pendingAction !== null}
+        error={error}
+        onFailed={(operation) => {
+          setError(operation.error || operation.operationSummary || "Operation failed");
+        }}
+      />
 
       {error && (
         <div className="mt-4 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">

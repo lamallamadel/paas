@@ -3,6 +3,7 @@ export type OperationSummaryInfo = {
   operationType?: string;
   operationStatus?: string;
   operationSummary?: string;
+  error?: string;
 };
 
 export function extractOperationSummary(payload: unknown): OperationSummaryInfo | null {
@@ -39,10 +40,35 @@ export function extractOperationSummary(payload: unknown): OperationSummaryInfo 
       ? data.operationSummary
       : `Operation ${operationId}${operationType ? ` · ${operationType}` : ""}${operationStatus ? ` · ${operationStatus}` : ""}`;
 
+  const error =
+    typeof data.error === "string"
+      ? data.error
+      : typeof data.operation === "object" &&
+          data.operation !== null &&
+          typeof (data.operation as Record<string, unknown>).error === "string"
+        ? String((data.operation as Record<string, unknown>).error)
+        : undefined;
+
   return {
     operationId,
     operationType,
     operationStatus,
     operationSummary,
+    error,
   };
+}
+
+export function isPendingOperation(operation: OperationSummaryInfo | null | undefined): boolean {
+  return (
+    operation?.operationStatus === "accepted" ||
+    operation?.operationStatus === "running"
+  );
+}
+
+export function isSucceededOperation(operation: OperationSummaryInfo | null | undefined): boolean {
+  return operation?.operationStatus === "succeeded";
+}
+
+export function isFailedOperation(operation: OperationSummaryInfo | null | undefined): boolean {
+  return operation?.operationStatus === "failed";
 }

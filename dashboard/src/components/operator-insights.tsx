@@ -1,7 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { extractOperationSummary, type OperationSummaryInfo } from "@/lib/operation-result";
+import {
+  extractOperationSummary,
+  isPendingOperation,
+  type OperationSummaryInfo,
+} from "@/lib/operation-result";
 import { OperationSummary } from "./operation-summary";
 
 type ModuleStatus = "ok" | "warn" | "error";
@@ -19,6 +23,7 @@ export function OperatorInsights({
   modules: Array<{ name: string; status?: ModuleStatus }>;
 }) {
   const [pendingModule, setPendingModule] = useState<string | null>(null);
+  const [lastModule, setLastModule] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [lastOperation, setLastOperation] = useState<OperationSummaryInfo | null>(null);
 
@@ -51,6 +56,7 @@ export function OperatorInsights({
 
   async function handleRestart(name: string) {
     setPendingModule(name);
+    setLastModule(name);
     setError(null);
     setLastOperation(null);
 
@@ -65,10 +71,14 @@ export function OperatorInsights({
 
       const data = await response.json();
       const operation = extractOperationSummary(data);
-      if (operation) setLastOperation(operation);
 
       if (!response.ok) {
         throw new Error(data?.detail || data?.error || "restart failed");
+      }
+
+      if (operation && isPendingOperation(operation)) {
+        setLastOperation(operation);
+        return;
       }
 
       window.location.reload();
@@ -86,7 +96,17 @@ export function OperatorInsights({
         <h2 className="mt-1 text-lg font-semibold">Operator Guidance</h2>
       </div>
 
-      <OperationSummary operation={lastOperation} />
+      <OperationSummary
+        operation={lastOperation}
+        action="restart"
+        target={lastModule || "platform module"}
+        requesting={pendingModule !== null}
+        error={error}
+        onSucceeded={() => window.location.reload()}
+        onFailed={(operation) => {
+          setError(operation.error || operation.operationSummary || "restart failed");
+        }}
+      />
 
       {error && (
         <div className="mb-3 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
