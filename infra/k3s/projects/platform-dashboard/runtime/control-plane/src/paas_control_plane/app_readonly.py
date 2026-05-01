@@ -9,7 +9,7 @@ import yaml
 
 from ._runtime import shell_env
 from .k8s_runtime import run_kubectl, try_kubectl_json
-from .contract_registry import get_contract_record, list_contract_records, materialize_contract_record
+from .contract_registry import get_contract_record, list_contract_records, materialize_contract_record, registry_enabled
 
 
 def _examples_dir(root: Path) -> Path:
@@ -24,17 +24,43 @@ def _load_yaml(path: Path) -> dict[str, Any]:
 
 
 def find_app_contract(root: Path, app_name: str) -> Path:
-    record = get_contract_record("app", app_name)
-    if record is None:
-        raise FileNotFoundError(f"app contract not found for app: {app_name}")
+    if registry_enabled():
+        record = get_contract_record("app", app_name)
+        if record is None:
+            raise FileNotFoundError(f"app contract not found for app: {app_name}")
+        return materialize_contract_record(root, record)
 
-    return materialize_contract_record(root, record)
+    examples = _examples_dir(root)
+    for path in sorted(examples.glob("*.app.yaml")):
+        try:
+            data = _load_yaml(path)
+        except Exception:
+            continue
+        if data.get("name") == app_name:
+            return path
+
+    fallback = examples / f"{app_name}.app.yaml"
+    if fallback.exists():
+        return fallback
+
+    raise FileNotFoundError(f"app contract not found for app: {app_name}")
 
 def list_app_contracts(root: Path) -> list[tuple[str, Path]]:
     apps: list[tuple[str, Path]] = []
-    for record in list_contract_records("app"):
-        name = str(record["name"])
-        path = materialize_contract_record(root, record)
+
+    if registry_enabled():
+        for record in list_contract_records("app"):
+            name = str(record["name"])
+            path = materialize_contract_record(root, record)
+            apps.append((name, path))
+        return apps
+
+    for path in sorted(_examples_dir(root).glob("*.app.yaml")):
+        try:
+            data = _load_yaml(path)
+        except Exception:
+            continue
+        name = str(data.get("name") or path.name.removesuffix(".app.yaml"))
         apps.append((name, path))
     return apps
 

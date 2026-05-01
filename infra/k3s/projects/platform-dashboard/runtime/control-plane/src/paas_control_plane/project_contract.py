@@ -9,7 +9,7 @@ import yaml
 
 from ._runtime import safe_path_under_root
 from .contract_validation import ValidationResult, validate_contract_file
-from .contract_registry import get_contract_record, list_contract_records, materialize_contract_record, upsert_contract_file
+from .contract_registry import get_contract_record, list_contract_records, materialize_contract_record, registry_enabled, upsert_contract_file
 
 
 @dataclass(frozen=True)
@@ -31,11 +31,26 @@ def _load_yaml(path: Path) -> dict[str, Any]:
 
 
 def find_project_contract(root: Path, project_name: str) -> Path:
-    record = get_contract_record("project", project_name)
-    if record is None:
-        raise FileNotFoundError(f"project contract not found for project: {project_name}")
+    if registry_enabled():
+        record = get_contract_record("project", project_name)
+        if record is None:
+            raise FileNotFoundError(f"project contract not found for project: {project_name}")
+        return materialize_contract_record(root, record)
 
-    return materialize_contract_record(root, record)
+    examples = root / "infra/platform-contract/examples"
+    for path in sorted(examples.glob("*.project.yaml")):
+        try:
+            data = _load_yaml(path)
+        except Exception:
+            continue
+        if data.get("name") == project_name:
+            return path
+
+    fallback = examples / f"project-{project_name}.project.yaml"
+    if fallback.exists():
+        return fallback
+
+    raise FileNotFoundError(f"project contract not found for project: {project_name}")
 
 def resolve_project_namespace(root: Path, project_name: str) -> str:
     project_path = find_project_contract(root, project_name)

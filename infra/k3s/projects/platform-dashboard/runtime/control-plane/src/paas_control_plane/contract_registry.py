@@ -20,6 +20,10 @@ def _enabled() -> bool:
     return os.environ.get("PAAS_OPERATION_STORE_BACKEND", "").strip().lower() == "postgres"
 
 
+def registry_enabled() -> bool:
+    return _enabled()
+
+
 def _table_name() -> str:
     table = os.environ.get("PAAS_CONTRACT_STORE_TABLE", "paas_contracts").strip()
     if not table or not all(ch.isalnum() or ch == "_" for ch in table):

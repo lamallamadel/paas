@@ -8,7 +8,7 @@ import yaml
 
 from ._runtime import shell_env
 from .k8s_runtime import run_kubectl, try_kubectl_json
-from .contract_registry import get_contract_record, list_contract_records, materialize_contract_record
+from .contract_registry import get_contract_record, list_contract_records, materialize_contract_record, registry_enabled
 from .project_contract import find_project_contract
 
 
@@ -25,9 +25,20 @@ def _load_yaml(path: Path) -> dict[str, Any]:
 
 def list_project_contracts(root: Path) -> list[tuple[str, Path]]:
     projects: list[tuple[str, Path]] = []
-    for record in list_contract_records("project"):
-        name = str(record["name"])
-        path = materialize_contract_record(root, record)
+
+    if registry_enabled():
+        for record in list_contract_records("project"):
+            name = str(record["name"])
+            path = materialize_contract_record(root, record)
+            projects.append((name, path))
+        return projects
+
+    for path in sorted(_examples_dir(root).glob("*.project.yaml")):
+        try:
+            data = _load_yaml(path)
+        except Exception:
+            continue
+        name = str(data.get("name") or path.name.removesuffix(".project.yaml"))
         projects.append((name, path))
     return projects
 
@@ -43,8 +54,9 @@ def _resolve_project_namespace(doc: dict[str, Any]) -> str:
 def _app_contract_exists(app_name: str) -> bool:
     if not app_name:
         return False
-    return get_contract_record("app", app_name) is not None
-
+    if registry_enabled():
+        return get_contract_record("app", app_name) is not None
+    return True
 
 def _project_app_names_from_contract(project_path: Path, doc: dict[str, Any]) -> list[str]:
     names: list[str] = []
