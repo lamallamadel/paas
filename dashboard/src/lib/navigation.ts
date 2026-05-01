@@ -40,7 +40,9 @@ export const appTabs: NavItem[] = [
 ];
 
 export function getAppTabHref(appName: string, tab: NavItem): string {
-  return `/apps/${appName}${tab.href}`;
+  void appName;
+  void tab;
+  return "/projects";
 }
 
 export const projectTabs: NavItem[] = [

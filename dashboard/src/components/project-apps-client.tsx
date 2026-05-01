@@ -1,75 +1,59 @@
 "use client";
 
-import React, { useEffect, useState, useCallback } from "react";
+import { useCallback, useState } from "react";
 import Link from "next/link";
-import { AppCard } from "@/components/app-card";
-import { LoadingPanel, ErrorPanel, EmptyState } from "./ui-state";
+import { Plus } from "lucide-react";
+import { AppsList } from "@/components/apps-list";
 import { apiGet } from "@/lib/ui-api";
 import type { ProjectInfo, AppInfo } from "@/lib/types";
-import { Rocket, Plus } from "lucide-react";
 
-export function ProjectAppsClient({ 
-  name, 
-  readOnly = false 
-}: { 
-  name: string; 
+export function ProjectAppsClient({
+  name,
+  readOnly = false,
+}: {
+  name: string;
   readOnly?: boolean;
 }) {
-  const [project, setProject] = useState<ProjectInfo | null>(null);
-  const [apps, setApps] = useState<AppInfo[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [projectTitle, setProjectTitle] = useState(name);
 
-  const fetchData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const projectData = await apiGet<ProjectInfo>(`/api/projects/${name}`);
-      setProject(projectData);
-      
-      const appDetails: AppInfo[] = [];
-      setApps([]);
-      for (const appName of projectData.apps || []) {
-        try {
-          const detail = await apiGet<AppInfo>(`/api/apps/${appName}`);
-          appDetails.push(detail);
-        } catch (err) {
-          console.error(`Failed to fetch app ${appName}:`, err);
-          appDetails.push({
-            name: appName,
-            namespace: "unknown",
-            image: "unknown",
-            status: "error",
-            warnings: [`Failed to load app details for ${appName}`],
-            url: null,
-            profile: "default",
-            contract: "unknown",
-            live: { deployments: [], pods: [], services: [], ingresses: [], pvcs: [] }
-          } as AppInfo);
-        }
-        setApps([...appDetails]);
+  const loadProjectApps = useCallback(async () => {
+    const projectData = await apiGet<ProjectInfo>(`/api/projects/${name}`);
+    setProjectTitle(projectData.displayName || projectData.name || name);
+
+    const appDetails: AppInfo[] = [];
+    for (const appName of projectData.apps || []) {
+      try {
+        const detail = await apiGet<AppInfo>(`/api/apps/${appName}`);
+        appDetails.push(detail);
+      } catch (err) {
+        console.error(`Failed to fetch app ${appName}:`, err);
+        appDetails.push({
+          name: appName,
+          namespace: "unknown",
+          image: "unknown",
+          status: "error",
+          warnings: [`Failed to load app details for ${appName}`],
+          url: null,
+          profile: "default",
+          contract: "unknown",
+          live: { deployments: [], pods: [], services: [], ingresses: [], pvcs: [] },
+        } as AppInfo);
       }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load project apps");
-    } finally {
-      setLoading(false);
     }
+
+    return appDetails;
   }, [name]);
 
-  useEffect(() => {
-    fetchData();
-  }, [fetchData]);
-
-  if (loading) return <LoadingPanel message="Loading project apps..." />;
-  if (error) return <ErrorPanel message={error} onRetry={fetchData} />;
-  if (!project) return null;
-
   return (
-    <div className="space-y-4 animate-in fade-in duration-500">
+    <div className="space-y-6 animate-in fade-in duration-500">
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold">
-          Apps in {project.displayName || project.name} ({apps.length})
-        </h2>
+        <div>
+          <h2 className="text-lg font-semibold">Apps in {projectTitle}</h2>
+          <p className="mt-1 text-sm text-[var(--color-text-muted)]">
+            Project-scoped application contracts and lifecycle state.
+          </p>
+        </div>
+
         {!readOnly && (
           <Link
             href={`/projects/${name}/apps/new`}
@@ -81,29 +65,16 @@ export function ProjectAppsClient({
         )}
       </div>
 
-      {apps.length === 0 ? (
-        <EmptyState
-          icon={<Rocket className="h-10 w-10 text-[var(--color-text-muted)] opacity-50" />}
-          title="No apps in project"
-          message="This project doesn't have any application contracts yet. Connect a repository or deploy an image to get started."
-          action={
-            !readOnly && (
-              <Link
-                href={`/projects/${name}/apps/new`}
-                className="inline-flex items-center gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2 text-sm font-medium hover:bg-[var(--color-surface-hover)] transition-colors"
-              >
-                Create your first app
-              </Link>
-            )
-          }
-        />
-      ) : (
-        <div className="grid gap-4 md:grid-cols-2">
-          {apps.map((app) => (
-            <AppCard key={app.name} app={app} href={`/projects/${name}/apps/${app.name}`} />
-          ))}
-        </div>
-      )}
+      <AppsList
+        loadApps={loadProjectApps}
+        createHref={readOnly ? null : `/projects/${name}/apps/new`}
+        getAppHref={(app) => `/projects/${name}/apps/${app.name}`}
+        emptyTitle="No apps in project"
+        emptyMessage="This project does not have any application contracts yet. Connect a repository or deploy an image to get started."
+        loadingMessage="Loading project apps..."
+        pinStorageKey={`dashboard-pins-${name}`}
+        showCreateAction={!readOnly}
+      />
     </div>
   );
 }

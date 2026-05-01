@@ -2,7 +2,13 @@ import Link from "next/link";
 import type { AppInfo } from "@/lib/types";
 import { StatusBadge } from "./status-badge";
 
-export function AttentionList({ apps }: { apps: AppInfo[] }) {
+export function AttentionList({
+  apps,
+  projectName,
+}: {
+  apps: AppInfo[];
+  projectName?: string;
+}) {
   const needsAttention = apps
     .filter((app) => app.status === "error" || app.status === "pending" || app.warnings.length > 0)
     .slice(0, 5);
@@ -20,7 +26,7 @@ export function AttentionList({ apps }: { apps: AppInfo[] }) {
       {needsAttention.map((app) => (
         <Link
           key={app.name}
-          href={`/apps/${app.name}`}
+          href={projectName ? `/projects/${projectName}/apps/${app.name}` : "/projects"}
           className="flex items-center justify-between rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 shadow-[var(--shadow-sm)] hover:bg-[var(--color-surface-hover)] transition-colors"
         >
           <div className="min-w-0 flex items-center gap-3">

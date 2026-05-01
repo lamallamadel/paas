@@ -8,7 +8,27 @@ import { AppCard } from "./app-card";
 import { apiGet } from "@/lib/ui-api";
 import { LoadingPanel, ErrorPanel, EmptyState } from "./ui-state";
 
-export function AppsList() {
+type AppsListProps = {
+  loadApps?: () => Promise<AppInfo[]>;
+  createHref?: string | null;
+  getAppHref?: (app: AppInfo) => string;
+  emptyTitle?: string;
+  emptyMessage?: string;
+  loadingMessage?: string;
+  pinStorageKey?: string;
+  showCreateAction?: boolean;
+};
+
+export function AppsList({
+  loadApps,
+  createHref = "/projects",
+  getAppHref,
+  emptyTitle = "No applications discovered",
+  emptyMessage = "Create your first application contract to see it here and manage its lifecycle.",
+  loadingMessage = "Discovering applications...",
+  pinStorageKey = "dashboard-pins",
+  showCreateAction = true,
+}: AppsListProps = {}) {
   const [apps, setApps] = useState<AppInfo[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -23,9 +43,9 @@ export function AppsList() {
   const refresh = async (isInitial = false) => {
     if (isInitial) setLoading(true);
     else setRefreshing(true);
-    
+
     try {
-      const data = await apiGet<AppInfo[]>("/api/apps");
+      const data = loadApps ? await loadApps() : await apiGet<AppInfo[]>("/api/apps");
       setApps(data || []);
       setError(null);
     } catch (err) {
@@ -40,15 +60,16 @@ export function AppsList() {
     refresh(true);
     const timer = window.setInterval(() => refresh(false), 15_000);
     return () => window.clearInterval(timer);
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadApps]);
 
   useEffect(() => {
-    const stored = window.localStorage.getItem("dashboard-pins");
+    const stored = window.localStorage.getItem(pinStorageKey);
     if (stored) {
       setPinnedNames(JSON.parse(stored) as string[]);
     }
     setPinsReady(true);
-  }, []);
+  }, [pinStorageKey]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -65,13 +86,14 @@ export function AppsList() {
       }
 
       if (!isTyping && event.key.toLowerCase() === "r") {
-        window.location.reload();
+        refresh(false);
         event.preventDefault();
       }
     };
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const filteredApps = useMemo(() => {
@@ -97,9 +119,7 @@ export function AppsList() {
     return visible.sort((left, right) => {
       const leftPinned = pinnedNames.includes(left.name);
       const rightPinned = pinnedNames.includes(right.name);
-      if (leftPinned !== rightPinned) {
-        return leftPinned ? -1 : 1;
-      }
+      if (leftPinned !== rightPinned) return leftPinned ? -1 : 1;
 
       const rank = (app: AppInfo) =>
         app.status === "error" ? 0 :
@@ -120,7 +140,7 @@ export function AppsList() {
       const next = current.includes(name)
         ? current.filter((item) => item !== name)
         : [...current, name];
-      window.localStorage.setItem("dashboard-pins", JSON.stringify(next));
+      window.localStorage.setItem(pinStorageKey, JSON.stringify(next));
       return next;
     });
   };
@@ -132,7 +152,7 @@ export function AppsList() {
     unknown: apps.filter((app) => app.status === "unknown").length,
   };
 
-  if (loading) return <LoadingPanel message="Discovering applications..." />;
+  if (loading) return <LoadingPanel message={loadingMessage} />;
   if (error && apps.length === 0) return <ErrorPanel message={error} onRetry={() => refresh(true)} />;
 
   return (
@@ -209,21 +229,21 @@ export function AppsList() {
       {filteredApps.length === 0 ? (
         <EmptyState
           icon={<Rocket className="h-10 w-10 text-[var(--color-text-muted)] opacity-50" />}
-          title={apps.length === 0 ? "No applications discovered" : "No results match filters"}
+          title={apps.length === 0 ? emptyTitle : "No results match filters"}
           message={
-            apps.length === 0 
-              ? "Create your first application contract to see it here and manage its lifecycle."
+            apps.length === 0
+              ? emptyMessage
               : "Try adjusting your search query or filters to find the application you are looking for."
           }
           action={
-             apps.length === 0 && (
-               <Link
-                 href="/apps/new"
-                 className="inline-flex items-center gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2 text-sm font-medium hover:bg-[var(--color-surface-hover)] transition-colors"
-               >
-                 Create App
-               </Link>
-             )
+            apps.length === 0 && showCreateAction && createHref && (
+              <Link
+                href={createHref}
+                className="inline-flex items-center gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2 text-sm font-medium hover:bg-[var(--color-surface-hover)] transition-colors"
+              >
+                Create App
+              </Link>
+            )
           }
         />
       ) : (
@@ -232,6 +252,7 @@ export function AppsList() {
             <AppCard
               key={app.name}
               app={app}
+              href={getAppHref ? getAppHref(app) : undefined}
               pinned={pinnedNames.includes(app.name)}
               onTogglePin={pinsReady ? () => togglePin(app.name) : undefined}
             />
@@ -241,7 +262,6 @@ export function AppsList() {
     </div>
   );
 }
-
 
 function SummaryPill({
   label,
