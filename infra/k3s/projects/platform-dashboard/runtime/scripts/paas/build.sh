@@ -107,11 +107,41 @@ PY
   echo "$JOB_MANIFEST" | kubectl "${KUBECTL_ARGS[@]}" apply -f -
 
   echo "waiting for Job $JOB_NAME to complete (timeout 5m)..."
-  if ! kubectl "${KUBECTL_ARGS[@]}" -n "$APP_NAMESPACE" wait --for=condition=complete "job/$JOB_NAME" --timeout=300s; then
-    echo "ERROR: build job failed or timed out" >&2
-    kubectl "${KUBECTL_ARGS[@]}" -n "$APP_NAMESPACE" logs "job/$JOB_NAME" --tail=50 || true
-    exit 1
-  fi
+  BUILD_DEADLINE=$((SECONDS + 300))
+  while true; do
+    JOB_JSON="$(kubectl "${KUBECTL_ARGS[@]}" -n "$APP_NAMESPACE" get "job/$JOB_NAME" -o json)"
+
+    SUCCEEDED="$(python3 - <<'PY_INNER' "$JOB_JSON"
+import json, sys
+doc = json.loads(sys.argv[1])
+print(int((doc.get("status") or {}).get("succeeded") or 0))
+PY_INNER
+)"
+    FAILED="$(python3 - <<'PY_INNER' "$JOB_JSON"
+import json, sys
+doc = json.loads(sys.argv[1])
+print(int((doc.get("status") or {}).get("failed") or 0))
+PY_INNER
+)"
+
+    if [[ "$SUCCEEDED" -gt 0 ]]; then
+      break
+    fi
+
+    if [[ "$FAILED" -gt 0 ]]; then
+      echo "ERROR: build job failed" >&2
+      kubectl "${KUBECTL_ARGS[@]}" -n "$APP_NAMESPACE" logs "job/$JOB_NAME" --tail=120 || true
+      exit 1
+    fi
+
+    if [[ "$SECONDS" -ge "$BUILD_DEADLINE" ]]; then
+      echo "ERROR: build job timed out" >&2
+      kubectl "${KUBECTL_ARGS[@]}" -n "$APP_NAMESPACE" logs "job/$JOB_NAME" --tail=120 || true
+      exit 1
+    fi
+
+    sleep 3
+  done
 
   echo "build succeeded: $FULL_IMAGE"
 
