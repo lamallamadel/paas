@@ -1,9 +1,7 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { useParams } from "next/navigation";
-import { EventsView } from "@/components/events-view";
+export const dynamic = "force-dynamic";
 
-export default function EventsPage() {
-  const params = useParams();
-  return <EventsView appName={params.name as string} />;
+export default function GlobalAppRoute() {
+  redirect("/projects");
 }

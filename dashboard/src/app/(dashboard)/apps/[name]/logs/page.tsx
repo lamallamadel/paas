@@ -1,11 +1,7 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { useParams } from "next/navigation";
-import { LogViewer } from "@/components/log-viewer";
+export const dynamic = "force-dynamic";
 
-export default function LogsPage() {
-  const params = useParams();
-  const name = params.name as string;
-
-  return <LogViewer appName={name} />;
+export default function GlobalAppRoute() {
+  redirect("/projects");
 }

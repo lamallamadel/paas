@@ -1,9 +1,7 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { useParams } from "next/navigation";
-import { ManifestsView } from "@/components/manifests-view";
+export const dynamic = "force-dynamic";
 
-export default function ManifestsPage() {
-  const params = useParams();
-  return <ManifestsView appName={params.name as string} />;
+export default function GlobalAppRoute() {
+  redirect("/projects");
 }

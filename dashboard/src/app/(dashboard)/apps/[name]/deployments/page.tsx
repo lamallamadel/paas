@@ -1,11 +1,7 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { useParams } from "next/navigation";
-import { DeploymentsView } from "@/components/deployments-view";
+export const dynamic = "force-dynamic";
 
-export default function DeploymentsPage() {
-  const params = useParams();
-  const name = params.name as string;
-
-  return <DeploymentsView appName={name} />;
+export default function GlobalAppRoute() {
+  redirect("/projects");
 }

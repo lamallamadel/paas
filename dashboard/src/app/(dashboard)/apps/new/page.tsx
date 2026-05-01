@@ -1,25 +1,7 @@
-import Link from "next/link";
-import { CreateAppForm } from "@/components/create-app-form";
+import { redirect } from "next/navigation";
 
-export default function NewAppPage() {
+export const dynamic = "force-dynamic";
 
-  return (
-    <div>
-      {/* Breadcrumb */}
-      <div className="flex items-center gap-2 text-sm text-[var(--color-text-muted)] mb-4">
-        <Link
-          href="/"
-          className="hover:text-[var(--color-text)] transition-colors"
-        >
-          Apps
-        </Link>
-        <span>/</span>
-        <span className="text-[var(--color-text)]">Create</span>
-      </div>
-
-      <h1 className="text-2xl font-bold mb-6">Create New App</h1>
-
-      <CreateAppForm />
-    </div>
-  );
+export default function NewGlobalAppPage() {
+  redirect("/projects");
 }

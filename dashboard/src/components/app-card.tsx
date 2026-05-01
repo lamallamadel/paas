@@ -22,7 +22,7 @@ export function AppCard({
 
   return (
     <Link
-      href={href ?? `/apps/${app.name}`}
+      href={href ?? "/projects"}
       className="block rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 hover:bg-[var(--color-surface-hover)] hover:border-[var(--color-accent)]/40 transition-all"
     >
       <div className="flex items-start justify-between gap-3">

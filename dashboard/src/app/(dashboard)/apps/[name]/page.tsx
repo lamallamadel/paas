@@ -1,13 +1,7 @@
-import { AppDetailClient } from "@/components/app-detail-client";
+import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
-export default async function AppDetailPage({
-  params,
-}: {
-  params: Promise<{ name: string }>;
-}) {
-  const { name } = await params;
-  
-  return <AppDetailClient name={name} />;
+export default function GlobalAppRoute() {
+  redirect("/projects");
 }

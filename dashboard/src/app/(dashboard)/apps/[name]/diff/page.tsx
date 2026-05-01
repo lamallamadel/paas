@@ -1,9 +1,7 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { useParams } from "next/navigation";
-import { DiffView } from "@/components/diff-view";
+export const dynamic = "force-dynamic";
 
-export default function DiffPage() {
-  const params = useParams();
-  return <DiffView appName={params.name as string} />;
+export default function GlobalAppRoute() {
+  redirect("/projects");
 }

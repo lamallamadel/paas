@@ -274,7 +274,7 @@ export function CreateAppForm({ projectName }: { projectName?: string } = {}) {
       }
       const basePath = projectName
         ? `/projects/${projectName}/apps/${form.name}`
-        : `/apps/${form.name}`;
+        : "/projects";
       const redirectUrl = deploy ? `${basePath}/deployments` : basePath;
       router.push(redirectUrl);
       router.refresh();

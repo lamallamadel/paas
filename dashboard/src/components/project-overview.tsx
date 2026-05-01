@@ -205,7 +205,7 @@ export function ProjectOverview({
             {project.apps?.map((appName) => (
               <Link
                 key={appName}
-                href={`/apps/${appName}`}
+                href={`/projects/${project.name}/apps/${appName}`}
                 className="flex items-center gap-2 rounded-lg border border-[var(--color-border)] px-3 py-2.5 text-sm hover:bg-[var(--color-surface-hover)] transition-colors"
               >
                 <span className="inline-block h-2 w-2 rounded-full bg-[var(--color-success)]" />

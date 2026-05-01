@@ -1,9 +1,7 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { useParams } from "next/navigation";
-import { ObservabilityView } from "@/components/observability-view";
+export const dynamic = "force-dynamic";
 
-export default function AppObservabilityPage() {
-  const params = useParams();
-  return <ObservabilityView appName={params.name as string} />;
+export default function GlobalAppRoute() {
+  redirect("/projects");
 }

@@ -13,7 +13,7 @@ import {
 } from "@/lib/operation-result";
 import { OperationSummary } from "./operation-summary";
 
-export function AppSettingsView({ appName }: { appName: string }) {
+export function AppSettingsView({ appName, projectName }: { appName: string; projectName?: string }) {
   const router = useRouter();
   const { pushToast } = useToast();
   const { data: session } = useSession();
@@ -66,7 +66,7 @@ export function AppSettingsView({ appName }: { appName: string }) {
       }
 
       pushToast({ kind: "success", title: "Application deleted", description: appName });
-      router.push("/apps");
+      router.push(projectName ? `/projects/${projectName}/apps` : "/projects");
     } catch (err) {
       const message = err instanceof Error ? err.message : "Delete failed";
       setActionError(message);
@@ -102,7 +102,7 @@ export function AppSettingsView({ appName }: { appName: string }) {
           error={actionError}
           onSucceeded={() => {
             pushToast({ kind: "success", title: "Application deleted", description: appName });
-            router.push("/apps");
+            router.push(projectName ? `/projects/${projectName}/apps` : "/projects");
           }}
           onFailed={(operation) => {
             pushToast({
@@ -141,7 +141,7 @@ export function AppSettingsView({ appName }: { appName: string }) {
         error={actionError}
         onSucceeded={() => {
           pushToast({ kind: "success", title: "Application deleted", description: appName });
-          router.push("/apps");
+          router.push(projectName ? `/projects/${projectName}/apps` : "/projects");
         }}
         onFailed={(operation) => {
           pushToast({
