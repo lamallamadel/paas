@@ -327,14 +327,21 @@ def delete_contract_record(kind: str, name: str) -> bool:
 
 def seed_example_contracts(root: Path) -> dict[str, Any]:
     """
-    Bootstrap only: seed example contracts into Postgres when a kind is empty.
-    After this, Postgres is the contract source of truth.
+    Bootstrap/sync seed contracts into Postgres.
+
+    Rules:
+    - examples are seed inputs only
+    - Postgres is the runtime source of truth
+    - missing example contracts are inserted
+    - existing Postgres contracts are not overwritten
     """
     if not _enabled():
-        return {"enabled": False, "seeded": {"app": 0, "project": 0}}
+        return {"enabled": False, "seeded": {"app": 0, "project": 0}, "skipped": {"app": 0, "project": 0}, "errors": []}
 
     examples = _examples_dir(root)
     seeded = {"app": 0, "project": 0}
+    skipped = {"app": 0, "project": 0}
+    errors: list[dict[str, str]] = []
     table = _table_name()
 
     conn = _pg_connect()
@@ -342,26 +349,32 @@ def seed_example_contracts(root: Path) -> dict[str, Any]:
         _ensure_schema(conn)
         cursor = conn.cursor()
 
-        for kind in ("app", "project"):
-            cursor.execute(f"SELECT COUNT(*) FROM {table} WHERE kind = %s", (kind,))
-            current = int(cursor.fetchone()[0] or 0)
-            if current > 0:
-                continue
+        existing: set[tuple[str, str]] = set()
+        cursor.execute(f"SELECT kind, name FROM {table} WHERE kind IN (%s, %s)", ("app", "project"))
+        for kind, name in cursor.fetchall():
+            existing.add((str(kind), str(name)))
 
+        for kind in ("app", "project"):
             for path in sorted(examples.glob(f"*{_kind_suffix(kind)}")):
                 try:
                     yaml_text = path.read_text(encoding="utf-8")
                     name = _name_from_yaml(yaml_text, path.name.removesuffix(_kind_suffix(kind)))
+
+                    if (kind, name) in existing:
+                        skipped[kind] += 1
+                        continue
+
                     _upsert_contract_text(root, kind, name, path, yaml_text, conn=conn)
+                    existing.add((kind, name))
                     seeded[kind] += 1
-                except Exception:
-                    continue
+                except Exception as exc:
+                    errors.append({"kind": kind, "path": str(path), "error": str(exc)})
 
         conn.commit()
     finally:
         conn.close()
 
-    return {"enabled": True, "seeded": seeded}
+    return {"enabled": True, "seeded": seeded, "skipped": skipped, "errors": errors}
 
 
 def upsert_contract_file(root: Path, kind: str, name: str, path: Path) -> bool:
