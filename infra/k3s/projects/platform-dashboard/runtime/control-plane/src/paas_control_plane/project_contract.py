@@ -9,7 +9,7 @@ import yaml
 
 from ._runtime import safe_path_under_root
 from .contract_validation import ValidationResult, validate_contract_file
-from .contract_registry import get_contract_record, materialize_contract_record, upsert_contract_file
+from .contract_registry import get_contract_record, list_contract_records, materialize_contract_record, upsert_contract_file
 
 
 @dataclass(frozen=True)
@@ -145,6 +145,53 @@ def add_app_ref_to_project_contract(
         warnings=warnings,
     )
 
+
+
+def _project_app_ref_matches(item: Any, app_name: str) -> bool:
+    if not isinstance(item, dict):
+        return False
+
+    if item.get("name") == app_name:
+        return True
+
+    ref = item.get("ref")
+    if not isinstance(ref, str) or not ref:
+        return False
+
+    ref_name = Path(ref).name
+    return ref_name == f"{app_name}.app.yaml" or ref == f"{app_name}.app.yaml" or ref.endswith(f"/{app_name}.app.yaml")
+
+
+def remove_app_refs_for_app(root: Path, app_name: str) -> list[str]:
+    updated_projects: list[str] = []
+
+    for record in list_contract_records("project"):
+        project_name = str(record["name"])
+        project_path = materialize_contract_record(root, record)
+        project = _load_yaml(project_path)
+
+        apps = project.get("apps")
+        if apps is None:
+            continue
+        if not isinstance(apps, list):
+            raise ValueError(f"project apps must be a list: {project_name}")
+
+        kept_apps = [item for item in apps if not _project_app_ref_matches(item, app_name)]
+        if len(kept_apps) == len(apps):
+            continue
+
+        project["apps"] = kept_apps
+        yaml_text = yaml.safe_dump(
+            project,
+            sort_keys=False,
+            allow_unicode=True,
+            width=120,
+        )
+        project_path.write_text(yaml_text, encoding="utf-8")
+        upsert_contract_file(root, "project", project_name, project_path)
+        updated_projects.append(project_name)
+
+    return updated_projects
 
 def project_app_ref_result_dict(result: ProjectAppRefResult) -> dict[str, Any]:
     return {

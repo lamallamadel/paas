@@ -9,6 +9,7 @@ import yaml
 
 from ._runtime import kubeconfig, shell_env
 from .app_readonly import find_app_contract
+from .project_contract import remove_app_refs_for_app
 from .k8s_runtime import run_kubectl
 from .contract_registry import delete_contract_record
 
@@ -259,10 +260,13 @@ def delete_app_json(root: Path, app_name: str, *, purge: bool = False) -> dict[s
 
     if purge:
         contract_name = str(doc.get("name") or app_name)
+        updated_projects = remove_app_refs_for_app(root, contract_name)
         delete_contract_record("app", contract_name)
         contract_path.unlink(missing_ok=True)
         payload["purged"] = True
-        payload["output"] = (payload["output"] + "\nremoved: " + str(contract_path)).strip()
+        payload["updatedProjects"] = updated_projects
+        cleanup_output = f"removed app refs from projects: {', '.join(updated_projects)}" if updated_projects else "removed app refs from projects: none"
+        payload["output"] = (payload["output"] + "\n" + cleanup_output + "\nremoved: " + str(contract_path)).strip()
 
     # Legacy behavior returns success=true after attempting delete, even when kubectl reports not found.
     payload["success"] = True
