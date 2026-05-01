@@ -49,7 +49,7 @@ export function ProjectSettingsView({ projectName }: { projectName: string }) {
       const res = await fetch(`/api/projects/${projectName}`, {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ confirmName }),
+        body: JSON.stringify({ confirmName, purge: true }),
       });
       const data = await res.json();
       const operation = extractOperationSummary(data);
