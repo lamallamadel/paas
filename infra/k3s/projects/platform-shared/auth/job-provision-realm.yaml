@@ -49,7 +49,10 @@ spec:
 
               echo "== check realm =="
               if "$KCADM" get realms/paas --config "$KCADM_CONFIG" >/dev/null 2>&1; then
-                echo "realm exists -> partialImport (overwrite)"
+                echo "realm exists -> partialImport (overwrite) and update realm settings"
+                "$KCADM" update realms/paas \
+                  --config "$KCADM_CONFIG" \
+                  -f "$RENDERED_REALM"
                 "$KCADM" create partialImport -r paas \
                   --config "$KCADM_CONFIG" \
                   -s ifResourceExists=OVERWRITE \
