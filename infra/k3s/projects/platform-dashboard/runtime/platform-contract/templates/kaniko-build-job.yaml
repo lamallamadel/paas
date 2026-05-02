@@ -33,3 +33,6 @@ spec:
         - name: docker-config
           secret:
             secretName: ghcr-push-secret
+            items:
+              - key: .dockerconfigjson
+                path: config.json
