@@ -1,7 +1,10 @@
 {
   "project": "dashboard",
   "theme": "platform-default",
-  "source": {},
+  "source": {
+    "type": "local",
+    "path": "infra/platform-auth/themes/platform-default"
+  },
   "palette": {
     "primary": "#1f2937",
     "accent": "#2563eb"
