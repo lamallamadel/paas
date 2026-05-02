@@ -180,7 +180,7 @@
         </#if>
 
         <#if realm.password>
-          <form id="kc-form-login" onsubmit="login.disabled = true; return true;" action="${url.loginAction}" method="post" class="flex flex-col gap-4">
+          <form id="kc-form-login" action="${url.loginAction}" method="post" class="flex flex-col gap-4">
             <div>
               <label for="username" class="block text-xs font-semibold mb-1 text-[var(--color-text-muted)]"><#if !realm.loginWithEmailAllowed>${msg("username")}<#elseif !realm.registrationEmailAsUsername>${msg("usernameOrEmail")}<#else>${msg("email")}</#if></label>
               <input tabindex="1" id="username" name="username" value="${(login.username!'')}" type="text" autofocus autocomplete="off" class="w-full bg-[var(--color-surface-hover)] border border-[var(--color-border)] rounded-md px-3 py-2 text-sm text-[var(--color-text)] focus:outline-none focus:border-[var(--color-primary)]" />

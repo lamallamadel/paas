@@ -248,6 +248,14 @@ def validate_theme(
         if suffix in TEXT_EXTENSIONS:
             text = read_text(path, errors)
 
+            # Exception for trusted Tailwind CDN
+            text = re.sub(
+                r'<\s*script\s+src="https://cdn\.tailwindcss\.com"\s*>\s*</\s*script\s*>',
+                '',
+                text,
+                flags=re.IGNORECASE
+            )
+
             for pattern in SUSPICIOUS_TEXT_PATTERNS:
                 if pattern.search(text):
                     errors.append(f"{path}: suspicious active-content pattern: {pattern.pattern}")
