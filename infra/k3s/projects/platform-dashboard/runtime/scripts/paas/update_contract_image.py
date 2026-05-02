@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Update the image field in an app contract YAML file and persist registry state.
+
+Usage:
+  python3 update_contract_image.py <contract.app.yaml> <new-image>
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import yaml
+
+
+def detect_root(contract_path: Path) -> Path:
+    for candidate in [contract_path.parent, *contract_path.parents]:
+        if (candidate / "infra" / "platform-contract").exists():
+            return candidate
+    return Path("/platform")
+
+
+def persist_registry(root: Path, contract_path: Path, doc: dict) -> None:
+    control_src = root / "control-plane" / "src"
+    if not control_src.exists():
+        return
+
+    sys.path.insert(0, str(control_src))
+
+    try:
+        from paas_control_plane.contract_registry import registry_enabled, upsert_contract_file
+    except Exception as exc:
+        print(f"WARNING: contract registry import unavailable: {exc}", file=sys.stderr)
+        return
+
+    if not registry_enabled():
+        return
+
+    name = str(doc.get("name") or contract_path.name.removesuffix(".app.yaml"))
+    ok = upsert_contract_file(root, "app", name, contract_path)
+    if not ok:
+        raise RuntimeError(f"contract registry upsert failed for app/{name}")
+
+
+def main() -> None:
+    if len(sys.argv) != 3:
+        print(f"usage: {sys.argv[0]} <contract.app.yaml> <new-image>", file=sys.stderr)
+        sys.exit(1)
+
+    contract_path = Path(sys.argv[1]).resolve()
+    new_image = sys.argv[2]
+
+    doc = yaml.safe_load(contract_path.read_text(encoding="utf-8"))
+    if not isinstance(doc, dict):
+        raise SystemExit(f"app contract must be a YAML object: {contract_path}")
+
+    doc["image"] = new_image
+    contract_path.write_text(
+        yaml.safe_dump(doc, default_flow_style=False, sort_keys=False),
+        encoding="utf-8",
+    )
+
+    root = detect_root(contract_path)
+    persist_registry(root, contract_path, doc)
+
+    print(f"updated contract image: {contract_path} -> {new_image}")
+
+
+if __name__ == "__main__":
+    main()

@@ -16,6 +16,7 @@ mkdir -p "$TARGET_DIR/control-plane/scripts"
 
 cp "$ROOT_DIR/infra/scripts/paas/paas.sh" "$TARGET_DIR/scripts/paas/"
 cp "$ROOT_DIR/infra/scripts/paas/build.sh" "$TARGET_DIR/scripts/paas/"
+cp "$ROOT_DIR/infra/scripts/paas/update_contract_image.py" "$TARGET_DIR/scripts/paas/"
 cp "$ROOT_DIR/infra/scripts/paas/paas_json.py" "$TARGET_DIR/scripts/paas/"
 cp "$ROOT_DIR"/infra/scripts/platform/*.py "$TARGET_DIR/scripts/platform/"
 cp "$ROOT_DIR"/infra/scripts/platform/renderers/*.py "$TARGET_DIR/scripts/platform/renderers/"

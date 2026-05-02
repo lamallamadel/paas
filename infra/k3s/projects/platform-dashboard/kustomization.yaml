@@ -38,6 +38,7 @@ configMapGenerator:
     files:
       - paas.sh=runtime/scripts/paas/paas.sh
       - build.sh=runtime/scripts/paas/build.sh
+      - update_contract_image.py=runtime/scripts/paas/update_contract_image.py
       - paas_json.py=runtime/scripts/paas/paas_json.py
   - name: platform-dashboard-runtime-platform
     files:
