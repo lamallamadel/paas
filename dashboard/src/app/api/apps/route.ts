@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
-import { buildAppViaControlPlane, createAppContractViaControlPlane, deployAppViaControlPlane, listAppsViaControlPlane } from "@/lib/control-plane-client";
+import { createAppContractViaControlPlane, deployAppViaControlPlane, listAppsViaControlPlane } from "@/lib/control-plane-client";
 import {
   auditAction,
   canPerformAction,
@@ -215,24 +215,7 @@ export async function POST(request: NextRequest) {
     let deployWarning: string | undefined;
     let output = "";
 
-    // Build first for git-source apps (image is a placeholder until build runs)
-    if (sourceType === "git") {
-      try {
-        const buildResult = await buildAppViaControlPlane(name);
-        if (!buildResult) {
-          deployWarning = "App created but control-plane unavailable for build";
-        } else {
-          output += buildResult.output || "";
-          if (!buildResult.success) {
-            deployWarning = "App created but build failed: " + (buildResult.output || "unknown error");
-          }
-        }
-      } catch (error) {
-        deployWarning =
-          error instanceof Error ? error.message : "App created but build failed";
-      }
-    }
-
+    // The deploy operation builds git apps first. A separate build would run at the same time.
     if (!deployWarning) {
       try {
         const deployResult = await deployAppViaControlPlane(name);
@@ -240,7 +223,7 @@ export async function POST(request: NextRequest) {
           deployWarning = "App created but control-plane unavailable for deploy";
         } else {
           deployed = deployResult.success;
-          if (deployResult.output) output += (output ? "\n" : "") + deployResult.output;
+          if (deployResult.output) output = deployResult.output;
           if (!deployResult.success) {
             deployWarning = "App created but deploy returned errors";
           }

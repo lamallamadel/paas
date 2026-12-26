@@ -5,5 +5,5 @@ import { DiffView } from "@/components/diff-view";
 
 export default function ProjectAppDiffPage() {
   const params = useParams();
-  return <DiffView appName={params.appName as string} />;
+  return <DiffView url={`/api/apps/${params.appName}/diff`} />;
 }

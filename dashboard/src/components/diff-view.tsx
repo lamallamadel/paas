@@ -1,65 +1,87 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { splitDiff, type DiffLine } from "@/lib/diff";
+import { readableWarning } from "@/lib/project-health";
 import type { AppDiffPayload } from "@/lib/types";
+import { usePolled } from "@/lib/use-polled";
+import { secondaryButton } from "./detail";
+import { panel } from "./project-list";
+import { ErrorPanel, LoadingPanel } from "./ui-state";
 
-export function DiffView({ appName }: { appName: string }) {
-  const [payload, setPayload] = useState<AppDiffPayload | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+const LINES: Record<DiffLine["kind"], { sign: string; label?: string; style: string }> = {
+  added: { sign: "+", label: "ajouté : ", style: "text-[var(--color-success)]" },
+  removed: { sign: "−", label: "retiré : ", style: "text-[var(--color-error)]" },
+  same: { sign: "", style: "text-[var(--color-text-muted)]" },
+  place: { sign: "", style: "text-[var(--color-text-muted)]" },
+};
 
-  useEffect(() => {
-    fetch(`/api/apps/${appName}/diff`, { cache: "no-store" })
-      .then((response) => response.json())
-      .then((data) => {
-        if (data.error) {
-          throw new Error(data.error);
-        }
-        setPayload(data);
-      })
-      .catch((err) => {
-        setError(err instanceof Error ? err.message : "Failed to load diff");
-      })
-      .finally(() => setLoading(false));
-  }, [appName]);
+/** What the next deployment of an app or of a project would change in the cluster. */
+export function DiffView({ url }: { url: string }) {
+  const { data, error, loading, reload } = usePolled<AppDiffPayload>(url, "La comparaison a échoué.", 0);
 
-  if (loading) {
-    return (
-      <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-12 text-center">
-        <div className="inline-block w-5 h-5 border-2 border-[var(--color-accent)] border-t-transparent rounded-full animate-spin" />
-        <p className="mt-3 text-sm text-[var(--color-text-muted)]">Computing diff...</p>
-      </div>
-    );
-  }
+  if (!data) return error ? <ErrorPanel message={error} onRetry={reload} /> : <LoadingPanel message="Comparaison en cours…" />;
 
-  if (error) {
-    return (
-      <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-6 text-center">
-        <p className="text-red-400">{error}</p>
-      </div>
-    );
-  }
+  const failed = data.warnings.length > 0;
+  const parts = data.hasChanges && !failed ? splitDiff(data.diff) : [];
 
   return (
-    <div className="space-y-4">
-      {(payload?.warnings ?? []).map((warning) => (
-        <div
-          key={warning}
-          className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-300"
-        >
-          {warning}
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-[28px] font-semibold leading-tight">Différences</h1>
+          <p className="mt-1.5 text-sm text-[var(--color-text-muted)]">
+            Ce que le prochain déploiement changerait dans le cluster.
+          </p>
         </div>
-      ))}
-
-      <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 text-sm text-[var(--color-text-muted)]">
-        {payload?.hasChanges ? "Changes detected between rendered manifests and cluster." : "No diff detected."}
+        <button type="button" onClick={reload} disabled={loading} className={secondaryButton}>
+          {loading ? "Comparaison en cours…" : "Actualiser"}
+        </button>
       </div>
 
-      <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] p-4">
-        <pre className="whitespace-pre-wrap break-all text-sm font-mono text-[var(--color-text)]">
-          {payload?.diff || "No diff output."}
-        </pre>
-      </div>
+      {error && (
+        <p role="alert" className={`px-5 py-4 text-sm ${panel}`}>
+          La comparaison affichée est la précédente : {error}
+        </p>
+      )}
+
+      {failed ? (
+        <div role="alert" className={`px-5 py-4 text-sm ${panel}`}>
+          <p className="font-semibold">La comparaison n’a pas pu être faite</p>
+          {data.warnings.map((warning) => (
+            <p key={warning} className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">
+              {readableWarning(warning) === "Le cluster ne répond pas" ? "Le cluster ne répond pas" : warning}
+            </p>
+          ))}
+        </div>
+      ) : !data.hasChanges ? (
+        <p className={`px-5 py-4 text-sm ${panel}`}>Le cluster correspond au contrat.</p>
+      ) : (
+        parts.map((part, index) => (
+          <section key={`${part.title}-${index}`} aria-label={part.title}>
+            <h2 className="pb-3 text-base font-semibold">{part.title}</h2>
+            <div
+              tabIndex={0}
+              role="region"
+              aria-label={`Changements de ${part.title}`}
+              className={`overflow-x-auto! py-3 font-mono text-[13px] leading-relaxed focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] ${panel}`}
+            >
+              {part.lines.map((line, position) =>
+                line.kind === "place" ? (
+                  position > 0 && <div key={position} aria-hidden="true" className="my-2 border-t border-[var(--color-border)]" />
+                ) : (
+                  <div key={position} className={`flex w-max min-w-full gap-3 px-5 ${LINES[line.kind].style}`}>
+                    <span aria-hidden="true" className="w-3 shrink-0 select-none">
+                      {LINES[line.kind].sign}
+                    </span>
+                    {LINES[line.kind].label && <span className="sr-only">{LINES[line.kind].label}</span>}
+                    <span className="whitespace-pre">{line.text}</span>
+                  </div>
+                )
+              )}
+            </div>
+          </section>
+        ))
+      )}
     </div>
   );
 }

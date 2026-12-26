@@ -47,7 +47,9 @@ export function extractOperationSummary(payload: unknown): OperationSummaryInfo 
           data.operation !== null &&
           typeof (data.operation as Record<string, unknown>).error === "string"
         ? String((data.operation as Record<string, unknown>).error)
-        : undefined;
+        : operationStatus === "failed"
+          ? endOfOutput(data.result)
+          : undefined;
 
   return {
     operationId,
@@ -56,6 +58,12 @@ export function extractOperationSummary(payload: unknown): OperationSummaryInfo 
     operationSummary,
     error,
   };
+}
+
+/** Tools explain a failure in the last lines of their output. */
+function endOfOutput(result: unknown): string | undefined {
+  const output = result && typeof result === "object" ? (result as Record<string, unknown>).output : undefined;
+  return typeof output === "string" ? output.trim().split("\n").slice(-3).join("\n") || undefined : undefined;
 }
 
 export function isPendingOperation(operation: OperationSummaryInfo | null | undefined): boolean {

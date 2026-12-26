@@ -29,7 +29,7 @@ export function useAppAction(app: string, onChanged: () => void) {
       if (!response.ok) throw new Error(data.error);
       const accepted = extractOperationSummary(data);
       setOperation(accepted);
-      if (data.output) sessionStorage.setItem(`deploy-output:${app}`, data.output);
+      if (data.output && !isPendingOperation(accepted)) sessionStorage.setItem(`deploy-output:${app}`, data.output);
       if (!isPendingOperation(accepted)) onChanged();
     } catch (err) {
       setError((err instanceof Error && err.message) || FAILURES[next]);

@@ -1,292 +1,149 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import type { TopologyData } from "@/lib/types";
+import { useState } from "react";
+import Link from "next/link";
+import { appState, serviceState } from "@/lib/project-health";
+import type { ProjectInfo, TopologyData } from "@/lib/types";
+import { usePolled } from "@/lib/use-polled";
+import { SERVICE_MODES, SERVICES } from "./detail";
+import { panel } from "./project-list";
+import { HealthText } from "./status-text";
+import { ErrorPanel, LoadingPanel } from "./ui-state";
 
-const STATUS_COLORS: Record<string, string> = {
-  running: "#10b981",
-  pending: "#f59e0b",
-  error: "#ef4444",
-  unknown: "#6b7280",
-};
+const ROW = 104;
+const NODE = 88;
 
-const SERVICE_ICONS: Record<string, string> = {
-  postgres: "\u{1F5C4}",
-  redis: "\u26A1",
-  minio: "\u{1F4E6}",
-  nats: "\u{1F4E8}",
-  keycloak: "\u{1F511}",
-};
+const serviceLabel = (name: string) => SERVICES[name]?.label ?? name;
 
+/** Apps of a project on the left, linked to the services they use on the right. */
 export function TopologyGraph({ projectName }: { projectName: string }) {
-  const router = useRouter();
-  const [data, setData] = useState<TopologyData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [hoveredNode, setHoveredNode] = useState<string | null>(null);
+  const { data, error, reload } = usePolled<TopologyData>(
+    `/api/projects/${projectName}/topology`,
+    "La topologie n’a pas pu être chargée.",
+    30_000
+  );
+  // The topology only knows pod phases. The project gives the same states as the other pages.
+  const { data: project } = usePolled<ProjectInfo>(`/api/projects/${projectName}`, "");
+  const [active, setActive] = useState<string | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      try {
-        const res = await fetch(`/api/projects/${projectName}/topology`, {
-          cache: "no-store",
-        });
-        if (!res.ok) throw new Error("Failed to load topology");
-        const json = await res.json();
-        if (active) setData(json);
-      } catch (err) {
-        if (active) setError(err instanceof Error ? err.message : "Failed to load");
-      } finally {
-        if (active) setLoading(false);
-      }
-    })();
-    return () => { active = false; };
-  }, [projectName]);
+  if (!data) return error ? <ErrorPanel message={error} onRetry={reload} /> : <LoadingPanel />;
 
-  if (loading) {
-    return (
-      <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-12 text-center">
-        <div className="inline-block w-5 h-5 border-2 border-[var(--color-accent)] border-t-transparent rounded-full animate-spin" />
-        <p className="mt-3 text-sm text-[var(--color-text-muted)]">Loading topology...</p>
-      </div>
-    );
-  }
-
-  if (error || !data) {
-    return (
-      <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-6 text-center">
-        <p className="text-red-400">{error || "No topology data"}</p>
-      </div>
-    );
-  }
-
-  if (data.nodes.length === 0) {
-    return (
-      <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-12 text-center">
-        <p className="text-sm text-[var(--color-text-muted)]">No apps or services configured in this project</p>
-      </div>
-    );
-  }
-
-  const appNodes = data.nodes.filter((n) => n.type === "app");
-  const serviceNodes = data.nodes.filter((n) => n.type === "service");
-
-  // Layout: apps on top, services on bottom
-  const nodeWidth = 180;
-  const nodeHeight = 64;
-  const gapX = 32;
-  const gapY = 120;
-  const paddingX = 40;
-  const paddingY = 40;
-
-  const appRowWidth = appNodes.length * nodeWidth + (appNodes.length - 1) * gapX;
-  const svcRowWidth = serviceNodes.length * nodeWidth + (serviceNodes.length - 1) * gapX;
-  const svgWidth = Math.max(appRowWidth, svcRowWidth) + paddingX * 2;
-  const svgHeight = (serviceNodes.length > 0 ? 2 : 1) * nodeHeight + gapY + paddingY * 2;
-
-  // Position nodes
-  const positions: Record<string, { x: number; y: number }> = {};
-  const appOffsetX = (svgWidth - appRowWidth) / 2;
-  appNodes.forEach((node, i) => {
-    positions[node.id] = {
-      x: appOffsetX + i * (nodeWidth + gapX),
-      y: paddingY,
-    };
+  const apps = data.nodes.filter((node) => node.type === "app");
+  const services = data.nodes.filter((node) => node.type === "service");
+  const links = data.edges.flatMap((edge) => {
+    const from = apps.findIndex((node) => node.id === edge.from);
+    const to = services.findIndex((node) => node.id === edge.to);
+    return edge.type === "attached-service" && from >= 0 && to >= 0 ? [{ ...edge, fromRow: from, toRow: to }] : [];
   });
-  const svcOffsetX = (svgWidth - svcRowWidth) / 2;
-  serviceNodes.forEach((node, i) => {
-    positions[node.id] = {
-      x: svcOffsetX + i * (nodeWidth + gapX),
-      y: paddingY + nodeHeight + gapY,
-    };
+  const linked = (id: string) => active === id || links.some((l) => (l.from === id && l.to === active) || (l.to === id && l.from === active));
+  const dim = (id: string) => (active && !linked(id) ? "opacity-50" : "");
+  const watch = (id: string) => ({
+    onMouseEnter: () => setActive(id),
+    onMouseLeave: () => setActive(null),
+    onFocus: () => setActive(id),
+    onBlur: () => setActive(null),
   });
-
-  // Build edge highlight set
-  const highlightEdges = new Set<string>();
-  if (hoveredNode) {
-    for (const edge of data.edges) {
-      if (edge.from === hoveredNode || edge.to === hoveredNode) {
-        highlightEdges.add(`${edge.from}-${edge.to}`);
-      }
-    }
-  }
+  const node = `flex flex-col justify-center gap-0.5 px-5 py-3 text-sm transition-[opacity,background-color] hover:bg-[var(--color-surface-hover)] focus-visible:outline-2 focus-visible:outline-[var(--color-primary)] ${panel}`;
+  const height = Math.max(apps.length, services.length) * ROW;
 
   return (
-    <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] overflow-hidden">
-      <div className="px-4 py-3 border-b border-[var(--color-border)] flex items-center justify-between">
-        <h3 className="text-sm font-medium">Service Topology</h3>
-        <div className="flex items-center gap-4 text-[10px] text-[var(--color-text-muted)]">
-          <span className="flex items-center gap-1.5">
-            <span className="w-6 h-0.5 bg-[var(--color-accent)] inline-block rounded" />
-            service
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="w-6 h-0.5 border-t border-dashed border-amber-400 inline-block" />
-            depends on
-          </span>
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-[28px] font-semibold leading-tight">Topologie</h1>
+        <p className="mt-1.5 text-sm text-[var(--color-text-muted)]">Les services utilisés par chaque application.</p>
+      </div>
+
+      {data.nodes.length === 0 ? (
+        <p className={`px-5 py-4 text-sm text-[var(--color-text-muted)] ${panel}`}>
+          Ce projet n’a encore ni application ni service.
+        </p>
+      ) : (
+        <div className="grid gap-8 md:grid-cols-[minmax(0,5fr)_minmax(0,3fr)_minmax(0,5fr)] md:gap-0">
+          <section aria-label="Applications">
+            <h2 className="pb-3 text-base font-semibold">Applications</h2>
+            {apps.length === 0 && <p className="text-sm text-[var(--color-text-muted)]">Aucune application.</p>}
+            <ul>
+              {apps.map((app) => {
+                const uses = (app.attachedServices ?? []).map(serviceLabel);
+                return (
+                  <li key={app.id} className="pb-4 md:h-[104px]">
+                    <Link
+                      href={`/projects/${projectName}/apps/${app.id}`}
+                      className={`${node} min-h-[88px] md:h-[88px] ${dim(app.id)}`}
+                      {...watch(app.id)}
+                    >
+                      <span className="flex items-center justify-between gap-3">
+                        <span className="truncate text-[15px] font-medium">{app.id}</span>
+                        {project && <HealthText state={appState(project, app.id).state} />}
+                      </span>
+                      <span className="truncate text-[var(--color-text-muted)]">
+                        {uses.length > 0 ? `Utilise ${uses.join(", ")}` : "Aucun service rattaché"}
+                      </span>
+                      {(app.dependsOn ?? []).length > 0 && (
+                        <span className="truncate text-[var(--color-text-muted)]">
+                          Dépend de {app.dependsOn!.map((name) => serviceLabel(name)).join(", ")}
+                        </span>
+                      )}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+
+          <svg
+            aria-hidden="true"
+            viewBox={`0 0 100 ${height || 1}`}
+            preserveAspectRatio="none"
+            style={{ height }}
+            className="mt-9 hidden w-full md:block"
+          >
+            {links.map((link) => {
+              const y1 = link.fromRow * ROW + NODE / 2;
+              const y2 = link.toRow * ROW + NODE / 2;
+              const on = !active || link.from === active || link.to === active;
+              return (
+                <path
+                  key={`${link.from}-${link.to}`}
+                  d={`M 0 ${y1} C 50 ${y1}, 50 ${y2}, 100 ${y2}`}
+                  fill="none"
+                  stroke={active && on ? "var(--color-primary)" : "var(--color-text-muted)"}
+                  strokeWidth={active && on ? 2 : 1.5}
+                  opacity={on ? 1 : 0.25}
+                  vectorEffect="non-scaling-stroke"
+                />
+              );
+            })}
+          </svg>
+
+          <section aria-label="Services">
+            <h2 className="pb-3 text-base font-semibold">Services</h2>
+            {services.length === 0 && <p className="text-sm text-[var(--color-text-muted)]">Aucun service.</p>}
+            <ul>
+              {services.map((service) => {
+                const state = project && serviceState(project, service.id);
+                return (
+                  <li key={service.id} className="pb-4 md:h-[104px]">
+                    <Link
+                      href={`/projects/${projectName}/services/${service.id}`}
+                      className={`${node} min-h-[88px] md:h-[88px] ${dim(service.id)}`}
+                      {...watch(service.id)}
+                    >
+                      <span className="flex items-center justify-between gap-3">
+                        <span className="truncate text-[15px] font-medium">{serviceLabel(service.id)}</span>
+                        {state && <HealthText state={state} />}
+                      </span>
+                      <span className="text-[var(--color-text-muted)]">
+                        {SERVICE_MODES[service.mode ?? ""] ?? service.mode}
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
         </div>
-      </div>
-
-      <div className="overflow-x-auto p-4">
-        <svg
-          viewBox={`0 0 ${svgWidth} ${svgHeight}`}
-          className="w-full"
-          style={{ minWidth: Math.min(svgWidth, 400), maxHeight: 400 }}
-        >
-          {/* Edges */}
-          {data.edges.map((edge) => {
-            const fromPos = positions[edge.from];
-            const toPos = positions[edge.to];
-            if (!fromPos || !toPos) return null;
-
-            const x1 = fromPos.x + nodeWidth / 2;
-            const y1 = fromPos.y + nodeHeight;
-            const x2 = toPos.x + nodeWidth / 2;
-            const y2 = toPos.y;
-
-            const edgeKey = `${edge.from}-${edge.to}`;
-            const isHighlighted = highlightEdges.size === 0 || highlightEdges.has(edgeKey);
-            const isDependsOn = edge.type === "depends-on";
-
-            return (
-              <path
-                key={edgeKey}
-                d={`M ${x1} ${y1} C ${x1} ${y1 + gapY / 2}, ${x2} ${y2 - gapY / 2}, ${x2} ${y2}`}
-                fill="none"
-                stroke={isDependsOn ? "#f59e0b" : "var(--color-accent)"}
-                strokeWidth={isHighlighted ? 2 : 1}
-                strokeDasharray={isDependsOn ? "6,4" : "none"}
-                opacity={isHighlighted ? 1 : 0.25}
-                className="transition-opacity duration-150"
-              />
-            );
-          })}
-
-          {/* App nodes */}
-          {appNodes.map((node) => {
-            const pos = positions[node.id];
-            if (!pos) return null;
-            const isHovered = hoveredNode === node.id;
-
-            return (
-              <g
-                key={node.id}
-                onMouseEnter={() => setHoveredNode(node.id)}
-                onMouseLeave={() => setHoveredNode(null)}
-                className="cursor-pointer"
-              >
-                <rect
-                  x={pos.x}
-                  y={pos.y}
-                  width={nodeWidth}
-                  height={nodeHeight}
-                  rx={8}
-                  fill={isHovered ? "var(--color-bg)" : "var(--color-surface)"}
-                  stroke={isHovered ? "var(--color-accent)" : "var(--color-border)"}
-                  strokeWidth={isHovered ? 1.5 : 1}
-                  className="transition-all duration-150"
-                />
-                {/* Status dot */}
-                <circle
-                  cx={pos.x + 14}
-                  cy={pos.y + nodeHeight / 2}
-                  r={4}
-                  fill={STATUS_COLORS[node.status]}
-                />
-                {/* Name */}
-                <text
-                  x={pos.x + 26}
-                  y={pos.y + nodeHeight / 2 - 6}
-                  fill="var(--color-text)"
-                  fontSize={12}
-                  fontWeight={500}
-                >
-                  {node.id}
-                </text>
-                {/* Exposure label */}
-                <text
-                  x={pos.x + 26}
-                  y={pos.y + nodeHeight / 2 + 10}
-                  fill="var(--color-text-muted)"
-                  fontSize={9}
-                >
-                  {node.exposure === "public" ? "\u{1F310} " : "\u{1F512} "}
-                  {node.exposure ?? "internal"}
-                  {node.ingress ? ` \u2022 ${node.ingress}` : ""}
-                </text>
-
-                {/* Clickable overlay */}
-                <rect
-                  x={pos.x}
-                  y={pos.y}
-                  width={nodeWidth}
-                  height={nodeHeight}
-                  fill="transparent"
-                  style={{ cursor: "pointer" }}
-                  onClick={() => router.push(`/projects/${projectName}/apps/${node.id}`)}
-                />
-              </g>
-            );
-          })}
-
-          {/* Service nodes */}
-          {serviceNodes.map((node) => {
-            const pos = positions[node.id];
-            if (!pos) return null;
-            const isHovered = hoveredNode === node.id;
-            const icon = SERVICE_ICONS[node.id] || "\u2699\uFE0F";
-
-            return (
-              <g
-                key={node.id}
-                onMouseEnter={() => setHoveredNode(node.id)}
-                onMouseLeave={() => setHoveredNode(null)}
-              >
-                <rect
-                  x={pos.x}
-                  y={pos.y}
-                  width={nodeWidth}
-                  height={nodeHeight}
-                  rx={8}
-                  fill={isHovered ? "var(--color-bg)" : "var(--color-surface)"}
-                  stroke={isHovered ? "var(--color-accent)" : "var(--color-border)"}
-                  strokeWidth={isHovered ? 1.5 : 1}
-                  strokeDasharray="4,2"
-                  className="transition-all duration-150"
-                />
-                {/* Status dot */}
-                <circle
-                  cx={pos.x + 14}
-                  cy={pos.y + nodeHeight / 2}
-                  r={4}
-                  fill={STATUS_COLORS[node.status]}
-                />
-                {/* Icon + name */}
-                <text
-                  x={pos.x + 26}
-                  y={pos.y + nodeHeight / 2 - 6}
-                  fill="var(--color-text)"
-                  fontSize={12}
-                  fontWeight={500}
-                >
-                  {icon} {node.id}
-                </text>
-                {/* Mode */}
-                <text
-                  x={pos.x + 26}
-                  y={pos.y + nodeHeight / 2 + 10}
-                  fill="var(--color-text-muted)"
-                  fontSize={9}
-                >
-                  {node.mode ?? "unknown"} service
-                </text>
-              </g>
-            );
-          })}
-        </svg>
-      </div>
+      )}
     </div>
   );
 }

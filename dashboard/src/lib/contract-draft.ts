@@ -2,6 +2,8 @@ export type SourceType = "image" | "git" | "local";
 
 export interface ContractDraftInput {
   name: string;
+  /** Sets the namespace, and refuses a name already used in the project. */
+  projectName?: string;
   profile: "default" | "nginx";
   sourceType?: SourceType;
   image: string;
