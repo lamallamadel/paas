@@ -1,0 +1,74 @@
+import type { Tone } from "./project-health";
+
+export type PlatformStatus = "ok" | "warn" | "error" | "unknown";
+
+export type PlatformPod = {
+  name: string;
+  namespace: string | null;
+  deployment: string | null;
+  phase: string;
+  node: string | null;
+  readyContainers: number;
+  totalContainers: number;
+  restartCount: number;
+  waitingReason: string | null;
+};
+
+export type PlatformRoute = {
+  namespace: string;
+  ingress: string;
+  host: string | null;
+  path: string;
+  service: string | null;
+  servicePort: number | string | null;
+};
+
+export type PlatformModule = {
+  status: PlatformStatus;
+  pods?: PlatformPod[];
+  pvc?: Array<{ name: string; status: string; storage: string | null }>;
+  routes?: PlatformRoute[];
+  warnings?: string[];
+};
+
+export const PLATFORM_MODULES = [
+  { name: "database", label: "Bases de données", description: "PostgreSQL partagé entre les projets" },
+  { name: "cache", label: "Cache", description: "Redis partagé entre les projets" },
+  { name: "storage", label: "Stockage", description: "Fichiers des projets, compatible S3" },
+  { name: "edge", label: "Entrée réseau", description: "Traefik, qui dirige les visiteurs vers les applications" },
+  { name: "observability", label: "Observabilité", description: "Collecte des logs et des mesures" },
+] as const;
+
+export type PlatformModuleName = (typeof PLATFORM_MODULES)[number]["name"];
+
+/** Same list as RESTARTABLE_NAMESPACES in the control plane, which has the final say. */
+const RESTARTABLE_NAMESPACES = ["platform-shared", "platform-observability"];
+
+export function restartableDeployments(pods: PlatformPod[]): Array<{ name: string; namespace: string }> {
+  const found = new Map<string, { name: string; namespace: string }>();
+  for (const { deployment, namespace } of pods) {
+    if (deployment && namespace && RESTARTABLE_NAMESPACES.includes(namespace)) {
+      found.set(`${namespace}/${deployment}`, { name: deployment, namespace });
+    }
+  }
+  return [...found.values()];
+}
+
+export function summarizePlatform(statuses: PlatformStatus[]): { tone: Tone; title: string } {
+  const attention = statuses.filter((status) => status === "error" || status === "warn").length;
+  if (attention > 0) {
+    return {
+      tone: "attention",
+      title: attention === 1 ? "1 composant demande votre attention" : `${attention} composants demandent votre attention`,
+    };
+  }
+  const unknown = statuses.filter((status) => status === "unknown").length;
+  if (unknown === statuses.length) return { tone: "unknown", title: "État de la plateforme inconnu" };
+  if (unknown > 0) {
+    return {
+      tone: "unknown",
+      title: unknown === 1 ? "1 composant dans un état inconnu" : `${unknown} composants dans un état inconnu`,
+    };
+  }
+  return { tone: "ok", title: "Tout fonctionne" };
+}

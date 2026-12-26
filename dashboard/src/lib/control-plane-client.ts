@@ -643,7 +643,7 @@ export async function getPlatformModuleViaControlPlane(
 
 
 export async function restartPlatformDeploymentViaControlPlane(
-  input: { name: string; dryRun?: boolean }
+  input: { name: string; namespace: string; dryRun?: boolean }
 ): Promise<PlatformRestartPayload | null> {
   const payload = await postControlPlane<OperationEnvelope<PlatformRestartPayload>>(
     "/v1/platform/actions/restart",
