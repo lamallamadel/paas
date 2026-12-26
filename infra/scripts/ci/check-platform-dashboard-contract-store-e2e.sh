@@ -6,6 +6,12 @@ PROJECT="e2e-contract-store-$(date +%s)"
 CP_PORT="${CP_PORT:-18787}"
 PF_LOG="/tmp/paas-contract-store-e2e-portforward.log"
 
+# Short-lived operator token, issued inside the control-plane pod.
+control_plane_token() {
+  kubectl -n "$NS" exec deploy/paas-control-plane -c paas-control-plane -- \
+    python3 /platform/control-plane/scripts/issue-token.py
+}
+
 cleanup() {
   set +e
   [ -n "${PF_PID:-}" ] && kill "$PF_PID" >/dev/null 2>&1 || true
@@ -35,7 +41,7 @@ cat >/tmp/paas-contract-store-create-project.json <<JSON
 }
 JSON
 
-CREATE_RESPONSE="$(curl -fsS \
+CREATE_RESPONSE="$(curl -fsS -H "Authorization: Bearer $(control_plane_token)" \
   -X POST "http://127.0.0.1:${CP_PORT}/v1/projects" \
   -H 'content-type: application/json' \
   --data-binary @/tmp/paas-contract-store-create-project.json)"
@@ -61,7 +67,7 @@ echo
 echo "=== WAIT OPERATION SUCCEEDED ==="
 STATUS=""
 for _ in $(seq 1 40); do
-  OP_JSON="$(curl -fsS "http://127.0.0.1:${CP_PORT}/v1/operations/${OP_ID}")"
+  OP_JSON="$(curl -fsS -H "Authorization: Bearer $(control_plane_token)" "http://127.0.0.1:${CP_PORT}/v1/operations/${OP_ID}")"
   STATUS="$(python3 - <<PY
 import json
 payload=json.loads('''$OP_JSON''')
@@ -93,7 +99,7 @@ fi
 
 echo
 echo "=== ASSERT CONTROL PLANE READBACK RESTORES CONTRACT ==="
-READBACK="$(curl -sS -w '\nHTTP_STATUS=%{http_code}\n' "http://127.0.0.1:${CP_PORT}/v1/projects/${PROJECT}")"
+READBACK="$(curl -sS -H "Authorization: Bearer $(control_plane_token)" -w '\nHTTP_STATUS=%{http_code}\n' "http://127.0.0.1:${CP_PORT}/v1/projects/${PROJECT}")"
 echo "$READBACK"
 
 if ! echo "$READBACK" | grep -q 'HTTP_STATUS=200'; then
@@ -109,7 +115,7 @@ kubectl -n "$NS" exec deploy/paas-control-plane -- test -f "$CONTRACT_PATH"
 
 echo
 echo "=== ASSERT PROJECT LIST CONTAINS PROJECT ==="
-LIST_JSON="$(curl -fsS "http://127.0.0.1:${CP_PORT}/v1/projects")"
+LIST_JSON="$(curl -fsS -H "Authorization: Bearer $(control_plane_token)" "http://127.0.0.1:${CP_PORT}/v1/projects")"
 echo "$LIST_JSON" | python3 -m json.tool | sed -n '1,220p'
 
 python3 - <<PY

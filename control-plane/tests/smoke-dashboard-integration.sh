@@ -30,6 +30,9 @@ cd "$ROOT"
 git worktree add --detach "$TMP" HEAD >/dev/null
 cd "$TMP"
 
+# Shared by both processes: exercises real signed calls, not the disabled mode.
+export NEXTAUTH_SECRET="integration-smoke-secret"
+
 echo "=== START CONTROL-PLANE ==="
 python3 control-plane/scripts/serve.py --host 127.0.0.1 --port "$CP_PORT" >/tmp/paas-cp-dashboard-integration.log 2>&1 &
 CP_PID="$!"
@@ -51,6 +54,10 @@ fi
 cat /tmp/paas-cp-dashboard-integration-health.json
 echo
 
+echo "=== UNSIGNED CALLS ARE REFUSED ==="
+code="$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$CP_PORT/v1/operations")"
+[[ "$code" == "401" ]] || { echo "ERROR: expected 401, got $code" >&2; exit 1; }
+
 echo "=== INSTALL DASHBOARD DEPS IF NEEDED ==="
 if [[ ! -d dashboard/node_modules ]]; then
   npm --prefix dashboard ci
@@ -58,6 +65,7 @@ fi
 
 echo "=== START DASHBOARD WITH CONTROL_PLANE_URL ==="
 AUTH_MODE=disabled \
+CONTROL_PLANE_TIMEOUT_MS=30000 \
 CONTROL_PLANE_URL="http://127.0.0.1:$CP_PORT" \
 npm --prefix dashboard run dev -- --hostname 127.0.0.1 --port "$DASH_PORT" >/tmp/paas-dashboard-cp-integration.log 2>&1 &
 DASH_PID="$!"

@@ -98,6 +98,7 @@ configMapGenerator:
       - _runtime.py=runtime/control-plane/src/paas_control_plane/_runtime.py
       - k8s_runtime.py=runtime/control-plane/src/paas_control_plane/k8s_runtime.py
       - validator_runtime.py=runtime/control-plane/src/paas_control_plane/validator_runtime.py
+      - auth.py=runtime/control-plane/src/paas_control_plane/auth.py
       - app_build.py=runtime/control-plane/src/paas_control_plane/app_build.py
       - app_contract.py=runtime/control-plane/src/paas_control_plane/app_contract.py
       - app_logs.py=runtime/control-plane/src/paas_control_plane/app_logs.py
@@ -120,5 +121,6 @@ configMapGenerator:
       - server.py=runtime/control-plane/src/paas_control_plane/server.py
   - name: platform-dashboard-runtime-control-plane-scripts
     files:
+      - issue-token.py=runtime/control-plane/scripts/issue-token.py
       - operations-worker.py=runtime/control-plane/scripts/operations-worker.py
       - serve.py=runtime/control-plane/scripts/serve.py

@@ -4,9 +4,13 @@ info:
   version: 0.1.0
   description: Governed control-plane API for PaaS product operations.
 
+security:
+  - dashboardToken: []
+
 paths:
   /health:
     get:
+      security: []
       summary: Health check
       operationId: getHealth
       responses:
@@ -738,6 +742,12 @@ paths:
           description: Project app operation accepted
 
 components:
+  securitySchemes:
+    dashboardToken:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: HS256 token signed by the dashboard, valid for 60 seconds.
   schemas:
     Operation:
       type: object
