@@ -1,22 +1,14 @@
 "use client";
 
-import { useState } from "react";
 import { useSession } from "next-auth/react";
 import { ExternalLink } from "lucide-react";
-import { extractOperationSummary, isPendingOperation, type OperationSummaryInfo } from "@/lib/operation-result";
 import { appHealth, readableWarning } from "@/lib/project-health";
 import type { AppInfo } from "@/lib/types";
 import { canAccessUiAction } from "@/lib/ui-permissions";
+import { useAppAction } from "@/lib/use-app-action";
 import { Details, Issues, PodList, primaryButton, secondaryButton } from "./detail";
 import { OperationSummary } from "./operation-summary";
 import { HealthText } from "./status-text";
-
-type Action = "deploy" | "restart";
-
-const FAILURES: Record<Action, string> = {
-  deploy: "Le déploiement a échoué.",
-  restart: "Le redémarrage a échoué.",
-};
 
 export function AppOverview({
   app,
@@ -28,31 +20,7 @@ export function AppOverview({
   onChanged: () => void;
 }) {
   const { data: session } = useSession();
-  const [action, setAction] = useState<Action>("deploy");
-  const [requesting, setRequesting] = useState(false);
-  const [operation, setOperation] = useState<OperationSummaryInfo | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  async function run(next: Action) {
-    setAction(next);
-    setRequesting(true);
-    setOperation(null);
-    setError(null);
-    try {
-      const response = await fetch(`/api/apps/${app.name}/${next}`, { method: "POST" });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error);
-      const accepted = extractOperationSummary(data);
-      setOperation(accepted);
-      // The deployments page shows this output.
-      if (data.output) sessionStorage.setItem(`deploy-output:${app.name}`, data.output);
-      if (!isPendingOperation(accepted)) onChanged();
-    } catch (err) {
-      setError((err instanceof Error && err.message) || FAILURES[next]);
-    } finally {
-      setRequesting(false);
-    }
-  }
+  const { run, requesting, summary } = useAppAction(app.name, onChanged);
 
   const health = appHealth(app);
   const deployed = app.live.deployments.length > 0;
@@ -100,14 +68,7 @@ export function AppOverview({
 
       <Issues items={issues} />
 
-      <OperationSummary
-        operation={operation}
-        action={action}
-        target={app.name}
-        requesting={requesting}
-        error={error}
-        onSucceeded={onChanged}
-      />
+      <OperationSummary {...summary} />
 
       <div className="grid gap-10 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0 space-y-10">

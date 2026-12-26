@@ -3,6 +3,7 @@ import { requireIdentity } from "@/lib/require-identity";
 import { canPerformAction, forbiddenActionResponse } from "@/lib/action-guard";
 import { getAppInfoViaControlPlane } from "@/lib/control-plane-client";
 import { invalidAppNameResponse } from "@/lib/validate-name";
+import { logQuery } from "@/lib/diagnostics";
 import { RANGE_SECONDS } from "@/lib/time-ranges";
 
 export const dynamic = "force-dynamic";
@@ -63,18 +64,7 @@ export async function GET(
   }
 
   try {
-    // Build LogQL query
-    let logql = `{namespace="${namespace}",pod=~"${name}.*"}`;
-
-    if (level) {
-      logql += ` | json | level=~"${level}"`;
-    }
-
-    if (filter) {
-      // Escape regex special chars for line filter
-      const escaped = filter.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      logql += ` |= "${escaped}"`;
-    }
+    const logql = logQuery(namespace, name, { filter, level });
 
     const now = Date.now();
     const seconds = RANGE_SECONDS[range] || 3600;

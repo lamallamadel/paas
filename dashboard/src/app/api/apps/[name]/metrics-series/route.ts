@@ -6,18 +6,7 @@ import { invalidAppNameResponse } from "@/lib/validate-name";
 
 export const dynamic = "force-dynamic";
 
-const QUERIES: Record<string, (ns: string, app: string) => string> = {
-  cpu: (ns, app) =>
-    `sum(rate(container_cpu_usage_seconds_total{namespace="${ns}",pod=~"${app}.*",container!=""}[5m]))`,
-  memory: (ns, app) =>
-    `sum(container_memory_working_set_bytes{namespace="${ns}",pod=~"${app}.*",container!=""})`,
-  network_rx: (ns, app) =>
-    `sum(rate(container_network_receive_bytes_total{namespace="${ns}",pod=~"${app}.*"}[5m]))`,
-  network_tx: (ns, app) =>
-    `sum(rate(container_network_transmit_bytes_total{namespace="${ns}",pod=~"${app}.*"}[5m]))`,
-  restarts: (ns, app) =>
-    `sum(kube_pod_container_status_restarts_total{namespace="${ns}",pod=~"${app}.*"})`,
-};
+const METRICS = new Set(["cpu", "memory", "network_rx", "network_tx", "restarts"]);
 
 export async function GET(
   request: NextRequest,
@@ -37,7 +26,7 @@ export async function GET(
 
   const range = request.nextUrl.searchParams.get("range") || "1h";
   const metricsParam = request.nextUrl.searchParams.get("metrics") || "cpu,memory";
-  const requestedMetrics = metricsParam.split(",").filter((m) => m in QUERIES);
+  const requestedMetrics = metricsParam.split(",").filter((m) => METRICS.has(m));
 
   if (requestedMetrics.length === 0) {
     return NextResponse.json(

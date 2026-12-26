@@ -50,12 +50,14 @@ def _load_app_contract(root: Path, app_name: str) -> dict[str, Any]:
 
 
 def _metric_query(metric: str, namespace: str, app_name: str) -> str:
+    # Deployment pods are <app>-<replicaset>-<5 characters>: "<app>.*" would also match other apps.
+    pods = f"{app_name}-[a-z0-9]+-[a-z0-9]{{5}}"
     queries = {
-        "cpu": f'sum(rate(container_cpu_usage_seconds_total{{namespace="{namespace}",pod=~"{app_name}.*",container!=""}}[5m]))',
-        "memory": f'sum(container_memory_working_set_bytes{{namespace="{namespace}",pod=~"{app_name}.*",container!=""}})',
-        "network_rx": f'sum(rate(container_network_receive_bytes_total{{namespace="{namespace}",pod=~"{app_name}.*"}}[5m]))',
-        "network_tx": f'sum(rate(container_network_transmit_bytes_total{{namespace="{namespace}",pod=~"{app_name}.*"}}[5m]))',
-        "restarts": f'sum(kube_pod_container_status_restarts_total{{namespace="{namespace}",pod=~"{app_name}.*"}})',
+        "cpu": f'sum(rate(container_cpu_usage_seconds_total{{namespace="{namespace}",pod=~"{pods}",container!=""}}[5m]))',
+        "memory": f'sum(container_memory_working_set_bytes{{namespace="{namespace}",pod=~"{pods}",container!=""}})',
+        "network_rx": f'sum(rate(container_network_receive_bytes_total{{namespace="{namespace}",pod=~"{pods}"}}[5m]))',
+        "network_tx": f'sum(rate(container_network_transmit_bytes_total{{namespace="{namespace}",pod=~"{pods}"}}[5m]))',
+        "restarts": f'sum(kube_pod_container_status_restarts_total{{namespace="{namespace}",pod=~"{pods}"}})',
     }
     return queries[metric]
 
