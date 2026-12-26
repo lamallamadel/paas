@@ -2,117 +2,91 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  extractOperationSummary,
-  isPendingOperation,
-  type OperationSummaryInfo,
-} from "@/lib/operation-result";
+import { field, primaryButton } from "@/components/detail";
 import { OperationSummary } from "@/components/operation-summary";
+import { NAME, NAME_HELP } from "@/lib/app-draft";
+import { extractOperationSummary, isPendingOperation, type OperationSummaryInfo } from "@/lib/operation-result";
 
 export default function CreateProjectPage() {
   const router = useRouter();
   const [name, setName] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [lastOperation, setLastOperation] = useState<OperationSummaryInfo | null>(null);
+  const [operation, setOperation] = useState<OperationSummaryInfo | null>(null);
 
-  const nameValid = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(name);
+  const invalid = name !== "" && !NAME.test(name);
+  const busy = submitting || isPendingOperation(operation);
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!nameValid) return;
-
+  async function create(event: React.FormEvent) {
+    event.preventDefault();
+    if (!NAME.test(name) || busy) return;
     setSubmitting(true);
     setError(null);
-    setLastOperation(null);
-
+    setOperation(null);
     try {
       const response = await fetch("/api/projects", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name }),
       });
-
       const data = await response.json();
-      const operation = extractOperationSummary(data);
-
-      if (!response.ok) {
-        throw new Error(data.error || "Failed to create project");
-      }
-
-      if (operation && isPendingOperation(operation)) {
-        setLastOperation(operation);
-        return;
-      }
-
-      router.push(`/projects/${name}`);
+      if (!response.ok) throw new Error(data.error);
+      const accepted = extractOperationSummary(data);
+      if (isPendingOperation(accepted)) setOperation(accepted);
+      else router.push(`/projects/${name}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create project");
+      setError((err instanceof Error && err.message) || "Le projet n’a pas pu être créé.");
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <div className="max-w-lg mx-auto space-y-6">
+    <div className="max-w-lg space-y-8">
       <div>
-        <h1 className="text-2xl font-bold">Create Project</h1>
-        <p className="mt-1 text-sm text-[var(--color-text-muted)]">
-          Creates a project.yaml contract with default quotas and network
-          policies.
+        <h1 className="text-[28px] font-semibold leading-tight">Nouveau projet</h1>
+        <p className="mt-1.5 text-sm text-[var(--color-text-muted)]">
+          Un projet regroupe des applications et leurs services, isolés des autres projets.
         </p>
       </div>
 
+      <form onSubmit={create} className="space-y-6">
+        <label className="block text-sm font-medium">
+          <span className="mb-2 block">Nom du projet</span>
+          <input
+            value={name}
+            onChange={(event) => setName(event.target.value.toLowerCase())}
+            disabled={busy}
+            required
+            autoFocus
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            aria-invalid={invalid}
+            aria-describedby="project-name-help"
+            className={field}
+          />
+        </label>
+        <p
+          id="project-name-help"
+          className={`-mt-4 text-sm ${invalid ? "text-[var(--color-error)]" : "text-[var(--color-text-muted)]"}`}
+        >
+          {NAME_HELP} Il ne pourra pas être changé.
+        </p>
+        <button type="submit" disabled={!NAME.test(name) || busy} className={primaryButton}>
+          Créer le projet
+        </button>
+      </form>
+
       <OperationSummary
-        operation={lastOperation}
+        operation={operation}
         action="create-project"
         target={name}
         requesting={submitting}
         error={error}
         onSucceeded={() => router.push(`/projects/${name}`)}
-        onFailed={(operation) => {
-          setError(operation.error || operation.operationSummary || "Failed to create project");
-        }}
+        onFailed={setOperation}
       />
-
-      {error && (
-        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-400">
-          {error}
-        </div>
-      )}
-
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <label
-            htmlFor="project-name"
-            className="block text-sm font-medium mb-1"
-          >
-            Project name
-          </label>
-          <input
-            id="project-name"
-            type="text"
-            value={name}
-            onChange={(e) => setName(e.target.value.toLowerCase())}
-            placeholder="my-project"
-            className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-sm focus:border-[var(--color-accent)] focus:outline-none"
-            required
-            pattern="^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$"
-          />
-          <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-            Lowercase letters, digits, and dashes. Must start and end with
-            alphanumeric.
-          </p>
-        </div>
-
-        <button
-          type="submit"
-          disabled={!nameValid || submitting}
-          className="w-full rounded-lg bg-[var(--color-accent)] px-4 py-2 text-sm font-medium text-[var(--color-text-inverse)] hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {submitting ? "Creating..." : "Create Project"}
-        </button>
-      </form>
     </div>
   );
 }

@@ -1,645 +1,342 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
-import { type SourceType } from "@/lib/contract-draft";
-import { ContractPreview } from "./contract-preview";
-import { useToast } from "./toast-provider";
+import { useSession } from "next-auth/react";
+import { draftErrors, emptyDraft, NAME_HELP, sourceReady, type AppDraft } from "@/lib/app-draft";
+import { canPerformAction } from "@/lib/permissions";
+import { field, primaryButton, secondaryButton } from "./detail";
+import { panel } from "./project-list";
+import { StatusText } from "./status-text";
 
-interface GitHubRepo {
-  full_name: string;
-  html_url: string;
-  default_branch: string;
-  private: boolean;
-  description: string | null;
-}
+type Repo = { full_name: string; html_url: string; default_branch: string };
+type Check = { state: "ok" | "error" | "unavailable"; errors: string[]; yaml: string };
 
-interface FormData {
-  name: string;
-  profile: "default" | "nginx";
-  sourceType: SourceType;
-  image: string;
-  repo: string;
-  ref: string;
-  dockerfile: string;
-  context: string;
-  registry: string;
-  port: string;
-  host: string;
-  replicas: string;
-  cpuRequest: string;
-  cpuLimit: string;
-  memoryRequest: string;
-  memoryLimit: string;
-}
+const SOURCES = [
+  { value: "image", label: "Image existante", description: "Déjà publiée dans un registre" },
+  { value: "git", label: "Dépôt Git", description: "L’image est construite par la plateforme" },
+] as const;
 
-export function CreateAppForm({ projectName }: { projectName?: string } = {}) {
+export function CreateAppForm({ projectName }: { projectName: string }) {
   const router = useRouter();
-  const { pushToast } = useToast();
-  const [step, setStep] = useState(1);
-  const [loading, setLoading] = useState(false);
+  const { data: session } = useSession();
+  const [draft, setDraft] = useState<AppDraft>(emptyDraft);
+  const [repos, setRepos] = useState<Repo[]>([]);
+  const [check, setCheck] = useState<Check | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [warning, setWarning] = useState<string | null>(null);
-  const [validationErrors, setValidationErrors] = useState<string[]>([]);
-  const [isValid, setIsValid] = useState<boolean | null>(null);
-  const [previewYaml, setPreviewYaml] = useState("");
-  const [form, setForm] = useState<FormData>({
-    name: "",
-    profile: "default",
-    sourceType: "image",
-    image: "nginx:1.27",
-    repo: "",
-    ref: "main",
-    dockerfile: "Dockerfile",
-    context: ".",
-    registry: "",
-    port: "",
-    host: "",
-    replicas: "1",
-    cpuRequest: "100m",
-    cpuLimit: "500m",
-    memoryRequest: "128Mi",
-    memoryLimit: "512Mi",
-  });
+  const [created, setCreated] = useState<string | null>(null);
+  const repoList = useId();
 
-  const [githubRepos, setGithubRepos] = useState<GitHubRepo[]>([]);
-  const [githubConfigured, setGithubConfigured] = useState(false);
-  const [githubLoading, setGithubLoading] = useState(false);
-  const [githubError, setGithubError] = useState<string | null>(null);
-  const [repoMode, setRepoMode] = useState<"select" | "manual">("select");
-  const [repoSearch, setRepoSearch] = useState("");
-  const [detectingBranch, setDetectingBranch] = useState(false);
+  const errors = draftErrors(draft);
+  const complete = draft.name !== "" && sourceReady(draft) && Object.keys(errors).length === 0;
+  const allowed = !session || canPerformAction("create", session.roles);
 
+  function set<K extends keyof AppDraft>(key: K, value: AppDraft[K]) {
+    setDraft((current) => ({ ...current, [key]: value }));
+  }
+
+  // Suggestions only: without a GitHub token, the address is typed by hand.
+  const git = draft.sourceType === "git";
   useEffect(() => {
-    let active = true;
-    setGithubLoading(true);
-    setGithubError(null);
+    if (!git) return;
     fetch("/api/github/repos")
-      .then((r) => {
-        if (!r.ok) {
-          return r.json().then((data) => {
-            throw new Error(data.error || `GitHub API error (${r.status})`);
-          });
-        }
-        return r.json();
-      })
-      .then((data) => {
-        if (!active) return;
-        setGithubRepos(data.repos ?? []);
-        setGithubConfigured(Boolean(data.configured));
-        if (!data.configured) setRepoMode("manual");
-      })
-      .catch((err) => {
-        if (!active) return;
-        setGithubError(err instanceof Error ? err.message : "Failed to fetch repositories");
-        setRepoMode("manual");
-      })
-      .finally(() => {
-        if (active) setGithubLoading(false);
-      });
-    return () => { active = false; };
-  }, []);
+      .then((response) => (response.ok ? response.json() : { repos: [] }))
+      .then((data) => setRepos(data.repos ?? []))
+      .catch(() => setRepos([]));
+  }, [git]);
 
-  const detectBranch = useCallback(async (repoUrl: string) => {
-    if (!repoUrl) return;
-    setDetectingBranch(true);
-    try {
-      const res = await fetch(`/api/github/branch?repo=${encodeURIComponent(repoUrl)}`);
-      const data = await res.json();
-      if (data.default_branch) {
-        setForm((prev) => ({ ...prev, ref: data.default_branch }));
-      }
-    } catch {
-      // keep current ref value
-    } finally {
-      setDetectingBranch(false);
-    }
-  }, []);
-
-  const filteredRepos = useMemo(() => {
-    if (!repoSearch) return githubRepos;
-    const q = repoSearch.toLowerCase();
-    return githubRepos.filter((r) => r.full_name.toLowerCase().includes(q));
-  }, [githubRepos, repoSearch]);
-
-  const update = (key: keyof FormData, value: string) => {
-    setForm((prev) => ({ ...prev, [key]: value }));
-    setError(null);
-    setWarning(null);
-  };
-
-  const defaultPort = form.profile === "nginx" ? "80" : "8080";
-
-  const isValidName = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(form.name);
-  const hasValidSource =
-    form.sourceType === "image"
-      ? form.image.trim().length > 0
-      : form.sourceType === "git"
-      ? form.repo.trim().length > 0 && form.registry.trim().length > 0
-      : false;
-  const canCreate =
-    form.name.trim().length > 0 &&
-    isValidName &&
-    hasValidSource &&
-    Boolean(form.port || defaultPort) &&
-    Boolean(form.replicas) &&
-    isValid !== false;
-  const canProceed =
-    step === 1
-      ? form.name.trim().length > 0 && isValidName && hasValidSource
-      : step === 2
-      ? Boolean(form.port || defaultPort)
-      : Boolean(form.replicas);
+  async function findBranch() {
+    const repo = draft.repo.trim();
+    if (!repo) return;
+    const known = repos.find((item) => item.html_url === repo)?.default_branch;
+    const branch =
+      known ??
+      (await fetch(`/api/github/branch?repo=${encodeURIComponent(repo)}`)
+        .then((response) => response.json())
+        .then((data) => data.default_branch as string | undefined)
+        .catch(() => undefined));
+    // Keep a branch the user chose.
+    if (branch) setDraft((current) => (current.ref === emptyDraft.ref ? { ...current, ref: branch } : current));
+  }
 
   useEffect(() => {
-    if (!form.name || !isValidName) {
-      setIsValid(null);
-      setValidationErrors([]);
-      setPreviewYaml("");
-      return;
-    }
-
+    setCheck(null);
+    if (!complete) return;
     let active = true;
     const timer = window.setTimeout(async () => {
+      let next: Check;
       try {
         const response = await fetch("/api/contracts/validate", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(form),
+          body: JSON.stringify({ ...draft, projectName }),
         });
         const data = await response.json();
-        if (!active) {
-          return;
-        }
-        setIsValid(Boolean(data.valid));
-        setValidationErrors(data.errors ?? []);
-        setPreviewYaml(typeof data.yaml === "string" ? data.yaml : "");
+        next = response.ok
+          ? { state: data.valid ? "ok" : "error", errors: data.errors ?? [], yaml: data.yaml ?? "" }
+          : { state: "unavailable", errors: [data.detail || data.error].filter(Boolean), yaml: "" };
       } catch {
-        if (active) {
-          setIsValid(false);
-          setValidationErrors(["Unable to validate draft contract"]);
-          setPreviewYaml("");
-        }
+        next = { state: "unavailable", errors: [], yaml: "" };
       }
+      if (active) setCheck(next);
     }, 400);
-
     return () => {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [form, isValidName]);
+  }, [draft, projectName, complete]);
 
-  const handleCreate = async (deploy: boolean) => {
+  async function create(deploy: boolean) {
+    if (check?.state !== "ok" || submitting) return;
+    setSubmitting(true);
     setError(null);
-    setWarning(null);
-
-    if (!canCreate) {
-      const message = "Complete the required creation fields before submitting.";
-      setError(message);
-      pushToast({
-        kind: "error",
-        title: "Creation blocked",
-        description: message,
-      });
-      return;
-    }
-
-    if (form.sourceType === "git" && !deploy) {
-      const message = "Git sources must be created through Create & Deploy.";
-      setError(message);
-      pushToast({
-        kind: "error",
-        title: "Creation blocked",
-        description: message,
-      });
-      return;
-    }
-
-    setLoading(true);
     try {
-      const apiUrl = projectName
-        ? `/api/projects/${projectName}/apps`
-        : "/api/apps";
-      const res = await fetch(apiUrl, {
+      const response = await fetch(`/api/projects/${projectName}/apps`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name: form.name,
-          profile: form.profile,
-          sourceType: form.sourceType,
-          image: form.sourceType === "image" ? form.image || undefined : undefined,
-          repo: form.sourceType === "git" ? form.repo || undefined : undefined,
-          ref: form.sourceType === "git" ? form.ref || undefined : undefined,
-          dockerfile: form.sourceType === "git" ? form.dockerfile || undefined : undefined,
-          context: form.sourceType === "git" ? form.context || undefined : undefined,
-          registry: form.sourceType === "git" ? form.registry || undefined : undefined,
-          port: form.port || undefined,
-          host: form.host || undefined,
-          replicas: form.replicas || undefined,
-          cpuRequest: form.cpuRequest || undefined,
-          cpuLimit: form.cpuLimit || undefined,
-          memoryRequest: form.memoryRequest || undefined,
-          memoryLimit: form.memoryLimit || undefined,
+          ...draft,
+          ...(git ? { image: "" } : { repo: "", registry: "" }),
           deploy,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "Failed to create app");
-        pushToast({
-          kind: "error",
-          title: "Creation failed",
-          description: data.error || "Failed to create app",
-        });
+      const data = await response.json();
+      if (!response.ok) throw new Error([data.error, data.detail].filter(Boolean).join(" : "));
+      if (data.warning) {
+        setCreated(data.warning);
         return;
       }
-      // Cache deploy output for the Deployments > Build Output tab
-      if (deploy && data.output) {
-        sessionStorage.setItem(`deploy-output:${form.name}`, data.output);
-      }
-
-      if (data.warning) {
-        setWarning(data.warning);
-        pushToast({
-          kind: "warning",
-          title: "App created with warning",
-          description: data.warning,
-        });
-      } else {
-        pushToast({
-          kind: "success",
-          title: deploy ? "App created and deploy started" : "App created",
-          description: form.name,
-        });
-      }
-      const basePath = projectName
-        ? `/projects/${projectName}/apps/${form.name}`
-        : "/projects";
-      const redirectUrl = deploy ? `${basePath}/deployments` : basePath;
-      router.push(redirectUrl);
-      router.refresh();
-    } catch {
-      setError("Network error");
-      pushToast({
-        kind: "error",
-        title: "Network error",
-      });
+      router.push(`/projects/${projectName}/apps/${draft.name}${deploy ? "/deployments" : ""}`);
+    } catch (err) {
+      setError((err instanceof Error && err.message) || "L’application n’a pas pu être créée.");
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
-  };
+  }
+
+  if (!allowed) {
+    return <p className={`px-5 py-4 text-sm ${panel}`}>Votre rôle ne permet pas de créer une application.</p>;
+  }
+
+  if (created) {
+    return (
+      <div role="alert" className={`space-y-4 p-5 text-sm ${panel}`}>
+        <h1 className="text-xl font-semibold">{draft.name} est créée, mais pas déployée</h1>
+        <p className="text-[var(--color-text-muted)] [overflow-wrap:anywhere]">{created}</p>
+        <button
+          type="button"
+          onClick={() => router.push(`/projects/${projectName}/apps/${draft.name}/deployments`)}
+          className={primaryButton}
+        >
+          Voir ses déploiements
+        </button>
+      </div>
+    );
+  }
+
+  const input = (key: keyof AppDraft, label: string, extra: Partial<FieldProps> = {}) => (
+    <Field label={label} value={draft[key]} error={errors[key]} onChange={(value) => set(key, value as never)} {...extra} />
+  );
 
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
-      {/* Form */}
-      <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] p-6">
-        <div className="flex items-center gap-2 mb-6">
-          {[1, 2, 3].map((s) => (
-            <button
-              key={s}
-              onClick={() => setStep(s)}
-              className={`w-8 h-8 rounded-full text-sm font-semibold transition-colors ${
-                s === step
-                  ? "bg-[var(--color-accent)] text-[var(--color-text-inverse)]"
-                  : s < step
-                  ? "bg-[var(--color-accent)]/20 text-[var(--color-accent)]"
-                  : "bg-[var(--color-border)] text-[var(--color-text-muted)]"
-              }`}
-            >
-              {s}
-            </button>
-          ))}
-          <span className="text-sm text-[var(--color-text-muted)] ml-2">
-            {step === 1 ? "Identity" : step === 2 ? "Network" : "Resources"}
-          </span>
-        </div>
-
-        {step === 1 && (
-          <div className="space-y-4">
-            <Field
-              label="App Name"
-              value={form.name}
-              onChange={(v) => update("name", v)}
-              placeholder="my-new-app"
-              error={
-                form.name.length > 0 && !isValidName
-                  ? "Lowercase letters, digits, dashes only"
-                  : undefined
-              }
-            />
-            <div>
-              <label className="block text-sm text-[var(--color-text-muted)] mb-2">
-                Source Type
-              </label>
-              <div className="flex gap-3">
-                {(["image", "git", "local"] as const).map((s) => (
-                  <button
-                    key={s}
-                    onClick={() => update("sourceType", s)}
-                    className={`flex-1 px-4 py-2 rounded-lg border text-sm font-medium transition-colors ${
-                      form.sourceType === s
-                        ? "border-[var(--color-accent)] bg-[var(--color-accent)]/15 text-[var(--color-accent)]"
-                        : "border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-[var(--color-text-muted)]"
-                    }`}
-                  >
-                    {s === "image" ? "Image" : s === "git" ? "Git Repo" : "Local"}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <label className="block text-sm text-[var(--color-text-muted)] mb-2">
-                Profile
-              </label>
-              <div className="flex gap-3">
-                {(["default", "nginx"] as const).map((p) => (
-                  <button
-                    key={p}
-                    onClick={() => update("profile", p)}
-                    className={`flex-1 px-4 py-2 rounded-lg border text-sm font-medium transition-colors ${
-                      form.profile === p
-                        ? "border-[var(--color-accent)] bg-[var(--color-accent)]/15 text-[var(--color-accent)]"
-                        : "border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-[var(--color-text-muted)]"
-                    }`}
-                  >
-                    {p.charAt(0).toUpperCase() + p.slice(1)}
-                  </button>
-                ))}
-              </div>
-            </div>
-            {form.sourceType === "image" && (
-              <Field
-                label="Image"
-                value={form.image}
-                onChange={(v) => update("image", v)}
-                placeholder="nginx:1.27"
-              />
-            )}
-            {form.sourceType === "git" && (
-              <div className="space-y-4">
-                {githubError && (
-                  <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-sm text-amber-300">
-                    GitHub integration unavailable: {githubError}.
-                    <span className="block mt-1 text-xs text-[var(--color-text-muted)]">
-                      You can still enter a repository URL manually below. Check that the GITHUB_TOKEN secret is valid and synced.
-                    </span>
-                  </div>
-                )}
-                {githubConfigured && (
-                  <div className="flex gap-2">
-                    {(["select", "manual"] as const).map((m) => (
-                      <button
-                        key={m}
-                        onClick={() => setRepoMode(m)}
-                        className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors ${
-                          repoMode === m
-                            ? "border-[var(--color-accent)] bg-[var(--color-accent)]/15 text-[var(--color-accent)]"
-                            : "border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-[var(--color-text-muted)]"
-                        }`}
-                      >
-                        {m === "select" ? "Select from GitHub" : "Enter URL manually"}
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {repoMode === "select" && githubConfigured ? (
-                  <div>
-                    <label className="block text-sm text-[var(--color-text-muted)] mb-1.5">
-                      Repository
-                    </label>
-                    <input
-                      type="text"
-                      value={repoSearch}
-                      onChange={(e) => setRepoSearch(e.target.value)}
-                      placeholder={githubLoading ? "Loading repos…" : "Search repositories…"}
-                      className="w-full px-3 py-2 rounded-lg bg-[var(--color-bg)] border border-[var(--color-border)] text-sm text-[var(--color-text)] placeholder-[var(--color-text-muted)]/50 focus:outline-none focus:border-[var(--color-accent)] transition-colors"
-                    />
-                    <div className="mt-1 max-h-48 overflow-y-auto rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)]">
-                      {filteredRepos.length === 0 && !githubLoading && (
-                        <div className="px-3 py-2 text-xs text-[var(--color-text-muted)]">
-                          No repos found
-                        </div>
-                      )}
-                      {filteredRepos.map((r) => (
-                        <button
-                          key={r.full_name}
-                          onClick={() => {
-                            update("repo", r.html_url);
-                            update("ref", r.default_branch);
-                            setRepoSearch(r.full_name);
-                          }}
-                          className={`w-full text-left px-3 py-2 text-sm hover:bg-[var(--color-surface-hover)] transition-colors flex items-center justify-between ${
-                            form.repo === r.html_url
-                              ? "bg-[var(--color-accent)]/10 text-[var(--color-accent)]"
-                              : "text-[var(--color-text)]"
-                          }`}
-                        >
-                          <span className="truncate">{r.full_name}</span>
-                          <span className="text-xs text-[var(--color-text-muted)] ml-2 shrink-0">
-                            {r.private ? "private" : "public"} · {r.default_branch}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ) : (
-                  <Field
-                    label="Repository URL"
-                    value={form.repo}
-                    onChange={(v) => update("repo", v)}
-                    onBlur={() => detectBranch(form.repo)}
-                    placeholder="https://github.com/user/app.git"
-                  />
-                )}
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Field
-                    label={detectingBranch ? "Branch / Ref (detecting…)" : "Branch / Ref"}
-                    value={form.ref}
-                    onChange={(v) => update("ref", v)}
-                    placeholder="main"
-                  />
-                  <Field
-                    label="Dockerfile"
-                    value={form.dockerfile}
-                    onChange={(v) => update("dockerfile", v)}
-                    placeholder="Dockerfile"
-                  />
-                </div>
-                <Field
-                  label="Registry"
-                  value={form.registry}
-                  onChange={(v) => update("registry", v)}
-                  placeholder="ghcr.io/your-org"
-                />
-              </div>
-            )}
-            {form.sourceType === "local" && (
-              <div className="p-3 rounded-lg bg-[var(--color-surface-hover)] border border-[var(--color-border)] text-sm text-[var(--color-text-muted)]">
-                Local builds are CLI-only. Use:{" "}
-                <code className="text-[var(--color-text)] bg-[var(--color-bg)] px-1.5 py-0.5 rounded text-xs">
-                  paas.sh create --source local ...
-                </code>
-              </div>
-            )}
-          </div>
-        )}
-
-        {step === 2 && (
-          <div className="space-y-4">
-            <Field
-              label="Port"
-              value={form.port}
-              onChange={(v) => update("port", v)}
-              placeholder={defaultPort}
-              type="number"
-            />
-            <Field
-              label="Host"
-              value={form.host}
-              onChange={(v) => update("host", v)}
-              placeholder={`${form.name || "app"}.dev.local`}
-            />
-          </div>
-        )}
-
-        {step === 3 && (
-          <div className="space-y-4">
-            <Field
-              label="Replicas"
-              value={form.replicas}
-              onChange={(v) => update("replicas", v)}
-              placeholder="1"
-              type="number"
-            />
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field
-                label="CPU Request"
-                value={form.cpuRequest}
-                onChange={(v) => update("cpuRequest", v)}
-                placeholder="100m"
-              />
-              <Field
-                label="CPU Limit"
-                value={form.cpuLimit}
-                onChange={(v) => update("cpuLimit", v)}
-                placeholder="500m"
-              />
-              <Field
-                label="Memory Request"
-                value={form.memoryRequest}
-                onChange={(v) => update("memoryRequest", v)}
-                placeholder="128Mi"
-              />
-              <Field
-                label="Memory Limit"
-                value={form.memoryLimit}
-                onChange={(v) => update("memoryLimit", v)}
-                placeholder="512Mi"
-              />
-            </div>
-          </div>
-        )}
-
-        {error && (
-          <div className="mt-4 p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-sm text-red-400">
-            {error}
-          </div>
-        )}
-
-        {warning && (
-          <div className="mt-4 p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-sm text-amber-300">
-            {warning}
-          </div>
-        )}
-
-        <div className="flex justify-between mt-6">
-          {step > 1 ? (
-            <button
-              onClick={() => setStep(step - 1)}
-              className="px-4 py-2 text-sm rounded-lg border border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface-hover)] transition-colors"
-            >
-              Back
-            </button>
-          ) : (
-            <div />
-          )}
-
-          {step < 3 ? (
-            <button
-              onClick={() => setStep(step + 1)}
-              disabled={!canProceed}
-              className="px-4 py-2 text-sm rounded-lg bg-[var(--color-accent)] text-[var(--color-text-inverse)] hover:bg-[var(--color-accent-hover)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-            >
-              Next
-            </button>
-          ) : (
-            <div className="flex gap-2">
-              <button
-                onClick={() => handleCreate(false)}
-                disabled={loading || !canCreate || form.sourceType === "git"}
-                className="px-4 py-2 text-sm rounded-lg border border-[var(--color-border)] text-[var(--color-text)] hover:bg-[var(--color-surface-hover)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-              >
-                Create only
-              </button>
-              <button
-                onClick={() => handleCreate(true)}
-                disabled={loading || !canCreate}
-                className="px-4 py-2 text-sm rounded-lg bg-[var(--color-accent)] text-[var(--color-text-inverse)] hover:bg-[var(--color-accent-hover)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
-              >
-                {loading && (
-                  <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                )}
-                Create & Deploy
-              </button>
-            </div>
-          )}
-        </div>
+    <div className="space-y-8">
+      <div>
+        <h1 className="text-[28px] font-semibold leading-tight">Nouvelle application</h1>
+        <p className="mt-1.5 text-sm text-[var(--color-text-muted)]">Dans le projet {projectName}.</p>
       </div>
 
-      <ContractPreview
-        yaml={previewYaml}
-        valid={isValid}
-        errors={validationErrors}
-      />
+      <div className="grid gap-10 xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            create(true);
+          }}
+          className="max-w-2xl space-y-6"
+        >
+          {input("name", "Nom", { help: NAME_HELP, required: true })}
+
+          <fieldset>
+            <legend className="pb-2 text-sm font-medium">Origine</legend>
+            <div className="grid rounded-lg border border-[var(--color-border)] py-1 sm:grid-cols-2">
+              {SOURCES.map((source) => (
+                <label key={source.value} className="flex min-h-11 cursor-pointer items-start gap-3 px-4 py-2.5 text-sm">
+                  <input
+                    type="radio"
+                    name="source"
+                    checked={draft.sourceType === source.value}
+                    onChange={() => set("sourceType", source.value)}
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-primary)]"
+                  />
+                  <span>
+                    <span className="block font-medium">{source.label}</span>
+                    <span className="block text-[var(--color-text-muted)]">{source.description}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
+          {git ? (
+            <>
+              {input("repo", "Adresse du dépôt", {
+                help: "Par exemple https://github.com/mon-org/mon-app",
+                required: true,
+                list: repoList,
+                onBlur: findBranch,
+              })}
+              <datalist id={repoList}>
+                {repos.map((repo) => (
+                  <option key={repo.full_name} value={repo.html_url}>
+                    {repo.full_name}
+                  </option>
+                ))}
+              </datalist>
+              {input("registry", "Registre où publier l’image", {
+                help: "Par exemple ghcr.io/mon-org",
+                required: true,
+              })}
+              <div className="grid gap-6 sm:grid-cols-2">
+                {input("ref", "Branche ou tag")}
+                {input("dockerfile", "Dockerfile")}
+              </div>
+              {input("context", "Dossier de construction", { help: "Un point désigne la racine du dépôt." })}
+            </>
+          ) : (
+            input("image", "Image", { help: "Par exemple ghcr.io/mon-org/mon-app:1.0", required: true })
+          )}
+
+          <details className="border-t border-[var(--color-border)] pt-4">
+            <summary className="cursor-pointer text-sm font-medium">Réseau et ressources</summary>
+            <div className="mt-5 grid gap-6 sm:grid-cols-2">
+              {input("port", "Port de l’application", {
+                placeholder: draft.profile === "nginx" ? "80" : "8080",
+                inputMode: "numeric",
+              })}
+              {input("host", "Nom d’hôte", { placeholder: `${draft.name || "application"}.dev.local` })}
+              <div className="sm:col-span-2">{input("replicas", "Instances", { inputMode: "numeric" })}</div>
+              {input("cpuRequest", "CPU réservé")}
+              {input("cpuLimit", "CPU maximum")}
+              {input("memoryRequest", "Mémoire réservée")}
+              {input("memoryLimit", "Mémoire maximum")}
+              <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm sm:col-span-2">
+                <input
+                  type="checkbox"
+                  checked={draft.profile === "nginx"}
+                  onChange={(event) => set("profile", event.target.checked ? "nginx" : "default")}
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-primary)]"
+                />
+                <span>
+                  <span className="block font-medium">L’image est basée sur Nginx</span>
+                  <span className="block text-[var(--color-text-muted)]">
+                    Écoute sur le port 80 et dispose des dossiers temporaires dont Nginx a besoin.
+                  </span>
+                </span>
+              </label>
+            </div>
+          </details>
+
+          {error && (
+            <p role="alert" className={`px-5 py-4 text-sm [overflow-wrap:anywhere] ${panel}`}>
+              {error}
+            </p>
+          )}
+
+          <div className="flex flex-wrap items-center gap-3">
+            <button type="submit" disabled={check?.state !== "ok" || submitting} className={primaryButton}>
+              {submitting ? "Création…" : "Créer et déployer"}
+            </button>
+            {/* A git app has no image until its first deployment builds it. */}
+            {!git && (
+              <button
+                type="button"
+                onClick={() => create(false)}
+                disabled={check?.state !== "ok" || submitting}
+                className={secondaryButton}
+              >
+                Créer sans déployer
+              </button>
+            )}
+          </div>
+        </form>
+
+        <section aria-label="Contrat généré" className="min-w-0">
+          <h2 className="pb-3 text-base font-semibold">Contrat généré</h2>
+          <div role="status" className="pb-3 text-sm">
+            {!complete ? (
+              <span className="text-[var(--color-text-muted)]">
+                {Object.keys(errors).length > 0
+                  ? "Corrigez les champs signalés pour voir le contrat."
+                  : "Indiquez un nom et une origine pour voir le contrat."}
+              </span>
+            ) : !check ? (
+              <StatusText tone="progress">Vérification…</StatusText>
+            ) : check.state === "ok" ? (
+              <StatusText tone="ok">Contrat valide</StatusText>
+            ) : (
+              <>
+                <StatusText tone="error">
+                  {check.state === "error" ? "Contrat refusé" : "La vérification n’a pas abouti"}
+                </StatusText>
+                <ul className="mt-2 space-y-1 [overflow-wrap:anywhere]">
+                  {check.errors.map((text) => (
+                    <li key={text}>{text}</li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
+          {check?.yaml && (
+            <pre
+              tabIndex={0}
+              aria-label="Contrat"
+              className="max-h-[640px] overflow-auto rounded-[14px] border border-[var(--color-border)] bg-[var(--color-surface)] p-5 font-mono text-[13px] leading-relaxed focus-visible:outline-2 focus-visible:outline-[var(--color-primary)]"
+            >
+              {check.yaml}
+            </pre>
+          )}
+        </section>
+      </div>
     </div>
   );
 }
 
-function Field({
-  label,
-  value,
-  onChange,
-  onBlur,
-  placeholder,
-  type = "text",
-  error,
-}: {
+type FieldProps = {
   label: string;
   value: string;
-  onChange: (v: string) => void;
-  onBlur?: () => void;
-  placeholder?: string;
-  type?: string;
+  onChange: (value: string) => void;
   error?: string;
-}) {
+  help?: string;
+} & Pick<
+  React.InputHTMLAttributes<HTMLInputElement>,
+  "placeholder" | "required" | "inputMode" | "list" | "onBlur"
+>;
+
+function Field({ label, value, onChange, error, help, ...input }: FieldProps) {
+  const id = useId();
+  const note = error ?? help;
   return (
-    <div>
-      <label className="block text-sm text-[var(--color-text-muted)] mb-1.5">
+    <div className="text-sm">
+      <label htmlFor={id} className="mb-2 block font-medium">
         {label}
       </label>
       <input
-        type={type}
+        id={id}
         value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onBlur={onBlur}
-        placeholder={placeholder}
-        className={`w-full px-3 py-2 rounded-lg bg-[var(--color-bg)] border text-sm text-[var(--color-text)] placeholder-[var(--color-text-muted)]/50 focus:outline-none focus:border-[var(--color-accent)] transition-colors ${
-          error ? "border-red-500/50" : "border-[var(--color-border)]"
-        }`}
+        onChange={(event) => onChange(event.target.value)}
+        autoComplete="off"
+        autoCapitalize="none"
+        spellCheck={false}
+        aria-invalid={Boolean(error)}
+        aria-describedby={note ? `${id}-note` : undefined}
+        className={field}
+        {...input}
       />
-      {error && <p className="mt-1 text-xs text-red-400">{error}</p>}
+      {note && (
+        <p id={`${id}-note`} className={`mt-1.5 ${error ? "text-[var(--color-error)]" : "text-[var(--color-text-muted)]"}`}>
+          {note}
+        </p>
+      )}
     </div>
   );
 }
