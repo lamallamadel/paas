@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT="${PAAS_REPO_ROOT:-$HOME/garage/paas}"
+ROOT="${PAAS_REPO_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
 TMP="${PAAS_DASHBOARD_CP_SMOKE_WORKTREE:-/tmp/paas-dashboard-control-plane-smoke-$$}"
 pick_port() {
   python3 - <<'PYPORT'
