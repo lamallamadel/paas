@@ -323,3 +323,12 @@ Voir :
 - `ghost-registry.app.yaml`
 - `ghost-deployments.app.yaml`
 - `redis.app.yaml`
+
+## Security guardrails
+
+Both validators apply the rules in `infra/scripts/platform/contract_guardrails.py`:
+
+- Workloads must target a `project-<name>` namespace. First-party platform contracts are listed by name in that file.
+- `extraVolumes` accepts only `configMap`, `emptyDir`, `persistentVolumeClaim` and `secret`.
+- Project contracts cannot set namespace labels reserved by Kubernetes or the platform.
+- Inline apps and `ref` apps follow the same rules. A `ref` must stay inside the repository.

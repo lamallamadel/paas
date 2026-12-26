@@ -42,6 +42,7 @@ configMapGenerator:
       - paas_json.py=runtime/scripts/paas/paas_json.py
   - name: platform-dashboard-runtime-platform
     files:
+      - contract_guardrails.py=runtime/scripts/platform/contract_guardrails.py
       - validate-app-contract.py=runtime/scripts/platform/validate-app-contract.py
       - validate-project-contract.py=runtime/scripts/platform/validate-project-contract.py
       - render-app-bundle.py=runtime/scripts/platform/render-app-bundle.py

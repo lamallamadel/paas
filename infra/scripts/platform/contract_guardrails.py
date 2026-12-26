@@ -1,0 +1,102 @@
+"""Security rules shared by the app and project contract validators.
+
+The operations worker can create workloads in any namespace, so contracts must
+not be able to choose a system namespace or mount node resources.
+"""
+import re
+from pathlib import Path
+
+import yaml
+
+PROJECT_NAMESPACE = re.compile(r"project-[a-z0-9]([a-z0-9-]*[a-z0-9])?")
+
+# First-party contracts allowed outside project-* namespaces.
+PLATFORM_APPS = {
+    "paas-dashboard": "platform-dashboard",
+    "paas-control-plane": "platform-dashboard",
+    "paas-control-plane-operations-worker": "platform-dashboard",
+    "paas-keycloak": "platform-shared",
+    "redis": "platform-shared",
+}
+PLATFORM_PROJECTS = {"dashboard": "platform-dashboard"}
+
+ALLOWED_VOLUME_SOURCES = {"configMap", "emptyDir", "persistentVolumeClaim", "secret"}
+
+
+def _namespace_errors(name, namespace, platform_names, path):
+    if not isinstance(namespace, str):
+        return []  # reported by the JSON schema
+    if PROJECT_NAMESPACE.fullmatch(namespace):
+        return []
+    if isinstance(name, str) and platform_names.get(name) == namespace:
+        return []
+    return [f"- {path}: {namespace!r} is not allowed, use a project-<name> namespace"]
+
+
+def _volume_errors(app, prefix=""):
+    volumes = app.get("extraVolumes")
+    if not isinstance(volumes, list):
+        return []
+    messages = []
+    for i, volume in enumerate(volumes):
+        sources = set(volume) - {"name"} if isinstance(volume, dict) else set()
+        if len(sources) != 1 or not sources <= ALLOWED_VOLUME_SOURCES:
+            found = ", ".join(sorted(map(str, sources))) or "none"
+            messages.append(
+                f"- {prefix}extraVolumes.{i}: exactly one volume type among "
+                f"{', '.join(sorted(ALLOWED_VOLUME_SOURCES))} is required (found: {found})")
+    return messages
+
+
+def app_errors(app):
+    if not isinstance(app, dict):
+        return []
+    return (_namespace_errors(app.get("name"), app.get("namespace"), PLATFORM_APPS, "namespace")
+            + _volume_errors(app))
+
+
+def _reserved_label(key):
+    domain = str(key).split("/", 1)[0] if "/" in str(key) else ""
+    return (domain == "kubernetes.io" or domain.endswith(".kubernetes.io")
+            or key in ("platform.scope", "project.name"))
+
+
+def _ref_errors(ref, repo_root: Path, path):
+    if not isinstance(ref, str):
+        return []
+    target = (repo_root / ref).resolve()
+    if not target.is_relative_to(repo_root.resolve()):
+        return [f"- {path}.ref: must stay inside the repository: {ref}"]
+    if not target.is_file():
+        return []  # reported by the renderer
+    try:
+        app = yaml.safe_load(target.read_text())
+    except (OSError, UnicodeDecodeError, yaml.YAMLError):
+        return [f"- {path}.ref: cannot be read as YAML: {ref}"]
+    return [f"- {path}.ref ({ref}): {message[2:]}" for message in app_errors(app)]
+
+
+def project_errors(project, repo_root: Path):
+    if not isinstance(project, dict):
+        return []
+    name = project.get("name")
+    config = project.get("namespace")
+    config = config if isinstance(config, dict) else {}
+    prefix = "platform" if project.get("scope") == "platform" else "project"
+    namespace = config.get("name") or f"{prefix}-{name}"
+
+    messages = _namespace_errors(name, namespace, PLATFORM_PROJECTS, "namespace")
+    labels = config.get("labels")
+    for key in labels if isinstance(labels, dict) else ():
+        if _reserved_label(key):
+            messages.append(f"- namespace.labels: {key} is reserved by the platform")
+
+    apps = project.get("apps")
+    for i, app in enumerate(apps if isinstance(apps, list) else ()):
+        if not isinstance(app, dict):
+            continue
+        if "ref" in app:
+            messages += _ref_errors(app["ref"], repo_root, f"apps.{i}")
+        else:
+            messages += _volume_errors(app, f"apps.{i}.")
+    return messages
