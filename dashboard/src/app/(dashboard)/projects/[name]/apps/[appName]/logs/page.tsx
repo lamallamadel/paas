@@ -1,11 +1,11 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { LogViewer } from "@/components/log-viewer";
+import { LogPanel } from "@/components/log-panel";
 
 export default function ProjectAppLogsPage() {
   const params = useParams();
   const appName = params.appName as string;
 
-  return <LogViewer appName={appName} />;
+  return <LogPanel appName={appName} />;
 }

@@ -1,290 +1,191 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { axisTicks, formatQuantity, splitAtGaps, type Metric, type Point } from "@/lib/diagnostics";
 
-export interface SeriesData {
-  metric: string;
-  values: [number, string][];
-}
+const HEIGHT = 200;
+const PAD = { top: 16, right: 16, bottom: 26, left: 58 };
+const LONG_RANGE = 26 * 3600;
 
-interface MetricsChartProps {
-  series: SeriesData[];
-  height?: number;
-  formatValue?: (metric: string, value: number) => string;
-  colors?: Record<string, string>;
-}
+const hour = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" });
+const day = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" });
+const full = new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short" });
+const at = (seconds: number) => new Date(seconds * 1000);
 
-const DEFAULT_COLORS: Record<string, string> = {
-  cpu: "#10b981",
-  memory: "#6366f1",
-  network_rx: "#06b6d4",
-  network_tx: "#f59e0b",
-  restarts: "#ef4444",
-};
-
-const LABELS: Record<string, string> = {
-  cpu: "CPU",
-  memory: "Memory",
-  network_rx: "Net In",
-  network_tx: "Net Out",
-  restarts: "Restarts",
-};
-
-function defaultFormat(metric: string, value: number): string {
-  if (metric === "memory") {
-    if (value > 1_073_741_824) return `${(value / 1_073_741_824).toFixed(1)}Gi`;
-    if (value > 1_048_576) return `${(value / 1_048_576).toFixed(0)}Mi`;
-    return `${(value / 1024).toFixed(0)}Ki`;
-  }
-  if (metric === "cpu") {
-    if (value < 0.001) return `${(value * 1_000_000).toFixed(0)}n`;
-    if (value < 1) return `${(value * 1000).toFixed(0)}m`;
-    return value.toFixed(2);
-  }
-  if (metric.startsWith("network")) {
-    if (value > 1_000_000) return `${(value / 1_000_000).toFixed(1)}MB/s`;
-    if (value > 1000) return `${(value / 1000).toFixed(1)}KB/s`;
-    return `${value.toFixed(0)}B/s`;
-  }
-  return value.toFixed(0);
-}
-
+/** One metric over time, on its own scale, with the limit of the app when it is in sight. */
 export function MetricsChart({
-  series,
-  height = 200,
-  formatValue = defaultFormat,
-  colors = DEFAULT_COLORS,
-}: MetricsChartProps) {
-  const svgRef = useRef<SVGSVGElement>(null);
-  const [tooltip, setTooltip] = useState<{
-    x: number;
-    y: number;
-    metric: string;
-    value: number;
-    time: Date;
-  } | null>(null);
+  metric,
+  title,
+  points,
+  limit,
+}: {
+  metric: Metric;
+  title: string;
+  points: Point[];
+  limit: number | null;
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(600);
+  const [active, setActive] = useState<number | null>(null);
 
-  const padding = { top: 8, right: 12, bottom: 24, left: 56 };
-  const chartWidth = 600;
-  const innerW = chartWidth - padding.left - padding.right;
-  const innerH = height - padding.top - padding.bottom;
+  useEffect(() => {
+    if (!box.current) return;
+    const observer = new ResizeObserver(([entry]) => setWidth(Math.max(entry.contentRect.width, 240)));
+    observer.observe(box.current);
+    return () => observer.disconnect();
+  }, []);
 
-  // Compute time range across all series
-  let tMin = Infinity;
-  let tMax = -Infinity;
-  for (const s of series) {
-    for (const [ts] of s.values) {
-      if (ts < tMin) tMin = ts;
-      if (ts > tMax) tMax = ts;
-    }
-  }
-  if (tMin === Infinity) tMin = tMax = Date.now() / 1000;
-  const tRange = tMax - tMin || 1;
+  const highest = Math.max(...points.map((point) => point.value));
+  // A limit far above the usage would flatten the line: it is then only written in the caption.
+  const showLimit = limit !== null && highest > limit / 4;
+  const ticks = axisTicks(metric, showLimit ? Math.max(highest, limit) : highest);
+  const top = ticks[ticks.length - 1];
+  const start = points[0].time;
+  const span = points[points.length - 1].time - start || 1;
+  const plotWidth = width - PAD.left - PAD.right;
+  const plotHeight = HEIGHT - PAD.top - PAD.bottom;
+  const x = (time: number) => PAD.left + ((time - start) / span) * plotWidth;
+  const y = (value: number) => PAD.top + plotHeight * (1 - value / top);
+  const labels = width < 480 ? 3 : 5;
+  const shown = active === null ? null : points[Math.min(active, points.length - 1)];
+  const last = points[points.length - 1];
 
-  // Build paths per series
-  const paths = series.map((s) => {
-    let vMax = 0;
-    for (const [, v] of s.values) {
-      const n = parseFloat(v);
-      if (n > vMax) vMax = n;
-    }
-    vMax = vMax || 1;
-
-    const points = s.values.map(([ts, v]) => {
-      const x = padding.left + ((ts - tMin) / tRange) * innerW;
-      const y = padding.top + innerH - (parseFloat(v) / vMax) * innerH;
-      return { x, y, ts, val: parseFloat(v) };
+  function follow(event: React.PointerEvent<SVGSVGElement>) {
+    const left = event.clientX - event.currentTarget.getBoundingClientRect().left;
+    const time = start + ((left - PAD.left) / plotWidth) * span;
+    let nearest = 0;
+    points.forEach((point, index) => {
+      if (Math.abs(point.time - time) < Math.abs(points[nearest].time - time)) nearest = index;
     });
-
-    const d = points
-      .map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`)
-      .join(" ");
-
-    return { metric: s.metric, d, points, vMax, color: colors[s.metric] || "#8b5cf6" };
-  });
-
-  // Time axis labels
-  const timeLabels: { x: number; label: string }[] = [];
-  const labelCount = 5;
-  for (let i = 0; i <= labelCount; i++) {
-    const ts = tMin + (tRange * i) / labelCount;
-    const date = new Date(ts * 1000);
-    const x = padding.left + (i / labelCount) * innerW;
-    const hh = date.getHours().toString().padStart(2, "0");
-    const mm = date.getMinutes().toString().padStart(2, "0");
-    timeLabels.push({ x, label: `${hh}:${mm}` });
+    setActive(nearest);
   }
 
-  const handleMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
-    const svg = svgRef.current;
-    if (!svg || paths.length === 0) return;
-    const rect = svg.getBoundingClientRect();
-    const scaleX = chartWidth / rect.width;
-    const mouseX = (e.clientX - rect.left) * scaleX;
-
-    let closest: typeof tooltip = null;
-    let minDist = Infinity;
-
-    for (const path of paths) {
-      for (const pt of path.points) {
-        const dist = Math.abs(pt.x - mouseX);
-        if (dist < minDist) {
-          minDist = dist;
-          closest = {
-            x: pt.x,
-            y: pt.y,
-            metric: path.metric,
-            value: pt.val,
-            time: new Date(pt.ts * 1000),
-          };
-        }
-      }
-    }
-
-    if (closest && minDist < innerW / 20) {
-      setTooltip(closest);
-    } else {
-      setTooltip(null);
-    }
-  };
-
-  if (series.length === 0 || series.every((s) => s.values.length === 0)) {
-    return (
-      <div
-        className="flex items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] text-sm text-[var(--color-text-muted)]"
-        style={{ height }}
-      >
-        No metrics data available
-      </div>
-    );
+  function move(event: React.KeyboardEvent) {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    setActive((current) => Math.min(Math.max((current ?? points.length - 1) + step, 0), points.length - 1));
   }
 
   return (
-    <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] overflow-hidden">
-      {/* Legend */}
-      <div className="px-4 py-2 border-b border-[var(--color-border)] flex items-center gap-4 flex-wrap">
-        {paths.map((p) => (
-          <span key={p.metric} className="flex items-center gap-1.5 text-xs">
-            <span
-              className="inline-block w-2.5 h-0.5 rounded-full"
-              style={{ backgroundColor: p.color }}
-            />
-            {LABELS[p.metric] || p.metric}
-          </span>
-        ))}
-      </div>
-
-      {/* Chart */}
-      <div className="p-2">
+    <figure className="min-w-0 rounded-[14px] border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
+      <figcaption className="flex flex-wrap items-baseline justify-between gap-x-4 text-sm">
+        <span className="font-semibold">{title}</span>
+        <span className="text-[var(--color-text-muted)]" aria-live="polite">
+          {shown ? (
+            <>
+              <strong className="text-[var(--color-text)]">{formatQuantity(metric, shown.value)}</strong> le{" "}
+              {full.format(at(shown.time))}
+            </>
+          ) : limit !== null ? (
+            `Limite ${formatQuantity(metric, limit)}`
+          ) : (
+            "Sans limite"
+          )}
+        </span>
+      </figcaption>
+      <div ref={box} className="mt-3">
         <svg
-          ref={svgRef}
-          viewBox={`0 0 ${chartWidth} ${height}`}
-          className="w-full"
-          style={{ height }}
-          onMouseMove={handleMouseMove}
-          onMouseLeave={() => setTooltip(null)}
+          width={width}
+          height={HEIGHT}
+          role="img"
+          aria-label={`${title}, dernière valeur ${formatQuantity(metric, last.value)}, maximum ${formatQuantity(metric, highest)}. Flèches gauche et droite pour lire les valeurs.`}
+          tabIndex={0}
+          onPointerMove={follow}
+          onPointerDown={follow}
+          onPointerLeave={() => setActive(null)}
+          onKeyDown={move}
+          onBlur={() => setActive(null)}
+          className="block max-w-full touch-pan-y rounded focus-visible:outline-2 focus-visible:outline-[var(--color-primary)]"
         >
-          {/* Grid lines */}
-          {[0, 0.25, 0.5, 0.75, 1].map((frac) => {
-            const y = padding.top + innerH * (1 - frac);
+          {ticks.map((tick) => (
+            <g key={tick}>
+              <line x1={PAD.left} x2={width - PAD.right} y1={y(tick)} y2={y(tick)} stroke="var(--color-border)" />
+              <text x={PAD.left - 10} y={y(tick) + 4} textAnchor="end" fontSize={12} fill="var(--color-text-muted)">
+                {formatQuantity(metric, tick)}
+              </text>
+            </g>
+          ))}
+          {Array.from({ length: labels }, (_, index) => {
+            const time = start + (span * index) / (labels - 1);
             return (
-              <line
-                key={frac}
-                x1={padding.left}
-                y1={y}
-                x2={padding.left + innerW}
-                y2={y}
-                stroke="var(--color-border)"
-                strokeWidth={0.5}
-                strokeDasharray={frac === 0 ? "none" : "4,4"}
-              />
+              <text
+                key={index}
+                x={x(time)}
+                y={HEIGHT - 6}
+                textAnchor={index === 0 ? "start" : index === labels - 1 ? "end" : "middle"}
+                fontSize={12}
+                fill="var(--color-text-muted)"
+              >
+                {(span > LONG_RANGE ? day : hour).format(at(time))}
+              </text>
             );
           })}
-
-          {/* Y-axis labels (for first series) */}
-          {paths.length > 0 &&
-            [0, 0.5, 1].map((frac) => {
-              const y = padding.top + innerH * (1 - frac);
-              const val = paths[0].vMax * frac;
-              return (
-                <text
-                  key={frac}
-                  x={padding.left - 6}
-                  y={y + 3}
-                  textAnchor="end"
-                  fill="var(--color-text-muted)"
-                  fontSize={9}
-                  fontFamily="monospace"
-                >
-                  {formatValue(paths[0].metric, val)}
-                </text>
-              );
-            })}
-
-          {/* X-axis labels */}
-          {timeLabels.map((tl, i) => (
-            <text
-              key={i}
-              x={tl.x}
-              y={height - 4}
-              textAnchor="middle"
-              fill="var(--color-text-muted)"
-              fontSize={9}
-              fontFamily="monospace"
-            >
-              {tl.label}
-            </text>
-          ))}
-
-          {/* Data lines */}
-          {paths.map((p) => (
-            <path
-              key={p.metric}
-              d={p.d}
-              fill="none"
-              stroke={p.color}
-              strokeWidth={1.5}
-              strokeLinejoin="round"
-              strokeLinecap="round"
-            />
-          ))}
-
-          {/* Tooltip crosshair + dot */}
-          {tooltip && (
-            <>
+          {showLimit && (
+            <g>
               <line
-                x1={tooltip.x}
-                y1={padding.top}
-                x2={tooltip.x}
-                y2={padding.top + innerH}
+                x1={PAD.left}
+                x2={width - PAD.right}
+                y1={y(limit)}
+                y2={y(limit)}
                 stroke="var(--color-text-muted)"
-                strokeWidth={0.5}
-                strokeDasharray="3,3"
-              />
-              <circle
-                cx={tooltip.x}
-                cy={tooltip.y}
-                r={3}
-                fill={colors[tooltip.metric] || "#8b5cf6"}
-                stroke="var(--color-surface)"
                 strokeWidth={1.5}
+                strokeDasharray="6 4"
               />
-            </>
+              <text x={width - PAD.right} y={y(limit) - 5} textAnchor="end" fontSize={12} fill="var(--color-text-muted)">
+                Limite {formatQuantity(metric, limit)}
+              </text>
+            </g>
           )}
+          {splitAtGaps(points).map((part) =>
+            part.length === 1 ? (
+              <circle key={part[0].time} cx={x(part[0].time)} cy={y(part[0].value)} r={2} fill="var(--color-primary)" />
+            ) : (
+              <polyline
+                key={part[0].time}
+                points={part.map((point) => `${x(point.time).toFixed(1)},${y(point.value).toFixed(1)}`).join(" ")}
+                fill="none"
+                stroke="var(--color-primary)"
+                strokeWidth={2}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              />
+            )
+          )}
+          {shown && (
+            <line x1={x(shown.time)} x2={x(shown.time)} y1={PAD.top} y2={HEIGHT - PAD.bottom} stroke="var(--color-text-muted)" />
+          )}
+          <circle
+            cx={x((shown ?? last).time)}
+            cy={y((shown ?? last).value)}
+            r={4}
+            fill="var(--color-primary)"
+            stroke="var(--color-surface)"
+            strokeWidth={2}
+          />
         </svg>
-
-        {/* Tooltip overlay */}
-        {tooltip && (
-          <div className="px-4 pb-1 text-xs text-[var(--color-text-muted)] font-mono">
-            {LABELS[tooltip.metric] || tooltip.metric}:{" "}
-            <span className="text-[var(--color-text)]">
-              {formatValue(tooltip.metric, tooltip.value)}
-            </span>
-            {" at "}
-            {tooltip.time.toLocaleTimeString()}
-          </div>
-        )}
       </div>
-    </div>
+      <details className="mt-2 text-sm">
+        <summary className="cursor-pointer text-[var(--color-text-muted)]">Voir les valeurs</summary>
+        <div className="mt-2 max-h-60 overflow-y-auto">
+          <table className="w-full tabular-nums">
+            <thead className="text-left text-[var(--color-text-muted)]">
+              <tr>
+                <th className="py-1.5 font-medium">Date</th>
+                <th className="py-1.5 text-right font-medium">{title}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[...points].reverse().map((point) => (
+                <tr key={point.time} className="border-t border-[var(--color-border)]">
+                  <td className="py-1.5">{full.format(at(point.time))}</td>
+                  <td className="py-1.5 text-right">{formatQuantity(metric, point.value)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </figure>
   );
 }

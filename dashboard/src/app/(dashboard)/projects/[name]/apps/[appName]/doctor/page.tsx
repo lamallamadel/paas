@@ -5,5 +5,5 @@ import { DoctorView } from "@/components/doctor-view";
 
 export default function ProjectAppDoctorPage() {
   const params = useParams();
-  return <DoctorView appName={params.appName as string} />;
+  return <DoctorView url={`/api/apps/${params.appName}/doctor`} />;
 }

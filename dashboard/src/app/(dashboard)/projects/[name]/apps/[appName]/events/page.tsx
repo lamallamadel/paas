@@ -1,9 +1,9 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { EventsView } from "@/components/events-view";
+import { EventList } from "@/components/event-list";
 
 export default function ProjectAppEventsPage() {
   const params = useParams();
-  return <EventsView appName={params.appName as string} />;
+  return <EventList url={`/api/apps/${params.appName}/events`} />;
 }

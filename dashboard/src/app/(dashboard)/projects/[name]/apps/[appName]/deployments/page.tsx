@@ -5,7 +5,5 @@ import { DeploymentsView } from "@/components/deployments-view";
 
 export default function ProjectAppDeploymentsPage() {
   const params = useParams();
-  const appName = params.appName as string;
-
-  return <DeploymentsView appName={appName} />;
+  return <DeploymentsView projectName={params.name as string} appName={params.appName as string} />;
 }

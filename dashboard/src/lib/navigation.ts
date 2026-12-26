@@ -15,6 +15,7 @@ import {
   Box,
   Database,
   Network,
+  ScrollText,
 } from "lucide-react";
 
 export type NavItem = {
@@ -33,6 +34,7 @@ export const globalNav: NavItem[] = [
 export const appTabs: NavItem[] = [
   { label: "Vue d’ensemble", href: "", icon: Eye },
   { label: "Déploiements", href: "/deployments", icon: Rocket },
+  { label: "Logs", href: "/logs", icon: ScrollText },
   { label: "Observabilité", href: "/observability", icon: Activity },
   { label: "Événements", href: "/events", icon: CalendarDays },
   { label: "Manifestes", href: "/manifests", icon: FileCode },
