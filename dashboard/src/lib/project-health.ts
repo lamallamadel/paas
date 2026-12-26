@@ -84,7 +84,7 @@ export function serviceState(project: ProjectInfo, service: string): HealthState
 }
 
 const OPERATION_LABELS: Record<string, string> = {
-  "platform.restart": "Redémarrage de la plateforme",
+  "platform.restart": "Redémarrage d’un composant",
   "app.build": "Construction",
   "app.deploy": "Déploiement",
   "app.refresh": "Actualisation",

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import type { OperationsListPayload } from "@/lib/control-plane-client";
+import { formatDate, type Operation, type OperationsPage } from "@/lib/operations";
 import { operationLabel } from "@/lib/project-health";
 import { ApiError, apiGet } from "@/lib/ui-api";
 import { StatusText, type StatusTone } from "./status-text";
@@ -14,20 +14,13 @@ const display: Record<string, { tone: StatusTone; label: string }> = {
   failed: { tone: "error", label: "Échouée" },
 };
 
-const dateFormat = new Intl.DateTimeFormat("fr-FR", {
-  day: "numeric",
-  month: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-});
-
-function formatDate(value?: string): string {
-  const date = value ? new Date(value) : null;
-  return date && !Number.isNaN(date.getTime()) ? dateFormat.format(date) : "Date inconnue";
+export function OperationStatus({ status }: { status: string }) {
+  const { tone, label } = display[status] ?? { tone: "unknown" as const, label: status };
+  return <StatusText tone={tone}>{label}</StatusText>;
 }
 
 export function RecentOperations() {
-  const [operations, setOperations] = useState<OperationsListPayload["operations"] | null>(null);
+  const [operations, setOperations] = useState<Operation[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -35,7 +28,7 @@ export function RecentOperations() {
 
     const load = async () => {
       try {
-        const payload = await apiGet<OperationsListPayload>("/api/operations?limit=5");
+        const payload = await apiGet<OperationsPage>("/api/operations?limit=5");
         if (!active) return;
         setOperations(payload.operations ?? []);
         setError(null);
@@ -77,7 +70,6 @@ export function RecentOperations() {
       ) : (
         <ul className="divide-y divide-[var(--color-border)]">
           {operations.map((operation) => {
-            const status = display[operation.status] ?? { tone: "unknown" as const, label: operation.status };
             return (
               <li key={operation.operationId} className="flex items-start justify-between gap-4 py-3">
                 <div className="min-w-0">
@@ -88,7 +80,7 @@ export function RecentOperations() {
                     {formatDate(operation.createdAt)}
                   </div>
                 </div>
-                <StatusText tone={status.tone}>{status.label}</StatusText>
+                <OperationStatus status={operation.status} />
               </li>
             );
           })}

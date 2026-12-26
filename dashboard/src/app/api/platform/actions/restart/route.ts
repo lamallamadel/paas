@@ -42,13 +42,17 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json();
   const name = body?.name;
+  const namespace = body?.namespace;
   const dryRun = body?.dryRun === true;
 
   if (!name || typeof name !== "string") {
     return NextResponse.json({ error: "missing name" }, { status: 400 });
   }
+  if (!namespace || typeof namespace !== "string") {
+    return NextResponse.json({ error: "missing namespace" }, { status: 400 });
+  }
 
-  const controlPlaneResult = await restartPlatformDeploymentViaControlPlane({ name, dryRun }).catch(() => null);
+  const controlPlaneResult = await restartPlatformDeploymentViaControlPlane({ name, namespace, dryRun }).catch(() => null);
   if (!controlPlaneResult) {
     auditAction({
       action: "platform-restart",
