@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { duration, isStalled, operationDetails, operationHref } from "../operations";
-import { restartableDeployments, summarizePlatform, type PlatformPod } from "../platform";
+import { PLATFORM_MODULES, restartableDeployments, summarizePlatform, type PlatformPod } from "../platform";
 
 const pod = (changes: Partial<PlatformPod>): PlatformPod => ({
   name: "redis-1",
@@ -30,6 +30,15 @@ describe("platform summary", () => {
 
   it("says when everything works", () => {
     expect(summarizePlatform(["ok", "ok"])).toEqual({ tone: "ok", title: "Tout fonctionne" });
+  });
+});
+
+describe("platform components", () => {
+  it("each have an API route", async () => {
+    const { existsSync } = await import("node:fs");
+    for (const { name } of PLATFORM_MODULES) {
+      expect(existsSync(`src/app/api/platform/${name}/route.ts`), name).toBe(true);
+    }
   });
 });
 
