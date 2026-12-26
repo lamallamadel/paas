@@ -1,14 +1,17 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  appHealth,
   appState,
   describeIssue,
   operationLabel,
   projectState,
+  readableWarning,
+  serviceState,
   sortByUrgency,
   summarizeProjects,
 } from "@/lib/project-health";
-import type { AppStatus, LivePod, ProjectInfo } from "@/lib/types";
+import type { AppInfo, AppStatus, LivePod, ProjectInfo } from "@/lib/types";
 
 function project(name: string, status: AppStatus, warnings: string[] = []) {
   return { name, status, warnings } as ProjectInfo;
@@ -135,5 +138,76 @@ describe("appState", () => {
   it("never claims that an app without a deployment is running", () => {
     expect(appState(withDeployment(1, 1), "worker")).toEqual({ state: "idle", replicas: null });
     expect(appState(project("a", "unknown", offline), "web")).toEqual({ state: "unknown", replicas: null });
+  });
+});
+
+function pod(name: string, ready: boolean, waitingReason?: string) {
+  return {
+    name, phase: "Running", readyContainers: ready ? 1 : 0, totalContainers: 1, restartCount: 0, waitingReason,
+  } as LivePod;
+}
+
+describe("appHealth", () => {
+  function app(ready: number, replicas: number, pods: LivePod[] = [], warnings: string[] = []) {
+    const deployments = replicas === 0 ? [] : [{ name: "web", replicas, readyReplicas: ready }];
+    return { name: "web", status: "unknown", warnings, live: { deployments, pods } } as unknown as AppInfo;
+  }
+
+  it("follows the replicas", () => {
+    expect(appHealth(app(2, 2))).toEqual({ state: "running", replicas: "2/2", issue: null });
+    expect(appHealth(app(1, 2))).toEqual({ state: "pending", replicas: "1/2", issue: "Démarrage incomplet" });
+  });
+
+  it("names the pod that blocks the app", () => {
+    expect(appHealth(app(0, 1, [pod("web-1", false, "CrashLoopBackOff")]))).toEqual({
+      state: "error", replicas: "0/1", issue: "web-1 : CrashLoopBackOff",
+    });
+  });
+
+  it("does not call a starting app broken", () => {
+    expect(appHealth(app(0, 1, [pod("web-1", false, "ContainerCreating")])).state).toBe("pending");
+  });
+
+  it("separates never deployed from unknown", () => {
+    expect(appHealth(app(0, 0))).toEqual({ state: "idle", replicas: null, issue: null });
+    expect(appHealth(app(0, 0, [], ["Live app status is not available"]))).toEqual({
+      state: "unknown", replicas: null, issue: "Le cluster ne répond pas",
+    });
+  });
+});
+
+describe("serviceState", () => {
+  function acme(pods: LivePod[], warnings: string[] = []) {
+    const value = project("acme", "running", warnings);
+    value.services = { postgres: "dedicated", redis: "shared" };
+    value.live = { deployments: [], pods, services: [], ingresses: [], pvcs: [] };
+    return value;
+  }
+
+  it("reads a dedicated service from its own pod", () => {
+    expect(serviceState(acme([pod("acme-postgres-0", true)]), "postgres")).toBe("running");
+    expect(serviceState(acme([pod("acme-postgres-0", false, "CrashLoopBackOff")]), "postgres")).toBe("error");
+    expect(serviceState(acme([pod("acme-postgres-0", false)]), "postgres")).toBe("pending");
+  });
+
+  it("ignores pods that only look alike", () => {
+    expect(serviceState(acme([pod("postgres-exporter-0", true)]), "postgres")).toBe("idle");
+  });
+
+  it("does not guess the state of a shared service, or of a cluster that is down", () => {
+    expect(serviceState(acme([]), "redis")).toBeNull();
+    const down = acme([], offline);
+    down.status = "unknown";
+    expect(serviceState(down, "postgres")).toBe("unknown");
+  });
+});
+
+describe("readableWarning", () => {
+  it("explains a missing live state in plain words", () => {
+    expect(readableWarning("Live app status is not available")).toBe("Le cluster ne répond pas");
+    expect(readableWarning("Unable to resolve live app status via control-plane runtime helper: x")).toBe(
+      "Le cluster ne répond pas"
+    );
+    expect(readableWarning("quota exceeded")).toBe("quota exceeded");
   });
 });

@@ -19,13 +19,12 @@ export function AppTabBar({ appName, projectName }: { appName: string; projectNa
             key={tab.label}
             href={href}
             aria-current={active ? "page" : undefined}
-            className={`flex items-center gap-1.5 whitespace-nowrap px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
+            className={`flex items-center gap-1.5 whitespace-nowrap px-3 py-2 text-sm font-medium border-b-2 transition-colors ${
               active
                 ? "border-[var(--color-accent)] text-[var(--color-text)]"
                 : "border-transparent text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
             }`}
           >
-            {tab.icon && <tab.icon size={14} />}
             {tab.label}
           </Link>
         );

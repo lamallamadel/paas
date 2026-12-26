@@ -144,7 +144,6 @@ export function OperationSummary({
 
   useEffect(() => {
     setCurrent(operation);
-    notifiedRef.current = null;
   }, [operation]);
 
   useEffect(() => {
@@ -180,6 +179,7 @@ export function OperationSummary({
   useEffect(() => {
     if (!current?.operationId) return;
 
+    // Never reset: on a retry, the previous result is still current for one render.
     const key = `${current.operationId}:${current.operationStatus || "unknown"}`;
     if (notifiedRef.current === key) return;
 
