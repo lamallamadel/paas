@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -174,7 +175,13 @@ def create_app_contract(
     if project_name and project_contains_app(root, project_name, name):
         raise FileExistsError(f'app "{name}" already exists in project "{project_name}"')
 
-    if write:
+    # Validate first: an invalid contract must not be stored, or its name would be taken.
+    with tempfile.TemporaryDirectory(prefix="paas-control-plane-app-") as tmp:
+        target = Path(tmp) / f"{name}.app.yaml"
+        target.write_text(yaml_text, encoding="utf-8")
+        validation = validate_contract_file(target, "app", root)
+
+    if write and validation.valid:
         raw_target = Path(output_path) if output_path else root / "infra/platform-contract/examples" / f"{name}.app.yaml"
         raw_target = raw_target if raw_target.is_absolute() else root / raw_target
         target = safe_path_under_root(root, raw_target)
@@ -187,7 +194,6 @@ def create_app_contract(
 
         target.write_text(yaml_text, encoding="utf-8")
         upsert_contract_file(root, "app", name, target)
-        validation = validate_contract_file(target, "app", root)
         return AppContractCreateResult(
             success=validation.valid,
             name=name,
@@ -197,13 +203,6 @@ def create_app_contract(
             validation=validation,
             warnings=[],
         )
-
-    import tempfile
-
-    with tempfile.TemporaryDirectory(prefix="paas-control-plane-app-") as tmp:
-        target = Path(tmp) / f"{name}.app.yaml"
-        target.write_text(yaml_text, encoding="utf-8")
-        validation = validate_contract_file(target, "app", root)
 
     return AppContractCreateResult(
         success=validation.valid,

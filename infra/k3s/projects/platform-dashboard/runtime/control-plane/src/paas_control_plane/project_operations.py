@@ -110,14 +110,25 @@ def delete_project_json(root: Path, project_name: str, *, purge: bool = False) -
     payload = _payload(doc)
     payload["purged"] = False
 
-    _validate_project(root, project_path)
-    _render_project(root, project_path, out_dir)
-
-    delete_code, delete_stdout, delete_stderr = run_kubectl(root, ["delete", "-k", str(out_dir)])
-    payload["output"] = _combined(delete_stdout, delete_stderr)
-
     if out_dir.exists():
         shutil.rmtree(out_dir)
+    render_code, render_stdout, render_stderr = _render_project(root, project_path, out_dir)
+    if render_code != 0:
+        payload["output"] = _combined(render_stdout, render_stderr, "Render failed")
+        return payload
+
+    delete_code, delete_stdout, delete_stderr = run_kubectl(
+        root,
+        ["delete", "-k", str(out_dir), "--ignore-not-found", "--timeout=180s"],
+        timeout=210,
+    )
+    payload["output"] = _combined(delete_stdout, delete_stderr)
+    shutil.rmtree(out_dir)
+
+    # Keep the contract, or the resources left in the cluster could not be managed anymore.
+    if delete_code != 0:
+        payload["output"] = payload["output"] or "Delete failed"
+        return payload
 
     if purge:
         project_name_value = str(doc.get("name") or project_name)
@@ -126,8 +137,5 @@ def delete_project_json(root: Path, project_name: str, *, purge: bool = False) -
         payload["purged"] = True
         payload["output"] = (payload["output"] + "\nremoved: " + str(project_path)).strip()
 
-    # Legacy behavior returns success=true after attempting delete, even when kubectl reports not found.
     payload["success"] = True
-    if delete_code != 0 and not payload["output"]:
-        payload["output"] = "Delete failed"
     return payload

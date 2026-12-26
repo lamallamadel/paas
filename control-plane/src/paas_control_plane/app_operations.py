@@ -57,10 +57,10 @@ def _validate_app(root: Path, contract_path: Path) -> tuple[int, str, str]:
     return _run_local(root, ["python3", str(validator), str(contract_path)], timeout=120)
 
 
-def _render_app(root: Path, contract_path: Path, out_dir: Path) -> tuple[int, str, str]:
+def _render_app(root: Path, contract_path: Path, out_dir: Path, *options: str) -> tuple[int, str, str]:
     bundler = root / "infra" / "scripts" / "platform" / "render-app-bundle.py"
     out_dir.parent.mkdir(parents=True, exist_ok=True)
-    return _run_local(root, ["python3", str(bundler), str(contract_path), str(out_dir)], timeout=120)
+    return _run_local(root, ["python3", str(bundler), str(contract_path), str(out_dir), *options], timeout=120)
 
 
 def build_app_json(root: Path, app_name: str) -> dict[str, Any]:
@@ -249,14 +249,28 @@ def delete_app_json(root: Path, app_name: str, *, purge: bool = False) -> dict[s
     payload = _payload(doc)
     payload["purged"] = False
 
-    _validate_app(root, contract_path)
-    _render_app(root, contract_path, out_dir)
-
-    delete_code, delete_stdout, delete_stderr = run_kubectl(root, ["delete", "-k", str(out_dir)])
-    payload["output"] = _combined(delete_stdout, delete_stderr)
-
+    # Apps of a project share its namespace: deleting it would delete every app and all their data.
     if out_dir.exists():
         shutil.rmtree(out_dir)
+    render_code, render_stdout, render_stderr = _render_app(
+        root, contract_path, out_dir, "--skip-namespace-resources"
+    )
+    if render_code != 0:
+        payload["output"] = _combined(render_stdout, render_stderr, "Render failed")
+        return payload
+
+    delete_code, delete_stdout, delete_stderr = run_kubectl(
+        root,
+        ["delete", "-k", str(out_dir), "--ignore-not-found", "--timeout=180s"],
+        timeout=210,
+    )
+    payload["output"] = _combined(delete_stdout, delete_stderr)
+    shutil.rmtree(out_dir)
+
+    # Keep the contract, or the resources left in the cluster could not be managed anymore.
+    if delete_code != 0:
+        payload["output"] = payload["output"] or "Delete failed"
+        return payload
 
     if purge:
         contract_name = str(doc.get("name") or app_name)
@@ -268,8 +282,5 @@ def delete_app_json(root: Path, app_name: str, *, purge: bool = False) -> dict[s
         cleanup_output = f"removed app refs from projects: {', '.join(updated_projects)}" if updated_projects else "removed app refs from projects: none"
         payload["output"] = (payload["output"] + "\n" + cleanup_output + "\nremoved: " + str(contract_path)).strip()
 
-    # Legacy behavior returns success=true after attempting delete, even when kubectl reports not found.
     payload["success"] = True
-    if delete_code != 0 and not payload["output"]:
-        payload["output"] = "Delete failed"
     return payload

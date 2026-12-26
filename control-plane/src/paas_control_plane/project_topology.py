@@ -7,6 +7,7 @@ from .k8s_runtime import try_kubectl_json
 
 import yaml
 
+from .app_readonly import find_app_contract
 from .project_contract import find_project_contract
 
 
@@ -18,6 +19,15 @@ def _load_project(root: Path, project_name: str) -> dict[str, Any]:
     if not isinstance(data, dict):
         raise ValueError(f"project contract must be a YAML object: {project_path}")
     return data
+
+
+def _load_referenced_app(root: Path, ref: str) -> dict[str, Any] | None:
+    try:
+        path = find_app_contract(root, Path(ref).name.removesuffix(".app.yaml"))
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (FileNotFoundError, yaml.YAMLError):
+        return None
+    return data if isinstance(data, dict) else None
 
 
 def _project_namespace(project: dict[str, Any], project_name: str) -> str:
@@ -105,7 +115,9 @@ def project_topology_json(root: Path, project_name: str) -> dict[str, Any]:
             if not isinstance(app_def, dict):
                 continue
             if "ref" in app_def:
-                continue
+                app_def = _load_referenced_app(root, str(app_def["ref"]))
+                if app_def is None:
+                    continue
 
             app_id = str(app_def.get("name") or "")
             if not app_id:

@@ -496,7 +496,7 @@ PY
       echo "== delete cluster resources =="
       python3 "$PROJECT_VALIDATOR" "$PROJECT_ABS"
       python3 "$PROJECT_BUNDLER" "$PROJECT_ABS" "$PROJECT_OUT_DIR"
-      KUBECONFIG="$KUBECONFIG_PATH" kubectl delete -k "$PROJECT_OUT_DIR" || true
+      KUBECONFIG="$KUBECONFIG_PATH" kubectl delete -k "$PROJECT_OUT_DIR" --ignore-not-found
       echo
       echo "== cleanup rendered bundle =="
       rm -rf "$PROJECT_OUT_DIR"
@@ -1130,8 +1130,10 @@ case "$CMD" in
     need_kubeconfig "$KUBECONFIG_PATH"
 
     echo "== delete cluster resources =="
-    render_bundle "$OUT_DIR_DEFAULT"
-    KUBECONFIG="$KUBECONFIG_PATH" kubectl delete -k "$OUT_DIR_DEFAULT" || true
+    # Without the namespace: the other apps of the project live in it.
+    rm -rf "$OUT_DIR_DEFAULT"
+    python3 "$BUNDLER" "$APP_ABS" "$OUT_DIR_DEFAULT" --skip-namespace-resources
+    KUBECONFIG="$KUBECONFIG_PATH" kubectl delete -k "$OUT_DIR_DEFAULT" --ignore-not-found
 
     echo
     echo "== cleanup rendered bundle =="
@@ -1289,8 +1291,10 @@ print(json.dumps({'outputDir': '$OUT_DIR', 'files': files}))
     KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"
     need_kubeconfig "$KUBECONFIG_PATH"
     OUT_DIR="$OUT_DIR_DEFAULT"
-    render_bundle "$OUT_DIR"
-    KUBECONFIG="$KUBECONFIG_PATH" kubectl delete -k "$OUT_DIR" || true
+    # Without the namespace: the other apps of the project live in it.
+    rm -rf "$OUT_DIR"
+    python3 "$BUNDLER" "$APP_ABS" "$OUT_DIR" --skip-namespace-resources
+    KUBECONFIG="$KUBECONFIG_PATH" kubectl delete -k "$OUT_DIR" --ignore-not-found
     ;;
 
   pod)
