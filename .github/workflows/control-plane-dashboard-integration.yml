@@ -8,7 +8,9 @@ on:
       - "dashboard/src/app/api/contracts/**"
       - "dashboard/src/app/api/apps/route.ts"
       - "dashboard/src/app/api/projects/*/apps/route.ts"
-      - "dashboard/src/lib/control-plane-client.ts"
+      - "dashboard/src/lib/control-plane-*.ts"
+      - "dashboard/src/lib/require-identity.ts"
+      - "infra/scripts/platform/contract_guardrails.py"
       - ".github/workflows/control-plane-dashboard-integration.yml"
 
 jobs:
