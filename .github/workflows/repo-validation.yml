@@ -102,6 +102,9 @@ jobs:
       - name: Check kustomize builds
         run: bash infra/scripts/ci/check-kustomize-builds.sh
 
+      - name: Check platform network flows
+        run: python infra/scripts/ci/check-platform-network-flows.py
+
       - name: Check deploy scripts syntax
         run: |
           bash -n infra/scripts/deploy/apply-project.sh
