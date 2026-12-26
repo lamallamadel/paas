@@ -17,7 +17,7 @@ test.describe("Authentication flow", () => {
     await expect(page).toHaveURL(/.*\/login/);
 
     // 2. Click login button, should redirect to Keycloak
-    await page.click("text=Continue with Identity Provider");
+    await page.getByRole("button", { name: "Se connecter" }).click();
     await expect(page).toHaveURL(/.*\/realms\/paas\/protocol\/openid-connect\/auth/);
 
     // 3. Handle Keycloak Login
