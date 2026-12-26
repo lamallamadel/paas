@@ -26,19 +26,19 @@ export async function POST(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  if (!canPerformAction("update", identity.roles)) {
+  if (!canPerformAction("service:attach", identity.roles)) {
     auditAction({
       action: "project:attach-service",
       appName: `${projectName}/${service}`,
       requesterId,
       outcome: "forbidden",
     });
-    return NextResponse.json(forbiddenActionResponse("update", identity.roles), {
+    return NextResponse.json(forbiddenActionResponse("service:attach", identity.roles), {
       status: 403,
     });
   }
 
-  if (!checkRateLimit("update", requesterId)) {
+  if (!checkRateLimit("service:attach", requesterId)) {
     return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
   }
 
