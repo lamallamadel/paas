@@ -31,6 +31,7 @@ print(data["name"])
 PYP
 )"
 
+PAAS_CONTROL_PLANE_AUTH_MODE=disabled \
 python3 control-plane/scripts/serve.py --host 127.0.0.1 --port "$PORT" >"$LOG_FILE" 2>&1 &
 PID="$!"
 

@@ -37,6 +37,24 @@ Known remaining structural debt:
 - route execution through adapters
 - provide operation status, logs and results
 
+## Authentication and authorization
+
+Every route except `/health` needs a bearer token.
+
+- The dashboard signs one HS256 token per call, valid for 60 seconds, with the user's id, name and platform roles. The key is derived from `NEXTAUTH_SECRET`, which both workloads already receive.
+- The control plane verifies the token and applies permissions itself (`auth.py`). Unknown routes and operation types are refused.
+- Changing a platform app or project, running or reconciling operations by hand, and choosing a file path (`outputPath`, `projectPath`) need `platform-admin`.
+- Operations record the verified user in `actor` and `actorName`.
+
+The server does not start without `NEXTAUTH_SECRET`. For local work, `PAAS_CONTROL_PLANE_AUTH_MODE=disabled` is accepted on a loopback host only.
+
+For operator checks, print an admin token from inside the pod:
+
+```bash
+kubectl -n platform-dashboard exec deploy/paas-control-plane -c paas-control-plane -- \
+  python3 /platform/control-plane/scripts/issue-token.py
+```
+
 ## Non-goals
 
 - it is not a Dashboard UI

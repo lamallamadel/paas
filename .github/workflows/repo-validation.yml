@@ -66,6 +66,9 @@ jobs:
       - name: Check platform dashboard operations worker
         run: bash infra/scripts/ci/check-platform-dashboard-operations-worker.sh
 
+      - name: Test control-plane authentication
+        run: python control-plane/tests/test_auth.py
+
       - name: Smoke control-plane contract validation
         run: bash control-plane/tests/smoke-contract-validation.sh
 

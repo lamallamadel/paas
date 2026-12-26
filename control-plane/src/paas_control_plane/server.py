@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 from urllib.parse import parse_qs, unquote, urlparse
 
+from . import auth
 from .app_build import app_build_status_json
 from .app_contract import app_contract_result_dict, create_app_contract
 from .app_readonly import app_diff_json, app_doctor_json, app_events_json, app_health_json, app_info_json, app_metrics_json, app_status_json, list_apps_json
@@ -21,7 +23,7 @@ from .project_services import service_info_json
 from .project_topology import project_topology_json
 from .project_theme_preview import project_theme_preview_json
 from .platform_readonly import platform_module_json
-from .operation_store import OperationNotFound, create_operation_json, get_operation_json, list_operations_json, reconcile_operations_json, run_operation_json
+from .operation_store import OperationNotFound, create_operation_json, get_operation_json, list_operations_json, operation_target_name, reconcile_operations_json, run_operation_json
 from .contract_validation import (
     validate_contract_file,
     validate_contract_yaml,
@@ -38,12 +40,19 @@ def json_bytes(payload: dict[str, Any]) -> bytes:
 
 class ControlPlaneHandler(BaseHTTPRequestHandler):
     server_version = "paas-control-plane/0.1"
+    # Set by configure_auth(). Without a key, every request except /health is refused.
+    auth_key: bytes | None = None
+    auth_disabled = False
+    _body: dict[str, Any] | None = None  # one handler instance serves one HTTP/1.0 request
 
     def do_GET(self) -> None:
         path = urlparse(self.path).path
 
         if path == "/health":
             self.write_json(200, {"status": "ok", "service": "paas-control-plane"})
+            return
+
+        if not self.authorize(self.read_permission(path)):
             return
 
         if path == "/v1/operations":
@@ -83,6 +92,9 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         path = urlparse(self.path).path
+
+        if not self.authorize_mutation(path):
+            return
 
         if path == "/v1/operations/reconcile":
             self.handle_reconcile_operations()
@@ -147,7 +159,123 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
 
         self.write_json(404, {"success": False, "error": "not found"})
 
+    def authenticate(self) -> bool:
+        if self.auth_disabled:
+            self.identity = {"sub": "anonymous", "name": None, "roles": [auth.ADMIN_ROLE]}
+            return True
+        try:
+            if self.auth_key is None:
+                raise auth.AuthError("authentication is not configured")
+            self.identity = auth.verify_token(self.auth_key, self.headers.get("authorization"))
+            return True
+        except auth.AuthError as exc:
+            self.write_json(401, {"success": False, "error": str(exc)})
+            return False
 
+    def authorize(self, permission: str | None) -> bool:
+        if not self.authenticate():
+            return False
+        if permission is None:
+            self.write_json(404, {"success": False, "error": "not found"})
+            return False
+        if not auth.has_permission(self.identity, permission):
+            return self.forbid(permission)
+        return True
+
+    def forbid(self, reason: str) -> bool:
+        self.log_message("forbidden actor=%r path=%r reason=%r", self.identity["sub"], self.path, reason)
+        self.write_json(403, {"success": False, "error": "forbidden", "required": reason})
+        return False
+
+    def read_permission(self, path: str) -> str | None:
+        """Permission for a GET route, or None when the route does not exist."""
+        if path == "/v1/operations" or self.match_operation_path(path):
+            return "operations:read"
+        if self.match_platform_readonly_path(path):
+            return "platform:read"
+        app_match = self.match_app_readonly_path(path)
+        if app_match:
+            return "apps:diagnose" if app_match[1] in {"events", "doctor", "diff", "logs", "build"} else "apps:read"
+        project_match = self.match_project_readonly_path(path)
+        if project_match:
+            return "apps:diagnose" if project_match[1] in {"doctor", "diff"} else "projects:read"
+        service_match = self.match_project_service_path(path)
+        if service_match and service_match[2] == "info":
+            return "projects:read"
+        return None
+
+    def authorize_mutation(self, path: str) -> bool:
+        if not self.authenticate():
+            return False
+        try:
+            body = self.read_json()
+        except ValueError:
+            self.write_json(400, {"success": False, "error": "invalid JSON body"})
+            return False
+
+        if path == "/v1/operations/reconcile" or self.match_operation_run_path(path):
+            return auth.is_admin(self.identity) or self.forbid(auth.ADMIN_ROLE)
+
+        permission, app_name, project_name = self.mutation_scope(path, body)
+        if permission is None and path == "/v1/operations":
+            self.write_json(400, {"success": False, "error": "a supported operation type is required"})
+            return False
+        if not self.authorize(permission):
+            return False
+
+        params = body.get("params")
+        overrides_path = any(
+            isinstance(source, dict) and source.get(key)
+            for source in (body, params) for key in ("outputPath", "projectPath"))
+        if overrides_path or app_name in auth.PLATFORM_APPS or project_name in auth.PLATFORM_PROJECTS:
+            return auth.is_admin(self.identity) or self.forbid(auth.ADMIN_ROLE)
+        return True
+
+    def mutation_scope(self, path: str, body: dict[str, Any]) -> tuple[str | None, str | None, str | None]:
+        """Permission, app name and project name for a POST route."""
+        name = body.get("name") if isinstance(body.get("name"), str) else None
+        if path == "/v1/operations":
+            operation_type = body.get("type")
+            permission = auth.OPERATION_PERMISSIONS.get(operation_type) if isinstance(operation_type, str) else None
+            target = body.get("target") if isinstance(body.get("target"), dict) else {}
+            params = body.get("params") if isinstance(body.get("params"), dict) else {}
+            try:
+                target_name = operation_target_name(target, params)
+            except ValueError:
+                target_name = None
+            is_project = str(operation_type).startswith("project.")
+            return permission, None if is_project else target_name, target_name if is_project else None
+        if path == "/v1/contracts/validate":
+            return "apps:diagnose", None, None
+        if path == "/v1/apps/contract":
+            return "apps:create", name.strip() if name else None, None
+        if path == "/v1/platform/actions/restart":
+            return "platform:restart", None, None
+        if path == "/v1/projects":
+            return "projects:create", None, name.strip() if name else None
+
+        app_match = self.match_app_operation_path(path)
+        if app_match:
+            return auth.OPERATION_PERMISSIONS[f"app.{app_match[1]}"], app_match[0], None
+        project_match = self.match_project_operation_path(path)
+        if project_match:
+            return auth.OPERATION_PERMISSIONS[f"project.{project_match[1]}"], None, project_match[0]
+        if self.match_project_theme_preview_path(path):
+            return "projects:read", None, None
+        service_match = self.match_project_service_path(path)
+        if service_match:
+            return "services:manage", None, service_match[0]
+        apps_match = self.match_project_apps_path(path)
+        if apps_match:
+            return "apps:create", None, unquote(apps_match)
+        return None, None, None
+
+    def create_operation(self, body: dict[str, Any]) -> dict[str, Any]:
+        operation = create_operation_json(ROOT_DIR, body, actor=self.identity)
+        self.log_message(
+            "operation accepted id=%s type=%r actor=%r",
+            operation["operationId"], operation["type"], self.identity["sub"])
+        return operation
 
     def match_operation_path(self, path: str) -> str | None:
         parts = [part for part in path.split("/") if part]
@@ -259,7 +387,7 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
     def handle_create_operation(self) -> None:
         try:
             body = self.read_json()
-            self.write_json(202, create_operation_json(ROOT_DIR, body))
+            self.write_json(202, self.create_operation(body))
         except ValueError as exc:
             self.write_json(400, {"success": False, "error": str(exc)})
         except Exception as exc:
@@ -309,8 +437,7 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
                 return
             self.write_json(
                 202,
-                create_operation_json(
-                    ROOT_DIR,
+                self.create_operation(
                     {
                         "type": "project.create",
                         "target": {"name": name},
@@ -339,8 +466,7 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             dry_run = body.get("dryRun") is True
             self.write_json(
                 202,
-                create_operation_json(
-                    ROOT_DIR,
+                self.create_operation(
                     {
                         "type": "platform.restart",
                         "target": {"name": name, "namespace": namespace},
@@ -439,8 +565,7 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             params = self.operation_params(body)
             self.write_json(
                 202,
-                create_operation_json(
-                    ROOT_DIR,
+                self.create_operation(
                     {
                         "type": operation_type,
                         "target": {"name": app_name},
@@ -467,8 +592,7 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             params = self.operation_params(body)
             self.write_json(
                 202,
-                create_operation_json(
-                    ROOT_DIR,
+                self.create_operation(
                     {
                         "type": operation_type,
                         "target": {"name": project_name},
@@ -607,8 +731,7 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
 
             self.write_json(
                 202,
-                create_operation_json(
-                    ROOT_DIR,
+                self.create_operation(
                     {
                         "type": operation_type,
                         "target": {"name": project_name},
@@ -631,8 +754,7 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
                 params = self.operation_params(body)
                 self.write_json(
                     202,
-                    create_operation_json(
-                        ROOT_DIR,
+                    self.create_operation(
                         {
                             "type": "project.app.addRef",
                             "target": {"name": project_name},
@@ -691,6 +813,12 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             self.write_json(500, {"success": False, "error": str(exc)})
 
     def read_json(self) -> dict[str, Any]:
+        # The body can only be read once from the socket: authorization reads it first.
+        if self._body is None:
+            self._body = self._read_body()
+        return dict(self._body)
+
+    def _read_body(self) -> dict[str, Any]:
         size = int(self.headers.get("content-length", "0") or "0")
         raw = self.rfile.read(size)
         if not raw:
@@ -757,7 +885,21 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
         print(f"{ts} {fmt % args}", file=sys.stderr, flush=True)
 
 
+def configure_auth(host: str, env: Mapping[str, str]) -> bytes | None:
+    """Return the signing key, or None when auth is explicitly disabled for local use."""
+    if env.get("PAAS_CONTROL_PLANE_AUTH_MODE") == "disabled":
+        if host not in {"127.0.0.1", "::1", "localhost"}:
+            raise SystemExit("PAAS_CONTROL_PLANE_AUTH_MODE=disabled is only allowed on a loopback host")
+        return None
+    secret = env.get("NEXTAUTH_SECRET")
+    if not secret:
+        raise SystemExit("NEXTAUTH_SECRET is required to authenticate control-plane requests")
+    return auth.derive_key(secret)
+
+
 def run(host: str = "127.0.0.1", port: int = 8787) -> None:
+    ControlPlaneHandler.auth_key = configure_auth(host, os.environ)
+    ControlPlaneHandler.auth_disabled = ControlPlaneHandler.auth_key is None
     seed_result = seed_example_contracts(ROOT_DIR)
     print(f"contract registry bootstrap: {seed_result}", flush=True)
     server = ThreadingHTTPServer((host, port), ControlPlaneHandler)
