@@ -654,7 +654,6 @@ def command_rm(
 ) -> int:
     doc, contract_path = load_contract(app_path)
     root = Path(root_dir).resolve()
-    validator = root / "infra/scripts/platform/validate-app-contract.py"
     bundler = root / "infra/scripts/platform/render-app-bundle.py"
     out_dir = root / ".paas/rendered" / doc["name"]
 
@@ -666,20 +665,30 @@ def command_rm(
         "purged": False,
     }
 
-    # Render bundle so we can delete its resources
-    run(["python3", str(validator), str(contract_path)], env=shell_env())
-    out_dir.parent.mkdir(parents=True, exist_ok=True)
-    run(["python3", str(bundler), str(contract_path), str(out_dir)], env=shell_env())
-
-    # Delete cluster resources
-    delete_run = run(["kubectl", "delete", "-k", str(out_dir)], env=shell_env(kubeconfig_path))
-    output_parts = [delete_run.stdout.strip(), delete_run.stderr.strip()]
-    combined = "\n".join(p for p in output_parts if p).strip()
-
-    # Cleanup rendered bundle
     import shutil
-    if out_dir.exists():
-        shutil.rmtree(out_dir)
+
+    # Without the namespace: the other apps of the project live in it.
+    shutil.rmtree(out_dir, ignore_errors=True)
+    out_dir.parent.mkdir(parents=True, exist_ok=True)
+    render_run = run(
+        ["python3", str(bundler), str(contract_path), str(out_dir), "--skip-namespace-resources"], env=shell_env()
+    )
+    if render_run.returncode != 0:
+        payload["output"] = render_run.stderr.strip() or "Render failed"
+        print_json(payload)
+        return EXIT_ERROR
+
+    delete_run = run(
+        ["kubectl", "delete", "-k", str(out_dir), "--ignore-not-found"], env=shell_env(kubeconfig_path)
+    )
+    combined = "\n".join(p for p in [delete_run.stdout.strip(), delete_run.stderr.strip()] if p)
+    shutil.rmtree(out_dir, ignore_errors=True)
+
+    # Keep the contract, or the resources left in the cluster could not be managed anymore.
+    if delete_run.returncode != 0:
+        payload["output"] = combined or "Delete failed"
+        print_json(payload)
+        return EXIT_ERROR
 
     if purge:
         contract_path.unlink(missing_ok=True)
@@ -1672,7 +1681,6 @@ def command_project_rm(
 ) -> int:
     doc, contract_path = load_project(project_path)
     root = Path(root_dir).resolve()
-    validator = root / "infra/scripts/platform/validate-project-contract.py"
     bundler = root / "infra/scripts/platform/render-project-bundle.py"
     out_dir = root / ".paas/rendered" / f"project-{doc['name']}"
 
@@ -1684,17 +1692,29 @@ def command_project_rm(
         "purged": False,
     }
 
-    run(["python3", str(validator), str(contract_path)], env=shell_env())
-    out_dir.parent.mkdir(parents=True, exist_ok=True)
-    run(["python3", str(bundler), str(contract_path), str(out_dir)], env=shell_env())
-
-    delete_run = run(["kubectl", "delete", "-k", str(out_dir)], env=shell_env(kubeconfig_path))
-    output_parts = [delete_run.stdout.strip(), delete_run.stderr.strip()]
-    combined = "\n".join(p for p in output_parts if p).strip()
-
     import shutil
-    if out_dir.exists():
-        shutil.rmtree(out_dir)
+
+    shutil.rmtree(out_dir, ignore_errors=True)
+    out_dir.parent.mkdir(parents=True, exist_ok=True)
+    render_run = run(
+        ["python3", str(bundler), str(contract_path), str(out_dir)], env=shell_env()
+    )
+    if render_run.returncode != 0:
+        payload["output"] = render_run.stderr.strip() or "Render failed"
+        print_json(payload)
+        return EXIT_ERROR
+
+    delete_run = run(
+        ["kubectl", "delete", "-k", str(out_dir), "--ignore-not-found"], env=shell_env(kubeconfig_path)
+    )
+    combined = "\n".join(p for p in [delete_run.stdout.strip(), delete_run.stderr.strip()] if p)
+    shutil.rmtree(out_dir, ignore_errors=True)
+
+    # Keep the contract, or the resources left in the cluster could not be managed anymore.
+    if delete_run.returncode != 0:
+        payload["output"] = combined or "Delete failed"
+        print_json(payload)
+        return EXIT_ERROR
 
     if purge:
         contract_path.unlink(missing_ok=True)
