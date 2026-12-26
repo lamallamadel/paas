@@ -17,7 +17,7 @@ export default function ProjectAppDetailLayout({
     <div>
       <Breadcrumb
         segments={[
-          { label: "Projects", href: "/projects" },
+          { label: "Projets", href: "/projects" },
           { label: projectName, href: `/projects/${projectName}` },
           { label: "Apps", href: `/projects/${projectName}/apps` },
           { label: appName },

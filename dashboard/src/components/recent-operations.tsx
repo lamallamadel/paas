@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { OperationsListPayload } from "@/lib/control-plane-client";
-import { operationLabel } from "@/lib/home-summary";
+import { operationLabel } from "@/lib/project-health";
 import { ApiError, apiGet } from "@/lib/ui-api";
 import { StatusText, type StatusTone } from "./status-text";
 

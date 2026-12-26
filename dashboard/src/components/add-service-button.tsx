@@ -118,7 +118,7 @@ export function AddServiceButton({
       <button
         onClick={() => setOpen(true)}
         disabled={available.length === 0}
-        className="rounded-md bg-[var(--color-accent)] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90 disabled:opacity-40"
+        className="rounded-md bg-[var(--color-accent)] px-3 py-1.5 text-sm font-medium text-[var(--color-text-inverse)] hover:opacity-90 disabled:opacity-40"
       >
         + Add Service
       </button>
@@ -321,7 +321,7 @@ export function AddServiceButton({
           {step === "configure" && (
             <button
               onClick={() => setStep("confirm")}
-              className="rounded-md bg-[var(--color-accent)] px-4 py-1.5 text-sm font-medium text-white hover:opacity-90"
+              className="rounded-md bg-[var(--color-accent)] px-4 py-1.5 text-sm font-medium text-[var(--color-text-inverse)] hover:opacity-90"
             >
               Review
             </button>
@@ -330,7 +330,7 @@ export function AddServiceButton({
             <button
               onClick={handleSubmit}
               disabled={submitting}
-              className="rounded-md bg-[var(--color-accent)] px-4 py-1.5 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
+              className="rounded-md bg-[var(--color-accent)] px-4 py-1.5 text-sm font-medium text-[var(--color-text-inverse)] hover:opacity-90 disabled:opacity-50"
             >
               {submitting ? "Adding..." : "Add Service"}
             </button>

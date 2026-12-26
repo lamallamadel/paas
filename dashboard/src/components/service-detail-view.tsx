@@ -346,7 +346,7 @@ export function ServiceDetailView({
             {availableApps.length > 0 && (
               <button
                 onClick={() => setShowAttach(true)}
-                className="rounded-md bg-[var(--color-accent)] px-2.5 py-1 text-xs font-medium text-white hover:opacity-90"
+                className="rounded-md bg-[var(--color-accent)] px-2.5 py-1 text-xs font-medium text-[var(--color-text-inverse)] hover:opacity-90"
               >
                 + Attach
               </button>
@@ -497,7 +497,7 @@ export function ServiceDetailView({
               <button
                 onClick={handleAttach}
                 disabled={!attachApp || attaching}
-                className="rounded-md bg-[var(--color-accent)] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
+                className="rounded-md bg-[var(--color-accent)] px-3 py-1.5 text-sm font-medium text-[var(--color-text-inverse)] hover:opacity-90 disabled:opacity-50"
               >
                 {attaching ? "Attaching..." : "Attach"}
               </button>

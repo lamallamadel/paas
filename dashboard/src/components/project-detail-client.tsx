@@ -6,13 +6,7 @@ import { ProjectOverview } from "./project-overview";
 import { LoadingPanel, ErrorPanel } from "./ui-state";
 import { apiGet } from "@/lib/ui-api";
 
-export function ProjectDetailClient({ 
-  name, 
-  readOnly = false 
-}: { 
-  name: string; 
-  readOnly?: boolean;
-}) {
+export function ProjectDetailClient({ name }: { name: string }) {
   const [project, setProject] = useState<ProjectInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -24,7 +18,7 @@ export function ProjectDetailClient({
       const data = await apiGet<ProjectInfo>(`/api/projects/${name}`);
       setProject(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load project details");
+      setError(err instanceof Error ? err.message : "Le projet n’a pas pu être chargé.");
     } finally {
       setLoading(false);
     }
@@ -34,9 +28,9 @@ export function ProjectDetailClient({
     fetchProject();
   }, [fetchProject]);
 
-  if (loading) return <LoadingPanel message={`Fetching ${name} project info...`} />;
+  if (loading) return <LoadingPanel message={"Chargement du projet…"} />;
   if (error) return <ErrorPanel message={error} onRetry={fetchProject} />;
   if (!project) return null;
 
-  return <ProjectOverview initialProject={project} readOnly={readOnly} />;
+  return <ProjectOverview initialProject={project} />;
 }
