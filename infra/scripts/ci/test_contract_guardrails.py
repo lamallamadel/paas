@@ -80,8 +80,37 @@ class AppContractTest(GuardrailTest):
                 self.assert_rejected(
                     "app", {**APP, "extraVolumes": [{"name": "v", **source}]}, "extraVolumes")
 
+    def test_accepts_ordinary_hosts(self):
+        for host in ("demo.dev.local", "admin.acme.dev.local", "demo-auth.dev.local", "www.example.com"):
+            with self.subTest(host=host):
+                self.assert_valid("app", {**APP, "ingress": {"host": host}})
+
+    def test_rejects_hosts_of_the_platform(self):
+        for host in ("dev.local", "auth.dev.local", "dashboard.dev.local", "headlamp.dev.local",
+                     "grafana.dev.local", "login.auth.dev.local"):
+            with self.subTest(host=host):
+                self.assert_rejected("app", {**APP, "ingress": {"host": host}}, "ingress.host")
+
+    def test_rejects_hosts_that_could_catch_other_hosts(self):
+        for host in ("*.dev.local", "*", "AUTH.dev.local", "auth.dev.local.", "auth.dev.local\n", "a b.dev.local"):
+            with self.subTest(host=host):
+                self.assert_rejected("app", {**APP, "ingress": {"host": host}}, "ingress.host")
+
+    def test_only_the_dashboard_may_use_its_host(self):
+        app = {**APP, "namespace": "platform-dashboard", "ingress": {"host": "dashboard.dev.local"}}
+        self.assert_valid("app", {**app, "name": "paas-dashboard"})
+        self.assert_rejected("app", {**app, "name": "paas-control-plane"}, "ingress.host")
+        # The name alone proves nothing.
+        self.assert_rejected(
+            "app", {**app, "name": "paas-dashboard", "namespace": "project-demo"}, "ingress.host")
+
 
 class ProjectContractTest(GuardrailTest):
+    def test_rejects_platform_host_in_inline_app(self):
+        self.assert_rejected(
+            "project", {"name": "demo", "apps": [{**INLINE_APP, "ingress": {"host": "auth.dev.local"}}]},
+            "ingress.host")
+
     def test_accepts_inline_app(self):
         self.assert_valid("project", {"name": "demo", "apps": [INLINE_APP]})
 

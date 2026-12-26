@@ -3,5 +3,6 @@ kind: Namespace
 metadata:
   name: platform-dashboard
   labels:
+    pod-security.kubernetes.io/enforce: baseline
     platform.scope: shared
     project.name: platform-dashboard

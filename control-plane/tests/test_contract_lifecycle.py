@@ -55,6 +55,18 @@ class ContractLifecycle(unittest.TestCase):
         with mock.patch.object(app_operations, "run_kubectl", kubectl):
             return app_operations.delete_app_json(self.root, "api", purge=True), kinds
 
+    def test_two_apps_cannot_use_the_same_host(self):
+        result = create_app_contract(self.app(name="web", host="api.dev.local"), self.root, write=True)
+        self.assertFalse(result.success)
+        self.assertIn("api.dev.local", " ".join(result.validation.errors))
+        self.assertFalse((self.examples / "web.app.yaml").exists())
+        self.assertTrue(create_app_contract(self.app(name="web"), self.root, write=True).success)
+
+    def test_host_of_an_app_written_in_a_project_is_taken(self):
+        (self.examples / "shop.project.yaml").write_text(yaml.safe_dump(
+            {"name": "shop", "apps": [{"name": "front", "ingress": {"host": "shop.dev.local"}}]}))
+        self.assertFalse(create_app_contract(self.app(name="web", host="shop.dev.local"), self.root).success)
+
     def test_deleting_an_app_keeps_the_namespace_of_the_project(self):
         result, kinds = self.delete_app()
         self.assertTrue(result["success"])

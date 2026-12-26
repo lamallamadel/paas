@@ -3,5 +3,6 @@ kind: Namespace
 metadata:
   name: project-pilot
   labels:
+    pod-security.kubernetes.io/enforce: baseline
     platform.scope: project
     project.name: pilot

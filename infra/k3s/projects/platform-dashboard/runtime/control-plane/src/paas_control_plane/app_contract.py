@@ -2,16 +2,18 @@ from __future__ import annotations
 
 import re
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
 import yaml
 
 from ._runtime import safe_path_under_root
+from .app_readonly import list_app_contracts
 from .contract_validation import ValidationResult, validate_contract_file
 from .contract_registry import get_contract_record, registry_enabled, upsert_contract_file
 from .project_contract import project_contains_app, resolve_project_namespace
+from .project_readonly import list_project_contracts
 
 APP_NAME_RE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
 
@@ -160,6 +162,28 @@ def build_app_contract_yaml(input_data: dict[str, Any], root: Path | None = None
     )
 
 
+def _host(app: Any) -> str | None:
+    ingress = app.get("ingress") if isinstance(app, dict) else None
+    return ingress.get("host") if isinstance(ingress, dict) else None
+
+
+def _app_using_host(root: Path, host: str, except_app: str) -> str | None:
+    """Two apps with the same host would receive each other's visitors."""
+    apps = [path for _, path in list_app_contracts(root)]
+    projects = [path for _, path in list_project_contracts(root)]
+    for path in apps + projects:
+        try:
+            doc = yaml.safe_load(path.read_text(encoding="utf-8"))
+        except (OSError, yaml.YAMLError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        for app in [doc] if path in apps else doc.get("apps") or []:
+            if _host(app) == host and app.get("name") != except_app:
+                return str(app.get("name"))
+    return None
+
+
 def create_app_contract(
     input_data: dict[str, Any],
     root: Path,
@@ -180,6 +204,12 @@ def create_app_contract(
         target = Path(tmp) / f"{name}.app.yaml"
         target.write_text(yaml_text, encoding="utf-8")
         validation = validate_contract_file(target, "app", root)
+
+    host = _host(contract)
+    other = _app_using_host(root, host, name) if host else None
+    if other:
+        message = f"ingress.host: {host} is already used by app {other}"
+        validation = replace(validation, valid=False, errors=[*validation.errors, message])
 
     if write and validation.valid:
         raw_target = Path(output_path) if output_path else root / "infra/platform-contract/examples" / f"{name}.app.yaml"

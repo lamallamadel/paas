@@ -52,8 +52,11 @@ if [[ "$SOURCE_TYPE" == "git" ]]; then
   TIMESTAMP="$(date +%s)"
   JOB_NAME="build-${APP_NAME}-${TIMESTAMP}"
 
-  # Ensure target namespace exists
-  kubectl "${KUBECTL_ARGS[@]}" create namespace "$APP_NAMESPACE" --dry-run=client -o yaml | kubectl "${KUBECTL_ARGS[@]}" apply -f -
+  # Only create a missing namespace, as a deployment would: applying one without
+  # labels would remove those of the project, including its pod security level.
+  if ! kubectl "${KUBECTL_ARGS[@]}" get namespace "$APP_NAMESPACE" >/dev/null 2>&1; then
+    python3 "$ROOT_DIR/infra/scripts/platform/render-app-namespace.py" "$APP_PATH" | kubectl "${KUBECTL_ARGS[@]}" apply -f -
+  fi
 
   # Ensure ghcr-push-secret exists in target namespace for Kaniko to push images
   if [[ -n "${GHCR_PUSH_TOKEN:-}" ]]; then

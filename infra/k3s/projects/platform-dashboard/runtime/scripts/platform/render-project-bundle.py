@@ -23,6 +23,8 @@ except Exception as e:
     print(f"Missing dependency: {e}", file=sys.stderr)
     sys.exit(2)
 
+from contract_guardrails import POD_SECURITY_LABELS
+
 if len(sys.argv) != 3:
     print("usage: render-project-bundle.py <project.yaml> <output-dir>", file=sys.stderr)
     sys.exit(2)
@@ -60,6 +62,7 @@ else:
 
 extra_labels = (project.get("namespace") or {}).get("labels") or {}
 ns_labels.update(extra_labels)
+ns_labels.update(POD_SECURITY_LABELS)
 
 write_yaml("namespace.yaml", {
     "apiVersion": "v1",

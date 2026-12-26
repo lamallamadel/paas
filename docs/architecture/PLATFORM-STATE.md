@@ -96,6 +96,7 @@ Il permet de distinguer clairement :
 | runtime app template | partial | standard minimal désormais matérialisé dans `_template` et appliqué sur les workloads projet principaux ; convergence restante sur les workloads restants |
 | health probes standard | partial | probes déjà présentes sur les workloads projet principaux et plusieurs shared services ; convergence restante sur le reste |
 | pod security context | partial | profil minimal matérialisé dans `_template` et appliqué sur les workloads projet principaux ; reste à étendre au reste de la plateforme |
+| Pod Security Admission | implemented | labels des namespaces | niveau `baseline` partout, sauf `platform-observability` (`privileged`, pour Promtail) et `infisical-system` (non défini) |
 | pod resource policies | partial | requests / limits déjà présentes sur les workloads projet principaux et plusieurs shared services ; reste à compléter sur certains workloads |
 | minimal alerting | planned | alertes minimales crash pods / restart loop / indisponibilité |
 | secret drift detection | planned | vérifier la synchronisation Infisical -> cluster |

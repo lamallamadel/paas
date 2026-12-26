@@ -3,5 +3,6 @@ kind: Namespace
 metadata:
   name: project-template
   labels:
+    pod-security.kubernetes.io/enforce: baseline
     app.kubernetes.io/part-of: platform
     app.kubernetes.io/managed-by: repo
