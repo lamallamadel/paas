@@ -81,12 +81,7 @@ export default function LoginPage() {
       <main className="relative flex flex-1 items-center justify-center px-5 pb-12 pt-6">
         <div className="flex w-full max-w-[420px] flex-col gap-6 rounded-[14px] border border-[var(--color-border)] bg-[var(--color-surface)] p-6 sm:p-9">
           <div>
-            <h1
-              className="mb-1.5 text-[28px] font-semibold leading-tight tracking-tight"
-              style={{ fontFamily: "var(--font-body)" }}
-            >
-              Connexion
-            </h1>
+            <h1 className="mb-1.5 text-[28px] font-semibold leading-tight tracking-tight">Connexion</h1>
             <p className="text-[15px] text-[var(--color-text-muted)]">
               Accédez à vos projets et à vos applications.
             </p>
@@ -96,12 +91,9 @@ export default function LoginPage() {
             type="button"
             onClick={handleLogin}
             disabled={loading}
-            className="min-h-12 w-full cursor-pointer rounded-lg bg-[var(--color-primary)] px-4 text-[var(--color-text-inverse)] transition-colors hover:bg-[var(--color-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary-hover)] disabled:cursor-default disabled:opacity-60"
+            className="min-h-12 w-full cursor-pointer rounded-lg bg-[var(--color-primary)] px-4 text-[15px] font-semibold text-[var(--color-text-inverse)] transition-colors hover:bg-[var(--color-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary-hover)] disabled:cursor-default disabled:opacity-60"
           >
-            {/* globals.css resets the font on buttons, so the text carries its own */}
-            <span className="text-[15px] font-semibold">
-              {loading ? "Redirection…" : "Se connecter"}
-            </span>
+            {loading ? "Redirection…" : "Se connecter"}
           </button>
         </div>
       </main>
