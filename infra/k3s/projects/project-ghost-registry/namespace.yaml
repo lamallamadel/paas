@@ -3,5 +3,6 @@ kind: Namespace
 metadata:
   name: project-ghost-registry
   labels:
+    pod-security.kubernetes.io/enforce: baseline
     platform.scope: project
     project.name: ghost-registry

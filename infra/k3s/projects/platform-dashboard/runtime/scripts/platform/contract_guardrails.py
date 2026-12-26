@@ -1,7 +1,8 @@
 """Security rules shared by the app and project contract validators.
 
 The operations worker can create workloads in any namespace, so contracts must
-not be able to choose a system namespace or mount node resources.
+not be able to choose a system namespace, mount node resources or take over the
+address of a platform page such as the login page.
 """
 import re
 from pathlib import Path
@@ -19,6 +20,23 @@ PLATFORM_APPS = {
     "redis": "platform-shared",
 }
 PLATFORM_PROJECTS = {"dashboard": "platform-dashboard"}
+
+# Set on every namespace that we create. Kubernetes then refuses privileged pods
+# itself. The stricter "restricted" level would block image builds, which run as root.
+POD_SECURITY_LABELS = {"pod-security.kubernetes.io/enforce": "baseline"}
+
+HOST = re.compile(r"(?=.{1,253}\Z)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+")
+
+# Hosts of the platform (ADR-0006), with the only app that may use each of them.
+# Their subdomains are reserved too: a page there could set cookies for the host.
+RESERVED_HOSTS = {
+    "auth.dev.local": None,
+    "dashboard.dev.local": "paas-dashboard",
+    "grafana.dev.local": None,
+    "headlamp.dev.local": None,
+    "pgadmin.dev.local": None,
+    "redisinsight.dev.local": None,
+}
 
 ALLOWED_VOLUME_SOURCES = {"configMap", "emptyDir", "persistentVolumeClaim", "secret"}
 
@@ -48,11 +66,30 @@ def _volume_errors(app, prefix=""):
     return messages
 
 
+def _host_errors(app, namespace, prefix=""):
+    ingress = app.get("ingress")
+    host = ingress.get("host") if isinstance(ingress, dict) else None
+    if not isinstance(host, str):
+        return []  # reported by the JSON schema
+    path = f"- {prefix}ingress.host"
+    if not HOST.fullmatch(host):
+        return [f"{path}: {host!r} is not a complete host name in lowercase, without wildcard"]
+    if host == "dev.local":
+        return [f"{path}: {host} is reserved by the platform"]
+    for reserved, owner in RESERVED_HOSTS.items():
+        if host == reserved and owner and app.get("name") == owner and PLATFORM_APPS.get(owner) == namespace:
+            return []
+        if host == reserved or host.endswith(f".{reserved}"):
+            return [f"{path}: {host} is reserved by the platform"]
+    return []
+
+
 def app_errors(app):
     if not isinstance(app, dict):
         return []
     return (_namespace_errors(app.get("name"), app.get("namespace"), PLATFORM_APPS, "namespace")
-            + _volume_errors(app))
+            + _volume_errors(app)
+            + _host_errors(app, app.get("namespace")))
 
 
 def _reserved_label(key):
@@ -99,4 +136,5 @@ def project_errors(project, repo_root: Path):
             messages += _ref_errors(app["ref"], repo_root, f"apps.{i}")
         else:
             messages += _volume_errors(app, f"apps.{i}.")
+            messages += _host_errors(app, namespace, f"apps.{i}.")
     return messages

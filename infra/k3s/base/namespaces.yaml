@@ -2,13 +2,20 @@ apiVersion: v1
 kind: Namespace
 metadata:
   name: platform-system
+  labels:
+    pod-security.kubernetes.io/enforce: baseline
 ---
 apiVersion: v1
 kind: Namespace
 metadata:
   name: platform-observability
+  labels:
+    # Promtail reads the logs of the nodes, which the baseline level forbids.
+    pod-security.kubernetes.io/enforce: privileged
 ---
 apiVersion: v1
 kind: Namespace
 metadata:
   name: platform-data
+  labels:
+    pod-security.kubernetes.io/enforce: baseline

@@ -3,5 +3,6 @@ kind: Namespace
 metadata:
   name: ops-headlamp
   labels:
+    pod-security.kubernetes.io/enforce: baseline
     platform.scope: ops
     app.kubernetes.io/name: headlamp

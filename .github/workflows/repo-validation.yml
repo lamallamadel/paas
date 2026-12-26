@@ -72,6 +72,7 @@ jobs:
           python control-plane/tests/test_metrics_series.py
           python control-plane/tests/test_contract_lifecycle.py
           python control-plane/tests/test_platform.py
+          python infra/scripts/ci/test_pod_security.py
 
       - name: Smoke control-plane contract validation
         run: bash control-plane/tests/smoke-contract-validation.sh
