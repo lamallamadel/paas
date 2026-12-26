@@ -54,19 +54,19 @@ export async function DELETE(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  if (!canPerformAction("destroy", identity.roles)) {
+  if (!canPerformAction("service:remove", identity.roles)) {
     auditAction({
       action: "project:remove-service",
       appName: `${projectName}/${service}`,
       requesterId,
       outcome: "forbidden",
     });
-    return NextResponse.json(forbiddenActionResponse("destroy", identity.roles), {
+    return NextResponse.json(forbiddenActionResponse("service:remove", identity.roles), {
       status: 403,
     });
   }
 
-  if (!checkRateLimit("destroy", requesterId)) {
+  if (!checkRateLimit("service:remove", requesterId)) {
     return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
   }
 
