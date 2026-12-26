@@ -14,6 +14,9 @@ resources:
   - networkpolicy-allow-egress-to-auth.yaml
   - networkpolicy-allow-egress-to-postgres.yaml
   - networkpolicy-allow-egress-https.yaml
+  - networkpolicy-allow-dashboard-to-control-plane.yaml
+  - networkpolicy-allow-egress-to-kube-api.yaml
+  - networkpolicy-allow-egress-to-observability.yaml
   - configmap.yaml
   - configmap-control-plane.yaml
   - serviceaccount.yaml

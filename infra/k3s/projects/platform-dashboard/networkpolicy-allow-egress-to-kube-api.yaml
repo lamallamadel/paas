@@ -1,0 +1,30 @@
+# Same API addresses as platform-observability/promtail/networkpolicy-allow-kube-api.yaml:
+# the service IP, and the control-plane node behind it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-egress-to-kube-api
+  namespace: platform-dashboard
+spec:
+  podSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values:
+          - paas-control-plane
+          - paas-control-plane-operations-worker
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 10.43.0.1/32
+      ports:
+        - protocol: TCP
+          port: 443
+    - to:
+        - ipBlock:
+            cidr: 10.20.1.1/32
+      ports:
+        - protocol: TCP
+          port: 6443
