@@ -9,6 +9,9 @@ metadata:
     platform.scope: shared
 spec:
   replicas: 1
+  strategy:
+    # Two pods must never write to the same volume.
+    type: Recreate
   selector:
     matchLabels:
       app.kubernetes.io/name: postgres

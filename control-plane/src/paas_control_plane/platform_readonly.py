@@ -7,9 +7,16 @@ from .k8s_runtime import try_kubectl_json
 
 
 SHARED_NAMESPACE = "platform-shared"
+OBSERVABILITY_NAMESPACE = "platform-observability"
+INGRESS_SELECTOR = "app.kubernetes.io/name=traefik"
 
 
-
+def _deployment_name(metadata: dict[str, Any]) -> str | None:
+    for owner in metadata.get("ownerReferences") or []:
+        if owner.get("kind") == "ReplicaSet":
+            # ReplicaSets are named <deployment>-<hash>.
+            return str(owner.get("name", "")).rpartition("-")[0] or None
+    return None
 
 
 def _pods_payload(raw: dict[str, Any] | None) -> list[dict[str, Any]]:
@@ -23,11 +30,22 @@ def _pods_payload(raw: dict[str, Any] | None) -> list[dict[str, Any]]:
         metadata = pod.get("metadata") or {}
         spec = pod.get("spec") or {}
         status = pod.get("status") or {}
+        # Finished or leaving pods say nothing about the health of the component.
+        if status.get("phase") == "Succeeded" or metadata.get("deletionTimestamp"):
+            continue
+        containers = status.get("containerStatuses") or []
+        waiting = [((item.get("state") or {}).get("waiting") or {}).get("reason") for item in containers]
         pods.append(
             {
                 "name": metadata.get("name", "unknown"),
+                "namespace": metadata.get("namespace"),
+                "deployment": _deployment_name(metadata),
                 "phase": status.get("phase") or "Unknown",
                 "node": spec.get("nodeName"),
+                "readyContainers": sum(1 for item in containers if item.get("ready")),
+                "totalContainers": len(spec.get("containers") or containers),
+                "restartCount": sum(int(item.get("restartCount") or 0) for item in containers),
+                "waitingReason": next((reason for reason in waiting if reason), None),
             }
         )
     return pods
@@ -66,14 +84,18 @@ def _service_payload(raw: dict[str, Any] | None, service_name: str) -> dict[str,
     }
 
 
-def _component_status(pods: list[dict[str, Any]], warnings: list[str]) -> str:
-    if warnings and not pods:
+def _is_ready(pod: dict[str, Any]) -> bool:
+    # A pod in a crash loop keeps the phase "Running": only its containers tell the truth.
+    return pod["phase"] == "Running" and 0 < pod["totalContainers"] <= pod["readyContainers"]
+
+
+def _component_status(pods: list[dict[str, Any]], pods_error: str | None) -> str:
+    if pods_error:
+        return "unknown"
+    ready = sum(1 for pod in pods if _is_ready(pod))
+    if ready == 0:
         return "error"
-    if not pods:
-        return "error"
-    if any(pod.get("phase") != "Running" for pod in pods):
-        return "warn"
-    return "ok"
+    return "ok" if ready == len(pods) else "warn"
 
 
 def _shared_component_json(
@@ -110,7 +132,7 @@ def _shared_component_json(
     pods = _pods_payload(pods_raw)
     payload: dict[str, Any] = {
         "component": component,
-        "status": _component_status(pods, warnings),
+        "status": _component_status(pods, pods_error),
         "pods": pods,
         "service": _service_payload(svc_raw, service_name),
         "pvc": _pvc_payload(pvc_raw),
@@ -167,17 +189,15 @@ def platform_storage_json(root: Path) -> dict[str, Any]:
 
 
 def platform_edge_json(root: Path) -> dict[str, Any]:
+    warnings: list[str] = []
+    pods_raw, pods_error = try_kubectl_json(root, ["get", "pods", "-A", "-l", INGRESS_SELECTOR, "-o", "json"])
+    if pods_error:
+        warnings.append(f"pods: {pods_error}")
+    pods = _pods_payload(pods_raw)
+
     raw, error = try_kubectl_json(root, ["get", "ingress", "-A", "-o", "json"])
     if error:
-        return {
-            "component": "edge",
-            "status": "warn",
-            "ingressCount": 0,
-            "exposedHostCount": 0,
-            "exposedHosts": [],
-            "routes": [],
-            "warnings": [error],
-        }
+        warnings.append(f"ingress: {error}")
 
     items = raw.get("items", []) if isinstance(raw, dict) else []
     routes: list[dict[str, Any]] = []
@@ -211,87 +231,47 @@ def platform_edge_json(root: Path) -> dict[str, Any]:
                 )
 
     exposed_hosts = sorted({route["host"] for route in routes if route.get("host")})
-    return {
+    payload: dict[str, Any] = {
         "component": "edge",
-        "status": "warn" if not routes else "ok",
+        "status": _component_status(pods, pods_error),
+        "pods": pods,
         "ingressCount": len(items) if isinstance(items, list) else 0,
         "exposedHostCount": len(exposed_hosts),
         "exposedHosts": exposed_hosts,
         "routes": routes,
     }
-
-
-def _is_observability_name(name: str) -> bool:
-    lower = name.lower()
-    return any(term in lower for term in ["grafana", "prometheus", "loki", "tempo", "observability", "monitoring"])
-
-
-def _is_observability_labels(labels: dict[str, Any] | None) -> bool:
-    if not labels:
-        return False
-    blob = " ".join([*map(str, labels.keys()), *map(str, labels.values())]).lower()
-    return any(term in blob for term in ["grafana", "prometheus", "loki", "tempo", "observability", "monitoring"])
+    if warnings:
+        payload["warnings"] = warnings
+    return payload
 
 
 def platform_observability_json(root: Path) -> dict[str, Any]:
     warnings: list[str] = []
-    pods_raw, pods_error = try_kubectl_json(root, ["get", "pods", "-A", "-o", "json"])
+    pods_raw, pods_error = try_kubectl_json(root, ["get", "pods", "-n", OBSERVABILITY_NAMESPACE, "-o", "json"])
     if pods_error:
         warnings.append(f"pods: {pods_error}")
 
-    services_raw, services_error = try_kubectl_json(root, ["get", "svc", "-A", "-o", "json"])
+    services_raw, services_error = try_kubectl_json(root, ["get", "svc", "-n", OBSERVABILITY_NAMESPACE, "-o", "json"])
     if services_error:
         warnings.append(f"services: {services_error}")
 
-    pod_items = pods_raw.get("items", []) if isinstance(pods_raw, dict) else []
-    service_items = services_raw.get("items", []) if isinstance(services_raw, dict) else []
+    pvc_raw, pvc_error = try_kubectl_json(root, ["get", "pvc", "-n", OBSERVABILITY_NAMESPACE, "-o", "json"])
+    if pvc_error:
+        warnings.append(f"pvc: {pvc_error}")
 
-    pods = []
-    for pod in pod_items if isinstance(pod_items, list) else []:
-        if not isinstance(pod, dict):
-            continue
-        metadata = pod.get("metadata") or {}
-        labels = metadata.get("labels") or {}
-        if not (_is_observability_name(str(metadata.get("name") or "")) or _is_observability_labels(labels if isinstance(labels, dict) else {})):
-            continue
-        spec = pod.get("spec") or {}
-        status = pod.get("status") or {}
-        pods.append(
-            {
-                "name": metadata.get("name"),
-                "namespace": metadata.get("namespace"),
-                "phase": status.get("phase") or "Unknown",
-                "node": spec.get("nodeName"),
-            }
-        )
-
+    pods = _pods_payload(pods_raw)
     services = []
-    for service in service_items if isinstance(service_items, list) else []:
-        if not isinstance(service, dict):
-            continue
+    for service in (services_raw or {}).get("items") or []:
         metadata = service.get("metadata") or {}
-        labels = metadata.get("labels") or {}
-        if not (_is_observability_name(str(metadata.get("name") or "")) or _is_observability_labels(labels if isinstance(labels, dict) else {})):
-            continue
-        spec = service.get("spec") or {}
-        services.append(
-            {
-                "name": metadata.get("name"),
-                "namespace": metadata.get("namespace"),
-                "clusterIP": spec.get("clusterIP"),
-                "ports": spec.get("ports") or [],
-            }
-        )
-
-    namespaces = sorted({item["namespace"] for item in [*pods, *services] if item.get("namespace")})
-    status = "warn" if not pods and not services else ("warn" if any(pod.get("phase") != "Running" for pod in pods) else "ok")
+        services.append({**_service_payload(service, "unknown"), "namespace": metadata.get("namespace")})
 
     payload: dict[str, Any] = {
         "component": "observability",
-        "status": status,
-        "namespaces": namespaces,
+        "status": _component_status(pods, pods_error),
+        "namespaces": [OBSERVABILITY_NAMESPACE],
         "pods": pods,
         "services": services,
+        "pvc": _pvc_payload(pvc_raw),
     }
     if warnings:
         payload["warnings"] = warnings
