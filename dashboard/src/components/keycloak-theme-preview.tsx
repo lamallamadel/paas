@@ -62,12 +62,12 @@ export function KeycloakThemePreview({
       const data = await res.json();
 
       if (!res.ok) {
-        throw new Error(data.error || "Theme preview failed");
+        throw new Error(data.error || "L’aperçu n’a pas pu être chargé.");
       }
 
       setPreview(data as ThemePreviewPayload);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Theme preview failed");
+      setError(err instanceof Error ? err.message : "L’aperçu n’a pas pu être chargé.");
     } finally {
       setLoading(false);
     }
@@ -81,22 +81,23 @@ export function KeycloakThemePreview({
   const accent = preview?.palette.accent || "#2563eb";
 
   return (
-    <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)]">
+    <div className="overflow-hidden rounded-[14px] border border-[var(--color-border)] bg-[var(--color-surface)]">
       <div className="flex flex-col gap-3 border-b border-[var(--color-border)] px-4 py-3 md:flex-row md:items-center md:justify-between">
         <div>
-          <h3 className="text-sm font-medium">Keycloak Login Theme Preview</h3>
-          <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">
-            Local static preview from the project contract. No Keycloak mutation is performed.
+          <h2 className="text-base font-semibold">Aperçu de la page de connexion</h2>
+          <p className="mt-0.5 text-sm text-[var(--color-text-muted)]">
+            D’après le contrat du projet. Keycloak n’est pas modifié.
           </p>
         </div>
 
         <div className="flex items-center gap-2">
           <select
+            aria-label="Application"
             value={selectedApp}
             onChange={(event) => setSelectedApp(event.target.value)}
-            className="rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-1.5 text-xs"
+            className="h-11 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-3 text-sm"
           >
-            <option value="">Realm fallback</option>
+            <option value="">Thème du realm</option>
             {apps.map((app) => (
               <option key={app} value={app}>
                 {app}
@@ -106,14 +107,14 @@ export function KeycloakThemePreview({
           <button
             onClick={loadPreview}
             disabled={loading}
-            className="rounded-md border border-[var(--color-border)] px-3 py-1.5 text-xs font-medium hover:bg-[var(--color-bg)] disabled:opacity-50"
+            className="h-11 cursor-pointer rounded-lg border border-[var(--color-border)] px-4 text-sm font-medium hover:bg-[var(--color-surface-hover)] disabled:opacity-60"
           >
-            {loading ? "Previewing..." : "Refresh"}
+            {loading ? "Chargement…" : "Actualiser"}
           </button>
         </div>
       </div>
 
-      <div className="grid gap-0 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="grid gap-0 ">
         <div
           className="min-h-[460px] p-6"
           style={{
@@ -140,26 +141,26 @@ export function KeycloakThemePreview({
                 </div>
               )}
 
-              <h4 className="text-xl font-semibold">Sign in to your account</h4>
+              <h4 className="text-xl font-semibold">Se connecter</h4>
               <p className="mt-1 text-sm text-slate-500">
                 {preview?.clientTheme.login
-                  ? `Client login theme: ${preview.clientTheme.login}`
-                  : `Realm login theme: ${preview?.realmTheme.login || preview?.themeName || "default"}`}
+                  ? `Thème de l’application : ${preview.clientTheme.login}`
+                  : `Thème du realm : ${preview?.realmTheme.login || preview?.themeName || "default"}`}
               </p>
             </div>
 
             <div className="space-y-3">
               <label className="block text-xs font-medium text-slate-600">
-                Username or email
+                Identifiant ou e-mail
                 <input
                   disabled
-                  placeholder="user@example.com"
+                  placeholder="nom@exemple.fr"
                   className="mt-1 w-full rounded-md border border-slate-300 bg-slate-50 px-3 py-2 text-sm"
                 />
               </label>
 
               <label className="block text-xs font-medium text-slate-600">
-                Password
+                Mot de passe
                 <input
                   disabled
                   type="password"
@@ -173,41 +174,41 @@ export function KeycloakThemePreview({
                 className="w-full rounded-md px-3 py-2 text-sm font-semibold text-white"
                 style={{ backgroundColor: accent }}
               >
-                Sign In
+                Se connecter
               </button>
 
               <div className="flex justify-between text-xs">
-                <span style={{ color: accent }}>Forgot password?</span>
-                <span style={{ color: accent }}>Register</span>
+                <span style={{ color: accent }}>Mot de passe oublié ?</span>
+                <span style={{ color: accent }}>Créer un compte</span>
               </div>
             </div>
           </div>
         </div>
 
-        <div className="border-t border-[var(--color-border)] p-4 lg:border-l lg:border-t-0">
+        <div className="border-t border-[var(--color-border)] p-4 ">
           {error && (
-            <div className="mb-3 rounded-md border border-red-500/30 bg-red-500/5 px-3 py-2 text-xs text-red-300">
+            <div className="mb-3 rounded-md border border-[var(--color-error)] px-3 py-2 text-sm">
               {error}
             </div>
           )}
 
-          <div className="space-y-3 text-xs">
-            <MetaRow label="Project" value={preview?.project || projectName} />
-            <MetaRow label="Selected app" value={selectedApp || "Realm fallback"} />
-            <MetaRow label="Effective theme" value={preview?.themeName || "—"} />
-            <MetaRow label="Realm login" value={preview?.realmTheme.login || "—"} />
-            <MetaRow label="Client login" value={preview?.clientTheme.login || "—"} />
-            <MetaRow label="Primary" value={preview?.palette.primary || "—"} />
-            <MetaRow label="Accent" value={preview?.palette.accent || "—"} />
+          <div className="space-y-3 text-sm">
+            <MetaRow label="Projet" value={preview?.project || projectName} />
+            <MetaRow label="Application" value={selectedApp || "Aucune"} />
+            <MetaRow label="Thème appliqué" value={preview?.themeName || "—"} />
+            <MetaRow label="Thème du realm" value={preview?.realmTheme.login || "—"} />
+            <MetaRow label="Thème de l’application" value={preview?.clientTheme.login || "—"} />
+            <MetaRow label="Couleur principale" value={preview?.palette.primary || "—"} />
+            <MetaRow label="Couleur d’accent" value={preview?.palette.accent || "—"} />
             <MetaRow label="Logo" value={preview?.assets.logo?.path || "—"} />
-            <MetaRow label="Source type" value={preview?.source.type || "—"} />
-            <MetaRow label="Source path" value={preview?.source.path || "—"} />
+            <MetaRow label="Type de source" value={preview?.source.type || "—"} />
+            <MetaRow label="Source" value={preview?.source.path || "—"} />
           </div>
 
           {preview?.warnings.length ? (
-            <div className="mt-4 rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2">
-              <p className="text-xs font-medium text-amber-300">Warnings</p>
-              <ul className="mt-1 list-disc space-y-1 pl-4 text-xs text-amber-200">
+            <div className="mt-4 rounded-md border border-[var(--color-border)] px-3 py-2">
+              <p className="text-sm font-medium">À vérifier</p>
+              <ul className="mt-1 list-disc space-y-1 pl-4 text-sm">
                 {preview.warnings.map((warning) => (
                   <li key={warning}>{warning}</li>
                 ))}
@@ -215,9 +216,9 @@ export function KeycloakThemePreview({
             </div>
           ) : null}
 
-          <p className="mt-4 text-xs text-[var(--color-text-faint)]">
-            This preview simulates the Keycloak login surface from sanitized contract values.
-            It does not execute FreeMarker, JavaScript, or uploaded theme code.
+          <p className="mt-4 text-sm text-[var(--color-text-muted)]">
+            Cet aperçu imite la page de Keycloak à partir des valeurs du contrat.
+            Il n’exécute pas le code du thème.
           </p>
         </div>
       </div>

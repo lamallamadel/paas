@@ -19,7 +19,7 @@ export default function ProjectAppDetailLayout({
         segments={[
           { label: "Projets", href: "/projects" },
           { label: projectName, href: `/projects/${projectName}` },
-          { label: "Apps", href: `/projects/${projectName}/apps` },
+          { label: "Applications", href: `/projects/${projectName}/apps` },
           { label: appName },
         ]}
       />

@@ -1,4 +1,4 @@
-import type { AppStatus, ProjectInfo } from "./types";
+import type { AppInfo, AppStatus, LiveDeployment, LivePod, ProjectInfo } from "./types";
 
 export type Tone = "ok" | "attention" | "unknown";
 
@@ -20,15 +20,67 @@ export function projectState(project: ProjectInfo): HealthState {
   return project.status === "unknown" && project.warnings.length === 0 ? "idle" : project.status;
 }
 
+const STARTING = new Set(["ContainerCreating", "PodInitializing"]);
+
+function podFailure(pods: LivePod[]): LivePod | undefined {
+  return pods.find((pod) => pod.phase === "Failed" || (pod.waitingReason && !STARTING.has(pod.waitingReason)));
+}
+
+function deploymentState({ readyReplicas: ready, replicas }: LiveDeployment, pods: LivePod[]): HealthState {
+  if (replicas === 0) return "idle";
+  if (ready >= replicas) return "running";
+  const starting = pods.some((pod) => pod.waitingReason && STARTING.has(pod.waitingReason)) && !podFailure(pods);
+  return ready > 0 || starting ? "pending" : "error";
+}
+
 /** State of one app, from the deployment that carries its name. */
 export function appState(project: ProjectInfo, app: string): { state: HealthState; replicas: string | null } {
   const deployment = project.live?.deployments?.find((item) => item.name === app);
   if (!deployment) {
     return { state: projectState(project) === "unknown" ? "unknown" : "idle", replicas: null };
   }
-  const { readyReplicas: ready, replicas } = deployment;
-  const state = replicas === 0 ? "idle" : ready >= replicas ? "running" : ready > 0 ? "pending" : "error";
-  return { state, replicas: `${ready}/${replicas}` };
+  // Deployment pods are named <app>-<replicaset>-<id>.
+  const pods = (project.live.pods ?? []).filter((pod) => pod.name.replace(/-[^-]+-[^-]+$/, "") === app);
+  return {
+    state: deploymentState(deployment, pods),
+    replicas: `${deployment.readyReplicas}/${deployment.replicas}`,
+  };
+}
+
+/** Same as appState, from the app payload, with the reason when something is wrong. */
+export function appHealth(app: AppInfo): { state: HealthState; replicas: string | null; issue: string | null } {
+  const pods = app.live.pods;
+  const deployment = app.live.deployments.find((item) => item.name === app.name) ?? app.live.deployments[0];
+  const state = deployment ? deploymentState(deployment, pods) : app.warnings.length > 0 ? "unknown" : "idle";
+  const failure = state === "running" ? undefined : podFailure(pods);
+  return {
+    state,
+    replicas: deployment ? `${deployment.readyReplicas}/${deployment.replicas}` : null,
+    issue: failure
+      ? `${failure.name} : ${failure.waitingReason ?? failure.phase}`
+      : app.warnings[0]
+        ? readableWarning(app.warnings[0])
+        : FALLBACK_ISSUES[state],
+  };
+}
+
+/** Pods of a dedicated service: a StatefulSet named <project>-<service>. */
+export function servicePods(project: ProjectInfo, service: string): LivePod[] {
+  const prefix = `${project.name}-${service}-`;
+  return (project.live?.pods ?? []).filter(
+    (pod) => pod.name.startsWith(prefix) && /^\d+$/.test(pod.name.slice(prefix.length))
+  );
+}
+
+/** Null for a shared service: it runs outside the project, so its state is not known here. */
+export function serviceState(project: ProjectInfo, service: string): HealthState | null {
+  if (project.services?.[service as keyof ProjectInfo["services"]] !== "dedicated") return null;
+  const pods = servicePods(project, service);
+  if (pods.length === 0) return projectState(project) === "unknown" ? "unknown" : "idle";
+  if (podFailure(pods)) return "error";
+  return pods.every((pod) => pod.phase === "Running" && pod.readyContainers === pod.totalContainers)
+    ? "running"
+    : "pending";
 }
 
 const OPERATION_LABELS: Record<string, string> = {
@@ -94,7 +146,11 @@ export function describeIssue(project: ProjectInfo): string | null {
 export function readableWarning(warning: string): string {
   const line = warning.split("\n")[0].trim();
   // klog lines from kubectl, e.g. "resources: E1226 17:10:51.576184 17182 memcache.go:265] ..."
-  if (/^(resources: )?[EWIF]\d{4} \d{2}:\d{2}/.test(line) || line === "Live project status is not available") {
+  if (
+    /^(resources: )?[EWIF]\d{4} \d{2}:\d{2}/.test(line) ||
+    /^Live (project|app) status is not available/.test(line) ||
+    line.startsWith("Unable to resolve live app status")
+  ) {
     return "Le cluster ne répond pas";
   }
   return line;

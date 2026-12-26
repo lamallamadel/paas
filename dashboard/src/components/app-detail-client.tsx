@@ -1,42 +1,16 @@
 "use client";
 
-import React, { useEffect, useState, useCallback } from "react";
 import type { AppInfo } from "@/lib/types";
+import { usePolled } from "@/lib/use-polled";
 import { AppOverview } from "./app-overview";
-import { LoadingPanel, ErrorPanel } from "./ui-state";
-import { apiGet } from "@/lib/ui-api";
+import { ErrorPanel, LoadingPanel } from "./ui-state";
 
-export function AppDetailClient({ 
-  name, 
-  readOnly = false 
-}: { 
-  name: string; 
-  readOnly?: boolean;
-}) {
-  const [app, setApp] = useState<AppInfo | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+export function AppDetailClient({ name }: { name: string }) {
+  const { data: app, error, reload } = usePolled<AppInfo>(
+    `/api/apps/${name}`,
+    "L’application n’a pas pu être chargée."
+  );
 
-  const fetchApp = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await apiGet<AppInfo>(`/api/apps/${name}`);
-      setApp(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load application details");
-    } finally {
-      setLoading(false);
-    }
-  }, [name]);
-
-  useEffect(() => {
-    fetchApp();
-  }, [fetchApp]);
-
-  if (loading) return <LoadingPanel message={`Fetching ${name} details...`} />;
-  if (error) return <ErrorPanel message={error} onRetry={fetchApp} />;
-  if (!app) return null;
-
-  return <AppOverview initialApp={app} readOnly={readOnly} />;
+  if (!app) return error ? <ErrorPanel message={error} onRetry={reload} /> : <LoadingPanel />;
+  return <AppOverview app={app} stale={error !== null} onChanged={reload} />;
 }
