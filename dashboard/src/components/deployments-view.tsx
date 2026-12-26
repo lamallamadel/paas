@@ -634,7 +634,7 @@ function ActionButton({
       onClick={onClick}
       className={
         primary
-          ? "rounded-lg bg-[var(--color-accent)] px-3 py-2 text-sm text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+          ? "rounded-lg bg-[var(--color-accent)] px-3 py-2 text-sm text-[var(--color-text-inverse)] transition-opacity hover:opacity-90 disabled:opacity-50"
           : "rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)] disabled:opacity-50"
       }
     >

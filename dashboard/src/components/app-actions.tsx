@@ -199,7 +199,7 @@ function ActionButton({
       onClick={onClick}
       className={
         primary
-          ? "rounded-lg bg-[var(--color-accent)] px-3 py-2 text-sm text-white hover:opacity-90 disabled:opacity-50"
+          ? "rounded-lg bg-[var(--color-accent)] px-3 py-2 text-sm text-[var(--color-text-inverse)] hover:opacity-90 disabled:opacity-50"
           : "rounded-lg border px-3 py-2 text-sm disabled:opacity-50"
       }
     >

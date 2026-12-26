@@ -124,7 +124,7 @@ export function LogExplorer({ appName }: { appName: string }) {
                 onClick={() => setRange(r)}
                 className={`px-2 py-0.5 text-xs rounded transition-colors ${
                   range === r
-                    ? "bg-[var(--color-accent)] text-white"
+                    ? "bg-[var(--color-accent)] text-[var(--color-text-inverse)]"
                     : "bg-[var(--color-bg)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
                 }`}
               >

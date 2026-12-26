@@ -57,7 +57,7 @@ export function ProjectAppsClient({
         {!readOnly && (
           <Link
             href={`/projects/${name}/apps/new`}
-            className="flex items-center gap-2 bg-[var(--color-accent)] text-white px-4 py-2 rounded-lg text-sm font-medium hover:opacity-90 transition-opacity shadow-sm"
+            className="flex items-center gap-2 bg-[var(--color-accent)] text-[var(--color-text-inverse)] px-4 py-2 rounded-lg text-sm font-medium hover:opacity-90 transition-opacity shadow-sm"
           >
             <Plus className="h-4 w-4" />
             Create App

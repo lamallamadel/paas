@@ -300,7 +300,7 @@ export function CreateAppForm({ projectName }: { projectName?: string } = {}) {
               onClick={() => setStep(s)}
               className={`w-8 h-8 rounded-full text-sm font-semibold transition-colors ${
                 s === step
-                  ? "bg-[var(--color-accent)] text-white"
+                  ? "bg-[var(--color-accent)] text-[var(--color-text-inverse)]"
                   : s < step
                   ? "bg-[var(--color-accent)]/20 text-[var(--color-accent)]"
                   : "bg-[var(--color-border)] text-[var(--color-text-muted)]"
@@ -570,7 +570,7 @@ export function CreateAppForm({ projectName }: { projectName?: string } = {}) {
             <button
               onClick={() => setStep(step + 1)}
               disabled={!canProceed}
-              className="px-4 py-2 text-sm rounded-lg bg-[var(--color-accent)] text-white hover:bg-[var(--color-accent-hover)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              className="px-4 py-2 text-sm rounded-lg bg-[var(--color-accent)] text-[var(--color-text-inverse)] hover:bg-[var(--color-accent-hover)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
             >
               Next
             </button>
@@ -586,7 +586,7 @@ export function CreateAppForm({ projectName }: { projectName?: string } = {}) {
               <button
                 onClick={() => handleCreate(true)}
                 disabled={loading || !canCreate}
-                className="px-4 py-2 text-sm rounded-lg bg-[var(--color-accent)] text-white hover:bg-[var(--color-accent-hover)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
+                className="px-4 py-2 text-sm rounded-lg bg-[var(--color-accent)] text-[var(--color-text-inverse)] hover:bg-[var(--color-accent-hover)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
               >
                 {loading && (
                   <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />

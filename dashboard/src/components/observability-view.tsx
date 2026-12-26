@@ -141,7 +141,7 @@ export function ObservabilityView({ appName }: { appName: string }) {
                 onClick={() => setRange(r)}
                 className={`rounded-lg px-2.5 py-1 text-xs transition-colors ${
                   range === r
-                    ? "bg-[var(--color-accent)] text-white"
+                    ? "bg-[var(--color-accent)] text-[var(--color-text-inverse)]"
                     : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
                 }`}
               >
