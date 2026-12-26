@@ -187,6 +187,22 @@ paths:
         "200":
           description: Platform storage status
 
+  /v1/platform/auth:
+    get:
+      summary: Get platform auth status
+      operationId: getPlatformAuth
+      responses:
+        "200":
+          description: Platform auth status
+
+  /v1/platform/messaging:
+    get:
+      summary: Get platform messaging status
+      operationId: getPlatformMessaging
+      responses:
+        "200":
+          description: Platform messaging status
+
   /v1/platform/edge:
     get:
       summary: Get platform edge status

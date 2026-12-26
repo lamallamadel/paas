@@ -47,6 +47,8 @@ expected = {
     "database": "postgres",
     "cache": "redis",
     "storage": "object-storage",
+    "auth": "auth",
+    "messaging": "event-bus",
     "edge": "edge",
     "observability": "observability",
 }

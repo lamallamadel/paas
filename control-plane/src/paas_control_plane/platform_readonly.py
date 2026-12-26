@@ -188,6 +188,14 @@ def platform_storage_json(root: Path) -> dict[str, Any]:
     )
 
 
+def platform_auth_json(root: Path) -> dict[str, Any]:
+    return _shared_component_json(root, component="auth", service_name="auth", label_name="auth")
+
+
+def platform_messaging_json(root: Path) -> dict[str, Any]:
+    return _shared_component_json(root, component="event-bus", service_name="event-bus", label_name="event-bus")
+
+
 def platform_edge_json(root: Path) -> dict[str, Any]:
     warnings: list[str] = []
     pods_raw, pods_error = try_kubectl_json(root, ["get", "pods", "-A", "-l", INGRESS_SELECTOR, "-o", "json"])
@@ -285,6 +293,10 @@ def platform_module_json(root: Path, module: str) -> dict[str, Any]:
         return platform_cache_json(root)
     if module == "storage":
         return platform_storage_json(root)
+    if module == "auth":
+        return platform_auth_json(root)
+    if module == "messaging":
+        return platform_messaging_json(root)
     if module == "edge":
         return platform_edge_json(root)
     if module == "observability":

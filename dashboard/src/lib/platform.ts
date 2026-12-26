@@ -35,6 +35,8 @@ export const PLATFORM_MODULES = [
   { name: "database", label: "Bases de données", description: "PostgreSQL partagé entre les projets" },
   { name: "cache", label: "Cache", description: "Redis partagé entre les projets" },
   { name: "storage", label: "Stockage", description: "Fichiers des projets, compatible S3" },
+  { name: "auth", label: "Connexion", description: "Keycloak, qui gère les comptes et l’accès au dashboard" },
+  { name: "messaging", label: "Messagerie", description: "NATS partagé entre les projets" },
   { name: "edge", label: "Entrée réseau", description: "Traefik, qui dirige les visiteurs vers les applications" },
   { name: "observability", label: "Observabilité", description: "Collecte des logs et des mesures" },
 ] as const;

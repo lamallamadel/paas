@@ -66,11 +66,18 @@ class Status(unittest.TestCase):
         self.assertEqual(self.module("storage")["status"], "error")
 
     def test_status_is_unknown_when_the_cluster_does_not_answer(self):
-        for name in ("database", "cache", "storage", "edge", "observability"):
+        for name in ("database", "cache", "storage", "auth", "messaging", "edge", "observability"):
             with self.subTest(module=name):
                 result = self.module(name, error="connection refused")
                 self.assertEqual(result["status"], "unknown")
                 self.assertTrue(result["warnings"])
+
+    def test_login_and_messaging_are_watched(self):
+        for name in ("auth", "messaging"):
+            component = "event-bus" if name == "messaging" else name
+            with self.subTest(module=name):
+                self.assertEqual(self.module(name, [pod(f"{component}-1")])["component"], component)
+                self.assertEqual(self.module(name, [pod(f"{component}-1", ready=False)])["status"], "error")
 
     def test_edge_depends_on_the_ingress_controller(self):
         traefik = pod("traefik-1", namespace="kube-system")

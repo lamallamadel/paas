@@ -31,6 +31,7 @@ const CONSEQUENCES: Record<string, string> = {
   postgres:
     "La base partagée s’arrête avant de redémarrer. Les applications qui l’utilisent et la plateforme elle-même perdent leur connexion pendant ce temps.",
   redis: "Le cache partagé s’arrête avant de redémarrer. Les applications qui l’utilisent perdent leur connexion pendant ce temps.",
+  auth: "Personne ne peut se connecter au dashboard ni aux applications protégées tant que Keycloak n’a pas redémarré.",
   "object-storage": "Les fichiers des projets sont inaccessibles pendant le redémarrage.",
 };
 
