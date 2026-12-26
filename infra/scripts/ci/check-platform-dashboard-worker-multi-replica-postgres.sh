@@ -7,6 +7,12 @@ CONTROL_PLANE_DEPLOY="${PAAS_CONTROL_PLANE_DEPLOYMENT:-paas-control-plane}"
 WORKER_DEPLOY="${PAAS_OPERATIONS_WORKER_DEPLOYMENT:-paas-control-plane-operations-worker}"
 DASHBOARD_DEPLOY="${PAAS_DASHBOARD_DEPLOYMENT:-paas-dashboard}"
 CONTROL_PLANE_URL="${PAAS_CONTROL_PLANE_URL:-http://paas-control-plane.platform-dashboard.svc.cluster.local:8787}"
+
+# Short-lived operator token, issued inside the control-plane pod.
+control_plane_token() {
+  kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" exec deploy/paas-control-plane -c paas-control-plane -- \
+    python3 /platform/control-plane/scripts/issue-token.py
+}
 OPERATION_COUNT="${PAAS_MULTI_WORKER_OPERATION_COUNT:-8}"
 
 echo "== ensure deployments exist =="
@@ -110,12 +116,16 @@ echo "since_time=$since_time"
 echo
 echo "== create operations through control-plane API =="
 kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" exec -i "$dashboard_pod" -c paas-dashboard -- \
-  python3 - "$CONTROL_PLANE_URL" "$OPERATION_COUNT" <<'PY_CREATE_OPS' | tee /tmp/platform-dashboard-multi-worker-created.json
+  env CONTROL_PLANE_TOKEN="$(control_plane_token)" python3 - "$CONTROL_PLANE_URL" "$OPERATION_COUNT" <<'PY_CREATE_OPS' | tee /tmp/platform-dashboard-multi-worker-created.json
 import json
+import os
 import sys
 import urllib.request
 
 base = sys.argv[1].rstrip("/")
+opener = urllib.request.build_opener()
+opener.addheaders = [("Authorization", "Bearer " + os.environ["CONTROL_PLANE_TOKEN"])]
+urllib.request.install_opener(opener)
 count = int(sys.argv[2])
 
 ids = []
@@ -144,13 +154,17 @@ PY_CREATE_OPS
 echo
 echo "== wait for all operations to succeed =="
 kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" exec -i "$dashboard_pod" -c paas-dashboard -- \
-  python3 - "$CONTROL_PLANE_URL" "$(cat /tmp/platform-dashboard-multi-worker-created.json)" <<'PY_WAIT_OPS' | tee /tmp/platform-dashboard-multi-worker-final.json
+  env CONTROL_PLANE_TOKEN="$(control_plane_token)" python3 - "$CONTROL_PLANE_URL" "$(cat /tmp/platform-dashboard-multi-worker-created.json)" <<'PY_WAIT_OPS' | tee /tmp/platform-dashboard-multi-worker-final.json
 import json
+import os
 import sys
 import time
 import urllib.request
 
 base = sys.argv[1].rstrip("/")
+opener = urllib.request.build_opener()
+opener.addheaders = [("Authorization", "Bearer " + os.environ["CONTROL_PLANE_TOKEN"])]
+urllib.request.install_opener(opener)
 operation_ids = json.loads(sys.argv[2])["operationIds"]
 
 finals = {}

@@ -22,6 +22,7 @@ python3 infra/scripts/platform/validate-project-contract.py "$PROJECT_COPY"
 PORT="${PAAS_CONTROL_PLANE_SMOKE_PORT:-8789}"
 LOG_FILE="/tmp/paas-control-plane-project-app-ref-http.log"
 
+PAAS_CONTROL_PLANE_AUTH_MODE=disabled \
 python3 control-plane/scripts/serve.py --host 127.0.0.1 --port "$PORT" >"$LOG_FILE" 2>&1 &
 PID="$!"
 

@@ -8,6 +8,12 @@ WORKER_DEPLOY="${PAAS_OPERATIONS_WORKER_DEPLOYMENT:-paas-control-plane-operation
 DASHBOARD_DEPLOY="${PAAS_DASHBOARD_DEPLOYMENT:-paas-dashboard}"
 CONTROL_PLANE_URL="${PAAS_CONTROL_PLANE_URL:-http://paas-control-plane.platform-dashboard.svc.cluster.local:8787}"
 
+# Short-lived operator token, issued inside the control-plane pod.
+control_plane_token() {
+  kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" exec deploy/paas-control-plane -c paas-control-plane -- \
+    python3 /platform/control-plane/scripts/issue-token.py
+}
+
 echo "== ensure control-plane, worker, dashboard and postgres secret exist =="
 kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" get deploy "$CONTROL_PLANE_DEPLOY" >/dev/null
 kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" get deploy "$WORKER_DEPLOY" >/dev/null
@@ -39,12 +45,16 @@ echo
 echo "== create operation through control-plane API =="
 operation_id="$(
   kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" exec -i "$dashboard_pod" -c paas-dashboard -- \
-    python3 - "$CONTROL_PLANE_URL" <<'PY_CREATE'
+    env CONTROL_PLANE_TOKEN="$(control_plane_token)" python3 - "$CONTROL_PLANE_URL" <<'PY_CREATE'
 import json
+import os
 import sys
 import urllib.request
 
 base = sys.argv[1].rstrip("/")
+opener = urllib.request.build_opener()
+opener.addheaders = [("Authorization", "Bearer " + os.environ["CONTROL_PLANE_TOKEN"])]
+urllib.request.install_opener(opener)
 payload = {
     "type": "platform.restart",
     "target": {"name": "paas-dashboard"},
@@ -69,13 +79,17 @@ echo "operation_id=$operation_id"
 echo
 echo "== wait for operation success =="
 kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" exec -i "$dashboard_pod" -c paas-dashboard -- \
-  python3 - "$CONTROL_PLANE_URL" "$operation_id" <<'PY_WAIT'
+  env CONTROL_PLANE_TOKEN="$(control_plane_token)" python3 - "$CONTROL_PLANE_URL" "$operation_id" <<'PY_WAIT'
 import json
+import os
 import sys
 import time
 import urllib.request
 
 base = sys.argv[1].rstrip("/")
+opener = urllib.request.build_opener()
+opener.addheaders = [("Authorization", "Bearer " + os.environ["CONTROL_PLANE_TOKEN"])]
+urllib.request.install_opener(opener)
 operation_id = sys.argv[2]
 final = None
 for _ in range(40):
@@ -102,12 +116,16 @@ dashboard_pod="$(select_pod 'app.kubernetes.io/name=paas-dashboard')"
 echo
 echo "== verify operation persisted after control-plane/worker rollout =="
 kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" exec -i "$dashboard_pod" -c paas-dashboard -- \
-  python3 - "$CONTROL_PLANE_URL" "$operation_id" <<'PY_VERIFY'
+  env CONTROL_PLANE_TOKEN="$(control_plane_token)" python3 - "$CONTROL_PLANE_URL" "$operation_id" <<'PY_VERIFY'
 import json
+import os
 import sys
 import urllib.request
 
 base = sys.argv[1].rstrip("/")
+opener = urllib.request.build_opener()
+opener.addheaders = [("Authorization", "Bearer " + os.environ["CONTROL_PLANE_TOKEN"])]
+urllib.request.install_opener(opener)
 operation_id = sys.argv[2]
 with urllib.request.urlopen(f"{base}/v1/operations/{operation_id}", timeout=20) as response:
     final = json.loads(response.read().decode())

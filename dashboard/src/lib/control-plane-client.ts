@@ -1,3 +1,4 @@
+import { controlPlaneAuthHeaders } from "./control-plane-auth";
 import type { ActionResult, BuildResult, CreateResult, AppDiffPayload, AppDoctorPayload, AppEventsPayload, AppHealthPayload, AppInfo, AppMetricsPayload, AppStatusPayload, ProjectInfo, ProjectListPayload, ProjectStatusPayload, RmResult, ServiceActionResult, ServiceInfoPayload, TopologyData } from "./types";
 
 export type ControlPlaneContractKind = "app" | "project";
@@ -204,6 +205,7 @@ async function postControlPlane<T>(path: string, input: unknown): Promise<T | nu
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        ...(await controlPlaneAuthHeaders()),
       },
       body: JSON.stringify(input),
       signal: controller.signal,
@@ -234,6 +236,7 @@ async function getControlPlane<T>(path: string): Promise<T | null> {
   try {
     const response = await fetch(`${baseUrl}${path}`, {
       method: "GET",
+      headers: await controlPlaneAuthHeaders(),
       signal: controller.signal,
     });
 
@@ -716,7 +719,7 @@ export async function getAppLogsStreamViaControlPlane(
 
   const response = await fetch(
     `${baseUrl.replace(/\/$/, "")}/v1/apps/${encodeURIComponent(appName)}/logs?${params.toString()}`,
-    { cache: "no-store" }
+    { cache: "no-store", headers: await controlPlaneAuthHeaders() }
   );
 
   if (!response.ok || !response.body) {

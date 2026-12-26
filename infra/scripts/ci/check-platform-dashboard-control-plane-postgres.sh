@@ -8,6 +8,12 @@ WORKER_DEPLOY="${PAAS_OPERATIONS_WORKER_DEPLOYMENT:-paas-control-plane-operation
 DASHBOARD_DEPLOY="${PAAS_DASHBOARD_DEPLOYMENT:-paas-dashboard}"
 CONTROL_PLANE_URL="${PAAS_CONTROL_PLANE_URL:-http://paas-control-plane.platform-dashboard.svc.cluster.local:8787}"
 
+# Short-lived operator token, issued inside the control-plane pod.
+control_plane_token() {
+  kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" exec deploy/paas-control-plane -c paas-control-plane -- \
+    python3 /platform/control-plane/scripts/issue-token.py
+}
+
 echo "== ensure deployments and service exist =="
 kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" get deploy "$CONTROL_PLANE_DEPLOY" >/dev/null
 kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" get deploy "$WORKER_DEPLOY" >/dev/null
@@ -76,13 +82,17 @@ PY_HEALTH
 echo
 echo "== create async operation through control-plane API and let worker reconcile through postgres =="
 kubectl --kubeconfig "$KUBECONFIG_PATH" -n "$NS" exec -i "$dashboard_pod" -c paas-dashboard -- \
-  python3 - "$CONTROL_PLANE_URL" "$(printf '%s' "$worker_pods" | paste -sd ',' -)" <<'PY_OPERATION'
+  env CONTROL_PLANE_TOKEN="$(control_plane_token)" python3 - "$CONTROL_PLANE_URL" "$(printf '%s' "$worker_pods" | paste -sd ',' -)" <<'PY_OPERATION'
 import json
+import os
 import sys
 import time
 import urllib.request
 
 base = sys.argv[1].rstrip("/")
+opener = urllib.request.build_opener()
+opener.addheaders = [("Authorization", "Bearer " + os.environ["CONTROL_PLANE_TOKEN"])]
+urllib.request.install_opener(opener)
 expected_workers = {item for item in sys.argv[2].split(",") if item}
 
 def request(method, path, payload=None):
