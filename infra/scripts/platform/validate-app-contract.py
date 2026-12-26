@@ -10,6 +10,8 @@ except Exception as e:
     print(f"Missing dependency: {e}", file=sys.stderr)
     sys.exit(2)
 
+from contract_guardrails import app_errors
+
 if len(sys.argv) != 2:
     print("usage: validate-app-contract.py <app.yaml>", file=sys.stderr)
     sys.exit(2)
@@ -24,11 +26,16 @@ data = yaml.safe_load(app_path.read_text())
 validator = Draft202012Validator(schema)
 errors = sorted(validator.iter_errors(data), key=lambda e: list(e.path))
 
-if errors:
+messages = []
+for err in errors:
+    path = ".".join(str(x) for x in err.path) or "<root>"
+    messages.append(f"- {path}: {err.message}")
+messages += app_errors(data)
+
+if messages:
     print(f"INVALID: {app_path}")
-    for err in errors:
-        path = ".".join(str(x) for x in err.path) or "<root>"
-        print(f"- {path}: {err.message}")
+    for message in messages:
+        print(message)
     sys.exit(1)
 
 print(f"VALID: {app_path}")

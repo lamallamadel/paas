@@ -46,6 +46,9 @@ jobs:
       - name: Validate and render app contracts
         run: bash infra/scripts/ci/check-app-contracts.sh
 
+      - name: Test contract security guardrails
+        run: python infra/scripts/ci/test_contract_guardrails.py
+
       - name: Check runtime mirror freshness
         run: bash infra/scripts/ci/check-runtime-mirror-freshness.sh
 

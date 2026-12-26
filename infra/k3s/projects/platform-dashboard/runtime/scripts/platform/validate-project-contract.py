@@ -10,6 +10,8 @@ except Exception as e:
     print(f"Missing dependency: {e}", file=sys.stderr)
     sys.exit(2)
 
+from contract_guardrails import project_errors
+
 if len(sys.argv) != 2:
     print("usage: validate-project-contract.py <project.yaml>", file=sys.stderr)
     sys.exit(2)
@@ -29,6 +31,8 @@ messages = []
 for err in errors:
     path = ".".join(str(x) for x in err.path) or "<root>"
     messages.append(f"- {path}: {err.message}")
+
+messages += project_errors(data, repo_root)
 
 kc = ((data or {}).get("services") or {}).get("keycloak") or {}
 theme = kc.get("theme") or {}
