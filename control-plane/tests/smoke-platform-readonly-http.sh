@@ -57,7 +57,7 @@ for module, component in expected.items():
 
     if payload.get("component") != component:
         raise SystemExit(f"invalid component for {module}: {payload}")
-    if payload.get("status") not in {"ok", "warn", "error"}:
+    if payload.get("status") != "unknown":  # no cluster in this test
         raise SystemExit(f"invalid status for {module}: {payload}")
 
 print("OK control-plane platform readonly HTTP smoke")
