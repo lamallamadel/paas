@@ -5,10 +5,6 @@ test.describe("Authentication flow", () => {
   // Use the fully qualified dashboard URL since we are testing federated login via Keycloak
   const baseURL = process.env.BASE_URL || "http://dashboard.dev.local";
 
-  test.use({
-    bypassCSP: true,
-  });
-
   test("should successfully login via Keycloak and logout", async ({ page }) => {
     // 0. Ensure we are logged out first
     await page.goto(baseURL + "/api/auth/federated-logout");

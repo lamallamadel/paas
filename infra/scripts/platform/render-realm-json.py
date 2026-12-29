@@ -7,6 +7,7 @@ Usage:
 Outputs the realm JSON to stdout.
 """
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -179,5 +180,15 @@ for c in clients_cfg:
 
 if kc_clients:
     realm["clients"] = kc_clients
+
+# Chrome applies form-action to the redirect that follows the login form, so the
+# apps must be listed. Anything that is not a plain web origin is left out.
+origins = []
+for client in kc_clients:
+    for uri in client.get("redirectUris") or []:
+        match = re.match(r"(https?://[A-Za-z0-9.*-]+(?::\d+)?)(?=/|$)", str(uri))
+        if match and match.group(1) not in origins:
+            origins.append(match.group(1))
+realm["browserSecurityHeaders"]["contentSecurityPolicy"] += "".join(f" {origin}" for origin in origins)
 
 print(json.dumps(realm, indent=2))
