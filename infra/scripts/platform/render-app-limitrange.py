@@ -18,20 +18,12 @@ name = app["name"]
 namespace = app["namespace"]
 scope = app.get("scope", "project")
 
-if scope != "project":
-    print("# no limitrange for non-project scope")
+# It applies to every app of the namespace: by default, the project sets it.
+if scope != "project" or not app.get("limitRange"):
+    print("# no limitrange")
     sys.exit(0)
 
-limits = app.get("limitRange", {
-    "defaultRequest": {
-        "cpu": "100m",
-        "memory": "128Mi",
-    },
-    "default": {
-        "cpu": "500m",
-        "memory": "512Mi",
-    },
-})
+limits = app["limitRange"]
 
 doc = {
     "apiVersion": "v1",

@@ -32,12 +32,12 @@ def create_project_json(root: Path, name: str, profile: str | None = None) -> di
         "description": "",
         "scope": "project",
         "quotas": {
-            "requests.cpu": "1",
-            "requests.memory": "1Gi",
-            "limits.cpu": "2",
-            "limits.memory": "2Gi",
-            "pods": "10",
-            "services": "5",
+            "requests.cpu": "2",
+            "requests.memory": "4Gi",
+            "limits.cpu": "4",
+            "limits.memory": "8Gi",
+            "pods": "20",
+            "services": "10",
             "persistentvolumeclaims": "5",
         },
         "limits": {

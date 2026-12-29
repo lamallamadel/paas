@@ -18,7 +18,7 @@ os.environ.pop("DATABASE_URL", None)
 
 import paas_json  # noqa: E402
 import service_secrets  # noqa: E402
-from paas_control_plane import project_operations, project_services  # noqa: E402
+from paas_control_plane import project_create, project_operations, project_services  # noqa: E402
 
 PORTS = {"postgres": 5432, "redis": 6379, "nats": 4222}
 
@@ -63,6 +63,29 @@ class Rendering(unittest.TestCase):
             sources = yaml.safe_load(out)["spec"]["template"]["spec"]["containers"][0]["envFrom"]
             names = {next(v["name"] for k, v in source.items() if k.endswith("Ref")) for source in sources}
             self.assertLessEqual({"acme-db-credentials", "acme-postgres-config", "acme-redis-config", "acme-nats-config"}, names, extra)
+
+    def test_an_app_does_not_limit_its_whole_project(self):
+        # A quota applies to the namespace, which all the apps of a project share.
+        script = ROOT / "infra/scripts/platform/render-app-bundle.py"
+        app = {"name": "api", "namespace": "project-acme", "image": "acme/api:1", "port": 80, "healthPath": "/"}
+        chosen = {"resourceQuota": {"limits.cpu": "3"}, "limitRange": {"default": {"cpu": "1"}}}
+        for extra, files in (({}, set()), (chosen, {"resourcequota.yaml", "limitrange.yaml"})):
+            with tempfile.TemporaryDirectory() as tmp:
+                path, out = Path(tmp) / "api.app.yaml", Path(tmp) / "out"
+                path.write_text(yaml.safe_dump({**app, **extra}))
+                subprocess.run([sys.executable, str(script), str(path), str(out)], check=True, capture_output=True)
+                listed = set(yaml.safe_load((out / "kustomization.yaml").read_text())["resources"])
+                self.assertEqual({"resourcequota.yaml", "limitrange.yaml"} & listed, files)
+                self.assertTrue(all((out / name).exists() for name in listed))
+
+    def test_a_new_project_has_room_to_update_its_apps(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project_create.create_project_json(Path(tmp), "acme")
+            created = yaml.safe_load(next(Path(tmp).rglob("acme.project.yaml")).read_text())
+        for quota in (created["quotas"], render(contract())["ResourceQuota", "acme-quota"]["spec"]["hard"]):
+            # Three databases and three apps, one of which runs twice during its update.
+            self.assertGreaterEqual(float(quota["limits.cpu"]), 7 * 0.5)
+            self.assertGreaterEqual(int(quota["limits.memory"].removesuffix("Gi")), 7 * 0.5)
 
     def test_projects_cannot_use_the_databases_of_the_platform(self):
         # They hold the data of Keycloak and of the control plane, under one account.

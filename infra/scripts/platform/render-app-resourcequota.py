@@ -18,19 +18,12 @@ name = app["name"]
 namespace = app["namespace"]
 scope = app.get("scope", "project")
 
-if scope != "project":
-    print("# no resourcequota for non-project scope")
+# It applies to every app of the namespace: by default, the project sets it.
+if scope != "project" or not app.get("resourceQuota"):
+    print("# no resourcequota")
     sys.exit(0)
 
-quota = app.get("resourceQuota", {
-    "requests.cpu": "1",
-    "requests.memory": "1Gi",
-    "limits.cpu": "2",
-    "limits.memory": "2Gi",
-    "pods": "10",
-    "services": "5",
-    "persistentvolumeclaims": "5",
-})
+quota = app["resourceQuota"]
 
 doc = {
     "apiVersion": "v1",

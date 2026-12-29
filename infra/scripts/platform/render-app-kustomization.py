@@ -18,10 +18,12 @@ scope = app.get("scope", "project")
 resources = []
 
 if scope == "project":
+    resources.append("namespace.yaml")
+    if app.get("resourceQuota"):
+        resources.append("resourcequota.yaml")
+    if app.get("limitRange"):
+        resources.append("limitrange.yaml")
     resources.extend([
-        "namespace.yaml",
-        "resourcequota.yaml",
-        "limitrange.yaml",
         "networkpolicy-deny-all.yaml",
         "networkpolicy-allow-dns.yaml",
     ])

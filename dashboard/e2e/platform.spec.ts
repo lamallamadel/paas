@@ -34,7 +34,7 @@ test("deleting an app leaves the other apps of the project running", async ({ pa
   }
 
   const uid = kubectl("get", "namespace", namespace, "-o", "jsonpath={.metadata.uid}");
-  const deleted = await page.request.delete("/api/apps/e2e-one", { data: { confirmName: "e2e-one" } });
+  const deleted = await page.request.delete("/api/apps/e2e-one", { data: { confirmName: "e2e-one", purge: true } });
   expect(deleted.ok(), await deleted.text()).toBe(true);
   await expect.poll(deployments, { timeout: 90_000 }).toBe("e2e-two=1");
   expect(kubectl("get", "namespace", namespace, "-o", "jsonpath={.metadata.uid}")).toBe(uid);
@@ -72,6 +72,8 @@ test("an app can use the dedicated database of its project", async ({ page }) =>
   };
   await expect.poll(ready, { timeout: 150_000 }).toBe("1");
   kubectl("rollout", "status", "deployment/e2e-two", "--timeout=90s");
+  // Deploying the project does not bring back the app that was deleted.
+  expect(deployments()).toBe("e2e-two=1");
 
   // From the app: the address it received answers.
   kubectl("exec", "deployment/e2e-two", "--", "sh", "-c", 'nc -z -w 5 "$POSTGRES_HOST" "$POSTGRES_PORT" && test -n "$DATABASE_URL"');
