@@ -36,6 +36,8 @@ jobs:
 
       - name: Install tools
         run: |
+          # Kubernetes evicts pods when the disk is almost full, as it is on a new runner.
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
           curl -fsSL -o /tmp/k3d "https://github.com/k3d-io/k3d/releases/download/${K3D_VERSION}/k3d-linux-amd64"
           echo "${K3D_SHA256}  /tmp/k3d" | sha256sum --check
           sudo install /tmp/k3d /usr/local/bin/k3d
