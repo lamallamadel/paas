@@ -32,10 +32,10 @@ export type PlatformModule = {
 };
 
 export const PLATFORM_MODULES = [
-  { name: "database", label: "Bases de données", description: "PostgreSQL partagé entre les projets" },
-  { name: "cache", label: "Cache", description: "Redis partagé entre les projets" },
+  { name: "database", label: "Bases de données", description: "PostgreSQL de la plateforme : comptes, contrats et opérations" },
+  { name: "cache", label: "Cache", description: "Redis de la plateforme" },
   { name: "auth", label: "Connexion", description: "Keycloak, qui gère les comptes et l’accès au dashboard" },
-  { name: "messaging", label: "Messagerie", description: "NATS partagé entre les projets" },
+  { name: "messaging", label: "Messagerie", description: "NATS de la plateforme" },
   { name: "edge", label: "Entrée réseau", description: "Traefik, qui dirige les visiteurs vers les applications" },
   { name: "observability", label: "Observabilité", description: "Collecte des logs et des mesures" },
 ] as const;

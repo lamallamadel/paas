@@ -13,7 +13,7 @@ export const SERVICES: Record<string, { label: string; description: string }> = 
   keycloak: { label: "Keycloak", description: "Connexion et gestion des comptes" },
 };
 
-export const SERVICE_MODES: Record<string, string> = { shared: "Partagé", dedicated: "Dédié" };
+export const SERVICE_MODES: Record<string, string> = { shared: "Hébergé", dedicated: "Dédié" };
 
 export const row = "flex items-center justify-between gap-4 px-5 py-3.5 text-sm";
 export const rowLink = `${row} transition-colors hover:bg-[var(--color-surface-hover)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--color-primary)]`;

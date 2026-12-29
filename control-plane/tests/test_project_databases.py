@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """A dedicated service must start, be reachable by its project, and by nobody else."""
+import contextlib
+import io
 import os
 import subprocess
 import sys
@@ -11,9 +13,10 @@ from unittest import mock
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(ROOT / "control-plane/src"), str(ROOT / "infra/scripts/platform")]
+sys.path[:0] = [str(ROOT / "control-plane/src"), str(ROOT / "infra/scripts/platform"), str(ROOT / "infra/scripts/paas")]
 os.environ.pop("DATABASE_URL", None)
 
+import paas_json  # noqa: E402
 import service_secrets  # noqa: E402
 from paas_control_plane import project_operations, project_services  # noqa: E402
 
@@ -47,10 +50,33 @@ class Rendering(unittest.TestCase):
             self.assertEqual(egress, {"podSelector": {}, "policyTypes": ["Egress"],
                                       "egress": [{"to": [{"podSelector": pods}], "ports": ports}]})
 
-    def test_shared_databases_stay_closed(self):
-        # They also hold the data of the platform, under one account.
-        kinds = [name for kind, name in render(contract("shared")) if kind == "NetworkPolicy"]
-        self.assertEqual(sorted(kinds), ["allow-dns-egress", "deny-all"])
+    def test_projects_cannot_use_the_databases_of_the_platform(self):
+        # They hold the data of Keycloak and of the control plane, under one account.
+        validator = ROOT / "infra/scripts/platform/validate-project-contract.py"
+        for name in PORTS:
+            for mode, accepted in (("shared", False), ("dedicated", True)):
+                with tempfile.TemporaryDirectory() as tmp:
+                    path = Path(tmp) / "acme.project.yaml"
+                    path.write_text(yaml.safe_dump({"scope": "project", "apps": [], **contract(mode, [name])}))
+                    result = subprocess.run([sys.executable, str(validator), str(path)], capture_output=True, text=True)
+                self.assertEqual(result.returncode == 0, accepted, (name, mode, result.stdout + result.stderr))
+
+    def test_each_service_has_one_mode(self):
+        for name in project_services.SERVICE_CATEGORIES:
+            hosted = name in ("keycloak", "s3")
+            for mode, accepted in (("shared", hosted), ("dedicated", not hosted)):
+                with tempfile.TemporaryDirectory() as tmp:
+                    path = Path(tmp) / "acme.project.yaml"
+                    settings = {"PAAS_S3_ENDPOINT": "https://s3.example.com", "PAAS_S3_REGION": "gra"}
+                    with mock.patch.object(project_services, "find_project_contract", lambda *_: path), \
+                            mock.patch.object(project_services, "upsert_contract_file"), \
+                            mock.patch.dict(os.environ, settings):
+                        path.write_text("name: acme\n")
+                        from_api = project_services.add_service_json(ROOT, "acme", name, mode)["success"]
+                        path.write_text("name: acme\n")
+                        with contextlib.redirect_stdout(io.StringIO()):
+                            from_cli = paas_json.command_service_add(str(path), name, mode, [], None) == 0
+                self.assertEqual((from_api, from_cli), (accepted, accepted), (name, mode))
 
     def test_apps_receive_the_address(self):
         docs = render(contract())
@@ -114,7 +140,7 @@ class Secrets(unittest.TestCase):
         self.assertNotEqual(self.run_main(contract(), {"apply": (1, "Forbidden")})[0], 0)
 
     def test_nothing_to_do_without_dedicated_postgres(self):
-        self.assertEqual(self.run_main(contract("shared"), {}), (0, []))
+        self.assertEqual(self.run_main(contract(services=["redis"]), {}), (0, []))
         self.assertEqual(self.run_main({"name": "acme"}, {}), (0, []))
 
     def test_deployment_stops_when_the_secret_is_missing(self):

@@ -179,7 +179,7 @@ describe("appHealth", () => {
 describe("serviceState", () => {
   function acme(pods: LivePod[], warnings: string[] = []) {
     const value = project("acme", "running", warnings);
-    value.services = { postgres: "dedicated", redis: "shared" };
+    value.services = { postgres: "dedicated", keycloak: "shared" };
     value.live = { deployments: [], pods, services: [], ingresses: [], pvcs: [] };
     return value;
   }
@@ -194,8 +194,8 @@ describe("serviceState", () => {
     expect(serviceState(acme([pod("postgres-exporter-0", true)]), "postgres")).toBe("idle");
   });
 
-  it("does not guess the state of a shared service, or of a cluster that is down", () => {
-    expect(serviceState(acme([]), "redis")).toBeNull();
+  it("does not guess the state of a hosted service, or of a cluster that is down", () => {
+    expect(serviceState(acme([]), "keycloak")).toBeNull();
     const down = acme([], offline);
     down.status = "unknown";
     expect(serviceState(down, "postgres")).toBe("unknown");

@@ -72,7 +72,7 @@ export function servicePods(project: ProjectInfo, service: string): LivePod[] {
   );
 }
 
-/** Null for a shared service: it runs outside the project, so its state is not known here. */
+/** Null for a hosted service: it runs outside the project, so its state is not known here. */
 export function serviceState(project: ProjectInfo, service: string): HealthState | null {
   if (project.services?.[service as keyof ProjectInfo["services"]] !== "dedicated") return null;
   const pods = servicePods(project, service);

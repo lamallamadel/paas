@@ -123,7 +123,7 @@ if info.get("error") == "--app is required for this command":
 
 status, added = request("POST", f"/v1/projects/{encoded_project}/services", {
     "serviceType": "redis",
-    "mode": "shared",
+    "mode": "dedicated",
     "options": [],
 })
 if status != 202:

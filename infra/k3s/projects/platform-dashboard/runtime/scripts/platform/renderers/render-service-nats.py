@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render NATS service manifests for a project (shared or dedicated)."""
+"""Render NATS service manifests for a project (dedicated instance)."""
 import sys
 from pathlib import Path
 
@@ -19,7 +19,7 @@ out_dir = Path(sys.argv[2]).resolve()
 nats = (project.get("services") or {}).get("nats") or {}
 mode = nats.get("mode", "none")
 
-if mode == "none":
+if mode != "dedicated":
     sys.exit(0)
 
 project_name = project["name"]
@@ -27,31 +27,7 @@ scope = project.get("scope", "project")
 ns_override = (project.get("namespace") or {}).get("name")
 namespace = ns_override or (f"platform-{project_name}" if scope == "platform" else f"project-{project_name}")
 
-if mode == "shared":
-    shared = nats.get("shared", {})
-    host = shared.get("host", "nats.platform-shared.svc")
-
-    configmap = {
-        "apiVersion": "v1",
-        "kind": "ConfigMap",
-        "metadata": {
-            "name": f"{project_name}-nats-config",
-            "namespace": namespace,
-            "labels": {
-                "app.kubernetes.io/name": "nats",
-                "app.kubernetes.io/part-of": project_name,
-                "app.kubernetes.io/component": "messaging",
-                "platform.scope": scope,
-            },
-        },
-        "data": {
-            "NATS_URL": f"nats://{host}:4222",
-        },
-    }
-    (out_dir / "service-nats-config.yaml").write_text(yaml.safe_dump(configmap, sort_keys=False))
-    print(f"- service-nats-config.yaml")
-
-elif mode == "dedicated":
+if mode == "dedicated":
     dedicated = nats.get("dedicated", {})
     image = dedicated.get("image", "nats:2-alpine")
     storage = dedicated.get("storage", "1Gi")

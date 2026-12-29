@@ -116,7 +116,7 @@ export function ServiceDetailView({ projectName, serviceType }: { projectName: s
             </span>
           )}
           <span>
-            {info.mode === "shared" ? "Partagé avec les autres projets de la plateforme" : "Dédié à ce projet"}
+            {info.mode === "shared" ? "Hébergé en dehors du projet" : "Dédié à ce projet"}
           </span>
         </div>
       </div>

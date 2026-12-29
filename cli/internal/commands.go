@@ -384,12 +384,12 @@ func dispatchServices(action string, args []string, flags Flags) int {
 
 	case "add":
 		if len(args) == 0 {
-			fmt.Fprintln(os.Stderr, "Usage: paas services:add <service> --mode <shared|dedicated> -p <project>")
+			fmt.Fprintln(os.Stderr, "Usage: paas services:add <service> -p <project>")
 			return 1
 		}
 		mode := flags.Mode
 		if mode == "" {
-			mode = "shared"
+			mode = defaultServiceMode(args[0])
 		}
 		paasArgs := []string{"project", "service-add", projPath, args[0], mode, kube, "--output", "json"}
 		paasArgs = append(paasArgs, flags.Extra...)
@@ -723,4 +723,12 @@ func printConfigJSON(vars []EnvVar) {
 		fmt.Printf("  %q: %q%s\n", v.Name, v.Value, comma)
 	}
 	fmt.Println("}")
+}
+
+// defaultServiceMode returns the only mode that the platform accepts for a service.
+func defaultServiceMode(service string) string {
+	if service == "keycloak" || service == "s3" {
+		return "shared"
+	}
+	return "dedicated"
 }

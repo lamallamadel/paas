@@ -48,6 +48,11 @@ SERVICE_CATEGORIES: dict[str, dict[str, Any]] = {
 
 
 
+# Services that run outside the project. All the others are dedicated to one project:
+# the databases of the platform also hold its own data, under a single account.
+HOSTED_SERVICES = ("keycloak", "s3")
+
+
 def _project_app_names(doc: dict[str, Any]) -> list[str]:
     names: list[str] = []
     for app_entry in doc.get("apps") or []:
@@ -216,16 +221,17 @@ def add_service_json(
     if mode not in ("shared", "dedicated"):
         return {"success": False, "error": f"Invalid mode: {mode}. Use 'shared' or 'dedicated'"}
 
-    if service_type == "s3":
-        error = None
-        if mode != "shared":
-            error = "Object storage is hosted by the cloud provider: use the 'shared' mode"
-        elif not object_storage_defaults(project_name):
+    error = None
+    if mode != ("shared" if service_type in HOSTED_SERVICES else "dedicated"):
+        error = (f"'{service_type}' runs outside the project: use the 'shared' mode" if service_type in HOSTED_SERVICES
+                 else f"'{service_type}' is dedicated to each project: use the 'dedicated' mode")
+    elif service_type == "s3":
+        if not object_storage_defaults(project_name):
             error = "This environment has no object storage: set PAAS_S3_ENDPOINT and PAAS_S3_REGION"
         elif len(object_storage_defaults(project_name)["bucket"]) > 63:
             error = "The project name is too long for a bucket name (63 characters with the domain)"
-        if error:
-            return {"success": False, "error": error}
+    if error:
+        return {"success": False, "error": error}
 
     extra_cfg: dict[str, str] = {}
     for arg in (options or []):
@@ -237,20 +243,10 @@ def add_service_json(
 
     if mode == "shared":
         shared: dict[str, str] = {}
-        if service_type == "postgres":
-            shared["host"] = extra_cfg.get("host", "postgres.platform-shared.svc")
-            shared["database"] = extra_cfg.get("database", project_name)
-            shared["secretName"] = extra_cfg.get("secretName", f"{project_name}-db-credentials")
-        elif service_type == "redis":
-            shared["host"] = extra_cfg.get("host", "redis.platform-shared.svc")
-            shared["secretName"] = extra_cfg.get("secretName", f"{project_name}-redis-credentials")
-        elif service_type == "s3":
+        if service_type == "s3":
             shared = {key: extra_cfg.get(key, value) for key, value in object_storage_defaults(project_name).items()}
-        elif service_type == "nats":
-            shared["host"] = extra_cfg.get("host", "nats.platform-shared.svc")
-            shared["secretName"] = extra_cfg.get("secretName", f"{project_name}-nats-credentials")
         elif service_type == "keycloak":
-            shared["host"] = extra_cfg.get("host", "keycloak.platform-shared.svc")
+            shared["host"] = extra_cfg.get("host", "auth.platform-shared.svc")
             shared["secretName"] = extra_cfg.get("secretName", f"{project_name}-keycloak-credentials")
             svc_entry["realm"] = {
                 "name": extra_cfg.get("realm", project_name),
@@ -262,7 +258,6 @@ def add_service_json(
             "postgres": {"image": "postgres:16-alpine", "storage": "5Gi"},
             "redis": {"image": "redis:7.4-alpine", "storage": "1Gi"},
             "nats": {"image": "nats:2.10-alpine", "storage": "1Gi"},
-            "keycloak": {"image": "quay.io/keycloak/keycloak:26.1.4", "storage": "1Gi"},
         }
         svc_defaults = defaults.get(service_type, {})
         dedicated: dict[str, Any] = {

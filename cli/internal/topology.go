@@ -282,7 +282,7 @@ func BuildEnvWiring(topo *ProjectTopology) []ServiceEnvWiring {
 		for _, svc := range app.AttachedServices {
 			mode := svcModes[svc]
 			if mode == "" {
-				mode = "shared"
+				mode = defaultServiceMode(svc)
 			}
 			vars := serviceEnvVars[svc]
 			if vars == nil {
@@ -301,12 +301,13 @@ func BuildEnvWiring(topo *ProjectTopology) []ServiceEnvWiring {
 
 // ServiceConnectionHint returns a human-readable connection hint for a service.
 func ServiceConnectionHint(svc, mode, namespace string) string {
-	switch mode {
-	case "shared":
-		return svc + ".platform-shared.svc"
-	case "dedicated":
-		return svc + "." + namespace + ".svc"
+	switch {
+	case svc == "keycloak":
+		return "auth.platform-shared.svc"
+	case mode == "shared":
+		return "external"
 	default:
-		return svc + "." + namespace + ".svc"
+		project := strings.TrimPrefix(strings.TrimPrefix(namespace, "project-"), "platform-")
+		return project + "-" + svc + "." + namespace + ".svc"
 	}
 }

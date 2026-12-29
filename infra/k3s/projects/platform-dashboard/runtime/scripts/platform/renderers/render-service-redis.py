@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render Redis service manifests for a project (shared or dedicated)."""
+"""Render Redis service manifests for a project (dedicated instance)."""
 import sys
 from pathlib import Path
 
@@ -19,7 +19,7 @@ out_dir = Path(sys.argv[2]).resolve()
 redis = (project.get("services") or {}).get("redis") or {}
 mode = redis.get("mode", "none")
 
-if mode == "none":
+if mode != "dedicated":
     sys.exit(0)
 
 project_name = project["name"]
@@ -27,32 +27,7 @@ scope = project.get("scope", "project")
 ns_override = (project.get("namespace") or {}).get("name")
 namespace = ns_override or (f"platform-{project_name}" if scope == "platform" else f"project-{project_name}")
 
-if mode == "shared":
-    shared = redis.get("shared", {})
-    host = shared.get("host", "redis.platform-shared.svc")
-
-    configmap = {
-        "apiVersion": "v1",
-        "kind": "ConfigMap",
-        "metadata": {
-            "name": f"{project_name}-redis-config",
-            "namespace": namespace,
-            "labels": {
-                "app.kubernetes.io/name": "redis",
-                "app.kubernetes.io/part-of": project_name,
-                "app.kubernetes.io/component": "cache",
-                "platform.scope": scope,
-            },
-        },
-        "data": {
-            "REDIS_HOST": host,
-            "REDIS_PORT": "6379",
-        },
-    }
-    (out_dir / "service-redis-config.yaml").write_text(yaml.safe_dump(configmap, sort_keys=False))
-    print(f"- service-redis-config.yaml")
-
-elif mode == "dedicated":
+if mode == "dedicated":
     dedicated = redis.get("dedicated", {})
     image = dedicated.get("image", "redis:7.4-alpine")
     storage = dedicated.get("storage", "2Gi")

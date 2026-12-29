@@ -29,8 +29,8 @@ const muted = "text-[var(--color-text-muted)]";
 
 const CONSEQUENCES: Record<string, string> = {
   postgres:
-    "La base partagée s’arrête avant de redémarrer. Les applications qui l’utilisent et la plateforme elle-même perdent leur connexion pendant ce temps.",
-  redis: "Le cache partagé s’arrête avant de redémarrer. Les applications qui l’utilisent perdent leur connexion pendant ce temps.",
+    "La base de la plateforme s’arrête avant de redémarrer. Le dashboard et la connexion sont indisponibles pendant ce temps.",
+  redis: "Le cache de la plateforme s’arrête avant de redémarrer.",
   auth: "Personne ne peut se connecter au dashboard ni aux applications protégées tant que Keycloak n’a pas redémarré.",
 };
 
