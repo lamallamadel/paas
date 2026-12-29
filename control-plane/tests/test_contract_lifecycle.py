@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "control-plane" / "src"))
 os.environ.pop("DATABASE_URL", None)
 
-from paas_control_plane import app_operations, project_operations, project_topology  # noqa: E402
+from paas_control_plane import app_operations, project_contract, project_operations, project_services, project_topology  # noqa: E402
 from paas_control_plane.app_contract import create_app_contract  # noqa: E402
 from paas_control_plane.project_contract import add_app_ref_to_project_contract  # noqa: E402
 from paas_control_plane.project_create import create_project_json  # noqa: E402
@@ -101,6 +101,57 @@ class ContractLifecycle(unittest.TestCase):
             topology = project_topology.project_topology_json(self.root, "acme")
         self.assertEqual([node["id"] for node in topology["nodes"]], ["api"])
         self.assertEqual(topology["edges"], [{"from": "api", "to": "postgres", "type": "attached-service"}])
+
+
+
+class SeparateDisks(unittest.TestCase):
+    """The API and each worker have their own disk: they only share the database."""
+
+    REF = "infra/platform-contract/examples/acme-api.app.yaml"
+
+    def setUp(self):
+        self.records = {}
+        self.store("project", "acme", "infra/platform-contract/examples/acme.project.yaml",
+                   {"name": "acme", "services": {"postgres": {"mode": "dedicated"}}, "apps": [{"ref": self.REF}]})
+        # The file is not named after the app.
+        self.store("app", "api", self.REF, {"name": "api", "image": "acme/api:1"})
+        for name, value in {
+            "registry_enabled": lambda: True,
+            "get_contract_record": lambda kind, name: self.records.get((kind, name)),
+            "list_contract_records": lambda kind=None: [r for (k, _), r in self.records.items() if kind in (None, k)],
+        }.items():
+            patch = mock.patch.object(project_contract, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        patch = mock.patch.object(project_services, "upsert_contract_file",
+                                  lambda root, kind, name, path: self.store(kind, name, str(path.relative_to(root)), yaml.safe_load(path.read_text())))
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def store(self, kind, name, path, doc):
+        self.records[kind, name] = {"kind": kind, "name": name, "path": path, "yamlText": yaml.safe_dump(doc)}
+
+    def disk(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        return Path(tmp.name)
+
+    def attached(self, root):
+        return project_services.service_info_json(root, "acme", "postgres")["attachedApps"]
+
+    def test_attachment_is_visible_from_every_disk(self):
+        api, worker = self.disk(), self.disk()
+        self.assertEqual(self.attached(api), [])
+        result = project_services.attach_service_json(worker, "acme", "postgres", "api")
+        self.assertTrue(result["success"], result)
+        self.assertEqual(self.attached(api), ["api"])
+
+    def test_deployment_reads_the_latest_version_of_the_apps(self):
+        worker = self.disk()
+        project_contract.find_project_contract(worker, "acme")
+        self.store("app", "api", self.REF, {"name": "api", "image": "acme/api:2"})
+        project_contract.find_project_contract(worker, "acme")
+        self.assertEqual(yaml.safe_load((worker / self.REF).read_text())["image"], "acme/api:2")
 
 
 if __name__ == "__main__":

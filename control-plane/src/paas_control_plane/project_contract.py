@@ -30,12 +30,24 @@ def _load_yaml(path: Path) -> dict[str, Any]:
     return data
 
 
+def _materialize_referenced_apps(root: Path, project_path: Path) -> None:
+    """Refresh the apps of a project: another process may have changed them in the database."""
+    apps = _load_yaml(project_path).get("apps") or []
+    files = {Path(app["ref"]).name for app in apps if isinstance(app, dict) and isinstance(app.get("ref"), str)}
+    if files:
+        for record in list_contract_records("app"):
+            if Path(str(record["path"])).name in files:
+                materialize_contract_record(root, record)
+
+
 def find_project_contract(root: Path, project_name: str) -> Path:
     if registry_enabled():
         record = get_contract_record("project", project_name)
         if record is None:
             raise FileNotFoundError(f"project contract not found for project: {project_name}")
-        return materialize_contract_record(root, record)
+        project_path = materialize_contract_record(root, record)
+        _materialize_referenced_apps(root, project_path)
+        return project_path
 
     examples = root / "infra/platform-contract/examples"
     for path in sorted(examples.glob("*.project.yaml")):
