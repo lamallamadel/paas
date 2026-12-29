@@ -5,7 +5,8 @@ Usage: render-build-job.py <contract.app.yaml> --image <repository:tag> --id <un
 
 The instructions of a Dockerfile are code of the project, and Kaniko runs them in its
 own container. Each step therefore has its own container: only "clone" gets the Git
-token, only "push" gets the registry token, and "build" gets nothing.
+token, only "push" gets the token that publishes, and "build" gets nothing. "bases"
+downloads the base images with a token that can only read, and runs no project code.
 """
 import argparse
 import sys
@@ -19,11 +20,13 @@ from contract_guardrails import source_errors
 NAMESPACE = "platform-builds"
 GIT_SECRET = "build-git-token"
 PUSH_SECRET = "registry-push"
+PULL_SECRET = "registry-pull"
 DEFAULT_TIMEOUT_MINUTES = 20
 
 GIT_IMAGE = "docker.io/alpine/git:v2.56.1@sha256:6b1d697616ee661cada7b2eb3e46202087ccb6aa14cdee2b316b3cf0f2930d06"
 # The maintained fork: Google archived the original project.
 KANIKO_IMAGE = "ghcr.io/osscontainertools/kaniko:v1.29.4@sha256:2084151adcfcc56b8809a229d21511e799c90b13f10bc8ecc8c4e2a010367bc5"
+WARMER_IMAGE = "ghcr.io/osscontainertools/kaniko:v1.29.4-warmer@sha256:5656f4d8ae8ff1a19f2d2720d5b16ff19200d84a05e109ad5d96cc724699629c"
 CRANE_IMAGE = "gcr.io/go-containerregistry/crane:v0.22.1@sha256:1f968817b95790bed063f71175aa6b8ff879fa17064020415f3e18bb6e6a36e1"
 
 # Kaniko never copies what is below /kaniko into the image.
@@ -80,11 +83,22 @@ def render(app, image, build_id):
             "secretKeyRef": {"name": GIT_SECRET, "key": "token", "optional": True}}})
     clone = unprivileged(container("clone", GIT_IMAGE, "512Mi", command=["/bin/sh", "-c", CLONE], env=env))
 
-    args = [f"--context=dir://{WORK}/src", f"--dockerfile={source.get('dockerfile', 'Dockerfile')}",
+    context, dockerfile = source.get("context", "."), source.get("dockerfile", "Dockerfile")
+    cache = f"--cache-dir={WORK}/bases"
+    folder = f"{WORK}/src" if context == "." else f"{WORK}/src/{context}"
+    # Finds a multi-platform base image by the digest that people copy, the one of its index.
+    by_index = {"name": "FF_KANIKO_CACHE_IMAGE_INDEX", "value": "true"}
+    bases = unprivileged(container("bases", WARMER_IMAGE, "512Mi", args=[f"--dockerfile={folder}/{dockerfile}", cache],
+                                   env=[{"name": "DOCKER_CONFIG", "value": "/registry"}, by_index]))
+    bases["volumeMounts"].append({"name": "pull", "mountPath": "/registry", "readOnly": True})
+
+    args = [f"--context=dir://{WORK}/src", f"--dockerfile={dockerfile}",
+            # The base images found by "bases", by digest. The layers stay in this build.
+            "--cache=true", "--cache-run-layers=false", cache, f"--cache-repo=oci:{WORK}/layers",
             "--no-push", f"--tar-path={WORK}/image.tar", f"--destination={image}", "--log-format=text"]
-    if source.get("context", ".") != ".":
-        args.insert(1, f"--context-sub-path={source['context']}")
-    build = container("build", KANIKO_IMAGE, "2Gi", args=args)
+    if context != ".":
+        args.insert(1, f"--context-sub-path={context}")
+    build = container("build", KANIKO_IMAGE, "2Gi", args=args, env=[by_index])
 
     push = unprivileged(container(
         "push", CRANE_IMAGE, "512Mi",
@@ -114,10 +128,11 @@ def render(app, image, build_id):
                     "automountServiceAccountToken": False,
                     "enableServiceLinks": False,
                     "securityContext": {"fsGroup": 65532},
-                    "initContainers": [clone, build],
+                    "initContainers": [clone, bases, build],
                     "containers": [push],
                     "volumes": [
                         {"name": "work", "emptyDir": {"sizeLimit": "10Gi"}},
+                        {"name": "pull", "secret": {"secretName": PULL_SECRET, "optional": True}},
                         {"name": "registry", "secret": {
                             # Without it, the push fails at once instead of a pod that never starts.
                             "secretName": PUSH_SECRET, "optional": True}},

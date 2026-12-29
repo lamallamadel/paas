@@ -53,7 +53,7 @@ class BuildJob(unittest.TestCase):
 
     def test_steps_run_in_order(self):
         spec = job()["spec"]["template"]["spec"]
-        self.assertEqual([c["name"] for c in spec["initContainers"]], ["clone", "build"])
+        self.assertEqual([c["name"] for c in spec["initContainers"]], ["clone", "bases", "build"])
         self.assertEqual([c["name"] for c in spec["containers"]], ["push"])
 
     def test_the_dockerfile_sees_no_credential(self):
@@ -65,6 +65,24 @@ class BuildJob(unittest.TestCase):
         self.assertTrue(secrets)
         self.assertFalse(mounted & secrets)
         self.assertIn("--no-push", build["args"])
+
+    def test_private_base_images_are_fetched_by_a_step_that_runs_no_project_code(self):
+        doc = job(context="services/api", dockerfile="docker/Dockerfile.prod")
+        bases, build = steps(doc)["bases"], steps(doc)["build"]
+        volumes = {v["name"]: v for v in doc["spec"]["template"]["spec"]["volumes"]}
+        used = [volumes[m["name"]]["secret"] for m in bases["volumeMounts"] if "secret" in volumes[m["name"]]]
+        self.assertEqual(used, [{"secretName": "registry-pull", "optional": True}])
+        self.assertIn("--dockerfile=/kaniko/build/src/services/api/docker/Dockerfile.prod", bases["args"])
+        cache = next(a for a in bases["args"] if a.startswith("--cache-dir="))
+        self.assertIn(cache, build["args"])
+        self.assertIn("--cache=true", build["args"])
+        # Otherwise the digest of a multi-platform image is not found again.
+        for step in (bases, build):
+            self.assertEqual(env(step)["FF_KANIKO_CACHE_IMAGE_INDEX"]["value"], "true")
+        # Nothing reuses the layers: do not write them twice on the disk of the server.
+        self.assertIn("--cache-run-layers=false", build["args"])
+        # Layers are not published: only the push step may write to a registry.
+        self.assertIn("--cache-repo=oci:/kaniko/build/layers", build["args"])
 
     def test_the_git_token_only_goes_to_github(self):
         self.assertIn("GIT_TOKEN", env(steps(job())["clone"]))

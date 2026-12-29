@@ -151,6 +151,9 @@ class Credentials(unittest.TestCase):
             holders = {(s["namespace"], s["secretName"]) for s in catalog
                        if any("PUSH" in str(v) for v in (s.get("mappings") or {}).values())}
             self.assertEqual(holders, {("platform-builds", "registry-push")}, env)
+            readers = {(s["namespace"], s["secretName"]) for s in catalog
+                       if "PLATFORM_REGISTRY_PULL_CONFIG" in (s.get("mappings") or {}).values()}
+            self.assertEqual(readers, {("platform-builds", "registry-pull"), ("platform-dashboard", "registry-pull")}, env)
 
     def test_the_worker_cannot_read_the_push_credential(self):
         for role in kustomize("infra/k3s/projects/platform-dashboard"):
