@@ -108,7 +108,7 @@ The core workflow: **YAML contract → Python validators → Python renderers �
 3. Renderers (`infra/scripts/platform/render-*.py`) generate individual K8s YAML files (namespace, deployment, service, ingress, configmap, PVCs, quotas, network policies, kustomization.yaml)
 4. `paas.sh deploy` applies the rendered kustomization to the cluster
 
-Project contracts can contain nested app definitions and service configurations (postgres, redis, minio, nats, keycloak) in shared or dedicated mode.
+Project contracts can contain nested app definitions and service configurations (postgres, redis, s3, nats, keycloak) in shared or dedicated mode. `s3` is a bucket at OVHcloud, never a server in the cluster (ADR-0015).
 
 ### Infrastructure (`infra/`)
 

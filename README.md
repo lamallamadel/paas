@@ -62,7 +62,7 @@ Implémenté dans ce repo :
 Encore absent ou non matérialisé ici :
 
 - infrastructure OVHcloud via Terraform (voir `docs/architecture/ADR-0014-ovhcloud-and-environments.md`)
-- data plane complet : PostgreSQL, Redis, MinIO
+- data plane complet : PostgreSQL, Redis, et stockage objet S3 externe (ADR-0015)
 - observabilité complète : Prometheus, Grafana, Loki
 - stratégie de secrets réellement industrialisée
 - bootstrap cluster bout en bout

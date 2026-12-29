@@ -71,7 +71,7 @@ configMapGenerator:
       - validate-project-contract.py=runtime/scripts/platform/validate-project-contract.py
       - render-service-postgres.py=runtime/scripts/platform/renderers/render-service-postgres.py
       - render-service-redis.py=runtime/scripts/platform/renderers/render-service-redis.py
-      - render-service-minio.py=runtime/scripts/platform/renderers/render-service-minio.py
+      - render-service-s3.py=runtime/scripts/platform/renderers/render-service-s3.py
       - render-service-nats.py=runtime/scripts/platform/renderers/render-service-nats.py
       - render-telemetry.py=runtime/scripts/platform/renderers/render-telemetry.py
   - name: platform-dashboard-runtime-project-examples

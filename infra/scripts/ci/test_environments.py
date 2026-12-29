@@ -93,6 +93,7 @@ class StagingManifests(unittest.TestCase):
         for name in ("paas-dashboard-config", "paas-control-plane-config"):
             data = find(self.docs["platform-dashboard"], "ConfigMap", name)["data"]
             self.assertEqual((data["PAAS_DOMAIN"], data["APP_ENV"]), (self.env["domain"], "staging"))
+        self.assertEqual((data["PAAS_S3_ENDPOINT"], data["PAAS_S3_REGION"]), (self.env["s3Endpoint"], self.env["s3Region"]))
 
     def test_kubernetes_api_address(self):
         for project, name in (("platform-dashboard", "allow-egress-to-kube-api"),
@@ -105,6 +106,11 @@ class StagingManifests(unittest.TestCase):
 
 
 class DevCluster(unittest.TestCase):
+    def test_control_plane_knows_the_object_storage(self):
+        path = ROOT / "infra/k3s/projects/platform-dashboard/configmap-control-plane.yaml"
+        data, env = yaml.safe_load(path.read_text())["data"], settings("dev")
+        self.assertEqual((data["PAAS_S3_ENDPOINT"], data["PAAS_S3_REGION"]), (env["s3Endpoint"], env["s3Region"]))
+
     def test_policies_allow_the_local_cluster(self):
         import ipaddress
         subnet = yaml.safe_load((ROOT / "infra/scripts/dev/k3d.yaml").read_text())["subnet"]

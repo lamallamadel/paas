@@ -802,7 +802,7 @@
             "enum": [
               "postgres",
               "redis",
-              "minio",
+              "s3",
               "nats",
               "keycloak"
             ]

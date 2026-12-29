@@ -149,14 +149,14 @@ attached_services = app.get("attachedServices", [])
 SERVICE_SECRET_NAMES = {
     "postgres": "{project}-db-credentials",
     "redis": "{project}-redis-credentials",
-    "minio": "{project}-minio-credentials",
+    "s3": "{project}-s3-credentials",
     "nats": "{project}-nats-credentials",
     "keycloak": "paas-dashboard-auth-secret" if name == "paas-dashboard" else "{project}-keycloak-credentials",
 }
 SERVICE_CONFIGMAP_NAMES = {
     "postgres": "{project}-postgres-config",
     "redis": "{project}-redis-config",
-    "minio": "{project}-minio-config",
+    "s3": "{project}-s3-config",
     "nats": "{project}-nats-config",
 }
 for att in attached_services:

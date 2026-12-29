@@ -8,7 +8,7 @@ import { StatusText } from "./status-text";
 export const SERVICES: Record<string, { label: string; description: string }> = {
   postgres: { label: "PostgreSQL", description: "Base de données relationnelle" },
   redis: { label: "Redis", description: "Cache et sessions" },
-  minio: { label: "MinIO", description: "Stockage de fichiers compatible S3" },
+  s3: { label: "Stockage objet", description: "Fichiers, compatible S3, hébergés par OVHcloud" },
   nats: { label: "NATS", description: "Messagerie entre applications" },
   keycloak: { label: "Keycloak", description: "Connexion et gestion des comptes" },
 };

@@ -7,7 +7,6 @@ Ce document décrit le provisioning manuel minimal des secrets applicatifs dev d
 Secrets concernés :
 - `auth-secret` dans `platform-shared`
 - `postgres-secret` dans `platform-shared`
-- `object-storage-secret` dans `platform-shared`
 - `ghost-deployments-secret` dans `project-ghost-deployments`
 - `ghost-registry-secret` dans `project-ghost-registry`
 - `ghcr-pull-secret` dans `project-ghost-registry` si image privée requise
@@ -30,13 +29,6 @@ Kubeconfig local fonctionnel, par exemple :
       --from-literal=POSTGRES_DB='app' \
       --from-literal=POSTGRES_USER='app' \
       --from-literal=POSTGRES_PASSWORD='REPLACE_POSTGRES_PASSWORD' \
-      --dry-run=client -o yaml | kubectl apply -f -
-
-### platform-shared / object-storage-secret
-
-    kubectl -n platform-shared create secret generic object-storage-secret \
-      --from-literal=MINIO_ROOT_USER='minio' \
-      --from-literal=MINIO_ROOT_PASSWORD='REPLACE_MINIO_ROOT_PASSWORD' \
       --dry-run=client -o yaml | kubectl apply -f -
 
 

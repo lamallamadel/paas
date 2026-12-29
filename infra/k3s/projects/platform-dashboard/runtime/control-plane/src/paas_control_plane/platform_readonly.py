@@ -179,15 +179,6 @@ def platform_cache_json(root: Path) -> dict[str, Any]:
     )
 
 
-def platform_storage_json(root: Path) -> dict[str, Any]:
-    return _shared_component_json(
-        root,
-        component="object-storage",
-        service_name="object-storage",
-        label_name="object-storage",
-    )
-
-
 def platform_auth_json(root: Path) -> dict[str, Any]:
     return _shared_component_json(root, component="auth", service_name="auth", label_name="auth")
 
@@ -291,8 +282,6 @@ def platform_module_json(root: Path, module: str) -> dict[str, Any]:
         return platform_database_json(root)
     if module == "cache":
         return platform_cache_json(root)
-    if module == "storage":
-        return platform_storage_json(root)
     if module == "auth":
         return platform_auth_json(root)
     if module == "messaging":

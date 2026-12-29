@@ -57,7 +57,6 @@ kubectl apply -k infra/k3s/platform-secrets/infisical/
 | CRD | Namespace | K8s Secret |
 |-----|-----------|------------|
 | infisicalsecret-postgres | platform-shared | postgres-secret |
-| infisicalsecret-object-storage | platform-shared | object-storage-secret |
 | infisicalsecret-auth | platform-shared | auth-secret |
 | infisicalsecret-ghost-registry | project-ghost-registry | ghost-registry-secret |
 | infisicalsecret-ghost-deployments | project-ghost-deployments | ghost-deployments-secret |

@@ -1,0 +1,24 @@
+# ADR-0015 — Stockage objet chez OVHcloud
+
+## Statut
+Accepté le 2026-12-29. Remplace MinIO, choisi dans ADR-0001.
+
+## Contexte
+L’édition communautaire de MinIO est en fin de vie et son image n’est plus téléchargeable.
+Sur un nouveau cluster, ni le stockage partagé ni les instances dédiées ne démarraient.
+
+## Décision
+- Les fichiers des projets vont dans l’Object Storage d’OVHcloud, compatible S3.
+- Le cluster n’héberge plus de serveur de stockage objet, ni partagé ni dédié.
+- Le service `minio` des contrats devient `s3`. Aucun contrat du dépôt ne l’utilisait.
+- L’adresse et la région viennent de `infra/environments/<env>.yaml`.
+- Chaque projet a son bucket, `<domaine>-<projet>` par défaut, et ses propres clés, limitées
+  à ce bucket.
+
+## Conséquences
+- Une application rattachée reçoit `S3_ENDPOINT`, `S3_REGION` et `S3_BUCKET`, puis `S3_ACCESS_KEY`
+  et `S3_SECRET_KEY` depuis le secret `<projet>-s3-credentials`.
+- Le bucket, les clés et ce secret sont créés à la main jusqu’à l’arrivée du Terraform de staging.
+- Un projet qui utilise ce service peut joindre Internet en HTTPS : une NetworkPolicy ne sait
+  pas désigner un nom d’hôte. Le réseau privé et le cluster restent bloqués.
+- Le stockage dépend du fournisseur, mais l’API S3 permet d’en changer.

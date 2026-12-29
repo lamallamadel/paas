@@ -73,5 +73,5 @@ Les scripts qui appliquent des manifests ou des secrets exigent aussi `PAAS_ENV`
 - certains projets peuvent brancher un smoke applicatif dédié
 - `project-ghost-registry` vérifie `/health`, `/api/extensions` et `/api/categories`
 - `project-ghost-deployments` vérifie `/api/health`
-- `platform-shared` vérifie redis, postgres, object-storage, auth et event-bus
+- `platform-shared` vérifie redis, postgres, auth et event-bus
 - ce flux sert à détecter rapidement les problèmes de namespace, pods, ingress, pvc, événements et les régressions HTTP minimales

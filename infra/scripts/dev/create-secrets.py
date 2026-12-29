@@ -23,7 +23,7 @@ def create(namespace, name, values):
 def main():
     generate = lambda: secrets.token_hex(24)
     issuer = "/realms/paas"
-    names = [("platform-shared", "postgres-secret"), ("platform-shared", "object-storage-secret"),
+    names = [("platform-shared", "postgres-secret"),
              ("platform-shared", "auth-secret"), ("platform-dashboard", "paas-dashboard-postgres-secret"),
              ("platform-dashboard", "paas-dashboard-auth-secret")]
     found = [key for key in names if existing(*key) is not None]
@@ -38,7 +38,6 @@ def main():
     client = generate()
     values = [
         database,
-        {"MINIO_ROOT_USER": "paas", "MINIO_ROOT_PASSWORD": generate()},
         {"KEYCLOAK_ADMIN": "admin", "KEYCLOAK_ADMIN_PASSWORD": generate(),
          "KC_DB_USERNAME": database["POSTGRES_USER"], "KC_DB_PASSWORD": database["POSTGRES_PASSWORD"],
          "PAAS_ADMIN_PASSWORD": generate(), "PAAS_OPERATOR_PASSWORD": generate(),

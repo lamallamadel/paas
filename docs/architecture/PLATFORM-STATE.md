@@ -69,7 +69,7 @@ Il permet de distinguer clairement :
 |----------|--------|------|
 | PostgreSQL | implemented | matérialisé dans `platform-shared` |
 | Redis | implemented | matérialisé dans `platform-shared` |
-| MinIO | implemented | matérialisé dans `platform-shared` |
+| Stockage objet | partial | service `s3` externe chez OVHcloud (ADR-0015), buckets et clés créés à la main |
 | auth service | implemented | Keycloak matérialisé dans `platform-shared` |
 | event bus | implemented | NATS matérialisé dans `platform-shared` |
 | platform-observability foundation | implemented | namespace/quota/limits/networkpolicy matérialisés |
@@ -77,8 +77,8 @@ Il permet de distinguer clairement :
 | Grafana | implemented | Grafana déployé dans `platform-observability` avec datasources Prometheus et Loki |
 | Loki | implemented | Loki déployé dans `platform-observability` avec ingestion logs via Promtail |
 | Promtail | implemented | Promtail DaemonSet avec `kubernetes_sd_configs`, labels namespace/pod/container/node et envoi vers Loki |
-| backup system | implemented | scripts PostgreSQL et object-storage présents et exécutés en dev |
-| restore testing | implemented | restore PostgreSQL vérifié en base temporaire, restore object-storage vérifié sur bucket/fichier test |
+| backup system | implemented | scripts PostgreSQL présents, lancés à la main |
+| restore testing | implemented | restore PostgreSQL vérifié en base temporaire |
 
 ---
 

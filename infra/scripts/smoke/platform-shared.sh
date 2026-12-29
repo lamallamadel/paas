@@ -26,11 +26,6 @@ kubectl --kubeconfig "$KUBECONFIG" -n "$NS" exec "$POSTGRES_POD" -- env PGPASSWO
   psql -h postgres.platform-shared.svc.cluster.local -U app -d app -tAc "select 1"
 ' | tr -d "[:space:]" | grep -q '^1$'
 
-echo "--- object-storage api tcp"
-kubectl --kubeconfig "$KUBECONFIG" -n "$NS" exec "$AUTH_POD" -- sh -lc '
-  (echo >/dev/tcp/object-storage.platform-shared.svc.cluster.local/9000) >/dev/null 2>&1 && echo OK || exit 1
-' | grep -q '^OK$'
-
 echo "--- auth health tcp"
 kubectl --kubeconfig "$KUBECONFIG" -n "$NS" exec "$AUTH_POD" -- sh -lc '
   (echo >/dev/tcp/127.0.0.1/9000) >/dev/null 2>&1 && echo OK || exit 1
