@@ -55,6 +55,6 @@ Namespace partagé pour la couche d'observabilité native de plateforme.
 - filtrage node-local via variable d'environnement `HOSTNAME=spec.nodeName`
 - `-config.expand-env=true` est requis pour que `regex: ${HOSTNAME}` fonctionne
 - policies réseau requises :
-  - `Promtail -> kube-api` (`10.43.0.1:443` et `10.20.1.1:6443`)
+  - `Promtail -> kube-api` (`10.43.0.1:443` et `172.28.0.0/24:6443`)
   - `Promtail -> Loki` (`3100/TCP`)
   - `Loki <- Promtail` (`3100/TCP`)

@@ -2,6 +2,7 @@
 name: dev
 domain: dev.local
 scheme: http
-# Private address of the Kubernetes API, allowed by the network policies.
-kubeApiAddress: 10.20.1.1
+# Private address of the Kubernetes API, allowed by the network policies. Docker gives
+# the server any address of the subnet set in infra/scripts/dev/k3d.yaml: all are allowed.
+kubeApiAddress: 172.28.0.2
 secretsCatalog: infra/secrets/catalog.dev.yaml

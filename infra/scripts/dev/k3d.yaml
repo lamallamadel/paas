@@ -1,0 +1,23 @@
+# Local dev cluster (ADR-0014). The subnet is the one allowed by the network policies.
+apiVersion: k3d.io/v1alpha5
+kind: Simple
+metadata:
+  name: paas-dev
+servers: 1
+agents: 0
+image: rancher/k3s:v1.35.2-k3s1
+subnet: "172.28.0.0/24"
+kubeAPI:
+  hostIP: "127.0.0.1"
+ports:
+  - port: 127.0.0.1:80:80
+    nodeFilters:
+      - loadbalancer
+options:
+  k3d:
+    wait: true
+    timeout: "120s"
+  kubeconfig:
+    # The personal kubectl configuration is never touched.
+    updateDefaultKubeconfig: false
+    switchCurrentContext: false
