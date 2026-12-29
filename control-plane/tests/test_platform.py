@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Status and restart of the platform components."""
+import datetime
 import sys
 import unittest
 from pathlib import Path
@@ -32,6 +33,9 @@ class Status(unittest.TestCase):
                 namespace = args[args.index("-n") + 1] if "-n" in args else None
                 items = [item for item in pods if namespace in (None, item["metadata"]["namespace"])]
                 return {"items": items}, None
+            if args[1] == "cronjobs":
+                now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                return {"items": [{"metadata": {"name": "backup", "creationTimestamp": now}}]}, None
             return {"items": list(ingresses) if args[1] == "ingress" else []}, None
 
         with mock.patch.object(platform_readonly, "try_kubectl_json", kubectl):

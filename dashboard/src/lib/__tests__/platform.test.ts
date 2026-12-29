@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { duration, isStalled, operationDetails, operationHref } from "../operations";
-import { PLATFORM_MODULES, restartableDeployments, summarizePlatform, type PlatformPod } from "../platform";
+import { PLATFORM_MODULES, describeBackup, restartableDeployments, summarizePlatform, type PlatformPod } from "../platform";
 
 const pod = (changes: Partial<PlatformPod>): PlatformPod => ({
   name: "redis-1",
@@ -30,6 +30,29 @@ describe("platform summary", () => {
 
   it("says when everything works", () => {
     expect(summarizePlatform(["ok", "ok"])).toEqual({ tone: "ok", title: "Tout fonctionne" });
+  });
+});
+
+describe("backups", () => {
+  const backup = { name: "acme-postgres-backup", namespace: "project-acme" };
+
+  it("say which database is saved, and when", () => {
+    const recent = describeBackup({ ...backup, lastSuccess: "2026-12-29T02:10:00Z", state: "ok" });
+    expect(recent).toMatchObject({ database: "Projet acme", tone: "ok" });
+    expect(recent.label).toMatch(/^Dernière : 29 déc\./);
+    expect(describeBackup({ ...backup, namespace: "platform-shared", lastSuccess: null, state: "waiting" })).toEqual({
+      database: "Plateforme",
+      tone: "unknown",
+      label: "Première sauvegarde cette nuit",
+    });
+  });
+
+  it("are a problem when they are old or have never worked", () => {
+    expect(describeBackup({ ...backup, lastSuccess: null, state: "late" })).toMatchObject({
+      tone: "error",
+      label: "Aucune sauvegarde réussie",
+    });
+    expect(describeBackup({ ...backup, lastSuccess: "2026-12-20T02:10:00Z", state: "late" })).toMatchObject({ tone: "error" });
   });
 });
 

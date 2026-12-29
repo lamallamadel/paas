@@ -195,6 +195,10 @@ spec:
                 name: paas-control-plane-config
             - secretRef:
                 name: paas-dashboard-auth-secret
+            # Given to the backup job of each project.
+            - secretRef:
+                name: paas-backup-storage
+                optional: true
           volumeMounts:
             - name: platform-repo
               mountPath: /platform

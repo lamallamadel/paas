@@ -200,6 +200,8 @@ class Secrets(unittest.TestCase):
             self.assertNotIn("values", item, item["secretName"])
         needed = {(i["namespace"], i["secretName"]) for i in dev["secrets"]
                   if i["namespace"].startswith("platform-") and "mappings" in i}
+        # The dev cluster is thrown away: nothing is saved outside of it.
+        needed |= {(namespace, "paas-backup-storage") for namespace in ("platform-shared", "platform-dashboard")}
         self.assertEqual({(i["namespace"], i["secretName"]) for i in catalog["secrets"]}, needed)
 
 

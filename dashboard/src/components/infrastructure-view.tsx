@@ -6,8 +6,10 @@ import { extractOperationSummary, isPendingOperation, type OperationSummaryInfo 
 import { canPerformAction } from "@/lib/permissions";
 import {
   PLATFORM_MODULES,
+  describeBackup,
   restartableDeployments,
   summarizePlatform,
+  type PlatformBackup,
   type PlatformModule,
   type PlatformPod,
   type PlatformRoute,
@@ -164,6 +166,7 @@ function ModulePanel({
           </span>
         </div>
       ))}
+      {module.backups && <Backups backups={module.backups} />}
       {routes.length > 0 && <Routes routes={routes} />}
       {onRestart && deployments.length > 0 && (
         <div className="flex flex-wrap justify-end gap-3 px-5 py-3">
@@ -204,6 +207,21 @@ function PodLine({ pod }: { pod: PlatformPod }) {
       </span>
     </div>
   );
+}
+
+function Backups({ backups }: { backups: PlatformBackup[] }) {
+  if (backups.length === 0) return <p className="px-5 py-3 text-sm">Aucune base n’est sauvegardée.</p>;
+  return backups.map((backup) => {
+    const { database, tone, label } = describeBackup(backup);
+    return (
+      <div key={`${backup.namespace}/${backup.name}`} className={line}>
+        <span className="min-w-0 [overflow-wrap:anywhere]">
+          Sauvegarde <span className={muted}>· {database}</span>
+        </span>
+        <StatusText tone={tone}>{label}</StatusText>
+      </div>
+    );
+  });
 }
 
 function Routes({ routes }: { routes: PlatformRoute[] }) {

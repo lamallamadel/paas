@@ -1,32 +1,82 @@
-# Backup Policy
+# Politique de sauvegarde
 
-## Objectif
-Garantir la restauration des données critiques de plateforme et de projets.
+## Ce qui est sauvegardé
 
-## Cibles minimales
-- PostgreSQL
-- stockage objet critique
-- manifestes/configuration critique
-- métadonnées d’exploitation utiles
+| Donnée | Sauvegarde |
+|---|---|
+| PostgreSQL de la plateforme : Keycloak, contrats, versions, opérations | chaque nuit, `platform/` |
+| PostgreSQL dédié d'un projet | chaque nuit, `project-<nom>/` |
+| Fichiers des projets (service `s3`) | **pas encore** : versions du bucket OVHcloud, à activer avec le staging |
+| État de K3s (etcd) | **pas encore** : avec l'installation du staging |
+| Redis, NATS, Prometheus, Loki | non, leurs données sont considérées comme reconstructibles |
+
+Perte maximale acceptée : 24 h. Seul PostgreSQL 16 ou antérieur est pris en charge.
+
+## Fonctionnement
+
+1. Un `CronJob` enregistre les comptes et toutes les bases du serveur, avec l'image `infra/images/backup`.
+2. Le résultat est chiffré avec une **clé publique** `age`, puis envoyé. Rien n'est envoyé si un export échoue.
+3. Le dimanche, une copie est aussi rangée dans `weekly/`.
+4. « Infrastructure » affiche la dernière sauvegarde de chaque base, en erreur après 26 h.
 
 ## Règles
-1. toute donnée critique doit avoir une stratégie de backup
-2. un backup non testé n’est pas considéré fiable
-3. les restaurations doivent être testées périodiquement
-4. les backups doivent être chiffrés si sensibles
-5. les rétentions doivent être explicites
 
-## Niveaux
-### dev
-- snapshots simples
-- restauration testable
-- rétention courte acceptable
+- **La clé privée n'est jamais dans le cluster ni dans Infisical.** Elle est gardée à deux endroits. Sans elle,
+  les sauvegardes sont illisibles.
+- **La clé S3 du cluster peut seulement ajouter des fichiers** : ni lire, ni lister, ni supprimer.
+- **Le bucket est dans une autre région que les serveurs**, avec les versions activées et un verrou de 14 jours.
+- **La conservation est faite par le bucket** : `daily/` 14 jours, `weekly/` 56 jours.
+- **Une sauvegarde jamais restaurée ne compte pas** : lancer `restore-drill.sh` chaque mois.
 
-### staging
-- procédure proche prod
-- restauration plus rigoureuse
+## Mise en place (une fois)
 
-### prod
-- politique documentée
-- fréquence documentée
-- tests de restauration réguliers
+Créer la clé sur un poste de confiance :
+
+```bash
+docker run --rm ghcr.io/lamallamadel/paas-backup:dev age-keygen > paas-backup.agekey
+```
+
+Garder ce fichier à deux endroits hors du cluster. La ligne `# public key: age1…` donne `PLATFORM_BACKUP_AGE_RECIPIENT`.
+
+Droits de l'utilisateur S3 du cluster. Il ne doit **pas** être le propriétaire du bucket : OVHcloud donne tous les
+droits au propriétaire, quelle que soit la règle.
+
+```json
+{"Statement": [{"Sid": "AddBackups", "Effect": "Allow",
+  "Action": ["s3:PutObject", "s3:AbortMultipartUpload"], "Resource": ["arn:aws:s3:::<bucket>/*"]}]}
+```
+
+Rendre publique l'image `paas-backup` dans les réglages du paquet sur GitHub : les projets n'ont pas d'accès aux
+images privées de la plateforme. Elle ne contient aucun secret.
+
+Les valeurs `PLATFORM_BACKUP_*` de `infra/secrets/catalog.staging.yaml` se saisissent dans Infisical. Un projet reçoit
+la configuration à son déploiement : après un changement de clé, il faut le redéployer.
+
+## Restaurer
+
+```bash
+export KUBECONFIG=<fichier> PAAS_ENV=staging
+export BACKUP_S3_ENDPOINT=… BACKUP_S3_REGION=… BACKUP_S3_BUCKET=…
+export BACKUP_READ_ACCESS_KEY_ID=… BACKUP_READ_SECRET_ACCESS_KEY=…   # clé de lecture, sur le poste seulement
+
+bash infra/scripts/backup/restore.sh acme --list
+bash infra/scripts/backup/restore.sh acme --key paas-backup.agekey              # base vide
+bash infra/scripts/backup/restore.sh acme --key paas-backup.agekey --replace    # base existante
+```
+
+`platform` à la place du projet restaure la base de la plateforme : le dashboard et la connexion sont coupés un
+instant. Redémarrer ensuite Keycloak et le control plane.
+
+- La base est restaurée à côté de l'actuelle, puis prend son nom. L'ancienne reste dans le serveur sous le nom
+  `before_<date>_<numéro>` : la supprimer une fois la restauration vérifiée.
+- Les comptes existants gardent leur mot de passe actuel.
+
+Vérifier une sauvegarde sans cluster, chaque mois :
+
+```bash
+bash infra/scripts/backup/restore-drill.sh platform --key paas-backup.agekey
+```
+
+## Risque restant
+
+Serveurs et sauvegardes dépendent du même compte OVHcloud. Garder une copie mensuelle chez un autre fournisseur.

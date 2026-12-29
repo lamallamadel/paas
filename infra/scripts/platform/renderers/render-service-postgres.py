@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Render Postgres service manifests for a project (dedicated instance)."""
+import os
 import sys
+import zlib
 from pathlib import Path
 
 try:
@@ -122,6 +124,88 @@ if mode == "dedicated":
         "data": {"POSTGRES_HOST": f"{project_name}-postgres", "POSTGRES_PORT": "5432"},
     }
 
+    backup_labels = {
+        "app.kubernetes.io/name": "postgres-backup",
+        "app.kubernetes.io/part-of": project_name,
+        "app.kubernetes.io/component": "backup",
+        "app.kubernetes.io/managed-by": "kustomize",
+        "platform.scope": scope,
+    }
+    minute = zlib.crc32(project_name.encode()) % 120  # Not all the projects at the same time.
+    backup = {
+        "apiVersion": "batch/v1",
+        "kind": "CronJob",
+        "metadata": {"name": f"{project_name}-postgres-backup", "namespace": namespace, "labels": backup_labels},
+        "spec": {
+            "schedule": f"{minute % 60} {2 + minute // 60} * * *",
+            "timeZone": "Etc/UTC",
+            "concurrencyPolicy": "Forbid",
+            "startingDeadlineSeconds": 21600,
+            # Its success is written in the CronJob: a finished pod would look like a stopped app.
+            "successfulJobsHistoryLimit": 0,
+            "failedJobsHistoryLimit": 1,
+            "jobTemplate": {"spec": {
+                "backoffLimit": 2,
+                "activeDeadlineSeconds": 7200,
+                "template": {
+                    "metadata": {"labels": backup_labels},
+                    "spec": {
+                        "restartPolicy": "Never",
+                        "automountServiceAccountToken": False,
+                        "securityContext": {
+                            "runAsNonRoot": True,
+                            "runAsUser": 70,
+                            "runAsGroup": 70,
+                            "fsGroup": 70,
+                            "seccompProfile": {"type": "RuntimeDefault"},
+                        },
+                        "containers": [{
+                            "name": "backup",
+                            "image": os.environ.get("PAAS_BACKUP_IMAGE") or "ghcr.io/lamallamadel/paas-backup:dev",
+                            "imagePullPolicy": "IfNotPresent",
+                            "env": [{"name": "BACKUP_NAME", "value": namespace},
+                                    {"name": "PGHOST", "value": f"{project_name}-postgres"}],
+                            "envFrom": [{"secretRef": {"name": f"{project_name}-db-credentials"}},
+                                        {"secretRef": {"name": "paas-backup-storage", "optional": True}}],
+                            "resources": {
+                                "requests": {"cpu": "50m", "memory": "64Mi"},
+                                "limits": {"cpu": "500m", "memory": "256Mi"},
+                            },
+                            "volumeMounts": [{"name": "tmp", "mountPath": "/tmp"}],
+                            "securityContext": {
+                                "allowPrivilegeEscalation": False,
+                                "readOnlyRootFilesystem": True,
+                                "capabilities": {"drop": ["ALL"]},
+                            },
+                        }],
+                        "volumes": [{"name": "tmp", "emptyDir": {}}],
+                    },
+                },
+            }},
+        },
+    }
+
+    # Same limits as for object storage: HTTPS to the Internet, never to a private network.
+    backup_egress = {
+        "apiVersion": "networking.k8s.io/v1",
+        "kind": "NetworkPolicy",
+        "metadata": {"name": "allow-backup-egress", "namespace": namespace},
+        "spec": {
+            "podSelector": {"matchLabels": {"app.kubernetes.io/name": "postgres-backup"}},
+            "policyTypes": ["Egress"],
+            "egress": [{
+                "to": [{"ipBlock": {"cidr": "0.0.0.0/0", "except": [
+                    "10.0.0.0/8", "100.64.0.0/10", "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16",
+                ]}}],
+                "ports": [{"protocol": "TCP", "port": 443}],
+            }],
+        },
+    }
+
+    (out_dir / "service-postgres-backup.yaml").write_text(yaml.safe_dump(backup, sort_keys=False))
+    print("- service-postgres-backup.yaml")
+    (out_dir / "networkpolicy-allow-backup-egress.yaml").write_text(yaml.safe_dump(backup_egress, sort_keys=False))
+    print("- networkpolicy-allow-backup-egress.yaml")
     (out_dir / "service-postgres-config.yaml").write_text(yaml.safe_dump(configmap, sort_keys=False))
     print("- service-postgres-config.yaml")
     (out_dir / "service-postgres-statefulset.yaml").write_text(yaml.safe_dump(statefulset, sort_keys=False))

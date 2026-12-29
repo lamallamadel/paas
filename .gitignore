@@ -25,6 +25,8 @@ infra/bootstrap/*.env
 
 # local backup artifacts
 backup-postgres-*.sql
+*.tar.age
+*.agekey
 backup-object-storage-*/
 .paas/
 __pycache__/

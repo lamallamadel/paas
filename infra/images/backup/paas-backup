@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Saves every database of a PostgreSQL server, encrypts the result, then sends it.
+# The server is given by PGHOST, POSTGRES_USER and POSTGRES_PASSWORD.
+set -euo pipefail
+
+for name in PGHOST POSTGRES_USER POSTGRES_PASSWORD BACKUP_NAME BACKUP_S3_ENDPOINT BACKUP_S3_REGION \
+  BACKUP_S3_BUCKET BACKUP_S3_ACCESS_KEY_ID BACKUP_S3_SECRET_ACCESS_KEY BACKUP_AGE_RECIPIENT; do
+  [[ -n "${!name:-}" ]] || { echo "ERROR: backups are not configured, $name is missing" >&2; exit 1; }
+done
+export PGUSER="$POSTGRES_USER" PGPASSWORD="$POSTGRES_PASSWORD" PGDATABASE=template1 PGCONNECT_TIMEOUT=30
+
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+mkdir "$work/data"
+
+# Databases that refuse connections are the ones that a restore set aside.
+psql -XAt -v ON_ERROR_STOP=1 -F $'\t' -o "$work/data/databases.tsv" -c "
+  SELECT row_number() OVER (ORDER BY datname), pg_get_userbyid(datdba), datname
+  FROM pg_database WHERE datallowconn AND NOT datistemplate"
+pg_dumpall --globals-only --file "$work/data/globals.sql"
+while IFS=$'\t' read -r number _ database; do
+  echo "saving $database"
+  pg_dump --format=custom --file "$work/data/$number.dump" --dbname "dbname='${database//\'/\\\'}'"
+done < "$work/data/databases.tsv"
+(cd "$work/data" && sha256sum -- * > "$work/SHA256SUMS" && mv "$work/SHA256SUMS" .)
+
+# Everything is on disk before anything is sent: an interrupted dump is never stored.
+tar -C "$work/data" -cf - . | age --recipient "$BACKUP_AGE_RECIPIENT" --output "$work/backup.tar.age"
+
+export RCLONE_CONFIG=/dev/null RCLONE_CONFIG_STORE_TYPE=s3 RCLONE_CONFIG_STORE_PROVIDER=Other \
+  RCLONE_CONFIG_STORE_ENDPOINT="$BACKUP_S3_ENDPOINT" RCLONE_CONFIG_STORE_REGION="$BACKUP_S3_REGION" \
+  RCLONE_CONFIG_STORE_ACCESS_KEY_ID="$BACKUP_S3_ACCESS_KEY_ID" \
+  RCLONE_CONFIG_STORE_SECRET_ACCESS_KEY="$BACKUP_S3_SECRET_ACCESS_KEY" \
+  RCLONE_CONFIG_STORE_NO_CHECK_BUCKET=true RCLONE_CONFIG_STORE_NO_HEAD=true
+
+stamp="$(date -u +%Y-%m-%dT%H%M%SZ)"
+kinds=(daily)
+[[ "$(date -u +%u)" != 7 ]] || kinds+=(weekly)
+for kind in "${kinds[@]}"; do
+  # The key can only write: do not look at what is already stored.
+  rclone copyto --no-check-dest --retries 3 "$work/backup.tar.age" \
+    "store:$BACKUP_S3_BUCKET/$BACKUP_NAME/$kind/$stamp.tar.age"
+  echo "sent $BACKUP_NAME/$kind/$stamp.tar.age ($(stat -c %s "$work/backup.tar.age") bytes)"
+done

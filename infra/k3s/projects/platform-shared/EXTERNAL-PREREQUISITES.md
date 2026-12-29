@@ -31,3 +31,11 @@ Observation :
 
 Conséquence :
 - le namespace `platform-shared` doit être préparé avec ce `Secret` avant application de `auth`
+
+### `paas-backup-storage`
+Usage :
+- envoi des sauvegardes chiffrées, voir `docs/data/BACKUP-POLICY.md`
+- le même secret existe dans `platform-dashboard`, d'où le worker le donne aux projets
+
+Conséquence :
+- sans lui, la sauvegarde de la nuit échoue et le dashboard le signale
