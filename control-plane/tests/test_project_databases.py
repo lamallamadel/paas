@@ -50,6 +50,20 @@ class Rendering(unittest.TestCase):
             self.assertEqual(egress, {"podSelector": {}, "policyTypes": ["Egress"],
                                       "egress": [{"to": [{"podSelector": pods}], "ports": ports}]})
 
+    def test_attached_app_receives_the_settings_of_its_project(self):
+        # The dashboard writes contracts without partOf, and also deploys an app on its own.
+        script = ROOT / "infra/scripts/platform/render-app-deployment.py"
+        app = {"name": "api", "namespace": "project-acme", "image": "acme/api:1", "port": 80, "healthPath": "/",
+               "attachedServices": [{"service": name} for name in PORTS]}
+        for extra in ({}, {"partOf": "acme"}):
+            with tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "api.app.yaml"
+                path.write_text(yaml.safe_dump({**app, **extra}))
+                out = subprocess.run([sys.executable, str(script), str(path)], check=True, capture_output=True, text=True).stdout
+            sources = yaml.safe_load(out)["spec"]["template"]["spec"]["containers"][0]["envFrom"]
+            names = {next(v["name"] for k, v in source.items() if k.endswith("Ref")) for source in sources}
+            self.assertLessEqual({"acme-db-credentials", "acme-postgres-config", "acme-redis-config", "acme-nats-config"}, names, extra)
+
     def test_projects_cannot_use_the_databases_of_the_platform(self):
         # They hold the data of Keycloak and of the control plane, under one account.
         validator = ROOT / "infra/scripts/platform/validate-project-contract.py"
