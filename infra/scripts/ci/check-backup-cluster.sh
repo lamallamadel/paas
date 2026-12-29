@@ -63,7 +63,10 @@ done
 
 save() { # namespace, cronjob, file
   kubectl -n "$1" delete job backup-now --ignore-not-found
-  kubectl -n "$1" create job backup-now --from="cronjob/$2"
+  # Without its owner: the CronJob deletes its finished jobs at once, and their log with them.
+  kubectl -n "$1" create job backup-now --from="cronjob/$2" --dry-run=client -o json \
+    | python3 -c 'import json, sys; job = json.load(sys.stdin); job["metadata"].pop("ownerReferences", None); print(json.dumps(job))' \
+    | kubectl create -f -
   local state=""
   for _ in $(seq 90); do
     state="$(kubectl -n "$1" get job backup-now -o jsonpath='{.status.conditions[?(@.status=="True")].type}')"
@@ -75,6 +78,10 @@ save() { # namespace, cronjob, file
   path="$(kubectl -n "$1" logs job/backup-now | sed -n 's/^sent \([^ ]*daily[^ ]*\) .*/\1/p')"
   kubectl -n "$STORAGE" exec fake-s3 -- cat "/tmp/data/backups/$path" > "$3"
 }
+
+# Kubernetes starts this one, while the rest is checked: the dashboard relies on its last success.
+schedule="$(kubectl -n platform-shared get cronjob postgres-backup -o jsonpath='{.spec.schedule}')"
+kubectl -n platform-shared patch cronjob postgres-backup -p '{"spec": {"schedule": "* * * * *"}}'
 
 echo "==> Project database: a table is lost, then restored"
 sql() { kubectl -n project-e2e exec e2e-postgres-0 -- psql -XAtq -v ON_ERROR_STOP=1 -U app -d app -c "$1"; }
@@ -92,4 +99,13 @@ echo "==> Platform database: restored in a temporary server"
 save platform-shared postgres-backup "$WORK/platform"
 bash infra/scripts/backup/restore-drill.sh platform --key "$WORK/key" --file "$WORK/platform" | tee "$WORK/drill"
 grep -Eq '^app: [0-9]{2,} tables' "$WORK/drill" || { echo "ERROR: the tables of Keycloak are missing" >&2; exit 1; }
+
+echo "==> Scheduled backup"
+for _ in $(seq 60); do
+  success="$(kubectl -n platform-shared get cronjob postgres-backup -o jsonpath='{.status.lastSuccessfulTime}')"
+  [[ -z "$success" ]] || break
+  sleep 2
+done
+kubectl -n platform-shared patch cronjob postgres-backup -p "{\"spec\": {\"schedule\": \"$schedule\"}}"
+[[ -n "$success" ]] || { echo "ERROR: Kubernetes reports no successful backup" >&2; exit 1; }
 echo "OK: databases are saved and can be restored"
