@@ -17,7 +17,7 @@ const SOURCES = [
   { value: "git", label: "Dépôt Git", description: "L’image est construite par la plateforme" },
 ] as const;
 
-export function CreateAppForm({ projectName }: { projectName: string }) {
+export function CreateAppForm({ projectName, domain }: { projectName: string; domain: string }) {
   const router = useRouter();
   const { data: session } = useSession();
   const [draft, setDraft] = useState<AppDraft>(emptyDraft);
@@ -213,7 +213,7 @@ export function CreateAppForm({ projectName }: { projectName: string }) {
                 placeholder: draft.profile === "nginx" ? "80" : "8080",
                 inputMode: "numeric",
               })}
-              {input("host", "Nom d’hôte", { placeholder: `${draft.name || "application"}.dev.local` })}
+              {input("host", "Nom d’hôte", { placeholder: `${draft.name || "application"}.${domain}` })}
               <div className="sm:col-span-2">{input("replicas", "Instances", { inputMode: "numeric" })}</div>
               {input("cpuRequest", "CPU réservé")}
               {input("cpuLimit", "CPU maximum")}

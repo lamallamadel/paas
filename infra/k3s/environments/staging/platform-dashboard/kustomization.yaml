@@ -1,0 +1,52 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../../projects/platform-dashboard
+
+labels:
+  - pairs:
+      environment: staging
+    includeTemplates: true
+
+# Fixed versions: "dev" follows master.
+images:
+  - name: ghcr.io/lamallamadel/paas-dashboard
+    newTag: sha-cb95807
+  - name: ghcr.io/lamallamadel/paas-control-plane
+    newTag: sha-cb95807
+
+patches:
+  - patch: |
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: paas-dashboard-config
+        namespace: platform-dashboard
+      data:
+        APP_ENV: staging
+        PAAS_DOMAIN: paas.vercite.ai
+        NEXTAUTH_URL: https://dashboard.paas.vercite.ai
+  - patch: |
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: paas-control-plane-config
+        namespace: platform-dashboard
+      data:
+        APP_ENV: staging
+        PAAS_DOMAIN: paas.vercite.ai
+  - target:
+      kind: Ingress
+      name: paas-dashboard
+    patch: |
+      - op: replace
+        path: /spec/rules/0/host
+        value: dashboard.paas.vercite.ai
+  - target:
+      kind: NetworkPolicy
+      name: allow-egress-to-kube-api
+    patch: |
+      - op: replace
+        path: /spec/egress/1/to/0/ipBlock/cidr
+        value: 10.30.0.10/32

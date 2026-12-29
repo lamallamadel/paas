@@ -1,0 +1,7 @@
+# Local K3s cluster in Docker, on the workstation (ADR-0014).
+name: dev
+domain: dev.local
+scheme: http
+# Private address of the Kubernetes API, allowed by the network policies.
+kubeApiAddress: 10.20.1.1
+secretsCatalog: infra/secrets/catalog.dev.yaml

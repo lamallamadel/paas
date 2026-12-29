@@ -108,6 +108,9 @@ jobs:
       - name: Check that no command guesses its cluster
         run: python infra/scripts/ci/test_cluster_selection.py
 
+      - name: Check environments
+        run: python infra/scripts/ci/test_environments.py
+
       - name: Check platform network flows
         run: python infra/scripts/ci/check-platform-network-flows.py
 

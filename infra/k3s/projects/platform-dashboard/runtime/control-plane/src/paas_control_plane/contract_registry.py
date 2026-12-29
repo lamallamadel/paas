@@ -334,8 +334,9 @@ def seed_example_contracts(root: Path) -> dict[str, Any]:
     - Postgres is the runtime source of truth
     - missing example contracts are inserted
     - existing Postgres contracts are not overwritten
+    - only in dev: the examples hold dev addresses
     """
-    if not _enabled():
+    if not _enabled() or os.environ.get("APP_ENV", "dev") != "dev":
         return {"enabled": False, "seeded": {"app": 0, "project": 0}, "skipped": {"app": 0, "project": 0}, "errors": []}
 
     examples = _examples_dir(root)

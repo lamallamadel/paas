@@ -3,9 +3,19 @@ set -euo pipefail
 
 : "${KUBECONFIG:?No cluster selected, set KUBECONFIG to its kubeconfig file}"
 
-CATALOG="${1:-infra/secrets/catalog.dev.yaml}"
-
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SCRIPT_DIR/../../.."
+
+source infra/scripts/deploy/environment.sh
+require_environment "$KUBECONFIG"
+
+EXPECTED_CATALOG="$(environment_value secretsCatalog)"
+CATALOG="${1:-$EXPECTED_CATALOG}"
+if [[ ! "$CATALOG" -ef "$EXPECTED_CATALOG" ]]; then
+  echo "ERROR: $PAAS_ENV uses $EXPECTED_CATALOG, not $CATALOG" >&2
+  exit 1
+fi
+
 "$SCRIPT_DIR/validate-catalog-invariants.sh" "$CATALOG"
 
 if [[ ! -f "$CATALOG" ]]; then

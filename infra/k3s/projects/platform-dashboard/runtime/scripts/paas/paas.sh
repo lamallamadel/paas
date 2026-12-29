@@ -877,7 +877,7 @@ if [[ "$CMD" == "create" ]]; then
     [[ -n "$PORT" ]] || PORT="8080"
   fi
 
-  [[ -n "$HOST" ]] || HOST="$NEW_APP_NAME.dev.local"
+  [[ -n "$HOST" ]] || HOST="$NEW_APP_NAME.${PAAS_DOMAIN:-dev.local}"
   APP_NAMESPACE="${CUSTOM_NAMESPACE:-project-$NEW_APP_NAME}"
 
   TARGET_PATH="infra/platform-contract/examples/${NEW_APP_NAME}.app.yaml"

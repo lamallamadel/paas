@@ -294,7 +294,7 @@ Deux modes possibles.
 Règles vérifiées par les validateurs :
 
 - `host` est un nom complet en minuscules, sans joker ;
-- les noms de la plateforme et leurs sous-domaines sont réservés (`auth.dev.local`, `dashboard.dev.local`, etc., voir `RESERVED_HOSTS` dans `infra/scripts/platform/contract_guardrails.py`) ;
+- les noms de la plateforme et leurs sous-domaines sont réservés (`auth.dev.local`, `dashboard.dev.local`, etc. en dev ; le domaine vient de `PAAS_DOMAIN`, voir `RESERVED_HOSTS` dans `infra/scripts/platform/contract_guardrails.py`) ;
 - à la création depuis le dashboard ou l'API, `host` ne doit pas être déjà utilisé par une autre application.
 
 ---

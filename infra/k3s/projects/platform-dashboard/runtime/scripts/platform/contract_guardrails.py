@@ -4,6 +4,7 @@ The operations worker can create workloads in any namespace, so contracts must
 not be able to choose a system namespace, mount node resources or take over the
 address of a platform page such as the login page.
 """
+import os
 import re
 from pathlib import Path
 
@@ -27,15 +28,18 @@ POD_SECURITY_LABELS = {"pod-security.kubernetes.io/enforce": "baseline"}
 
 HOST = re.compile(r"(?=.{1,253}\Z)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+")
 
+# Domain of the environment, see infra/environments.
+DOMAIN = os.environ.get("PAAS_DOMAIN") or "dev.local"
+
 # Hosts of the platform (ADR-0006), with the only app that may use each of them.
 # Their subdomains are reserved too: a page there could set cookies for the host.
 RESERVED_HOSTS = {
-    "auth.dev.local": None,
-    "dashboard.dev.local": "paas-dashboard",
-    "grafana.dev.local": None,
-    "headlamp.dev.local": None,
-    "pgadmin.dev.local": None,
-    "redisinsight.dev.local": None,
+    f"auth.{DOMAIN}": None,
+    f"dashboard.{DOMAIN}": "paas-dashboard",
+    f"grafana.{DOMAIN}": None,
+    f"headlamp.{DOMAIN}": None,
+    f"pgadmin.{DOMAIN}": None,
+    f"redisinsight.{DOMAIN}": None,
 }
 
 ALLOWED_VOLUME_SOURCES = {"configMap", "emptyDir", "persistentVolumeClaim", "secret"}
@@ -74,7 +78,7 @@ def _host_errors(app, namespace, prefix=""):
     path = f"- {prefix}ingress.host"
     if not HOST.fullmatch(host):
         return [f"{path}: {host!r} is not a complete host name in lowercase, without wildcard"]
-    if host == "dev.local":
+    if host == DOMAIN:
         return [f"{path}: {host} is reserved by the platform"]
     for reserved, owner in RESERVED_HOSTS.items():
         if host == reserved and owner and app.get("name") == owner and PLATFORM_APPS.get(owner) == namespace:

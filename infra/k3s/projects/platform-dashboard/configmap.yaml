@@ -13,6 +13,7 @@ metadata:
     environment: dev
 data:
   APP_ENV: "dev"
+  PAAS_DOMAIN: "dev.local"
   APP_NAME: "paas-dashboard"
   APP_VERSION: "0.1.0"
   NODE_ENV: "production"

@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+if [[ "${PAAS_ENV:=dev}" != dev ]]; then
+  echo "ERROR: reconcile-dev.sh is for dev only, PAAS_ENV is $PAAS_ENV" >&2
+  exit 1
+fi
+export PAAS_ENV
+
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 cd "$ROOT_DIR"
 
@@ -10,6 +16,9 @@ if [[ ! -f "$KUBECONFIG_PATH" ]]; then
   echo "ERROR: kubeconfig not found: $KUBECONFIG_PATH" >&2
   exit 1
 fi
+
+source infra/scripts/deploy/environment.sh
+require_environment "$KUBECONFIG_PATH"
 
 echo "==> APPLY ALL (legacy kustomize projects)"
 bash infra/scripts/deploy/apply-all-projects.sh "$KUBECONFIG_PATH"
