@@ -63,7 +63,7 @@ class StagingManifests(unittest.TestCase):
                 with self.subTest(project=project, kind=doc["kind"], name=doc["metadata"]["name"]):
                     text = json.dumps(doc)
                     self.assertNotIn("dev.local", text)
-                    self.assertNotIn("10.20.1.1", text)
+                    self.assertNotIn("172.28.0.", text)
                     self.assertNotIn('"environment": "dev"', text)
                     self.assertNotIn('"APP_ENV": "dev"', text)
 
@@ -95,6 +95,29 @@ class StagingManifests(unittest.TestCase):
                      for rule in d["spec"].get("egress") or [] for to in rule.get("to") or []
                      if "ipBlock" in to and any(p.get("port") == 6443 for p in rule.get("ports") or [])]
             self.assertEqual(cidrs, [f"{self.env['kubeApiAddress']}/32"], project)
+
+
+class DevCluster(unittest.TestCase):
+    def test_policies_allow_the_local_cluster(self):
+        import ipaddress
+        subnet = yaml.safe_load((ROOT / "infra/scripts/dev/k3d.yaml").read_text())["subnet"]
+        self.assertIn(ipaddress.ip_address(settings("dev")["kubeApiAddress"]), ipaddress.ip_network(subnet))
+        for path in ("platform-dashboard/networkpolicy-allow-egress-to-kube-api.yaml",
+                     "platform-observability/promtail/networkpolicy-allow-kube-api.yaml"):
+            self.assertIn(f"cidr: {subnet}\n", (ROOT / "infra/k3s/projects" / path).read_text())
+
+    def test_private_images_come_from_the_workstation(self):
+        for project in ("platform-shared", "platform-dashboard"):
+            text = subprocess.run(["kubectl", "kustomize", str(OVERLAYS / "dev" / project)],
+                                  check=True, capture_output=True, text=True).stdout
+            for doc in filter(None, yaml.safe_load_all(text)):
+                if doc["kind"] != "Deployment":
+                    continue
+                spec = doc["spec"]["template"]["spec"]
+                for container in spec["containers"] + (spec.get("initContainers") or []):
+                    if container["image"].startswith("ghcr.io/lamallamadel/"):
+                        self.assertEqual(container.get("imagePullPolicy", "IfNotPresent"), "IfNotPresent",
+                                         f"{doc['metadata']['name']}/{container['name']}")
 
 
 class ReservedHosts(unittest.TestCase):

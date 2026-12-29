@@ -61,7 +61,7 @@ def run(command, **extra):
         (home / ".kube/config").write_text("leftover")
         Path(tmp, "example.app.yaml").write_text(GIT_APP)
         stubs.mkdir()
-        for name in ("kubectl", "ssh", "scp", "mc", "docker", "curl"):
+        for name in ("kubectl", "ssh", "scp", "mc", "docker", "curl", "k3d"):
             (stubs / name).write_text(STUB)
             (stubs / name).chmod(0o755)
         (stubs / "infisical").write_text("#!/bin/sh\necho value\n")

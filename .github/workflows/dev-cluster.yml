@@ -1,0 +1,82 @@
+name: dev-cluster
+
+# Deploys the whole platform on a throwaway K3s cluster and uses it like a person would.
+on:
+  pull_request:
+    paths:
+      - "infra/**"
+      - "control-plane/**"
+      - "dashboard/**"
+      - ".github/workflows/dev-cluster.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      BASE_URL: http://dashboard.dev.local
+      K3D_VERSION: v5.9.0
+      K3D_SHA256: 06d8f25bc3a971c4eb29e0ff08429b180402db0f4dec838c9eac427e296800a0
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+
+      - name: Install tools
+        run: |
+          curl -fsSL -o /tmp/k3d "https://github.com/k3d-io/k3d/releases/download/${K3D_VERSION}/k3d-linux-amd64"
+          echo "${K3D_SHA256}  /tmp/k3d" | sha256sum --check
+          sudo install /tmp/k3d /usr/local/bin/k3d
+          python3 -m pip install --break-system-packages pyyaml jsonschema
+          echo "127.0.0.1 dashboard.dev.local auth.dev.local" | sudo tee -a /etc/hosts
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build images and prepare the browser
+        run: |
+          docker build -q -t ghcr.io/lamallamadel/paas-dashboard:dev dashboard & dashboard=$!
+          docker build -q -t ghcr.io/lamallamadel/paas-control-plane:dev control-plane & control_plane=$!
+          (cd dashboard && npm ci --no-audit --no-fund && npx playwright install --with-deps chromium) & browser=$!
+          wait "$dashboard"; wait "$control_plane"; wait "$browser"
+
+      - name: Start the cluster and deploy the platform
+        run: bash infra/scripts/dev/up.sh
+
+      - name: Log in, create apps, delete one
+        run: |
+          export KUBECONFIG="$PWD/.kube/paas-dev.yaml"
+          PAAS_ADMIN_PASSWORD="$(kubectl -n platform-shared get secret auth-secret -o jsonpath='{.data.PAAS_ADMIN_PASSWORD}' | base64 -d)"
+          echo "::add-mask::$PAAS_ADMIN_PASSWORD"
+          export PAAS_ADMIN_PASSWORD
+          cd dashboard && npx playwright test auth.spec.ts platform.spec.ts --workers=1 --reporter=line
+
+      - name: Run again on the existing cluster
+        run: bash infra/scripts/dev/up.sh
+
+      - name: Diagnostics
+        if: failure()
+        run: |
+          export KUBECONFIG="$PWD/.kube/paas-dev.yaml"
+          kubectl get pods,jobs,ingress -A -o wide || true
+          kubectl get events -A --field-selector type=Warning --sort-by=.lastTimestamp | tail -40 || true
+          for target in platform-shared/deployment/auth platform-shared/job/provision-paas-realm platform-dashboard/deployment/paas-dashboard platform-dashboard/deployment/paas-control-plane platform-dashboard/deployment/paas-control-plane-operations-worker; do
+            echo "=== $target"
+            kubectl -n "${target%%/*}" logs "${target#*/}" --all-containers --tail=40 || true
+          done
