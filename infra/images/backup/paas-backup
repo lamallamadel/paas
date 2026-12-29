@@ -43,8 +43,9 @@ stamp="$(date -u +%Y-%m-%dT%H%M%SZ)"
 kinds=(daily)
 [[ "$(date -u +%u)" != 7 ]] || kinds+=(weekly)
 for kind in "${kinds[@]}"; do
+  # The bucket keeps each kind for its own duration, by prefix.
   # The key can only write: do not look at what is already stored.
   rclone copyto --no-check-dest --retries 3 "$work/backup.tar.age" \
-    "store:$BACKUP_S3_BUCKET/$BACKUP_NAME/$kind/$stamp.tar.age"
-  echo "sent $BACKUP_NAME/$kind/$stamp.tar.age ($(stat -c %s "$work/backup.tar.age") bytes)"
+    "store:$BACKUP_S3_BUCKET/$kind/$BACKUP_NAME/$stamp.tar.age"
+  echo "sent $kind/$BACKUP_NAME/$stamp.tar.age ($(stat -c %s "$work/backup.tar.age") bytes)"
 done

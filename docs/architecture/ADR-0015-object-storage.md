@@ -18,7 +18,8 @@ Sur un nouveau cluster, ni le stockage partagé ni les instances dédiées ne d�
 ## Conséquences
 - Une application rattachée reçoit `S3_ENDPOINT`, `S3_REGION` et `S3_BUCKET`, puis `S3_ACCESS_KEY`
   et `S3_SECRET_KEY` depuis le secret `<projet>-s3-credentials`.
-- Le bucket, les clés et ce secret sont créés à la main jusqu’à l’arrivée du Terraform de staging.
+- Terraform crée le bucket et ses clés pour chaque projet de `projects_with_files`. Le secret se crée encore à la main,
+  avec les valeurs de `terraform output -json project_files`.
 - Un projet qui utilise ce service peut joindre Internet en HTTPS : une NetworkPolicy ne sait
   pas désigner un nom d’hôte. Le réseau privé et le cluster restent bloqués.
 - Le stockage dépend du fournisseur, mais l’API S3 permet d’en changer.

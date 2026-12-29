@@ -112,7 +112,7 @@ Project contracts can contain nested app definitions and service configurations 
 
 ### Infrastructure (`infra/`)
 
-- `terraform/` — empty until the OVHcloud staging environment is described (ADR-0014)
+- `terraform/environments/staging/` — OVHcloud servers, network, firewall and buckets (ADR-0014)
 - `k3s/base/` — platform primitives (policies, resource limits)
 - `environments/` — settings of dev and staging (domain, API address, secret catalog)
 - `k3s/environments/` — Kustomize overlays for everything that differs from dev
@@ -164,7 +164,7 @@ Staging uses `*.paas.vercite.ai` (ADR-0014): never hardcode a domain, read `PAAS
 - `validate-project.sh` expects HTTP 401 for ghost-registry/ghost-deployments, 200 for others
 - No command guesses its cluster: pass a kubeconfig path or set `KUBECONFIG`. The personal `kubectl` configuration is never used silently (checked by `infra/scripts/ci/test_cluster_selection.py`). Never commit a kubeconfig
 - `PAAS_ENV` (`dev` or `staging`) is mandatory for the scripts that apply manifests or secrets, and must match the `kube-system/paas-environment` ConfigMap of the cluster
-- Bootstrap scripts take the inventory file as argument (`infra/bootstrap/inventory.env.example`); real inventories stay untracked
+- `install-k3s.sh` takes the servers from `terraform output -json cluster`; that file stays untracked (see `docs/operations/STAGING.md`)
 - The Go CLI has no yaml library — it parses YAML line-by-line. When modifying contract structure, verify both the Python validators/renderers and the Go CLI parser handle the changes
 - Dashboard API routes run server-side and call `paas.sh` via `spawnSync` — the dashboard container must have bash, python3, kubectl, and the infra scripts available
 - Dashboard docs may lag behind code — use source tree as ground truth

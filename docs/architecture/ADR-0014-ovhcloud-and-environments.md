@@ -18,9 +18,10 @@ par défaut. Les données de cet ancien cluster sont considérées comme perdues
 - Les sauvegardes chiffrées vont dans le stockage objet OVHcloud, dans une autre région que les serveurs.
 - **Aucune commande ne choisit un cluster à la place de l’opérateur.** Il est donné en argument
   ou par `KUBECONFIG`. La configuration personnelle de `kubectl` n’est jamais utilisée en silence.
-- L’inventaire SSH est toujours donné explicitement aux scripts de bootstrap.
+- La liste des serveurs vient de Terraform et est donnée explicitement à `install-k3s.sh`.
 - Les secrets de l’ancien cluster ne sont pas réutilisés.
 
 ## Conséquences
 - `infra/scripts/ci/test_cluster_selection.py` vérifie ces règles en CI, sans accès réseau.
-- Le dépôt ne contient plus de Terraform jusqu’à l’arrivée du staging.
+- Le staging est décrit dans `infra/terraform/environments/staging` ; procédure dans `docs/operations/STAGING.md`.
+- cert-manager obtient les certificats de Let’s Encrypt. En staging, HTTP redirige vers HTTPS.

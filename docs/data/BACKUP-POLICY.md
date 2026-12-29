@@ -4,10 +4,10 @@
 
 | Donnée | Sauvegarde |
 |---|---|
-| PostgreSQL de la plateforme : Keycloak, contrats, versions, opérations | chaque nuit, `platform/` |
-| PostgreSQL dédié d'un projet | chaque nuit, `project-<nom>/` |
-| Fichiers des projets (service `s3`) | **pas encore** : versions du bucket OVHcloud, à activer avec le staging |
-| État de K3s (etcd) | **pas encore** : avec l'installation du staging |
+| PostgreSQL de la plateforme : Keycloak, contrats, versions, opérations | chaque nuit, `daily/platform/` |
+| PostgreSQL dédié d'un projet | chaque nuit, `daily/project-<nom>/` |
+| Fichiers des projets (service `s3`) | versions du bucket : un fichier supprimé ou remplacé reste récupérable 30 jours. **Pas de copie ailleurs** |
+| État de K3s (etcd) | toutes les 6 h, bucket `…-etcd` ; restauration dans `docs/operations/STAGING.md` |
 | Redis, NATS, Prometheus, Loki | non, leurs données sont considérées comme reconstructibles |
 
 Perte maximale acceptée : 24 h. Seul PostgreSQL 16 ou antérieur est pris en charge.
@@ -16,7 +16,7 @@ Perte maximale acceptée : 24 h. Seul PostgreSQL 16 ou antérieur est pris en ch
 
 1. Un `CronJob` enregistre les comptes et toutes les bases du serveur, avec l'image `infra/images/backup`.
 2. Le résultat est chiffré avec une **clé publique** `age`, puis envoyé. Rien n'est envoyé si un export échoue.
-3. Le dimanche, une copie est aussi rangée dans `weekly/`.
+3. Le dimanche, une copie est aussi rangée dans `weekly/<nom>/`.
 4. « Infrastructure » affiche la dernière sauvegarde de chaque base, en erreur après 26 h.
 
 ## Règles
@@ -38,7 +38,7 @@ docker run --rm ghcr.io/lamallamadel/paas-backup:dev age-keygen > paas-backup.ag
 
 Garder ce fichier à deux endroits hors du cluster. La ligne `# public key: age1…` donne `PLATFORM_BACKUP_AGE_RECIPIENT`.
 
-Droits de l'utilisateur S3 du cluster. Il ne doit **pas** être le propriétaire du bucket : OVHcloud donne tous les
+Terraform crée le bucket et les deux comptes. Droits de l'utilisateur S3 du cluster : il ne doit **pas** être le propriétaire du bucket : OVHcloud donne tous les
 droits au propriétaire, quelle que soit la règle.
 
 ```json
@@ -57,7 +57,7 @@ la configuration à son déploiement : après un changement de clé, il faut le 
 ```bash
 export KUBECONFIG=<fichier> PAAS_ENV=staging
 export BACKUP_S3_ENDPOINT=… BACKUP_S3_REGION=… BACKUP_S3_BUCKET=…
-export BACKUP_READ_ACCESS_KEY_ID=… BACKUP_READ_SECRET_ACCESS_KEY=…   # clé de lecture, sur le poste seulement
+export BACKUP_READ_ACCESS_KEY_ID=… BACKUP_READ_SECRET_ACCESS_KEY=…   # terraform output -json backup_reader, sur le poste seulement
 
 bash infra/scripts/backup/restore.sh acme --list
 bash infra/scripts/backup/restore.sh acme --key paas-backup.agekey              # base vide

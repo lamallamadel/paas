@@ -12,27 +12,22 @@ NAMESPACE="$1"
 SECRET_NAME="$2"
 shift 2
 
+cd "$(dirname "${BASH_SOURCE[0]}")/../../.."
+source infra/scripts/deploy/environment.sh
+require_environment "$KUBECONFIG"
+
 if [[ "$NAMESPACE" == "platform-shared" && ( "$SECRET_NAME" == "auth-secret" || "$SECRET_NAME" == "postgres-secret" ) ]]; then
-  SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-  "$SCRIPT_DIR/validate-catalog-invariants.sh"
+  infra/scripts/secrets/validate-catalog-invariants.sh
 fi
 
-TMP_ENV="$(mktemp)"
-trap 'rm -f "$TMP_ENV"' EXIT
-
+args=()
 for mapping in "$@"; do
-  K8S_KEY="${mapping%%=*}"
-  INFISICAL_KEY="${mapping#*=}"
-
-  if [[ -z "$K8S_KEY" || -z "$INFISICAL_KEY" || "$K8S_KEY" == "$INFISICAL_KEY" && "$mapping" != *=* ]]; then
+  if [[ "$mapping" != ?*=?* ]]; then
     echo "Invalid mapping: $mapping" >&2
     exit 1
   fi
-
-  VALUE="$(infisical secrets get "$INFISICAL_KEY" --plain | tail -n 1)"
-  printf '%s=%s\n' "$K8S_KEY" "$VALUE" >> "$TMP_ENV"
+  value="$(read_secret "${mapping#*=}")"
+  args+=("--from-literal=${mapping%%=*}=$value")
 done
 
-kubectl -n "$NAMESPACE" create secret generic "$SECRET_NAME" \
-  $(while IFS='=' read -r k v; do printf -- "--from-literal=%s=%q " "$k" "$v"; done < "$TMP_ENV") \
-  --dry-run=client -o yaml | kubectl apply -f -
+kubectl -n "$NAMESPACE" create secret generic "$SECRET_NAME" "${args[@]}" --dry-run=client -o yaml | kubectl apply -f -

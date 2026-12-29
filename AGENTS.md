@@ -60,7 +60,10 @@ Use the smallest useful validation set first:
   - End-to-end dev flow: `bash infra/scripts/deploy/reconcile-dev.sh`
 - `infra/scripts/bootstrap/**`
   - `bash -n <touched-script>.sh`
-  - Against real servers: run `check-dev-connectivity.sh`, `install-k3s-dev.sh` then `fetch-kubeconfig-dev.sh` from this folder, each with the inventory file as argument
+  - `python3 infra/scripts/ci/test_install_k3s.py` (offline)
+  - Against real servers, only when asked to: `docs/operations/STAGING.md`
+- `infra/terraform/**`
+  - `terraform fmt -check`, then `validate` and `test` in the environment (offline). Never `apply` without being asked to.
 - `docs/**`
   - There is **no automatic Markdown linting** in CI for docs-only changes.
   - Manually verify referenced paths, commands, and examples.
@@ -116,10 +119,15 @@ bash -n infra/scripts/deploy/validate-all-projects.sh
 bash -n infra/scripts/deploy/run-ghost-registry-seed.sh
 bash -n infra/scripts/deploy/reconcile-dev.sh
 bash -n infra/scripts/paas/paas.sh
-bash -n infra/scripts/bootstrap/load-dev-inventory.sh
-bash -n infra/scripts/bootstrap/check-dev-connectivity.sh
-bash -n infra/scripts/bootstrap/install-k3s-dev.sh
-bash -n infra/scripts/bootstrap/fetch-kubeconfig-dev.sh
+bash -n infra/scripts/bootstrap/install-k3s.sh
+bash -n infra/scripts/bootstrap/install-cert-manager.sh
+bash -n infra/scripts/ci/check-tls-cluster.sh
+python3 infra/scripts/ci/test_tls.py
+python3 infra/scripts/ci/test_install_k3s.py
+terraform fmt -check -recursive infra/terraform
+terraform -chdir=infra/terraform/environments/staging init -backend=false
+terraform -chdir=infra/terraform/environments/staging validate
+terraform -chdir=infra/terraform/environments/staging test
 bash -n infra/scripts/ci/check-forbidden-tracked-files.sh
 bash -n infra/scripts/ci/check-kustomize-builds.sh
 bash -n infra/scripts/ci/check-ghost-registry-api.sh
@@ -127,15 +135,7 @@ bash -n infra/scripts/ci/check-ghost-registry-api.sh
 
 ### Cluster workflow shortcuts
 
-For cluster bootstrap or reconciliation, use this order:
-
-```bash
-bash infra/scripts/bootstrap/check-dev-connectivity.sh <inventory.env>
-bash infra/scripts/bootstrap/install-k3s-dev.sh <inventory.env>
-bash infra/scripts/bootstrap/fetch-kubeconfig-dev.sh <inventory.env>
-export KUBECONFIG=<kubeconfig-path>
-kubectl get nodes -o wide
-```
+The dev cluster is local: `bash infra/scripts/dev/up.sh`. For staging, follow `docs/operations/STAGING.md`.
 
 For project deployment and validation:
 
@@ -163,4 +163,4 @@ bash infra/scripts/paas/paas.sh deploy <contract.app.yaml>
 - `validate-project.sh` expects ingress HTTP `401` for `project-ghost-registry` and `project-ghost-deployments`; other projects default to HTTP `200`.
 - Several smoke scripts use fixed local ports and `/tmp`, so failures can come from local port conflicts rather than repo regressions.
 - Some runtime smokes depend on dev secrets or credentials already being present in the cluster, so a failure may indicate environment drift rather than a bad code change.
-- For bootstrap work, copy `infra/bootstrap/inventory.env.example` to an untracked file with the correct explicit `K3S_TOKEN`, and pass it to each script.
+- `K3S_TOKEN` is chosen once per cluster: K3s cannot restart, nor its state be restored, with another one.

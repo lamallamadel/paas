@@ -12,16 +12,9 @@ Utiliser ce skill en premier quand un agent Cloud doit:
    - `bash`, `python3`, `kubectl`, `ssh`, `scp`
    - dépendances Python CI: `pyyaml`, `jsonschema`
 
-2) Login cluster (SSH + kubeconfig):
-   - créer l’inventaire local (non versionné) depuis l’exemple:
-       cp infra/bootstrap/inventory.env.example infra/bootstrap/<cluster>.env
-   - renseigner `CONTROL_PLANE_IP`, `WORKER_1_IP`, `WORKER_2_IP`, `K3S_TOKEN`
-   - vérifier SSH:
-       bash infra/scripts/bootstrap/check-dev-connectivity.sh infra/bootstrap/<cluster>.env
-   - récupérer le kubeconfig:
-       bash infra/scripts/bootstrap/fetch-kubeconfig-dev.sh infra/bootstrap/<cluster>.env
-   - exporter kubeconfig pour la session:
-       export KUBECONFIG="$PWD/.kube/<cluster>.yaml" PAAS_ENV=dev
+2) Cluster:
+   - dev, local: `bash infra/scripts/dev/up.sh`, puis `export KUBECONFIG="$PWD/.kube/paas-dev.yaml" PAAS_ENV=dev`
+   - staging: `docs/operations/STAGING.md`
    - sanity check:
        kubectl get nodes -o wide
 
@@ -29,7 +22,7 @@ Utiliser ce skill en premier quand un agent Cloud doit:
    - authentifier le CLI:
        infisical login
    - tester un secret:
-       infisical secrets get PLATFORM_POSTGRES_PASSWORD --plain
+       infisical secrets get PLATFORM_POSTGRES_PASSWORD --env dev --plain
 
 4) Login registry (si image privée GHCR requise):
    - créer `ghcr-pull-secret` (voir `docs/operations/SECRETS-PROVISIONING-DEV.md`).
@@ -46,20 +39,11 @@ Workflow rapide quand on modifie docs/scripts/contrats:
     python3 infra/scripts/ci/check-secret-governance.py
     bash infra/scripts/ci/check-kustomize-builds.sh
 
-## Zone `infra/scripts/bootstrap` (bootstrap/réconciliation cluster)
-Workflow:
-1) Vérifier connectivité:
-    bash infra/scripts/bootstrap/check-dev-connectivity.sh infra/bootstrap/<cluster>.env
-2) Installer/réconcilier K3s:
-    bash infra/scripts/bootstrap/install-k3s-dev.sh infra/bootstrap/<cluster>.env
-3) Re-fetch kubeconfig:
-    bash infra/scripts/bootstrap/fetch-kubeconfig-dev.sh infra/bootstrap/<cluster>.env
-4) Valider:
-    KUBECONFIG=$PWD/.kube/<cluster>.yaml kubectl get nodes -o wide
-
-Test attendu:
-- les 3 nodes visibles;
-- pas d’erreur SSH/K3S token.
+## Zone `infra/scripts/bootstrap` et `infra/terraform` (serveurs du staging)
+Sans serveur:
+    python3 infra/scripts/ci/test_install_k3s.py
+    terraform -chdir=infra/terraform/environments/staging test
+Sur de vrais serveurs, seulement sur demande: `docs/operations/STAGING.md`.
 
 ## Zone `infra/scripts/secrets` (provisioning secrets runtime)
 Deux modes.
