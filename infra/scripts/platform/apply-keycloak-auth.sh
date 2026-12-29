@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+: "${KUBECONFIG:?No cluster selected, set KUBECONFIG to its kubeconfig file}"
+
 NAMESPACE="${PAAS_AUTH_NAMESPACE:-platform-shared}"
 DEPLOYMENT="${PAAS_AUTH_DEPLOYMENT:-auth}"
 MANIFEST="${PAAS_AUTH_MANIFEST:-infra/k3s/projects/platform-shared/auth/deployment.yaml}"

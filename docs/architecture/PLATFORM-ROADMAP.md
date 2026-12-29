@@ -6,7 +6,8 @@ Un élément listé dans une phase ne signifie pas automatiquement qu’il est d
 
 ## Snapshot courant
 ### Déjà visible et prouvé
-- Terraform dev Hetzner
+> Prouvé sur l’ancien cluster, qui n’existe plus (ADR-0014) : à refaire sur les nouveaux environnements.
+
 - structure K3s
 - bootstrap cluster prouvé depuis le repo
 - conventions d’onboarding
@@ -53,7 +54,7 @@ Un élément listé dans une phase ne signifie pas automatiquement qu’il est d
 
 ## Phase A — Fondation exploitable
 Livrer :
-- Hetzner
+- OVHcloud (ADR-0014)
 - réseau privé
 - K3s
 - Traefik

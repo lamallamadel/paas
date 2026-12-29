@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+: "${KUBECONFIG:?No cluster selected, set KUBECONFIG to its kubeconfig file}"
+
 CATALOG="${1:-infra/secrets/catalog.dev.yaml}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

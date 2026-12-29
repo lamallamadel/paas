@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-KUBECONFIG_PATH="${KUBECONFIG:-$HOME/.kube/config}"
+KUBECONFIG_PATH="${KUBECONFIG:?No cluster selected, set KUBECONFIG to its kubeconfig file}"
 NS="${PAAS_DASHBOARD_NAMESPACE:-platform-dashboard}"
 CONTROL_PLANE_DEPLOY="${PAAS_CONTROL_PLANE_DEPLOYMENT:-paas-control-plane}"
 WORKER_DEPLOY="${PAAS_OPERATIONS_WORKER_DEPLOYMENT:-paas-control-plane-operations-worker}"

@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+: "${KUBECONFIG:?No cluster selected, set KUBECONFIG to its kubeconfig file}"
+
 NS="platform-shared"
 SVC="object-storage"
 SECRET="object-storage-secret"

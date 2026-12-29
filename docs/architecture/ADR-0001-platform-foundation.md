@@ -1,7 +1,7 @@
 # ADR-0001 — Plateforme cloud mutualisée self-hosted pour projets multi-tenants
 
 ## Statut
-Accepté pour la fondation dev
+Accepté pour la fondation dev. Le choix du fournisseur est remplacé par ADR-0014 (OVHcloud).
 
 ## Contexte
 Le projet a besoin d’une plateforme mutualisée self-hosted pour héberger plusieurs projets sur une base commune, sans répliquer à chaque fois la pile transverse.

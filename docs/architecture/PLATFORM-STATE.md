@@ -22,9 +22,8 @@ Il permet de distinguer clairement :
 
 | Component | Status | Location | Notes |
 |----------|--------|---------|------|
-| Hetzner network | implemented | terraform/environments/dev | réseau privé défini |
-| Hetzner servers | implemented | terraform/environments/dev | control + workers |
-| Terraform env | implemented | infra/terraform | dev env uniquement |
+| Cluster dev local | planned | n/a | K3s dans Docker (ADR-0014) |
+| Staging OVHcloud | planned | infra/terraform | serveurs, réseau, stockage objet (ADR-0014) |
 | Terraform modules | planned | n/a | non modularisé encore |
 
 ---

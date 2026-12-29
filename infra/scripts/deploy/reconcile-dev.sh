@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 cd "$ROOT_DIR"
 
-KUBECONFIG_PATH="${1:-$ROOT_DIR/.kube/paas-dev-k3s.yaml}"
+KUBECONFIG_PATH="${1:-${KUBECONFIG:?No cluster selected, set KUBECONFIG to its kubeconfig file}}"
 
 if [[ ! -f "$KUBECONFIG_PATH" ]]; then
   echo "ERROR: kubeconfig not found: $KUBECONFIG_PATH" >&2

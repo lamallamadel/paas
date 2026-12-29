@@ -3,9 +3,10 @@
 ## Nature réelle du repo
 Le repo reflète actuellement une fondation de plateforme / cluster / onboarding projets, pas encore un PaaS complet au sens produit.
 
+> L’ancien cluster n’existe plus (ADR-0014). Les preuves d’exécution ci-dessous datent de ce cluster et restent à refaire.
+
 ## Ce qui est effectivement présent
 - documentation d’architecture et de gouvernance
-- Terraform dev Hetzner
 - layout K3s
 - Headlamp
 - manifests projet pour :
@@ -50,7 +51,6 @@ Le repo reflète actuellement une fondation de plateforme / cluster / onboarding
   - smoke applicatif interne OK
 
 ## Ce qui semble déjà fait
-- structure dev Hetzner amorcée
 - routage par Traefik
 - isolation par namespace
 - quotas / limit ranges

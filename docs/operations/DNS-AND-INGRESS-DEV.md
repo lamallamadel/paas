@@ -38,8 +38,8 @@ Le repo utilise deux niveaux de smoke test :
 ## Optional local hosts mapping
 En dev, on peut temporairement mapper les hosts vers une IP Traefik, par exemple :
 
-    178.104.11.45 ghost-registry.dev.local
-    178.104.11.45 ghost-deployments.dev.local
-    178.104.11.45 pilot.dev.local
+    <INGRESS_IP> ghost-registry.dev.local
+    <INGRESS_IP> ghost-deployments.dev.local
+    <INGRESS_IP> pilot.dev.local
 
 ou vers une autre IP exposée par le service Traefik.

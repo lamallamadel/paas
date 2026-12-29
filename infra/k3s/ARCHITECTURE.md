@@ -1,13 +1,11 @@
 # K3s Platform Architecture
 
 ## Cluster
-Provider: Hetzner  
+Provider: OVHcloud for staging, local Docker for dev (ADR-0014)  
 Runtime: K3s  
 Ingress: Traefik  
 
-Nodes:
-- control-plane: paas-dev-cp-1
-- workers: paas-dev-wk-1, paas-dev-wk-2
+Target nodes (staging): one control plane, two workers.
 
 ## Layout
 

@@ -20,7 +20,7 @@ Secrets concernés :
 ## Prerequisite
 Kubeconfig local fonctionnel, par exemple :
 
-    KUBECONFIG=$PWD/.kube/paas-dev-k3s.yaml
+    export KUBECONFIG=$PWD/.kube/<cluster>.yaml
 
 ## Commands
 

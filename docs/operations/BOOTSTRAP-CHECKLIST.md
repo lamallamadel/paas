@@ -20,12 +20,11 @@ Elle doit distinguer :
 - [x] scripts utilitaires présents
 - [x] premiers manifests projets présents
 - [x] root runbook détaillé par environnement
-- [x] CI de validation Terraform / YAML / K8s
+- [x] CI de validation YAML / K8s
 
 ## Fondation dev
-- [x] point d’entrée Terraform dev présent
-- [x] réseau Hetzner dev défini
-- [x] serveurs dev définis
+- [ ] cluster dev local reproductible
+- [ ] Terraform du staging OVHcloud
 - [x] conventions d’exposition documentées
 - [x] onboarding projet documenté
 - [x] bootstrap cluster bout en bout reproductible depuis repo

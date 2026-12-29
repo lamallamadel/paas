@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Self-hosted PaaS platform: Hetzner + K3s + Traefik, with contract-driven app deployment. Three main surfaces:
+Self-hosted PaaS platform: K3s + Traefik, moving to OVHcloud (ADR-0014), with contract-driven app deployment. Three main surfaces:
 
 - **Infrastructure/IaC** (`infra/`, `.github/`, `docs/`) — Terraform, Kubernetes manifests, Python renderers, deployment scripts
 - **Dashboard UI** (`dashboard/`) — Next.js 15 / React 19 / Tailwind CSS 4 application with NextAuth + Keycloak OIDC
@@ -13,7 +13,7 @@ Self-hosted PaaS platform: Hetzner + K3s + Traefik, with contract-driven app dep
 ## Prerequisites
 
 - Python 3.11+ with `pyyaml` and `jsonschema`: `python3 -m pip install pyyaml jsonschema`
-- Terraform 1.x, kubectl — both expected in `~/bin` on `PATH`
+- kubectl, and Terraform 1.x once the staging environment exists — both expected in `~/bin` on `PATH`
 - Node.js 22+ for dashboard work
 - Go 1.22+ for CLI work
 
@@ -66,14 +66,6 @@ bash infra/scripts/ci/check-forbidden-tracked-files.sh # no .kube/, .terraform/,
 bash infra/scripts/ci/check-paas-json.sh               # JSON contract compliance
 ```
 
-### Terraform
-
-```bash
-terraform -chdir=infra/terraform/environments/dev fmt -check -recursive
-terraform -chdir=infra/terraform/environments/dev init -backend=false
-HCLOUD_TOKEN=dummy-for-validate terraform -chdir=infra/terraform/environments/dev validate
-```
-
 ### Shell Script Syntax
 
 ```bash
@@ -93,7 +85,6 @@ The CI pipeline (`.github/workflows/repo-validation.yml`) runs in this order:
 7. `check-secret-governance.py`
 8. `check-kustomize-builds.sh`
 9. Shell syntax checks (`bash -n`) on all deploy/bootstrap/CI scripts
-10. Terraform fmt + init + validate
 
 Complete local commands listed in `AGENTS.md` lines 106–132.
 
@@ -120,7 +111,7 @@ Project contracts can contain nested app definitions and service configurations 
 
 ### Infrastructure (`infra/`)
 
-- `terraform/environments/dev/` — Hetzner IaC (control plane, workers, networking)
+- `terraform/` — empty until the OVHcloud staging environment is described (ADR-0014)
 - `k3s/base/` — platform primitives (policies, resource limits)
 - `k3s/projects/` — per-project Kubernetes manifests (platform-shared, platform-observability, platform-dashboard, project-pilot, project-ghost-registry, project-ghost-deployments, ghost-gateway, _template)
 - `platform-contract/` — contract schemas, renderers (Python), examples
@@ -164,14 +155,12 @@ All dev hostnames use `*.dev.local` per ADR-0006 (e.g., `dashboard.dev.local`, `
 
 ## Non-Obvious Caveats
 
-- `terraform init -backend=false` is required locally (no real backend configured)
-- `HCLOUD_TOKEN=dummy-for-validate` needed for `terraform validate` (variable required but unused)
 - `check-projects-structure.py` warns for `platform-observability` and `platform-shared` (expected, not a failure)
 - `check-yaml.py` only validates under `infra/k3s/**` and `.github/workflows/**`
 - `check-forbidden-tracked-files.sh` fails if `.kube/`, `.terraform/`, `*.tfstate`, or `kubeconfig*` are tracked
-- `validate-project.sh` defaults kubeconfig to `.kube/paas-dev-k3s.yaml` and expects HTTP 401 for ghost-registry/ghost-deployments, 200 for others
-- Local kubeconfig: `.kube/paas-dev-k3s.yaml` (never commit)
-- `infra/bootstrap/dev-inventory.env` must exist locally and stay untracked
+- `validate-project.sh` expects HTTP 401 for ghost-registry/ghost-deployments, 200 for others
+- No command guesses its cluster: pass a kubeconfig path or set `KUBECONFIG`. The personal `kubectl` configuration is never used silently (checked by `infra/scripts/ci/test_cluster_selection.py`). Never commit a kubeconfig
+- Bootstrap scripts take the inventory file as argument (`infra/bootstrap/inventory.env.example`); real inventories stay untracked
 - The Go CLI has no yaml library — it parses YAML line-by-line. When modifying contract structure, verify both the Python validators/renderers and the Go CLI parser handle the changes
 - Dashboard API routes run server-side and call `paas.sh` via `spawnSync` — the dashboard container must have bash, python3, kubectl, and the infra scripts available
 - Dashboard docs may lag behind code — use source tree as ground truth
@@ -179,7 +168,7 @@ All dev hostnames use `*.dev.local` per ADR-0006 (e.g., `dashboard.dev.local`, `
 ## Key References
 
 - `AGENTS.md` — validation workflows, fast-path by repo area, full CI checklist
-- `docs/architecture/ADR-*.md` — 8 Architecture Decision Records
+- `docs/architecture/ADR-*.md` — Architecture Decision Records
 - `docs/architecture/PLATFORM-STATE.md` — implementation status matrix
 - `docs/architecture/PLATFORM-BLUEPRINT.md` — architecture principles
 - `docs/architecture/PLATFORM-ROADMAP.md` — 5-phase delivery plan

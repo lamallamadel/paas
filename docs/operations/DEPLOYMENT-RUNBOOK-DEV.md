@@ -13,15 +13,10 @@ Il ne faut pas le lire comme une preuve que toute la chaîne est industrialisée
 
 ## Phase 1 — Prepare infrastructure
 Objectif :
-- disposer du socle Hetzner dev défini par Terraform
-
-Préconditions :
-- credentials Hetzner disponibles hors repo
-- variables Terraform locales prêtes
-- poste opérateur capable d’exécuter Terraform
+- disposer de machines ou d’un cluster local pour l’environnement visé
 
 Référence :
-- `infra/terraform/environments/dev`
+- `docs/architecture/ADR-0014-ovhcloud-and-environments.md`
 - `infra/terraform/README.md`
 
 ## Phase 2 — Obtain cluster access

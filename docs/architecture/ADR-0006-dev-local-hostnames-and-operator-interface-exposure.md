@@ -214,7 +214,7 @@ Rejeté car :
 
 
 
-## Matrice actuelle (dev Hetzner)
+## Matrice actuelle (dev)
 
 | Composant           | Type        | Exposition          | Host cible              | Stratégie |
 |--------------------|------------|---------------------|-------------------------|-----------|

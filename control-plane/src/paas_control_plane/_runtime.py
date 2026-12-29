@@ -18,7 +18,8 @@ def kubeconfig(root: Path) -> str:
        take the first entry as the effective single-file path)
     3. PAAS_K8S_AUTH_MODE=incluster — return empty string (kubectl uses
        the pod service-account token automatically)
-    4. Fallback to .kube/paas-dev-k3s.yaml relative to repo root
+    4. The null device: no cluster was chosen, so kubectl must not find one
+       in the personal configuration of the user
     """
     explicit = os.environ.get("PAAS_KUBECONFIG_PATH")
     if explicit is not None:
@@ -28,7 +29,7 @@ def kubeconfig(root: Path) -> str:
         return kubeconfig_env
     if os.environ.get("PAAS_K8S_AUTH_MODE") == "incluster":
         return ""
-    return str(root / ".kube" / "paas-dev-k3s.yaml")
+    return os.devnull
 
 
 def shell_env(kube_path: str) -> dict[str, str]:

@@ -9,19 +9,19 @@ Utiliser ce skill en premier quand un agent Cloud doit:
 
 ## Day-1 checklist (accès + login)
 1) Outils locaux minimaux:
-   - `bash`, `python3`, `kubectl`, `terraform`, `ssh`, `scp`
+   - `bash`, `python3`, `kubectl`, `ssh`, `scp`
    - dépendances Python CI: `pyyaml`, `jsonschema`
 
 2) Login cluster (SSH + kubeconfig):
    - créer l’inventaire local (non versionné) depuis l’exemple:
-       cp infra/bootstrap/dev-inventory.env.example infra/bootstrap/dev-inventory.env
+       cp infra/bootstrap/inventory.env.example infra/bootstrap/<cluster>.env
    - renseigner `CONTROL_PLANE_IP`, `WORKER_1_IP`, `WORKER_2_IP`, `K3S_TOKEN`
    - vérifier SSH:
-       bash infra/scripts/bootstrap/check-dev-connectivity.sh
+       bash infra/scripts/bootstrap/check-dev-connectivity.sh infra/bootstrap/<cluster>.env
    - récupérer le kubeconfig:
-       bash infra/scripts/bootstrap/fetch-kubeconfig-dev.sh
+       bash infra/scripts/bootstrap/fetch-kubeconfig-dev.sh infra/bootstrap/<cluster>.env
    - exporter kubeconfig pour la session:
-       export KUBECONFIG="$PWD/.kube/paas-dev-k3s.yaml"
+       export KUBECONFIG="$PWD/.kube/<cluster>.yaml"
    - sanity check:
        kubectl get nodes -o wide
 
@@ -46,31 +46,16 @@ Workflow rapide quand on modifie docs/scripts/contrats:
     python3 infra/scripts/ci/check-secret-governance.py
     bash infra/scripts/ci/check-kustomize-builds.sh
 
-## Zone `infra/terraform` (socle Hetzner dev)
-Workflow:
-1) Export token:
-    export TF_VAR_hcloud_token="..."
-2) Vérifier Terraform dev:
-    terraform -chdir=infra/terraform/environments/dev fmt -check -recursive
-    terraform -chdir=infra/terraform/environments/dev init -backend=false
-    HCLOUD_TOKEN=dummy-for-validate terraform -chdir=infra/terraform/environments/dev validate
-3) Préparer un plan:
-    terraform -chdir=infra/terraform/environments/dev plan -var-file=terraform.tfvars.example
-
-Test attendu:
-- pas d’erreur `fmt/init/validate`;
-- `plan` exécutable avec variables d’exemple (ou vars réelles hors repo).
-
 ## Zone `infra/scripts/bootstrap` (bootstrap/réconciliation cluster)
 Workflow:
 1) Vérifier connectivité:
-    bash infra/scripts/bootstrap/check-dev-connectivity.sh
+    bash infra/scripts/bootstrap/check-dev-connectivity.sh infra/bootstrap/<cluster>.env
 2) Installer/réconcilier K3s:
-    bash infra/scripts/bootstrap/install-k3s-dev.sh
+    bash infra/scripts/bootstrap/install-k3s-dev.sh infra/bootstrap/<cluster>.env
 3) Re-fetch kubeconfig:
-    bash infra/scripts/bootstrap/fetch-kubeconfig-dev.sh
+    bash infra/scripts/bootstrap/fetch-kubeconfig-dev.sh infra/bootstrap/<cluster>.env
 4) Valider:
-    KUBECONFIG=$PWD/.kube/paas-dev-k3s.yaml kubectl get nodes -o wide
+    KUBECONFIG=$PWD/.kube/<cluster>.yaml kubectl get nodes -o wide
 
 Test attendu:
 - les 3 nodes visibles;
@@ -164,7 +149,7 @@ Exemple (`project-ghost-registry`, `NODE_ENV`):
 Pour les services Ghost, privilégier les smokes internes par `port-forward` (`check-ghost-registry-api.sh`, `check-ghost-deployments-api.sh`) quand l’ingress renvoie `401` attendu côté Zero-Trust.
 
 ## Dépannage express
-- `ERROR: kubeconfig not found`: créer/récupérer `.kube/paas-dev-k3s.yaml`.
+- `No cluster selected`: exporter `KUBECONFIG` vers le kubeconfig du cluster voulu.
 - `PyYAML is required`: installer `python3 -m pip install pyyaml`.
 - ingress non résolu en DNS local: lancer `validate-project.sh` qui tente aussi le fallback via IP Traefik + header Host.
 

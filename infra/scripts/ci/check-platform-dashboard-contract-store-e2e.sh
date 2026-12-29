@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+: "${KUBECONFIG:?No cluster selected, set KUBECONFIG to its kubeconfig file}"
+
 NS="${NS:-platform-dashboard}"
 PROJECT="e2e-contract-store-$(date +%s)"
 CP_PORT="${CP_PORT:-18787}"

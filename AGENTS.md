@@ -6,19 +6,18 @@ This is primarily an **infrastructure-as-code repository**, but it also contains
 
 - Treat `infra/**`, `.github/**`, and `docs/**` as the platform/IaC surface.
 - Treat `dashboard/**` as application code with its own source tree, build, and UI behavior.
-- For most infra-only tasks, the "application" is still the CI validation pipeline that validates Terraform, Kubernetes manifests, app contracts, and repo structure.
+- For most infra-only tasks, the "application" is still the CI validation pipeline that validates Kubernetes manifests, app contracts, and repo structure.
 
 ### First principles
 
 - Prefer **targeted validation by area** for small changes, then run the full CI validation for cross-cutting changes.
-- Default local kubeconfig is `.kube/paas-dev-k3s.yaml`, but deploy and validation scripts also accept an explicit kubeconfig path.
+- No command guesses its cluster: pass a kubeconfig path or set `KUBECONFIG`. The personal `kubectl` configuration is never used silently.
 - Do not commit local environment artifacts such as kubeconfigs, Terraform caches, or state files.
 - Do not describe the dashboard as a purely future concept: there is already a committed UI codebase in `dashboard/` plus dedicated docs in `docs/dashboard/`.
 
 ### Tools required
 
 - **Python 3.11+** with `pyyaml` and `jsonschema`
-- **Terraform** (any recent 1.x version)
 - **kubectl** (provides `kubectl kustomize`)
 
 Install the Python dependencies before local validation:
@@ -27,7 +26,7 @@ Install the Python dependencies before local validation:
 python3 -m pip install --upgrade pip pyyaml jsonschema
 ```
 
-`terraform` and `kubectl` are installed to `~/bin` — ensure `$HOME/bin` is on `PATH`.
+`kubectl` is installed to `~/bin` — ensure `$HOME/bin` is on `PATH`.
 
 ### Fast path by repo area
 
@@ -61,12 +60,7 @@ Use the smallest useful validation set first:
   - End-to-end dev flow: `bash infra/scripts/deploy/reconcile-dev.sh`
 - `infra/scripts/bootstrap/**`
   - `bash -n <touched-script>.sh`
-  - If testing against the real dev environment: `bash infra/scripts/bootstrap/check-dev-connectivity.sh`, `bash infra/scripts/bootstrap/install-k3s-dev.sh`, `bash infra/scripts/bootstrap/fetch-kubeconfig-dev.sh`, then `KUBECONFIG=$PWD/.kube/paas-dev-k3s.yaml kubectl get nodes -o wide`
-- `infra/terraform/**`
-  - `terraform -chdir=infra/terraform/environments/dev fmt -check -recursive`
-  - `terraform -chdir=infra/terraform/environments/dev init -backend=false`
-  - `HCLOUD_TOKEN=dummy-for-validate terraform -chdir=infra/terraform/environments/dev validate`
-  - If resources or variables changed: `terraform -chdir=infra/terraform/environments/dev plan -var-file=terraform.tfvars.example`
+  - Against real servers: run `check-dev-connectivity.sh`, `install-k3s-dev.sh` then `fetch-kubeconfig-dev.sh` from this folder, each with the inventory file as argument
 - `docs/**`
   - There is **no automatic Markdown linting** in CI for docs-only changes.
   - Manually verify referenced paths, commands, and examples.
@@ -110,6 +104,9 @@ python3 infra/scripts/ci/check-projects-structure.py
 python3 infra/scripts/ci/check-secret-governance.py
 bash infra/scripts/ci/check-kustomize-builds.sh
 
+# Cluster selection
+python3 infra/scripts/ci/test_cluster_selection.py
+
 # Shell syntax checks
 bash -n infra/scripts/deploy/apply-project.sh
 bash -n infra/scripts/deploy/apply-all-projects.sh
@@ -125,11 +122,6 @@ bash -n infra/scripts/bootstrap/fetch-kubeconfig-dev.sh
 bash -n infra/scripts/ci/check-forbidden-tracked-files.sh
 bash -n infra/scripts/ci/check-kustomize-builds.sh
 bash -n infra/scripts/ci/check-ghost-registry-api.sh
-
-# Terraform
-terraform -chdir=infra/terraform/environments/dev fmt -check -recursive
-terraform -chdir=infra/terraform/environments/dev init -backend=false
-HCLOUD_TOKEN=dummy-for-validate terraform -chdir=infra/terraform/environments/dev validate
 ```
 
 ### Cluster workflow shortcuts
@@ -137,10 +129,11 @@ HCLOUD_TOKEN=dummy-for-validate terraform -chdir=infra/terraform/environments/de
 For cluster bootstrap or reconciliation, use this order:
 
 ```bash
-bash infra/scripts/bootstrap/check-dev-connectivity.sh
-bash infra/scripts/bootstrap/install-k3s-dev.sh
-bash infra/scripts/bootstrap/fetch-kubeconfig-dev.sh
-KUBECONFIG=$PWD/.kube/paas-dev-k3s.yaml kubectl get nodes -o wide
+bash infra/scripts/bootstrap/check-dev-connectivity.sh <inventory.env>
+bash infra/scripts/bootstrap/install-k3s-dev.sh <inventory.env>
+bash infra/scripts/bootstrap/fetch-kubeconfig-dev.sh <inventory.env>
+export KUBECONFIG=<kubeconfig-path>
+kubectl get nodes -o wide
 ```
 
 For project deployment and validation:
@@ -160,13 +153,11 @@ bash infra/scripts/paas/paas.sh deploy <contract.app.yaml>
 
 ### Non-obvious caveats
 
-- `terraform init -backend=false` is required for local validation (no real backend configured).
-- `HCLOUD_TOKEN=dummy-for-validate` must be set for `terraform validate` since the variable is required but not used during validation.
 - `check-projects-structure.py` emits warnings for `platform-observability` and `platform-shared` (profile not recognized as app or gateway) — this is expected and not a failure.
 - `check-yaml.py` only parses YAML under `infra/k3s/**` and `.github/workflows/**`; it does **not** validate Markdown docs or arbitrary YAML outside those roots.
 - `check-forbidden-tracked-files.sh` fails if tracked files include `.kube/`, `.terraform/`, `*.tfstate`, or `kubeconfig*` artifacts.
-- `validate-project.sh` defaults to `.kube/paas-dev-k3s.yaml` and will fail fast if the kubeconfig file is missing.
+- Cluster scripts fail with "No cluster selected" when no kubeconfig is given.
 - `validate-project.sh` expects ingress HTTP `401` for `project-ghost-registry` and `project-ghost-deployments`; other projects default to HTTP `200`.
 - Several smoke scripts use fixed local ports and `/tmp`, so failures can come from local port conflicts rather than repo regressions.
 - Some runtime smokes depend on dev secrets or credentials already being present in the cluster, so a failure may indicate environment drift rather than a bad code change.
-- For bootstrap work, `infra/bootstrap/dev-inventory.env` must exist locally, must stay untracked, and must contain the correct explicit `K3S_TOKEN`.
+- For bootstrap work, copy `infra/bootstrap/inventory.env.example` to an untracked file with the correct explicit `K3S_TOKEN`, and pass it to each script.

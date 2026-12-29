@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+: "${KUBECONFIG:?No cluster selected, set KUBECONFIG to its kubeconfig file}"
+
 if [[ $# -ne 1 ]]; then
   echo "Usage: $0 <backup-directory>" >&2
   exit 1

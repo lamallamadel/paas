@@ -1,13 +1,12 @@
 # paas
 
-Repo d’infrastructure et de doctrine pour une plateforme PaaS self-hosted basée sur Hetzner + K3s + Traefik, avec onboarding par projet Kubernetes.
+Repo d’infrastructure et de doctrine pour une plateforme PaaS self-hosted basée sur K3s + Traefik (hébergeur cible : OVHcloud), avec onboarding par projet Kubernetes.
 
 ## Ce que ce repo est
 
 Ce repo contient principalement :
 
 - documentation d’architecture, d’exploitation et de gouvernance
-- Terraform pour l’infrastructure dev Hetzner
 - manifests K3s pour quelques projets onboardés
 - composants ops de base, notamment Headlamp
 
@@ -48,14 +47,11 @@ Ce repo n’est pas aujourd’hui :
 - `infra/terraform/`
 - `infra/k3s/`
 - `infra/scripts/`
-- `infra/topology/`
-- `infra/inventory/`
 
 ## État courant synthétique
 
 Implémenté dans ce repo :
 
-- base infra dev Hetzner via Terraform
 - layout K3s
 - onboarding de projets par namespace
 - policies réseau de base
@@ -65,6 +61,7 @@ Implémenté dans ce repo :
 
 Encore absent ou non matérialisé ici :
 
+- infrastructure OVHcloud via Terraform (voir `docs/architecture/ADR-0014-ovhcloud-and-environments.md`)
 - data plane complet : PostgreSQL, Redis, MinIO
 - observabilité complète : Prometheus, Grafana, Loki
 - stratégie de secrets réellement industrialisée

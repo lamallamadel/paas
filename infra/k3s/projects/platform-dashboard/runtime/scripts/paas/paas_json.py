@@ -19,12 +19,19 @@ EXIT_ERROR = 1
 EXIT_WARN = 2
 
 
+NO_CLUSTER = "No cluster selected, set KUBECONFIG to its kubeconfig file"
+
+
 def shell_env(kubeconfig: str | None = None) -> dict[str, str]:
     env = dict(os.environ)
     home = env.get("HOME", "/home/ubuntu")
     env["PATH"] = f"{home}/bin:{env.get('PATH', '')}"
     if kubeconfig:
         env["KUBECONFIG"] = kubeconfig
+    elif not (env.get("KUBECONFIG") or env.get("KUBERNETES_SERVICE_HOST")
+              or env.get("PAAS_K8S_AUTH_MODE") == "incluster"):
+        # Without a value, kubectl would silently use the personal configuration.
+        env["KUBECONFIG"] = os.devnull
     return env
 
 
@@ -47,6 +54,9 @@ def run(
     env: dict[str, str] | None = None,
     cwd: str | None = None,
 ) -> subprocess.CompletedProcess[str]:
+    if (args[0] == "kubectl" and args[1:2] != ["kustomize"]
+            and env is not None and env.get("KUBECONFIG") == os.devnull):
+        return subprocess.CompletedProcess(args, EXIT_ERROR, "", NO_CLUSTER)
     return subprocess.run(
         args,
         capture_output=True,
@@ -79,7 +89,7 @@ def detect_profile(doc: dict[str, Any]) -> str:
 
 
 def kubeconfig_state(kubeconfig_path: str | None) -> tuple[bool, list[str]]:
-    if kubeconfig_path and not Path(kubeconfig_path).is_file():
+    if kubeconfig_path and kubeconfig_path != os.devnull and not Path(kubeconfig_path).is_file():
         return False, [f"kubeconfig not found: {kubeconfig_path}"]
 
     probe = run(["kubectl", "cluster-info"], env=shell_env(kubeconfig_path))

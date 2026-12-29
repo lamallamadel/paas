@@ -47,6 +47,10 @@ KUBECTL_ARGS=()
 [[ -n "$KUBECONFIG_PATH" && -f "$KUBECONFIG_PATH" ]] && KUBECTL_ARGS+=(--kubeconfig "$KUBECONFIG_PATH")
 
 if [[ "$SOURCE_TYPE" == "git" ]]; then
+  if [[ ${#KUBECTL_ARGS[@]} -eq 0 && -z "${KUBERNETES_SERVICE_HOST:-}" && "${PAAS_K8S_AUTH_MODE:-}" != "incluster" ]]; then
+    : "${KUBECONFIG:?No cluster selected, set KUBECONFIG to its kubeconfig file}"
+  fi
+
   echo "== building $APP_NAME from git ($SOURCE_REPO@$SOURCE_REF) =="
 
   TIMESTAMP="$(date +%s)"
