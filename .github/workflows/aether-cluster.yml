@@ -1,0 +1,80 @@
+name: aether-cluster
+
+# Deploys Aether on a throwaway K3s cluster, with the contract of the staging.
+# Its images are private: each package must give this repository read access.
+on:
+  pull_request:
+    paths:
+      - "infra/platform-contract/staging/**"
+      - "infra/scripts/ci/check-aether-cluster.sh"
+      - "infra/scripts/platform/render-app-traffic.py"
+      - ".github/workflows/aether-cluster.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  aether:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      K3D_VERSION: v5.9.0
+      K3D_SHA256: 06d8f25bc3a971c4eb29e0ff08429b180402db0f4dec838c9eac427e296800a0
+      KUBECONFIG: ${{ github.workspace }}/.kube/paas-dev.yaml
+      PAAS_ENV: dev
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install tools
+        run: |
+          # Kubernetes evicts pods when the disk is almost full, as it is on a new runner.
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          curl -fsSL -o /tmp/k3d "https://github.com/k3d-io/k3d/releases/download/${K3D_VERSION}/k3d-linux-amd64"
+          echo "${K3D_SHA256}  /tmp/k3d" | sha256sum --check
+          sudo install /tmp/k3d /usr/local/bin/k3d
+          python3 -m pip install --break-system-packages pyyaml jsonschema
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Check access to the images of Aether
+        run: |
+          missing=0
+          for image in $(grep -oE 'ghcr.io/lamallamadel/aether-[a-z]+@sha256:[0-9a-f]{64}' infra/platform-contract/staging/aether.project.yaml); do
+            docker manifest inspect "$image" >/dev/null 2>&1 || { echo "::error::cannot read ${image%@*}: give the paas repository the Read role in its package settings"; missing=1; }
+          done
+          exit $missing
+
+      # The platform itself is built and tested by dev-cluster: use its published images.
+      - name: Start the cluster and deploy the platform
+        run: bash infra/scripts/dev/up.sh
+
+      - name: Deploy and use Aether
+        env:
+          REGISTRY_PULL_CONFIG_AUTH: ${{ github.actor }}:${{ secrets.GITHUB_TOKEN }}
+        run: |
+          auth="$(printf %s "$REGISTRY_PULL_CONFIG_AUTH" | base64 -w0)"
+          echo "::add-mask::$auth"
+          export REGISTRY_PULL_CONFIG="{\"auths\":{\"ghcr.io\":{\"auth\":\"$auth\"}}}"
+          bash infra/scripts/ci/check-aether-cluster.sh
+
+      - name: Diagnostics
+        if: failure()
+        run: |
+          kubectl -n project-aether get pods,jobs,pvc -o wide || true
+          kubectl get events -A --field-selector type=Warning --sort-by=.lastTimestamp | tail -40 || true
+          for app in ui server api mind rag judge governor; do
+            echo "=== $app"
+            kubectl -n project-aether logs "deployment/aether-$app" --tail=40 || true
+            kubectl -n project-aether logs "deployment/aether-$app" --previous --tail=40 2>/dev/null || true
+          done
+          kubectl -n platform-dashboard logs deployment/paas-control-plane-operations-worker --tail=40 || true
+          free -m; df -h /
