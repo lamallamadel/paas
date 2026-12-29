@@ -14,6 +14,7 @@ from .app_operations import (
     delete_app_json,
     deploy_app_json,
     refresh_app_json,
+    release_app_json,
     restart_app_json,
     rollback_app_json,
 )
@@ -226,6 +227,8 @@ def _execute_operation(
         if type(revision) is not int:
             raise ValueError("operation revision must be an integer")
         return rollback_app_json(root, operation_target_name(target, params), revision, actor=actor)
+    if operation_type == "app.release":
+        return release_app_json(root, operation_target_name(target, params), image=params.get("image"), actor=actor)
     if operation_type == "app.restart":
         return restart_app_json(root, operation_target_name(target, params))
     if operation_type == "app.refresh":

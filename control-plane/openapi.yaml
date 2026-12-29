@@ -323,6 +323,84 @@ paths:
         "400":
           description: Invalid revision
 
+  /v1/apps/{appName}/hook:
+    get:
+      summary: Tell whether an app has a deployment address, and what it accepts
+      operationId: getAppHook
+      parameters:
+        - name: appName
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: State of the address, without its secret
+    post:
+      summary: Open the deployment address of an app, or replace its secret
+      operationId: createAppHook
+      parameters:
+        - name: appName
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "201":
+          description: Address opened. The secret is only returned here
+        "409":
+          description: The app belongs to the platform
+
+  /v1/apps/{appName}/hook/delete:
+    post:
+      summary: Close the deployment address of an app
+      operationId: deleteAppHook
+      parameters:
+        - name: appName
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Address closed
+
+  /v1/hooks/apps/{appName}:
+    post:
+      summary: Deploy a new version of an app, for GitHub or another CI
+      description: >-
+        Needs no token: the body is signed with the secret of the app. GitHub sends
+        X-Hub-Signature-256. Another CI sends X-Paas-Timestamp and X-Paas-Signature,
+        an HMAC-SHA256 of "timestamp.body", with a body like
+        {"image": "registry/name@sha256:..."}.
+      operationId: callAppHook
+      security: []
+      parameters:
+        - name: appName
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        "200":
+          description: Valid call that deploys nothing, such as a push on another branch
+        "202":
+          description: Release operation accepted
+        "400":
+          description: The body or the image is not accepted
+        "401":
+          description: Invalid signature, or call too old
+        "409":
+          description: Call already received
+        "413":
+          description: Body too large
+
   /v1/apps/{appName}/restart:
     post:
       summary: Restart an app

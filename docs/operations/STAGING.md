@@ -62,11 +62,14 @@ Pour les constructions d'images, trois jetons GitHub distincts :
 | Nom dans Infisical | Droit | Forme |
 |---|---|---|
 | `PLATFORM_REGISTRY_PUSH_CONFIG` | publier les paquets | `config.json` de Docker |
-| `PLATFORM_REGISTRY_PULL_CONFIG` | lire les paquets ; transmis aux projets | `config.json` de Docker |
+| `PLATFORM_REGISTRY_PULL_CONFIG` | lire les paquets ; transmis aux projets et au téléchargement des images de base | `config.json` de Docker |
 | `PLATFORM_BUILD_GIT_TOKEN` | lire le contenu des dépôts privés | le jeton seul |
 
 Un `config.json` s'écrit `{"auths":{"ghcr.io":{"auth":"…"}}}`, sur une ligne, où `auth` est `utilisateur:jeton`
 en base64.
+
+Les secrets des déploiements automatiques sont calculés à partir de `NEXTAUTH_SECRET` : le remplacer les invalide tous,
+et chaque application doit alors recevoir un nouveau secret.
 
 Créer aussi `ghcr-pull-secret` dans `platform-shared` et `platform-dashboard` (`SECRETS-PROVISIONING-DEV.md`), avec un jeton limité à
 la lecture des paquets.

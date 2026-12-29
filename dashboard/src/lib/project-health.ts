@@ -87,6 +87,7 @@ const OPERATION_LABELS: Record<string, string> = {
   "platform.restart": "Redémarrage d’un composant",
   "app.build": "Construction",
   "app.deploy": "Déploiement",
+  "app.release": "Déploiement automatique",
   "app.refresh": "Actualisation",
   "app.rollback": "Retour à une version",
   "app.restart": "Redémarrage",

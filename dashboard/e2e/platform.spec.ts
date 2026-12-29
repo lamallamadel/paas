@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { createHmac } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { login } from "./login";
 
@@ -112,4 +113,43 @@ test("a deployment that does not start fails with its cause, and a past version 
   await expect.poll(async () => (await revisions())[0].restoredFrom, { timeout: 120_000 }).toBe(first.revision);
   expect(env()).not.toContain("e2e-db-credentials");
   expect(kubectl("get", "deployment", "e2e-two", "-o", "jsonpath={.spec.template.spec.containers[0].image}")).toBe(first.image);
+});
+
+// Uses the app that the previous tests leave behind.
+test("a signed call from a CI deploys a new image, once", async ({ page, request }) => {
+  test.setTimeout(240_000);
+  await login(page);
+  const image = () => kubectl("get", "deployment", "e2e-two", "-o", "jsonpath={.spec.template.spec.containers[0].image}");
+  const digest = image().split("@")[1];
+  const announced = `nginxinc/nginx-unprivileged@${digest}`;
+
+  const opened = await page.request.post("/api/apps/e2e-two/hook");
+  expect(opened.status(), await opened.text()).toBe(201);
+  const { secret } = await opened.json();
+
+  // `request` has no session: this is what a CI sends from the Internet.
+  const at = String(Math.floor(Date.now() / 1000));
+  const data = Buffer.from(JSON.stringify({ image: announced }));
+  const call = (key: string) =>
+    request.post("/api/hooks/apps/e2e-two", {
+      data,
+      headers: {
+        "Content-Type": "application/json",
+        "X-Paas-Timestamp": at,
+        "X-Paas-Signature": `sha256=${createHmac("sha256", key).update(`${at}.`).update(data).digest("hex")}`,
+      },
+    });
+  expect((await call("wrong")).status()).toBe(401);
+  const accepted = await call(secret);
+  expect(accepted.status(), await accepted.text()).toBe(202);
+  expect((await call(secret)).status()).toBe(409);
+
+  const { operationId } = await accepted.json();
+  const operation = async () =>
+    (await (await page.request.get("/api/operations?limit=20")).json()).operations.find(
+      (item: { operationId: string }) => item.operationId === operationId
+    );
+  await expect.poll(async () => (await operation())?.status, { timeout: 120_000 }).toBe("succeeded");
+  expect((await operation()).type).toBe("app.release");
+  expect(image()).toBe(announced);
 });

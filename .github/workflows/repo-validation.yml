@@ -75,6 +75,7 @@ jobs:
           python control-plane/tests/test_object_storage.py
           python control-plane/tests/test_project_databases.py
           python control-plane/tests/test_deployments.py
+          python control-plane/tests/test_deploy_hooks.py
           python control-plane/tests/test_backups.py
           python infra/scripts/ci/test_pod_security.py
 

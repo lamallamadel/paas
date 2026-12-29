@@ -1,5 +1,5 @@
 import { controlPlaneAuthHeaders } from "./control-plane-auth";
-import type { AppRevisionsPayload, ActionResult, BuildResult, CreateResult, AppDiffPayload, AppDoctorPayload, AppEventsPayload, AppHealthPayload, AppInfo, AppMetricsPayload, AppStatusPayload, ProjectInfo, ProjectListPayload, ProjectStatusPayload, RmResult, ServiceActionResult, ServiceInfoPayload, TopologyData } from "./types";
+import type { AppHook, AppRevisionsPayload, ActionResult, BuildResult, CreateResult, AppDiffPayload, AppDoctorPayload, AppEventsPayload, AppHealthPayload, AppInfo, AppMetricsPayload, AppStatusPayload, ProjectInfo, ProjectListPayload, ProjectStatusPayload, RmResult, ServiceActionResult, ServiceInfoPayload, TopologyData } from "./types";
 
 export type ControlPlaneContractKind = "app" | "project";
 
@@ -508,6 +508,38 @@ export async function rollbackAppViaControlPlane(appName: string, revision: numb
 
 export async function listRevisionsViaControlPlane(appName: string): Promise<AppRevisionsPayload | null> {
   return getControlPlane<AppRevisionsPayload>(`/v1/apps/${encodeURIComponent(appName)}/revisions`);
+}
+
+const hookPath = (appName: string) => `/v1/apps/${encodeURIComponent(appName)}/hook`;
+
+export async function getHookViaControlPlane(appName: string): Promise<AppHook | null> {
+  return getControlPlane<AppHook>(hookPath(appName));
+}
+
+/** Also replaces the secret of an address that exists. */
+export async function createHookViaControlPlane(appName: string): Promise<(AppHook & { secret: string }) | null> {
+  return postControlPlane<AppHook & { secret: string }>(hookPath(appName), {});
+}
+
+export async function deleteHookViaControlPlane(appName: string): Promise<AppHook | null> {
+  return postControlPlane<AppHook>(`${hookPath(appName)}/delete`, {});
+}
+
+/** Passes on a call from outside. Its signature covers the exact bytes, and no person is involved. */
+export async function forwardHookCall(
+  appName: string,
+  body: Buffer,
+  headers: Record<string, string>
+): Promise<{ status: number; payload: unknown }> {
+  const baseUrl = controlPlaneBaseUrl();
+  if (!baseUrl) throw new Error("the control plane is not configured");
+  const response = await fetch(`${baseUrl}/v1/hooks/apps/${encodeURIComponent(appName)}`, {
+    method: "POST",
+    headers,
+    body: new Uint8Array(body),
+    signal: AbortSignal.timeout(timeoutMs()),
+  });
+  return { status: response.status, payload: await response.json() };
 }
 
 export async function deleteAppViaControlPlane(

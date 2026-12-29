@@ -7,7 +7,7 @@ import {
   getAuthMisconfigurationMessage,
 } from "@/lib/auth-enabled";
 
-const PUBLIC_PREFIXES = ["/api/health", "/api/me", "/api/auth", "/_next", "/favicon.ico", "/login"];
+const PUBLIC_PREFIXES = ["/api/health", "/api/me", "/api/auth", "/api/hooks/", "/_next", "/favicon.ico", "/login"];
 
 export async function middleware(request: NextRequest) {
   if (PUBLIC_PREFIXES.some((prefix) => request.nextUrl.pathname.startsWith(prefix))) {

@@ -441,6 +441,16 @@ export interface AppRevision {
   restoredFrom: number | null;
 }
 
+export interface AppHook {
+  name: string;
+  enabled: boolean;
+  /** An app built from Git follows its pushes, the others take the images of a CI. */
+  accepts: "push" | "image";
+  createdBy?: string | null;
+  createdAt?: string;
+  lastCallAt?: string | null;
+}
+
 export interface AppRevisionsPayload {
   name: string;
   revisions: AppRevision[];

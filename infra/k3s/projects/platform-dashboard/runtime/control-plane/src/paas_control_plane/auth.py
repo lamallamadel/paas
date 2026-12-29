@@ -42,6 +42,7 @@ OPERATION_PERMISSIONS = {
     "app.build": "apps:deploy",
     "app.deploy": "apps:deploy",
     "app.refresh": "apps:deploy",
+    "app.release": "apps:deploy",
     "app.rollback": "apps:deploy",
     "app.restart": "apps:restart",
     "app.delete": "apps:delete",
