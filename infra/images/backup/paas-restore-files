@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Restores a decrypted backup of files, read from standard input, in the volumes mounted
+# under /volumes. The app must be stopped.
+#   --replace  replace the current files, kept in the volume under .before_<date>
+#   --check    only check that the archive is complete and its databases are sound
+set -euo pipefail
+
+mode="${1:-}"
+work="$(mktemp -d)"
+trap 'chmod -R u+rwX "$work"; rm -rf "$work"' EXIT
+tar -C "$work" -xpf -
+[[ -f "$work/COMPLETE" ]] || { echo "ERROR: the archive is not complete. Nothing was changed." >&2; exit 1; }
+volumes=()
+for path in "$work"/tree/*/; do volumes+=("$(basename "$path")"); done
+
+if [[ "$mode" == --check ]]; then
+  for volume in "${volumes[@]}"; do
+    # Counted first: SQLite adds files of its own when it reads a database.
+    files="$(find "$work/tree/$volume" -type f -printf . | wc -c)" databases=0
+    while IFS= read -r -d '' file; do
+      header=""
+      IFS= read -r -n 15 header < "$file" || true
+      [[ "$header" == "SQLite format 3" ]] || continue
+      # Users may store files that only look like a database: the backup named them.
+      result="$(sqlite3 -readonly "$file" "PRAGMA integrity_check" 2>&1)" || { echo "WARNING: ${file#"$work/tree/"}: $result" >&2; continue; }
+      [[ "$result" == ok ]] || { echo "ERROR: ${file#"$work/tree/"} is damaged: $result" >&2; exit 1; }
+      databases=$((databases + 1))
+    done < <(find "$work/tree/$volume" -type f -print0)
+    echo "$volume: $files files, $databases databases"
+  done
+  exit
+fi
+
+current() { find "/volumes/$1" -mindepth 1 -maxdepth 1 ! -name '.before_*' ! -name '.restore_*' ! -name lost+found "${@:2}"; }
+for volume in "${volumes[@]}"; do
+  [[ -d "/volumes/$volume" ]] || { echo "ERROR: the app has no volume $volume. Nothing was changed." >&2; exit 1; }
+  if [[ "$mode" != --replace && -n "$(current "$volume" -print -quit)" ]]; then
+    echo "ERROR: the volume $volume is not empty. Nothing was changed. Use --replace to restore over it." >&2
+    exit 1
+  fi
+done
+
+# Everything is copied in the volumes before any current file moves.
+stamp="$(date -u +%Y%m%d%H%M%S)"
+for volume in "${volumes[@]}"; do
+  mkdir "/volumes/$volume/.restore_$stamp"
+  tar -C "$work/tree/$volume" -cf - . | tar -C "/volumes/$volume/.restore_$stamp" -xpf -
+done
+for volume in "${volumes[@]}"; do
+  root="/volumes/$volume"
+  if [[ -n "$(current "$volume" -print -quit)" ]]; then
+    mkdir "$root/.before_$stamp"
+    current "$volume" -exec mv {} "$root/.before_$stamp/" \;
+    echo "the previous files of $volume are kept in .before_$stamp"
+  fi
+  chmod u+rwx "$root/.restore_$stamp"
+  find "$root/.restore_$stamp" -mindepth 1 -maxdepth 1 -exec mv {} "$root/" \;
+  rmdir "$root/.restore_$stamp"
+done
+echo "restored ${#volumes[@]} volumes"

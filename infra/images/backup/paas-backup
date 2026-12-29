@@ -32,20 +32,4 @@ done < "$work/data/databases.tsv"
 
 # Everything is on disk before anything is sent: an interrupted dump is never stored.
 tar -C "$work/data" -cf - . | age --recipient "$BACKUP_AGE_RECIPIENT" --output "$work/backup.tar.age"
-
-export RCLONE_CONFIG=/dev/null RCLONE_CONFIG_STORE_TYPE=s3 RCLONE_CONFIG_STORE_PROVIDER=Other \
-  RCLONE_CONFIG_STORE_ENDPOINT="$BACKUP_S3_ENDPOINT" RCLONE_CONFIG_STORE_REGION="$BACKUP_S3_REGION" \
-  RCLONE_CONFIG_STORE_ACCESS_KEY_ID="$BACKUP_S3_ACCESS_KEY_ID" \
-  RCLONE_CONFIG_STORE_SECRET_ACCESS_KEY="$BACKUP_S3_SECRET_ACCESS_KEY" \
-  RCLONE_CONFIG_STORE_NO_CHECK_BUCKET=true RCLONE_CONFIG_STORE_NO_HEAD=true
-
-stamp="$(date -u +%Y-%m-%dT%H%M%SZ)"
-kinds=(daily)
-[[ "$(date -u +%u)" != 7 ]] || kinds+=(weekly)
-for kind in "${kinds[@]}"; do
-  # The bucket keeps each kind for its own duration, by prefix.
-  # The key can only write: do not look at what is already stored.
-  rclone copyto --no-check-dest --retries 3 "$work/backup.tar.age" \
-    "store:$BACKUP_S3_BUCKET/$kind/$BACKUP_NAME/$stamp.tar.age"
-  echo "sent $kind/$BACKUP_NAME/$stamp.tar.age ($(stat -c %s "$work/backup.tar.age") bytes)"
-done
+paas-backup-send "$work/backup.tar.age"

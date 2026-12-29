@@ -45,7 +45,7 @@ RESERVED_HOSTS = {
 ALLOWED_VOLUME_SOURCES = {"configMap", "emptyDir", "persistentVolumeClaim", "secret"}
 
 
-# Holds the key of the backup storage, in the namespace of each project with a database.
+# Holds the key of the backup storage, in the namespace of each project that has something to save.
 BACKUP_SECRET = "paas-backup-storage"
 
 

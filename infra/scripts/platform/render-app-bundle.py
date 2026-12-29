@@ -31,6 +31,8 @@ renderers = {
     "deployment.yaml": root / "scripts" / "platform" / "render-app-deployment.py",
     "service.yaml": root / "scripts" / "platform" / "render-app-service.py",
     "ingress.yaml": root / "scripts" / "platform" / "render-app-ingress.py",
+    "traffic.yaml": root / "scripts" / "platform" / "render-app-traffic.py",
+    "backup.yaml": root / "scripts" / "platform" / "render-app-backup.py",
     "pvc.yaml": root / "scripts" / "platform" / "render-app-pvc.py",
     "kustomization.yaml": root / "scripts" / "platform" / "render-app-kustomization.py",
 }
@@ -97,6 +99,14 @@ if not pvc_out.lstrip().startswith("# no "):
 ingress_out = run_renderer(renderers["ingress.yaml"])
 write_if_real("ingress.yaml", ingress_out)
 
+# Bundles are rendered in the same folder again: what the contract no longer asks for must go.
+extras = []
+for filename in ("traffic.yaml", "backup.yaml"):
+    (out_dir / filename).unlink(missing_ok=True)
+    write_if_real(filename, run_renderer(renderers[filename]))
+    if (out_dir / filename).exists():
+        extras.append(filename)
+
 if skip_ns_resources:
     # Build kustomization for app-only resources (no namespace/quota/limits/netpol)
     resources = []
@@ -115,6 +125,7 @@ if skip_ns_resources:
     resources.extend(["deployment.yaml", "service.yaml"])
     if app.get("ingress"):
         resources.append("ingress.yaml")
+    resources.extend(extras)
 
     kust_doc = {
         "apiVersion": "kustomize.config.k8s.io/v1beta1",
@@ -123,7 +134,9 @@ if skip_ns_resources:
     }
     (out_dir / "kustomization.yaml").write_text(yaml.safe_dump(kust_doc, sort_keys=False))
 else:
-    (out_dir / "kustomization.yaml").write_text(run_renderer(renderers["kustomization.yaml"]))
+    kust_doc = yaml.safe_load(run_renderer(renderers["kustomization.yaml"]))
+    kust_doc["resources"].extend(extras)
+    (out_dir / "kustomization.yaml").write_text(yaml.safe_dump(kust_doc, sort_keys=False))
 
 print(f"rendered bundle: {out_dir}")
 for p in sorted(out_dir.glob("*.yaml")):

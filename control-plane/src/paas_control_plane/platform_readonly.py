@@ -173,6 +173,8 @@ def _backup_payload(cronjob: dict[str, Any]) -> dict[str, Any]:
     return {
         "name": metadata.get("name", "unknown"),
         "namespace": metadata.get("namespace"),
+        # Set when it saves the volumes of an app, and not a database.
+        "app": (metadata.get("labels") or {}).get("paas.dev/app"),
         "lastSuccess": success,
         "state": "late" if late else "ok" if success else "waiting",
     }
@@ -186,7 +188,7 @@ def platform_database_json(root: Path) -> dict[str, Any]:
         label_name="postgres",
     )
     raw, error = try_kubectl_json(
-        root, ["get", "cronjobs", "-A", "-l", "app.kubernetes.io/name=postgres-backup", "-o", "json"])
+        root, ["get", "cronjobs", "-A", "-l", "app.kubernetes.io/component=backup", "-o", "json"])
     if raw is None:
         payload["backups"] = None
         payload.setdefault("warnings", []).append(f"backups: {error}")

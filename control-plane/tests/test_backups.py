@@ -33,6 +33,20 @@ def project_docs():
         return [yaml.safe_load((out / name).read_text()) for name in names]
 
 
+VOLUME = {"name": "data", "claimName": "api-data", "mountPath": "/data", "size": "1Gi", "accessModes": ["ReadWriteOnce"]}
+APP = {"name": "api", "namespace": "project-acme", "image": "acme/api:1", "port": 80, "healthPath": "/"}
+
+
+def app_docs(**changes):
+    with tempfile.TemporaryDirectory() as tmp:
+        path, out = Path(tmp) / "api.app.yaml", Path(tmp) / "out"
+        path.write_text(yaml.safe_dump({**APP, **changes}))
+        script = ROOT / "infra/scripts/platform/render-app-bundle.py"
+        subprocess.run([sys.executable, str(script), str(path), str(out)], check=True, capture_output=True)
+        names = yaml.safe_load((out / "kustomization.yaml").read_text())["resources"]
+        return [doc for name in names for doc in yaml.safe_load_all((out / name).read_text())]
+
+
 def platform_docs():
     out = subprocess.run(["kubectl", "kustomize", str(ROOT / "infra/k3s/projects/platform-shared")],
                          check=True, capture_output=True, text=True).stdout
@@ -62,6 +76,41 @@ class Manifests(unittest.TestCase):
             for other in (d for d in docs if d["kind"] in ("Deployment", "StatefulSet")):
                 self.assertFalse(selector.items() <= other["spec"]["template"]["metadata"]["labels"].items())
 
+    def test_the_volumes_of_an_app_are_saved_every_night(self):
+        docs = app_docs(pvcMounts=[VOLUME, {**VOLUME, "name": "cache", "claimName": "api-cache", "backup": False}])
+        job, = [d for d in docs if d["kind"] == "CronJob"]
+        app, = [d for d in docs if d["kind"] == "Deployment"]
+        self.assertRegex(job["spec"]["schedule"], r"^\d+ [1-4] \* \* \*$")
+        template = job["spec"]["jobTemplate"]["spec"]["template"]
+        container, = template["spec"]["containers"]
+        self.assertEqual(container["command"], ["paas-backup-files"])
+        self.assertEqual(container["env"], [{"name": "BACKUP_NAME", "value": "project-acme.api"}])
+        claims = [v["persistentVolumeClaim"]["claimName"] for v in template["spec"]["volumes"] if "persistentVolumeClaim" in v]
+        self.assertEqual(claims, ["api-data"])
+        self.assertIn("/volumes/api-data", [m["mountPath"] for m in container["volumeMounts"]])
+        # SQLite needs the same user as the app to read a database that is in use.
+        user = app["spec"]["template"]["spec"]["securityContext"]
+        self.assertEqual({key: template["spec"]["securityContext"][key] for key in ("runAsUser", "fsGroup")},
+                         {key: user[key] for key in ("runAsUser", "fsGroup")})
+        labels = template["metadata"]["labels"]
+        for service in (d for d in docs if d["kind"] == "Service"):
+            self.assertFalse(service["spec"]["selector"].items() <= labels.items())
+        egress, = [d for d in docs if d["kind"] == "NetworkPolicy" and "backup" in d["metadata"]["name"]]
+        self.assertTrue(egress["spec"]["podSelector"]["matchLabels"].items() <= labels.items())
+
+    def test_nothing_to_save(self):
+        for changes in ({}, {"pvcMounts": [{**VOLUME, "backup": False}]}):
+            self.assertFalse([d for d in app_docs(**changes) if d["kind"] == "CronJob"], changes)
+
+    def test_a_long_name_stays_valid(self):
+        job, = [d for d in app_docs(name="a" * 60, pvcMounts=[VOLUME]) if d["kind"] == "CronJob"]
+        self.assertLessEqual(len(job["metadata"]["name"]), 52)
+
+    def test_the_status_finds_every_backup(self):
+        for docs in (project_docs(), platform_docs(), app_docs(pvcMounts=[VOLUME])):
+            job, = [d for d in docs if d["kind"] == "CronJob"]
+            self.assertEqual(job["metadata"]["labels"]["app.kubernetes.io/component"], "backup")
+
     def test_the_control_plane_may_manage_and_read_them(self):
         for role, verbs in (("clusterrole", {"get", "list"}), ("clusterrole-deployer", {"create", "patch"})):
             doc = yaml.safe_load((ROOT / f"infra/k3s/projects/platform-dashboard/{role}.yaml").read_text())
@@ -70,7 +119,7 @@ class Manifests(unittest.TestCase):
 
 
 class Storage(unittest.TestCase):
-    def deploy(self, env):
+    def deploy(self, env, project=PROJECT, rendered=()):
         calls = []
 
         def run(args, input=None, **_options):
@@ -81,7 +130,9 @@ class Storage(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, env), \
                 mock.patch.object(service_secrets.subprocess, "run", run):
             path = Path(tmp) / "acme.project.yaml"
-            path.write_text(yaml.safe_dump(PROJECT))
+            path.write_text(yaml.safe_dump(project))
+            for i, doc in enumerate(rendered):
+                Path(tmp, f"{i}.yaml").write_text(yaml.safe_dump(doc))
             self.assertEqual(service_secrets.main([str(path), tmp]), 0)
         return [(args, doc) for args, doc in calls if doc and doc["metadata"]["name"] == "paas-backup-storage"]
 
@@ -90,6 +141,12 @@ class Storage(unittest.TestCase):
         self.assertEqual(args[1], "apply")  # New keys replace the old ones.
         self.assertEqual((doc["metadata"]["namespace"], doc["stringData"]), ("project-acme", STORAGE))
         self.assertFalse([value for value in STORAGE.values() if value in args])
+
+    def test_a_project_with_only_volumes_receives_them_too(self):
+        docs = app_docs(pvcMounts=[VOLUME])
+        (args, doc), = self.deploy(STORAGE, {"name": "acme"}, docs)
+        self.assertEqual((args[1], doc["stringData"]), ("apply", STORAGE))
+        self.assertEqual(self.deploy(STORAGE, {"name": "acme"}, app_docs()), [])
 
     def test_nothing_is_sent_when_backups_are_not_configured(self):
         self.assertEqual(self.deploy({key: "" for key in STORAGE}), [])

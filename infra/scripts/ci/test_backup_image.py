@@ -69,10 +69,13 @@ class BackupImage(unittest.TestCase):
         flags = [part for key, value in settings.items() for part in ("-e", f"{key}={value}")]
         return docker("run", "--rm", "-i", "--network", RUN, *flags, IMAGE, *command, check=check, **kwargs)
 
-    def backup(self, check=True, **changes):
-        env = {"BACKUP_NAME": "platform", "BACKUP_S3_ENDPOINT": f"http://{RUN}-s3:8000", "BACKUP_S3_REGION": "gra",
+    def settings(self, name):
+        return {"BACKUP_NAME": name, "BACKUP_S3_ENDPOINT": f"http://{RUN}-s3:8000", "BACKUP_S3_REGION": "gra",
                "BACKUP_S3_BUCKET": "backups", "BACKUP_S3_ACCESS_KEY_ID": "key", "BACKUP_S3_SECRET_ACCESS_KEY": "secret",
-               "BACKUP_AGE_RECIPIENT": self.recipient, "RCLONE_LOW_LEVEL_RETRIES": "1", **changes}
+               "BACKUP_AGE_RECIPIENT": self.recipient, "RCLONE_LOW_LEVEL_RETRIES": "1"}
+
+    def backup(self, check=True, **changes):
+        env = {**self.settings("platform"), **changes}
         return self.tool("source", "paas-backup", env=env, check=check)
 
     def stored(self):
@@ -122,6 +125,73 @@ class BackupImage(unittest.TestCase):
         broken = self.tool("target", "paas-restore", "--replace", input=plain[: len(plain) // 2], text=False, check=False)
         self.assertNotEqual(broken.returncode, 0)
         self.assertEqual(self.sql("target", CONTENT), self.sql("source", CONTENT))
+
+    def files(self, volume, *command, check=True, **kwargs):
+        """Runs as the apps do, with the volume at the place given by the backup job."""
+        env = {**self.settings("project-acme.api"), "HOME": "/tmp"}
+        flags = [part for key, value in env.items() for part in ("-e", f"{key}={value}")]
+        return docker("run", "--rm", "-i", "--network", RUN, "--user", "1001:1001", "-v", f"{RUN}-{volume}:/volumes/data", *flags,
+                      IMAGE, *command, check=check, **kwargs)
+
+    def test_restores_the_files_of_an_app(self):
+        for volume in ("files", "new"):
+            docker("volume", "create", f"{RUN}-{volume}")
+            self.addCleanup(docker, "volume", "rm", "-f", f"{RUN}-{volume}", check=False)
+            docker("run", "--rm", "--user", "0", "-v", f"{RUN}-{volume}:/v", IMAGE, "chmod", "777", "/v")
+        self.files("files", "bash", "-ec", r"""cd /volumes/data
+            mkdir -p 'repo/a dir' .before_old lost+found; echo hello > "repo/a dir/it's"; ln -s /etc/passwd repo/link
+            echo old > .before_old/file; chmod 400 "repo/a dir/it's"
+            sqlite3 app.db 'PRAGMA journal_mode=WAL; CREATE TABLE t (v); INSERT INTO t VALUES (1)'
+            printf 'SQLite format 3 but not really' > repo/fixture.db""")
+        # The app keeps its database open: the last rows are only in the journal.
+        self.start("writer", "--user", "1001:1001", "-v", f"{RUN}-files:/volumes/data", "python:3.12-alpine", "python3", "-c",
+                   "import sqlite3, time\nc = sqlite3.connect('/volumes/data/app.db', isolation_level=None)\n"
+                   "c.execute('PRAGMA wal_autocheckpoint=0')\nc.execute('INSERT INTO t VALUES (2)')\n"
+                   "print('ready', flush=True)\ntime.sleep(600)")
+        self.addCleanup(docker, "rm", "-f", f"{RUN}-writer", check=False)  # Before its volume.
+        for _ in range(40):
+            if "ready" in docker("logs", f"{RUN}-writer").stdout:
+                break
+            time.sleep(0.25)
+
+        result = self.files("files", "paas-backup-files")
+        self.assertIn("repo/fixture.db", result.stderr)  # Copied as it is, and said so.
+        path = "/data/backups/" + re.search(r"sent (daily/project-acme.api/\S+)", result.stdout).group(1)
+        encrypted = docker("exec", f"{RUN}-s3", "cat", path, text=False).stdout
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "key").write_text(self.keys)
+            Path(tmp, "backup").write_bytes(encrypted)
+            plain = docker("run", "--rm", "-i", "--user", "0", "-v", f"{tmp}:/keys:ro", IMAGE, "age", "--decrypt", "-i", "/keys/key",
+                           input=encrypted, text=False).stdout
+            drill = subprocess.run([str(ROOT / "infra/scripts/backup/restore-drill.sh"), "project-acme.api", "--key", f"{tmp}/key",
+                                    "--file", f"{tmp}/backup"], capture_output=True, text=True, env={**os.environ, "BACKUP_IMAGE": IMAGE})
+        self.assertEqual(drill.returncode, 0, drill.stderr)
+        self.assertIn("data: 3 files, 1 databases", drill.stdout)
+
+        look = r"""cd /volumes/data; cat "repo/a dir/it's"; stat -c %a "repo/a dir/it's"; readlink repo/link
+            sqlite3 app.db 'SELECT group_concat(v) FROM t'; ls -d .before* .restore* 2>/dev/null | wc -l"""
+        self.files("new", "paas-restore-files", input=plain, text=False)
+        self.assertEqual(self.files("new", "bash", "-c", look).stdout.split(), ["hello", "400", "/etc/passwd", "1,2", "0"])
+
+        # Newer files are refused, then kept aside.
+        self.files("new", "sqlite3", "/volumes/data/app.db", "INSERT INTO t VALUES (3)")
+        refused = self.files("new", "paas-restore-files", input=plain, text=False, check=False)
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn(b"is not empty", refused.stderr)
+        for damaged in (plain[: len(plain) // 2], plain[:-10240]):
+            broken = self.files("new", "paas-restore-files", "--replace", input=damaged, text=False, check=False)
+            self.assertNotEqual(broken.returncode, 0)
+        self.assertEqual(self.files("new", "bash", "-c", look).stdout.split(), ["hello", "400", "/etc/passwd", "1,2,3", "0"])
+        self.files("new", "paas-restore-files", "--replace", input=plain, text=False)
+        self.assertEqual(self.files("new", "bash", "-c", look).stdout.split(), ["hello", "400", "/etc/passwd", "1,2", "1"])
+        kept = self.files("new", "bash", "-c", "sqlite3 /volumes/data/.before_*/app.db 'SELECT group_concat(v) FROM t'")
+        self.assertEqual(kept.stdout.strip(), "1,2,3")
+
+        # A database that cannot be read is not a success.
+        before = self.stored()
+        self.files("files", "bash", "-c", "mkdir /volumes/data/closed && chmod 0 /volumes/data/closed")
+        self.assertNotEqual(self.files("files", "paas-backup-files", check=False).returncode, 0)
+        self.assertEqual(self.stored(), before)
 
     def test_waits_for_the_network(self):
         # Kubernetes opens the network of a new pod a few seconds after its start.

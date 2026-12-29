@@ -262,6 +262,19 @@ Optional. It applies to every app of the namespace, so prefer `limits` in the pr
 
 ---
 
+# Accès réseau
+
+Une application d'un projet ne peut joindre que le DNS et les services du projet. Le reste se demande :
+
+    dependsOn:            # applications du même projet, à l'adresse http://<nom>:<port>
+      - api
+    internetAccess: true  # HTTPS vers Internet, jamais vers le cluster ni un réseau privé
+
+Pour retirer un accès, écrire `dependsOn: []` ou `internetAccess: false` : effacer la ligne ne supprime pas la règle
+déjà présente dans le cluster.
+
+---
+
 # Volumes
 
 ## PVC mounts
@@ -273,6 +286,9 @@ Optional. It applies to every app of the namespace, so prefer `limits` in the pr
         accessModes:
           - ReadWriteOnce
         mountPath: /data
+
+Les volumes des applications d'un projet sont sauvegardés chaque nuit (`docs/data/BACKUP-POLICY.md`).
+Ajouter `backup: false` à ceux qui peuvent être perdus, comme un cache.
 
 Le bundle généré produit un fichier PVC par claim :
 - `pvc-data.yaml`
