@@ -70,7 +70,8 @@ contract no-such-folder
 if output="$(bash infra/scripts/paas/build.sh "$WORK/hello.app.yaml" "$KUBECONFIG" "$PWD" 2>&1)"; then
   echo "ERROR: this build should fail" >&2; exit 1
 fi
-grep -F "build failed at step: build" <<<"$output"
+# The folder is already missing when the base images are read from the Dockerfile.
+grep -F "build failed at step: bases" <<<"$output"
 
 kubectl -n platform-builds delete networkpolicy registry-check
 kubectl delete namespace registry-check --wait=false

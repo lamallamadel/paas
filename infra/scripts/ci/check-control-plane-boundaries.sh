@@ -350,6 +350,16 @@ while IFS= read -r f; do
         continue
       fi
       ;;
+    "dashboard/src/app/api/hooks/apps/[name]/route.ts")
+      # Called by GitHub and other CIs, not by a person. It may only pass the call on to the
+      # control plane, which must refuse it before anything else when the signature is wrong.
+      if grep -q "forwardHookCall" "$f" && ! grep -q "ViaControlPlane" "$f" \
+        && grep -q "raise _refused()" control-plane/src/paas_control_plane/app_hooks.py \
+        && grep -q "hmac.compare_digest" control-plane/src/paas_control_plane/app_hooks.py; then
+        echo "OK signed public route: $f"
+        continue
+      fi
+      ;;
   esac
 
   if grep -q "requireIdentity" "$f"; then
