@@ -266,7 +266,7 @@ else
   echo "OK operations worker deployer RBAC excludes secrets and replicasets"
 fi
 
-for required_resource in serviceaccounts persistentvolumeclaims statefulsets servicemonitors; do
+for required_resource in serviceaccounts persistentvolumeclaims statefulsets; do
   if ! grep -q "      - ${required_resource}$" infra/k3s/projects/platform-dashboard/clusterrole-deployer.yaml; then
     fail "operations worker deployer RBAC missing required rendered resource: ${required_resource}"
   else

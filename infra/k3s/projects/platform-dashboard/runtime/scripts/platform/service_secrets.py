@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""Create the password of a project's dedicated PostgreSQL, once.
+
+Runs before the deployment: apps read the secret when they start. An existing one is
+never read nor replaced, because the database keeps the password of its first start.
+"""
+import json
+import secrets
+import subprocess
+import sys
+from pathlib import Path
+
+import yaml
+
+
+def postgres_values(project_name: str) -> dict[str, str]:
+    password = secrets.token_hex(24)
+    return {
+        "POSTGRES_DB": "app",
+        "POSTGRES_USER": "app",
+        "POSTGRES_PASSWORD": password,
+        "DATABASE_URL": f"postgresql://app:{password}@{project_name}-postgres:5432/app",
+    }
+
+
+def main(args: list[str]) -> int:
+    if len(args) != 2:
+        print("usage: service_secrets.py <project.yaml> <rendered-dir>", file=sys.stderr)
+        return 2
+    project = yaml.safe_load(Path(args[0]).read_text())
+    if ((project.get("services") or {}).get("postgres") or {}).get("mode") != "dedicated":
+        return 0
+
+    name = project["name"]
+    default = f"platform-{name}" if project.get("scope") == "platform" else f"project-{name}"
+    namespace = (project.get("namespace") or {}).get("name") or default
+
+    applied = subprocess.run(["kubectl", "apply", "-f", str(Path(args[1]) / "namespace.yaml")],
+                             capture_output=True, text=True, check=False)
+    if applied.returncode != 0:
+        print(applied.stderr.strip() or "The namespace could not be created", file=sys.stderr)
+        return 1
+
+    manifest = {
+        "apiVersion": "v1", "kind": "Secret", "type": "Opaque",
+        "metadata": {"name": f"{name}-db-credentials", "namespace": namespace},
+        "stringData": postgres_values(name),
+    }
+    # Through standard input: other processes can read the arguments of a command.
+    created = subprocess.run(["kubectl", "create", "-f", "-"], input=json.dumps(manifest),
+                             capture_output=True, text=True, check=False)
+    if created.returncode != 0 and "(AlreadyExists)" not in created.stderr:
+        print(created.stderr.strip() or "The database password could not be created", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

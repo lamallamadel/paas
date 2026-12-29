@@ -1619,6 +1619,13 @@ def command_project_deploy(
         print_json(payload)
         return EXIT_ERROR
 
+    secrets_script = root / "infra/scripts/platform/service_secrets.py"
+    secrets_run = run(["python3", str(secrets_script), str(contract_path), str(out_dir)], env=shell_env(kubeconfig_path))
+    if secrets_run.returncode != 0:
+        payload["output"] = secrets_run.stderr.strip() or "Service secrets could not be created"
+        print_json(payload)
+        return EXIT_ERROR
+
     apply_run = run(["kubectl", "apply", "-k", str(out_dir)], env=shell_env(kubeconfig_path))
     payload["output"] = (apply_run.stdout.strip() + "\n" + apply_run.stderr.strip()).strip()
     if apply_run.returncode != 0:
@@ -1745,7 +1752,7 @@ SERVICE_CATEGORIES: dict[str, dict[str, Any]] = {
         "label": "PostgreSQL",
         "icon": "DB",
         "defaultPort": 5432,
-        "connectionVars": ["DATABASE_URL", "PGHOST", "PGPORT", "PGDATABASE", "PGUSER", "PGPASSWORD"],
+        "connectionVars": ["DATABASE_URL", "POSTGRES_HOST", "POSTGRES_PORT", "POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD"],
     },
     "redis": {
         "category": "cache",

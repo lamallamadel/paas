@@ -82,3 +82,5 @@ jobs:
             echo "=== $target"
             kubectl -n "${target%%/*}" logs "${target#*/}" --all-containers --tail=40 || true
           done
+          kubectl -n project-e2e get statefulsets,networkpolicies,configmaps || true
+          kubectl -n project-e2e logs e2e-postgres-0 --tail=40 || true

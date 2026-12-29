@@ -7,7 +7,7 @@ from typing import Any
 
 import yaml
 
-from ._runtime import shell_env
+from ._runtime import kubeconfig, shell_env
 from .k8s_runtime import run_kubectl
 from .contract_registry import delete_contract_record
 from .project_readonly import find_project_contract
@@ -33,11 +33,11 @@ def _combined(stdout: str, stderr: str, fallback: str = "") -> str:
     return "\n".join(part for part in [stdout.strip(), stderr.strip()] if part).strip() or fallback
 
 
-def _run_local(root: Path, args: list[str], *, timeout: float = 300) -> tuple[int, str, str]:
+def _run_local(root: Path, args: list[str], *, kube_path: str = "", timeout: float = 300) -> tuple[int, str, str]:
     result = subprocess.run(
         args,
         cwd=str(root),
-        env=shell_env(""),
+        env=shell_env(kube_path),
         text=True,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -71,6 +71,12 @@ def _render_project(root: Path, project_path: Path, out_dir: Path) -> tuple[int,
     return _run_local(root, ["python3", str(bundler), str(project_path), str(out_dir)], timeout=120)
 
 
+def _create_service_secrets(root: Path, project_path: Path, out_dir: Path) -> tuple[int, str, str]:
+    script = root / "infra" / "scripts" / "platform" / "service_secrets.py"
+    return _run_local(root, ["python3", str(script), str(project_path), str(out_dir)],
+                      kube_path=kubeconfig(root), timeout=120)
+
+
 def deploy_project_json(root: Path, project_name: str) -> dict[str, Any]:
     project_path = find_project_contract(root, project_name)
     doc = _load_project(project_path)
@@ -91,6 +97,11 @@ def deploy_project_json(root: Path, project_name: str) -> dict[str, Any]:
     kustomize_code, kustomize_stdout, kustomize_stderr = run_kubectl(root, ["kustomize", str(out_dir)])
     if kustomize_code != 0:
         payload["output"] = _combined(kustomize_stdout, kustomize_stderr, "Kustomize build failed")
+        return payload
+
+    secrets_code, secrets_stdout, secrets_stderr = _create_service_secrets(root, project_path, out_dir)
+    if secrets_code != 0:
+        payload["output"] = _combined(secrets_stdout, secrets_stderr, "Service secrets could not be created")
         return payload
 
     apply_code, apply_stdout, apply_stderr = run_kubectl(root, ["apply", "-k", str(out_dir)])

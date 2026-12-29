@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+"""A dedicated service must start, be reachable by its project, and by nobody else."""
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / "control-plane/src"), str(ROOT / "infra/scripts/platform")]
+os.environ.pop("DATABASE_URL", None)
+
+import service_secrets  # noqa: E402
+from paas_control_plane import project_operations, project_services  # noqa: E402
+
+PORTS = {"postgres": 5432, "redis": 6379, "nats": 4222}
+
+
+def contract(mode="dedicated", services=PORTS):
+    return {"name": "acme", "services": {name: {"mode": mode} for name in services}}
+
+
+def render(doc):
+    script = ROOT / "infra/scripts/platform/render-project-bundle.py"
+    with tempfile.TemporaryDirectory() as tmp:
+        path, out = Path(tmp) / "acme.project.yaml", Path(tmp) / "out"
+        path.write_text(yaml.safe_dump(doc))
+        subprocess.run([sys.executable, str(script), str(path), str(out)], check=True, capture_output=True)
+        names = yaml.safe_load((out / "kustomization.yaml").read_text())["resources"]
+        return {(d["kind"], d["metadata"]["name"]): d for d in (yaml.safe_load((out / n).read_text()) for n in names)}
+
+
+class Rendering(unittest.TestCase):
+    def test_project_can_reach_its_services_only(self):
+        docs = render(contract())
+        for name, port in PORTS.items():
+            pods = {"matchLabels": docs["StatefulSet", f"acme-{name}"]["spec"]["selector"]["matchLabels"]}
+            ports = [{"protocol": "TCP", "port": port}]
+            ingress = docs["NetworkPolicy", f"allow-{name}-ingress"]["spec"]
+            self.assertEqual(ingress, {"podSelector": pods, "policyTypes": ["Ingress"],
+                                       "ingress": [{"from": [{"podSelector": {}}], "ports": ports}]})
+            egress = docs["NetworkPolicy", f"allow-{name}-egress"]["spec"]
+            self.assertEqual(egress, {"podSelector": {}, "policyTypes": ["Egress"],
+                                      "egress": [{"to": [{"podSelector": pods}], "ports": ports}]})
+
+    def test_shared_databases_stay_closed(self):
+        # They also hold the data of the platform, under one account.
+        kinds = [name for kind, name in render(contract("shared")) if kind == "NetworkPolicy"]
+        self.assertEqual(sorted(kinds), ["allow-dns-egress", "deny-all"])
+
+    def test_apps_receive_the_address(self):
+        docs = render(contract())
+        data = {name: docs["ConfigMap", f"acme-{name}-config"]["data"] for name in PORTS}
+        self.assertEqual(data["postgres"], {"POSTGRES_HOST": "acme-postgres", "POSTGRES_PORT": "5432"})
+        self.assertEqual(data["redis"], {"REDIS_HOST": "acme-redis", "REDIS_PORT": "6379", "REDIS_URL": "redis://acme-redis:6379"})
+        self.assertEqual(data["nats"], {"NATS_HOST": "acme-nats", "NATS_PORT": "4222", "NATS_URL": "nats://acme-nats:4222"})
+
+    def test_documented_variables_are_provided(self):
+        docs = render(contract())
+        for name in PORTS:
+            provided = set(docs["ConfigMap", f"acme-{name}-config"]["data"])
+            if name == "postgres":
+                provided |= set(service_secrets.postgres_values("acme"))
+            self.assertEqual(set(project_services.SERVICE_CATEGORIES[name]["connectionVars"]), provided)
+
+    def test_postgres_can_create_its_data_directory(self):
+        # The volume root belongs to root: initdb needs a directory that it creates itself.
+        container = render(contract())["StatefulSet", "acme-postgres"]["spec"]["template"]["spec"]["containers"][0]
+        env = {e["name"]: e["value"] for e in container["env"]}
+        self.assertTrue(env["PGDATA"].startswith(container["volumeMounts"][0]["mountPath"] + "/"))
+
+    def test_only_kinds_that_kubernetes_knows(self):
+        # Nothing installs the Prometheus operator: a ServiceMonitor makes the whole deployment fail.
+        self.assertNotIn("ServiceMonitor", [kind for kind, _ in render(contract())])
+
+
+class Secrets(unittest.TestCase):
+    def run_main(self, doc, answers):
+        calls = []
+
+        def run(args, input=None, **_options):
+            calls.append((args, input))
+            code, error = answers.get(args[1], (0, ""))
+            return subprocess.CompletedProcess(args, code, "", error)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "acme.project.yaml"
+            path.write_text(yaml.safe_dump(doc))
+            with mock.patch.object(service_secrets.subprocess, "run", run):
+                return service_secrets.main([str(path), tmp]), calls
+
+    def test_password_is_created_before_the_apps(self):
+        code, calls = self.run_main(contract(), {})
+        self.assertEqual(code, 0)
+        self.assertEqual([args[1] for args, _ in calls], ["apply", "create"])  # namespace, then secret
+        secret = yaml.safe_load(calls[1][1])
+        self.assertEqual((secret["metadata"]["namespace"], secret["metadata"]["name"]), ("project-acme", "acme-db-credentials"))
+        values = secret["stringData"]
+        self.assertGreaterEqual(len(values["POSTGRES_PASSWORD"]), 32)
+        self.assertEqual(values["DATABASE_URL"], f"postgresql://app:{values['POSTGRES_PASSWORD']}@acme-postgres:5432/app")
+        for args, _ in calls:  # other processes can read the arguments
+            self.assertNotIn(values["POSTGRES_PASSWORD"], " ".join(args))
+
+    def test_existing_password_is_kept(self):
+        exists = 'Error from server (AlreadyExists): error when creating "STDIN": secrets "acme-db-credentials" already exists'
+        self.assertEqual(self.run_main(contract(), {"create": (1, exists)})[0], 0)
+
+    def test_other_errors_are_reported(self):
+        self.assertNotEqual(self.run_main(contract(), {"create": (1, "Forbidden")})[0], 0)
+        self.assertNotEqual(self.run_main(contract(), {"apply": (1, "Forbidden")})[0], 0)
+
+    def test_nothing_to_do_without_dedicated_postgres(self):
+        self.assertEqual(self.run_main(contract("shared"), {}), (0, []))
+        self.assertEqual(self.run_main({"name": "acme"}, {}), (0, []))
+
+    def test_deployment_stops_when_the_secret_is_missing(self):
+        applied = []
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "acme.project.yaml"
+            path.write_text(yaml.safe_dump(contract()))
+            with mock.patch.object(project_operations, "find_project_contract", lambda *_: path), \
+                    mock.patch.object(project_operations, "_render_dir", lambda *_: Path(tmp) / "out"), \
+                    mock.patch.object(project_operations, "_create_service_secrets", lambda *_: (1, "", "Forbidden")), \
+                    mock.patch.object(project_operations, "run_kubectl", lambda _r, args, **_o: applied.append(args[0]) or (0, "", "")):
+                result = project_operations.deploy_project_json(ROOT, "acme")
+        self.assertFalse(result["success"])
+        self.assertIn("Forbidden", result["output"])
+        self.assertNotIn("apply", applied)
+
+
+if __name__ == "__main__":
+    unittest.main()

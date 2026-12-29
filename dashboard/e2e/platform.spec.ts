@@ -44,3 +44,38 @@ test("deleting an app leaves the other apps of the project running", async ({ pa
   const status = execFileSync("curl", ["-s", "-o", "/dev/null", "-w", "%{http_code}", "-H", "Host: e2e-two.dev.local", base], { encoding: "utf8" });
   expect(status).toBe("200");
 });
+
+// Uses the project and the app that the previous test leaves behind.
+test("an app can use the dedicated database of its project", async ({ page }) => {
+  test.setTimeout(300_000);
+  await login(page);
+  const contract = async () => (await page.request.get(`/api/projects/${project}/services/postgres`)).json();
+
+  const added = await page.request.post(`/api/projects/${project}/services`, {
+    data: { serviceType: "postgres", mode: "dedicated", options: ["--preset=small"] },
+  });
+  expect(added.ok(), await added.text()).toBe(true);
+  await expect.poll(async () => (await contract()).mode, { timeout: 60_000 }).toBe("dedicated");
+
+  const attached = await page.request.post(`/api/projects/${project}/services/postgres/attach`, { data: { appName: "e2e-two" } });
+  expect(attached.ok(), await attached.text()).toBe(true);
+  await expect.poll(async () => (await contract()).attachedApps, { timeout: 60_000 }).toEqual(["e2e-two"]);
+
+  const deployed = await page.request.post(`/api/projects/${project}/deploy`, { data: {} });
+  expect(deployed.ok(), await deployed.text()).toBe(true);
+  const ready = () => {
+    try {
+      return kubectl("get", "statefulset", `${project}-postgres`, "-o", "jsonpath={.status.readyReplicas}");
+    } catch {
+      return "";
+    }
+  };
+  await expect.poll(ready, { timeout: 150_000 }).toBe("1");
+  kubectl("rollout", "status", "deployment/e2e-two", "--timeout=90s");
+
+  // From the app: the address it received answers.
+  kubectl("exec", "deployment/e2e-two", "--", "sh", "-c", 'nc -z -w 5 "$POSTGRES_HOST" "$POSTGRES_PORT" && test -n "$DATABASE_URL"');
+  // Through the service: the generated password opens the database.
+  const answer = kubectl("exec", `${project}-postgres-0`, "--", "sh", "-c", 'psql "$DATABASE_URL" -tAc "select 42"');
+  expect(answer.trim()).toBe("42");
+});

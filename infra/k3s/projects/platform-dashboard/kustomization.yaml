@@ -50,6 +50,7 @@ configMapGenerator:
       - validate-project-contract.py=runtime/scripts/platform/validate-project-contract.py
       - render-app-bundle.py=runtime/scripts/platform/render-app-bundle.py
       - render-project-bundle.py=runtime/scripts/platform/render-project-bundle.py
+      - service_secrets.py=runtime/scripts/platform/service_secrets.py
       - render-app-namespace.py=runtime/scripts/platform/render-app-namespace.py
       - render-app-resourcequota.py=runtime/scripts/platform/render-app-resourcequota.py
       - render-app-limitrange.py=runtime/scripts/platform/render-app-limitrange.py
@@ -73,7 +74,6 @@ configMapGenerator:
       - render-service-redis.py=runtime/scripts/platform/renderers/render-service-redis.py
       - render-service-s3.py=runtime/scripts/platform/renderers/render-service-s3.py
       - render-service-nats.py=runtime/scripts/platform/renderers/render-service-nats.py
-      - render-telemetry.py=runtime/scripts/platform/renderers/render-telemetry.py
   - name: platform-dashboard-runtime-project-examples
     files:
       - project-pilot.project.yaml=runtime/platform-contract/examples/project-pilot.project.yaml
