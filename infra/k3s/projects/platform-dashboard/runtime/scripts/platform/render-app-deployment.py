@@ -32,6 +32,8 @@ extra_volumes = app.get("extraVolumes", [])
 extra_volume_mounts = app.get("extraVolumeMounts", [])
 scope = app.get("scope", "project")
 part_of = app.get("partOf", name)
+# Services belong to the project, and contracts written by the dashboard have no partOf.
+service_owner = app.get("partOf") or namespace.removeprefix("project-")
 container_name = app.get("containerName", name)
 command = app.get("command")
 args = app.get("args")
@@ -167,7 +169,7 @@ for att in attached_services:
     # --- Keycloak explicit env injection ---
     if svc_type == "keycloak":
         auth_cfg = app.get("auth") or {}
-        realm_name = auth_cfg.get("realm", part_of)
+        realm_name = auth_cfg.get("realm", service_owner)
         client_id = auth_cfg.get("clientId", name)
         kc_env = [
             {"name": "KEYCLOAK_URL", "value": "http://auth.platform-shared.svc.cluster.local:8080"},
@@ -189,10 +191,10 @@ for att in attached_services:
     if secret_override:
         env_from.append({"secretRef": {"name": secret_override, "optional": True}})
     elif secret_tpl:
-        env_from.append({"secretRef": {"name": secret_tpl.format(project=part_of), "optional": True}})
+        env_from.append({"secretRef": {"name": secret_tpl.format(project=service_owner), "optional": True}})
     cm_tpl = SERVICE_CONFIGMAP_NAMES.get(svc_type)
     if cm_tpl:
-        env_from.append({"configMapRef": {"name": cm_tpl.format(project=part_of), "optional": True}})
+        env_from.append({"configMapRef": {"name": cm_tpl.format(project=service_owner), "optional": True}})
 
 if env_from:
     container["envFrom"] = env_from
