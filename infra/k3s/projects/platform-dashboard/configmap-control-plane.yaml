@@ -16,6 +16,7 @@ data:
   PAAS_DOMAIN: "dev.local"
   PAAS_S3_ENDPOINT: "https://s3.gra.io.cloud.ovh.net"
   PAAS_S3_REGION: "gra"
+  PAAS_TLS_ISSUER: ""
   LOG_LEVEL: "info"
   PAAS_K8S_AUTH_MODE: "incluster"
   PAAS_NAMESPACE: "platform-dashboard"

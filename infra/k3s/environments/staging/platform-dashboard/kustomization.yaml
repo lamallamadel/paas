@@ -3,6 +3,7 @@ kind: Kustomization
 
 resources:
   - ../../../projects/platform-dashboard
+  - networkpolicy-allow-acme-solver.yaml
 
 labels:
   - pairs:
@@ -12,9 +13,9 @@ labels:
 # Fixed versions: "dev" follows master.
 images:
   - name: ghcr.io/lamallamadel/paas-dashboard
-    newTag: sha-cb95807
+    newTag: sha-92c0b70
   - name: ghcr.io/lamallamadel/paas-control-plane
-    newTag: sha-cb95807
+    newTag: sha-92c0b70
 
 patches:
   - patch: |
@@ -34,6 +35,8 @@ patches:
         name: paas-control-plane-config
         namespace: platform-dashboard
       data:
+        PAAS_TLS_ISSUER: letsencrypt
+        PAAS_BACKUP_IMAGE: ghcr.io/lamallamadel/paas-backup:sha-92c0b70
         APP_ENV: staging
         PAAS_DOMAIN: paas.vercite.ai
   - target:
@@ -43,6 +46,15 @@ patches:
       - op: replace
         path: /spec/rules/0/host
         value: dashboard.paas.vercite.ai
+      - op: add
+        path: /spec/tls
+        value:
+          - hosts: [dashboard.paas.vercite.ai]
+            secretName: dashboard-tls
+      - op: add
+        path: /metadata/annotations
+        value:
+          cert-manager.io/cluster-issuer: letsencrypt
   - target:
       kind: NetworkPolicy
       name: allow-egress-to-kube-api

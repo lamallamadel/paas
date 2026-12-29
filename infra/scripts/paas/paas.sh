@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+APP_SCHEME="http"
+[[ -z "${PAAS_TLS_ISSUER:-}" ]] || APP_SCHEME="https"
+
 ROOT_DIR="${PAAS_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)}"
 cd "$ROOT_DIR"
 
@@ -686,7 +689,7 @@ PY2
   echo "replicas:   $APP_REPLICAS"
   echo "port:       ${APP_PORT:-<none>}"
   echo "host:       ${APP_HOST:-<none>}"
-  echo "url:        $( [[ -n "$APP_HOST" ]] && echo "http://$APP_HOST" || echo "<none>" )"
+  echo "url:        $( [[ -n "$APP_HOST" ]] && echo "${APP_SCHEME}://$APP_HOST" || echo "<none>" )"
   echo "profile:    $APP_PROFILE"
   echo "contract:   $APP_ABS"
 
@@ -1651,7 +1654,7 @@ print(json.dumps({'outputDir': '$OUT_DIR', 'files': files}))
       echo "ERROR: no ingress.host defined in contract" >&2
       exit 1
     fi
-    echo "http://$APP_HOST"
+    echo "${APP_SCHEME}://$APP_HOST"
     ;;
 
   open)
@@ -1660,7 +1663,7 @@ print(json.dumps({'outputDir': '$OUT_DIR', 'files': files}))
       exit 1
     fi
 
-    URL="http://$APP_HOST"
+    URL="${APP_SCHEME}://$APP_HOST"
     echo "$URL"
 
     if command -v xdg-open >/dev/null 2>&1; then

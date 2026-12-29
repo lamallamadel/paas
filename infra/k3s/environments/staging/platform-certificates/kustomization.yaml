@@ -1,0 +1,7 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# After infra/scripts/bootstrap/install-cert-manager.sh, which brings the ClusterIssuer kind.
+resources:
+  - clusterissuers.yaml
+  - traefik-https.yaml

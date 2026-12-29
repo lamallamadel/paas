@@ -71,6 +71,11 @@ def print_json(payload: dict[str, Any]) -> None:
     print(json.dumps(payload, indent=2))
 
 
+def app_url(host: str | None) -> str | None:
+    scheme = "https" if os.environ.get("PAAS_TLS_ISSUER") else "http"
+    return f"{scheme}://{host}" if host else None
+
+
 def load_contract(path: str) -> tuple[dict[str, Any], Path]:
     contract_path = Path(path).resolve()
     doc = yaml.safe_load(contract_path.read_text())
@@ -364,7 +369,7 @@ def command_info(app_path: str, kubeconfig_path: str | None) -> int:
         "replicas": doc.get("replicas", 1),
         "port": doc.get("port"),
         "host": host,
-        "url": f"http://{host}" if host else None,
+        "url": app_url(host),
         "profile": detect_profile(doc),
         "contract": str(contract_path),
         "healthPath": doc.get("healthPath", "/"),
@@ -1241,7 +1246,7 @@ def command_url(app_path: str) -> int:
 
     payload: dict[str, Any] = {
         "name": doc["name"],
-        "url": f"http://{host}" if host else None,
+        "url": app_url(host),
     }
 
     if not host:
