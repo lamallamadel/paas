@@ -22,5 +22,5 @@ data:
   AUTH_MODE: "required"
   PAAS_DASHBOARD_OPERATION_EXECUTION: "async"
   PAAS_CONTROL_PLANE_URL: "http://paas-control-plane.platform-dashboard.svc.cluster.local:8787"
-  CONTROL_PLANE_TIMEOUT_MS: "5000"
+  CONTROL_PLANE_TIMEOUT_MS: "15000"
   NEXTAUTH_URL: "http://dashboard.dev.local"
