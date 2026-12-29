@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+import hashlib
+import json
 import sys
 from pathlib import Path
 
@@ -195,6 +197,11 @@ for att in attached_services:
     cm_tpl = SERVICE_CONFIGMAP_NAMES.get(svc_type)
     if cm_tpl:
         env_from.append({"configMapRef": {"name": cm_tpl.format(project=service_owner), "optional": True}})
+
+# Pods read their settings when they start: a change must replace them.
+if app.get("configMapData"):
+    checksum = hashlib.sha256(json.dumps(app["configMapData"], sort_keys=True).encode()).hexdigest()
+    deployment["spec"]["template"]["metadata"].setdefault("annotations", {})["paas.dev/config-checksum"] = checksum
 
 if env_from:
     container["envFrom"] = env_from

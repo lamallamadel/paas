@@ -81,6 +81,22 @@ describe("failed operations", () => {
     expect(summary?.error).toBe("b\nc\nThe connection to the server was refused");
   });
 
+  it("explain why the pods did not start", () => {
+    const cause = (failure: object) =>
+      extractOperationSummary({
+        operationId: "op1", status: "failed", error: "web: raw text",
+        result: { success: false, output: "applied", failure: { workload: "web", detail: "", exitCode: null, ...failure } },
+      })?.error;
+    expect(cause({ reason: "image", detail: "pull access denied" })).toBe(
+      "web : l’image est introuvable ou son accès est refusé. pull access denied"
+    );
+    expect(cause({ reason: "crash", exitCode: 137, detail: "OOMKilled" })).toBe(
+      "web : l’application s’arrête après son démarrage (code 137, mémoire insuffisante). Ses logs en disent plus."
+    );
+    expect(cause({ reason: "crash", exitCode: 1 })).toContain("(code 1)");
+    expect(cause({ reason: "unheard-of" })).toBe("web: raw text");
+  });
+
   it("do not present the output of a success as an error", () => {
     expect(
       extractOperationSummary({ operationId: "op1", status: "succeeded", result: { output: "applied" } })?.error

@@ -102,6 +102,20 @@ class HttpAuthTest(unittest.TestCase):
         self.assert_status(403, "POST", "/v1/apps/demo/delete", roles=["operator"])
         self.assert_status(202, "POST", "/v1/apps/demo/delete", roles=["platform-admin"])
 
+    def test_rollback_needs_the_right_to_deploy_and_a_revision(self):
+        path = "/v1/apps/demo/rollback"
+        self.assert_status(403, "POST", path, roles=["viewer"], body={"revision": 1})
+        for revision in (None, "1", 0, True):
+            with self.subTest(revision):
+                self.assert_status(400, "POST", path, roles=["operator"], body={"revision": revision})
+        created = self.assert_status(202, "POST", path, roles=["operator"], body={"revision": 1})
+        self.assertEqual((created["type"], created["params"]), ("app.rollback", {"revision": 1}))
+        self.assert_status(403, "POST", "/v1/apps/redis/rollback", roles=["operator"], body={"revision": 1})
+
+    def test_viewer_lists_the_revisions(self):
+        listed = self.assert_status(200, "GET", "/v1/apps/demo/revisions", roles=["viewer"])
+        self.assertEqual(listed["revisions"], [])
+
     def test_generic_operation_uses_the_permission_of_its_type(self):
         delete = {"type": "app.delete", "target": {"name": "demo"}}
         self.assert_status(403, "POST", "/v1/operations", roles=["operator"], body=delete)

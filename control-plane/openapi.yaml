@@ -282,6 +282,47 @@ paths:
         "200":
           description: Deploy result
 
+  /v1/apps/{appName}/revisions:
+    get:
+      summary: List the last successful deployments of an app, most recent first
+      operationId: listAppRevisions
+      parameters:
+        - name: appName
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Revisions, without their contracts
+
+  /v1/apps/{appName}/rollback:
+    post:
+      summary: Deploy a past revision of an app again, without changing its data
+      operationId: rollbackApp
+      parameters:
+        - name: appName
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [revision]
+              properties:
+                revision:
+                  type: integer
+                  minimum: 1
+      responses:
+        "202":
+          description: Rollback operation accepted
+        "400":
+          description: Invalid revision
+
   /v1/apps/{appName}/restart:
     post:
       summary: Restart an app

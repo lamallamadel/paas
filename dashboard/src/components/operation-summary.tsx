@@ -17,6 +17,7 @@ type ActionKind =
   | "deploy"
   | "restart"
   | "refresh"
+  | "rollback"
   | "create-project"
   | "add-service"
   | "attach-service"
@@ -81,6 +82,13 @@ const ACTION_COPY: Record<ActionKind, Record<"requestSent" | "accepted" | "runni
     running: "Actualisation en cours",
     succeeded: "Actualisation terminée",
     failed: "L’actualisation a échoué",
+  },
+  rollback: {
+    requestSent: "Demande de retour envoyée",
+    accepted: "Retour à une version accepté",
+    running: "Retour à une version en cours",
+    succeeded: "Version rétablie",
+    failed: "Le retour à cette version a échoué",
   },
   "create-project": {
     requestSent: "Demande de création envoyée",
@@ -243,7 +251,8 @@ export function OperationSummary({
       : view.tone === "ok"
         ? "bg-[var(--color-success)]"
         : "bg-[var(--color-primary)]";
-  const description = [target, view.description].filter(Boolean).join(" · ");
+  const named = target && view.description.startsWith(`${target} :`);
+  const description = [!named && target, view.description].filter(Boolean).join(" · ");
 
   return (
     <div

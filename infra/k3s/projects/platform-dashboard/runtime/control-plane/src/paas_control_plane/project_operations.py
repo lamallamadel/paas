@@ -9,8 +9,10 @@ import yaml
 
 from ._runtime import kubeconfig, shell_env
 from .k8s_runtime import run_kubectl
+from .app_revisions import record_revision
 from .contract_registry import delete_contract_record
 from .project_readonly import find_project_contract
+from .rollout import failure_text, rendered_workloads, wait_for_rollout
 
 
 def _load_project(project_path: Path) -> dict[str, Any]:
@@ -77,7 +79,16 @@ def _create_service_secrets(root: Path, project_path: Path, out_dir: Path) -> tu
                       kube_path=kubeconfig(root), timeout=120)
 
 
-def deploy_project_json(root: Path, project_name: str) -> dict[str, Any]:
+def _record_apps(root: Path, project: dict[str, Any], images: dict[str, dict[str, str]], actor: str | None) -> None:
+    """Apps written in the project itself have no contract of their own to restore."""
+    for app in project.get("apps") or []:
+        path = root / app["ref"] if isinstance(app, dict) and isinstance(app.get("ref"), str) else None
+        if path and path.exists():
+            doc = _load_project(path)
+            record_revision(root, doc, images.get(str(doc["name"]), {}), actor=actor)
+
+
+def deploy_project_json(root: Path, project_name: str, *, actor: str | None = None) -> dict[str, Any]:
     project_path = find_project_contract(root, project_name)
     doc = _load_project(project_path)
     out_dir = _render_dir(root, doc)
@@ -109,6 +120,13 @@ def deploy_project_json(root: Path, project_name: str) -> dict[str, Any]:
     if apply_code != 0:
         return payload
 
+    result = wait_for_rollout(root, str(payload["namespace"]), rendered_workloads(kustomize_stdout))
+    if result.failure:
+        payload["failure"] = result.failure
+        payload["error"] = failure_text(result.failure)
+        return payload
+
+    _record_apps(root, doc, result.images, actor)
     payload["success"] = True
     return payload
 

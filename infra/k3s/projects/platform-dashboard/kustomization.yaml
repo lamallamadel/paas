@@ -105,6 +105,7 @@ configMapGenerator:
       - app_manifests.py=runtime/control-plane/src/paas_control_plane/app_manifests.py
       - app_metrics_series.py=runtime/control-plane/src/paas_control_plane/app_metrics_series.py
       - app_operations.py=runtime/control-plane/src/paas_control_plane/app_operations.py
+      - app_revisions.py=runtime/control-plane/src/paas_control_plane/app_revisions.py
       - app_readonly.py=runtime/control-plane/src/paas_control_plane/app_readonly.py
       - contract_validation.py=runtime/control-plane/src/paas_control_plane/contract_validation.py
       - contract_registry.py=runtime/control-plane/src/paas_control_plane/contract_registry.py
@@ -118,6 +119,7 @@ configMapGenerator:
       - project_services.py=runtime/control-plane/src/paas_control_plane/project_services.py
       - project_theme_preview.py=runtime/control-plane/src/paas_control_plane/project_theme_preview.py
       - project_topology.py=runtime/control-plane/src/paas_control_plane/project_topology.py
+      - rollout.py=runtime/control-plane/src/paas_control_plane/rollout.py
       - server.py=runtime/control-plane/src/paas_control_plane/server.py
   - name: platform-dashboard-runtime-control-plane-scripts
     files:

@@ -41,7 +41,8 @@ export function extractOperationSummary(payload: unknown): OperationSummaryInfo 
       : `Operation ${operationId}${operationType ? ` · ${operationType}` : ""}${operationStatus ? ` · ${operationStatus}` : ""}`;
 
   const error =
-    typeof data.error === "string"
+    rolloutFailure(data.result) ??
+    (typeof data.error === "string"
       ? data.error
       : typeof data.operation === "object" &&
           data.operation !== null &&
@@ -49,7 +50,7 @@ export function extractOperationSummary(payload: unknown): OperationSummaryInfo 
         ? String((data.operation as Record<string, unknown>).error)
         : operationStatus === "failed"
           ? endOfOutput(data.result)
-          : undefined;
+          : undefined);
 
   return {
     operationId,
@@ -58,6 +59,36 @@ export function extractOperationSummary(payload: unknown): OperationSummaryInfo 
     operationSummary,
     error,
   };
+}
+
+const ROLLOUT_FAILURES: Record<string, string> = {
+  image: "l’image est introuvable ou son accès est refusé",
+  config: "le conteneur ne peut pas être créé",
+  crash: "l’application s’arrête après son démarrage",
+  probe: "l’application tourne, mais ne répond pas sur son chemin de contrôle",
+  refused: "le cluster refuse les pods",
+  capacity: "aucun serveur n’a la place d’accueillir les pods",
+  timeout: "les pods ne sont pas prêts à temps",
+  cluster: "le cluster ne répond pas",
+};
+
+/** The control plane tells why the pods of a deployment did not start. */
+function rolloutFailure(result: unknown): string | undefined {
+  const failure = (result as { failure?: Record<string, unknown> } | null | undefined)?.failure;
+  const text = failure && ROLLOUT_FAILURES[String(failure.reason)];
+  if (!text) return undefined;
+
+  const outOfMemory = failure.detail === "OOMKilled";
+  const facts = [typeof failure.exitCode === "number" && `code ${failure.exitCode}`, outOfMemory && "mémoire insuffisante"]
+    .filter(Boolean)
+    .join(", ");
+  return [
+    `${failure.workload} : ${text}${facts && ` (${facts})`}.`,
+    !outOfMemory && failure.detail,
+    failure.reason === "crash" && "Ses logs en disent plus.",
+  ]
+    .filter(Boolean)
+    .join(" ");
 }
 
 /** Tools explain a failure in the last lines of their output. */

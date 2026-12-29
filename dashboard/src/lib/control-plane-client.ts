@@ -1,5 +1,5 @@
 import { controlPlaneAuthHeaders } from "./control-plane-auth";
-import type { ActionResult, BuildResult, CreateResult, AppDiffPayload, AppDoctorPayload, AppEventsPayload, AppHealthPayload, AppInfo, AppMetricsPayload, AppStatusPayload, ProjectInfo, ProjectListPayload, ProjectStatusPayload, RmResult, ServiceActionResult, ServiceInfoPayload, TopologyData } from "./types";
+import type { AppRevisionsPayload, ActionResult, BuildResult, CreateResult, AppDiffPayload, AppDoctorPayload, AppEventsPayload, AppHealthPayload, AppInfo, AppMetricsPayload, AppStatusPayload, ProjectInfo, ProjectListPayload, ProjectStatusPayload, RmResult, ServiceActionResult, ServiceInfoPayload, TopologyData } from "./types";
 
 export type ControlPlaneContractKind = "app" | "project";
 
@@ -495,6 +495,19 @@ export async function refreshAppViaControlPlane(
   );
 
   return payload ? materializeOperation<ActionResult>(payload) : null;
+}
+
+export async function rollbackAppViaControlPlane(appName: string, revision: number): Promise<ActionResult | null> {
+  const payload = await postControlPlane<OperationEnvelope<ActionResult>>(
+    `/v1/apps/${encodeURIComponent(appName)}/rollback`,
+    operationRequest({ revision })
+  );
+
+  return payload ? materializeOperation<ActionResult>(payload) : null;
+}
+
+export async function listRevisionsViaControlPlane(appName: string): Promise<AppRevisionsPayload | null> {
+  return getControlPlane<AppRevisionsPayload>(`/v1/apps/${encodeURIComponent(appName)}/revisions`);
 }
 
 export async function deleteAppViaControlPlane(

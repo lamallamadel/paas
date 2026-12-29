@@ -79,3 +79,35 @@ test("an app can use the dedicated database of its project", async ({ page }) =>
   const answer = kubectl("exec", `${project}-postgres-0`, "--", "sh", "-c", 'psql "$DATABASE_URL" -tAc "select 42"');
   expect(answer.trim()).toBe("42");
 });
+
+// Uses the project and the app that the previous tests leave behind.
+test("a deployment that does not start fails with its cause, and a past version can be restored", async ({ page }) => {
+  test.setTimeout(300_000);
+  await login(page);
+  const operations = async () => (await (await page.request.get("/api/operations?limit=20")).json()).operations;
+
+  const broken = await page.request.post(`/api/projects/${project}/apps`, {
+    data: { name: "e2e-broken", image: "nginxinc/nginx-unprivileged:does-not-exist", port: 8080, deploy: true },
+  });
+  expect((await broken.json()).success, await broken.text()).toBe(true);
+  const failed = async () =>
+    (await operations()).find(
+      (item: { type: string; status: string; target: { name: string } }) =>
+        item.type === "app.deploy" && item.target.name === "e2e-broken" && item.status === "failed"
+    )?.result?.failure?.reason;
+  await expect.poll(failed, { timeout: 120_000 }).toBe("image");
+
+  // Version 1 of this app is from before its database was attached.
+  const env = () => kubectl("get", "deployment", "e2e-two", "-o", "jsonpath={.spec.template.spec.containers[0].envFrom}");
+  const revisions = async () => (await (await page.request.get("/api/apps/e2e-two/revisions")).json()).revisions;
+  expect(env()).toContain("e2e-db-credentials");
+  await expect.poll(async () => (await revisions()).length, { timeout: 60_000 }).toBeGreaterThanOrEqual(2);
+  const [first] = (await revisions()).slice(-1);
+  expect(first.image).toContain("@sha256:");
+
+  const restored = await page.request.post("/api/apps/e2e-two/rollback", { data: { revision: first.revision } });
+  expect(restored.ok(), await restored.text()).toBe(true);
+  await expect.poll(async () => (await revisions())[0].restoredFrom, { timeout: 120_000 }).toBe(first.revision);
+  expect(env()).not.toContain("e2e-db-credentials");
+  expect(kubectl("get", "deployment", "e2e-two", "-o", "jsonpath={.spec.template.spec.containers[0].image}")).toBe(first.image);
+});
