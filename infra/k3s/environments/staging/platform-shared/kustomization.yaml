@@ -3,11 +3,17 @@ kind: Kustomization
 
 resources:
   - ../../../projects/platform-shared
+  - networkpolicy-allow-acme-solver.yaml
 
 labels:
   - pairs:
       environment: staging
     includeTemplates: true
+
+# Fixed version: "dev" follows master.
+images:
+  - name: ghcr.io/lamallamadel/paas-backup
+    newTag: sha-92c0b70
 
 patches:
   - patch: |
@@ -48,3 +54,12 @@ patches:
       - op: replace
         path: /spec/rules/0/host
         value: auth.paas.vercite.ai
+      - op: add
+        path: /spec/tls
+        value:
+          - hosts: [auth.paas.vercite.ai]
+            secretName: auth-tls
+      - op: add
+        path: /metadata/annotations
+        value:
+          cert-manager.io/cluster-issuer: letsencrypt

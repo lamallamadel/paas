@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""In staging every address is served over HTTPS, and the certificate authority can check it."""
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "control-plane/src"))
+from paas_control_plane import app_readonly  # noqa: E402
+
+SOLVER = {"acme.cert-manager.io/http01-solver": "true"}
+APP = """name: demo
+namespace: project-demo
+image: nginx:1.27
+port: 8080
+healthPath: /
+ingress: {host: demo.paas.vercite.ai}
+"""
+
+
+def build(project):
+    out = subprocess.run(["kubectl", "kustomize", str(ROOT / "infra/k3s/environments/staging" / project)],
+                         check=True, capture_output=True, text=True).stdout
+    return [doc for doc in yaml.safe_load_all(out) if doc]
+
+
+def render(issuer):
+    env = {**os.environ, "PAAS_DOMAIN": "paas.vercite.ai", "PAAS_TLS_ISSUER": issuer}
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp, "demo.app.yaml")
+        path.write_text(APP)
+        script = ROOT / "infra/scripts/platform/render-app-bundle.py"
+        # What remains here is also what is removed with the app.
+        subprocess.run([sys.executable, str(script), str(path), f"{tmp}/out", "--skip-namespace-resources"],
+                       check=True, capture_output=True, env=env)
+        out = subprocess.run(["kubectl", "kustomize", f"{tmp}/out"], check=True, capture_output=True, text=True).stdout
+        return [doc for doc in yaml.safe_load_all(out) if doc]
+
+
+class Tls(unittest.TestCase):
+    def assert_served_over_https(self, docs, host):
+        ingress, = [d for d in docs if d["kind"] == "Ingress"]
+        self.assertEqual(ingress["metadata"]["annotations"]["cert-manager.io/cluster-issuer"], "letsencrypt")
+        tls, = ingress["spec"]["tls"]
+        self.assertEqual((tls["hosts"], ingress["spec"]["rules"][0]["host"]), ([host], host))
+        self.assertTrue(tls["secretName"])
+        policy, = [d for d in docs if d["kind"] == "NetworkPolicy" and d["spec"]["podSelector"].get("matchLabels") == SOLVER]
+        rule, = policy["spec"]["ingress"]
+        self.assertEqual(rule["ports"], [{"protocol": "TCP", "port": 8089}])
+        self.assertEqual(rule["from"][0]["podSelector"]["matchLabels"], {"app.kubernetes.io/name": "traefik"})
+
+    def test_platform(self):
+        self.assert_served_over_https(build("platform-dashboard"), "dashboard.paas.vercite.ai")
+        self.assert_served_over_https(build("platform-shared"), "auth.paas.vercite.ai")
+
+    def test_apps(self):
+        self.assert_served_over_https(render("letsencrypt"), "demo.paas.vercite.ai")
+
+    def test_dev_stays_on_http(self):
+        docs = render("")
+        ingress, = [d for d in docs if d["kind"] == "Ingress"]
+        self.assertNotIn("tls", ingress["spec"])
+        self.assertFalse([d for d in docs if d["kind"] == "NetworkPolicy"])
+
+    def test_everyone_uses_the_issuer_of_the_environment(self):
+        staging, dev = (yaml.safe_load((ROOT / f"infra/environments/{name}.yaml").read_text()) for name in ("staging", "dev"))
+        self.assertEqual((staging["tlsIssuer"], dev["tlsIssuer"]), ("letsencrypt", ""))
+        config, = [d for d in build("platform-dashboard") if d["metadata"]["name"] == "paas-control-plane-config"]
+        self.assertEqual(config["data"]["PAAS_TLS_ISSUER"], staging["tlsIssuer"])
+        issuers = {d["metadata"]["name"]: d["spec"]["acme"]["server"] for d in build("platform-certificates")
+                   if d["kind"] == "ClusterIssuer"}
+        self.assertEqual(issuers, {"letsencrypt": "https://acme-v02.api.letsencrypt.org/directory",
+                                   "letsencrypt-test": "https://acme-staging-v02.api.letsencrypt.org/directory"})
+
+    def test_links_use_https(self):
+        contract = ROOT / "infra/platform-contract/examples/project-pilot.app.yaml"
+        host = yaml.safe_load(contract.read_text())["ingress"]["host"]
+        for issuer, url in (("letsencrypt", f"https://{host}"), ("", f"http://{host}")):
+            env = {**os.environ, "PAAS_TLS_ISSUER": issuer}
+            for extra in ([], ["--output", "json"]):
+                out = subprocess.run(["bash", str(ROOT / "infra/scripts/paas/paas.sh"), "url", str(contract), *extra],
+                                     check=True, capture_output=True, text=True, env=env).stdout
+                self.assertIn(url, out)
+            with mock.patch.dict(os.environ, env):
+                self.assertEqual(app_readonly.app_url(host), url)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import os
 import sys
 from pathlib import Path
 
@@ -88,4 +89,27 @@ ingress = {
     },
 }
 
-print(yaml.safe_dump(ingress, sort_keys=False))
+docs = [ingress]
+issuer = os.environ.get("PAAS_TLS_ISSUER")
+if issuer:
+    ingress["metadata"]["annotations"]["cert-manager.io/cluster-issuer"] = issuer
+    ingress["spec"]["tls"] = [{"hosts": [host], "secretName": f"{name}-tls"}]
+    # The authority checks the address through a temporary pod of cert-manager.
+    docs.append({
+        "apiVersion": "networking.k8s.io/v1",
+        "kind": "NetworkPolicy",
+        "metadata": {"name": f"{name}-acme-solver", "namespace": namespace},
+        "spec": {
+            "podSelector": {"matchLabels": {"acme.cert-manager.io/http01-solver": "true"}},
+            "policyTypes": ["Ingress"],
+            "ingress": [{
+                "from": [{
+                    "namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": "kube-system"}},
+                    "podSelector": {"matchLabels": {"app.kubernetes.io/name": "traefik"}},
+                }],
+                "ports": [{"protocol": "TCP", "port": 8089}],
+            }],
+        },
+    })
+
+print(yaml.safe_dump_all(docs, sort_keys=False))

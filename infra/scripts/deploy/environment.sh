@@ -20,12 +20,22 @@ require_environment() {
   PAAS_DOMAIN="$(environment_value domain)" || return 1
   PAAS_S3_ENDPOINT="$(environment_value s3Endpoint)" || return 1
   PAAS_S3_REGION="$(environment_value s3Region)" || return 1
-  export PAAS_ENV PAAS_DOMAIN PAAS_S3_ENDPOINT PAAS_S3_REGION
+  PAAS_TLS_ISSUER="$(environment_value tlsIssuer)" || return 1
+  export PAAS_ENV PAAS_DOMAIN PAAS_S3_ENDPOINT PAAS_S3_REGION PAAS_TLS_ISSUER
 }
 
 environment_value() {
   python3 -c 'import sys, yaml; print(yaml.safe_load(open(sys.argv[1]))[sys.argv[2]])' \
     "infra/environments/${PAAS_ENV}.yaml" "$1"
+}
+
+# Reads a secret of this environment. Infisical would answer with dev by default, and says
+# nothing when the secret does not exist.
+read_secret() {
+  local value
+  value="$(infisical secrets get "$1" --env "$PAAS_ENV" --plain --silent < /dev/null | tail -n 1)" || return 1
+  [[ -n "$value" ]] || { echo "ERROR: $1 not found in Infisical, environment $PAAS_ENV" >&2; return 1; }
+  printf '%s\n' "$value"
 }
 
 # Directory to apply for a project. Only dev may use the base manifests directly.

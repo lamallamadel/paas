@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
@@ -10,6 +11,11 @@ import yaml
 from ._runtime import shell_env
 from .k8s_runtime import run_kubectl, try_kubectl_json
 from .contract_registry import get_contract_record, list_contract_records, materialize_contract_record, registry_enabled
+
+
+def app_url(host: str | None) -> str | None:
+    scheme = "https" if os.environ.get("PAAS_TLS_ISSUER") else "http"
+    return f"{scheme}://{host}" if host else None
 
 
 def _examples_dir(root: Path) -> Path:
@@ -100,7 +106,7 @@ def _direct_app_info(root: Path, contract_path: Path) -> dict[str, Any]:
         "replicas": doc.get("replicas", 1),
         "port": doc.get("port"),
         "host": host,
-        "url": f"http://{host}" if host else None,
+        "url": app_url(host),
         "profile": doc.get("profile", "default"),
         "contract": str(contract_path.resolve()),
         "healthPath": doc.get("healthPath", "/"),

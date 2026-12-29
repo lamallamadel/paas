@@ -5,6 +5,8 @@ scheme: http
 # Private address of the Kubernetes API, allowed by the network policies. Docker gives
 # the server any address of the subnet set in infra/scripts/dev/k3d.yaml: all are allowed.
 kubeApiAddress: 172.28.0.2
+# Who signs the certificates, empty for plain HTTP.
+tlsIssuer: ""
 secretsCatalog: infra/secrets/catalog.dev.yaml
 # Object storage of OVHcloud, for the files of the projects (ADR-0015).
 s3Endpoint: https://s3.gra.io.cloud.ovh.net

@@ -4,6 +4,8 @@ domain: paas.vercite.ai
 scheme: https
 # Private address reserved for the control-plane server: Terraform must use the same one.
 kubeApiAddress: 10.30.0.10
+# Who signs the certificates, empty for plain HTTP.
+tlsIssuer: letsencrypt
 secretsCatalog: infra/secrets/catalog.staging.yaml
 # Object storage of OVHcloud, for the files of the projects (ADR-0015).
 s3Endpoint: https://s3.gra.io.cloud.ovh.net
