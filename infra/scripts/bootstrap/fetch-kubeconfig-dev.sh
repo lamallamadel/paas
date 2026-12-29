@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 cd "$ROOT_DIR"
 
-source infra/scripts/bootstrap/load-dev-inventory.sh "${1:-infra/bootstrap/dev-inventory.env}"
+source infra/scripts/bootstrap/load-dev-inventory.sh "${1:-}"
 
 mkdir -p "$(dirname "$KUBECONFIG_LOCAL_PATH")"
 

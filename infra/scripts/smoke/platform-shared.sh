@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-KUBECONFIG="${KUBECONFIG:-$HOME/.kube/config}"
+: "${KUBECONFIG:?No cluster selected, set KUBECONFIG to its kubeconfig file}"
 NS="platform-shared"
 
 AUTH_POD="$(kubectl --kubeconfig "$KUBECONFIG" -n "$NS" get pod -l app.kubernetes.io/name=auth -o jsonpath='{.items[0].metadata.name}')"

@@ -1,7 +1,7 @@
 # K3s Platform Roadmap
 
 ## Current state
-- K3s cluster running on Hetzner
+- no cluster running: local dev and OVHcloud staging to come (ADR-0014)
 - Traefik ingress active
 - project-ghost-registry deployed
 - project-ghost-deployments deployed

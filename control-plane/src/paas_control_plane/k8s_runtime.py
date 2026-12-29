@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 from pathlib import Path
 from typing import Any
 
 from ._runtime import kubeconfig, shell_env
+
+NO_CLUSTER = "No cluster selected, set KUBECONFIG to its kubeconfig file"
 
 
 def kubectl_error(returncode: int, stdout: str, stderr: str) -> str:
@@ -19,6 +22,8 @@ def run_kubectl(
     timeout: float = 30,
 ) -> tuple[int, str, str]:
     kube_path = kubeconfig(root)
+    if kube_path == os.devnull and args[0] != "kustomize":
+        return 1, "", NO_CLUSTER
     result = subprocess.run(
         ["kubectl", *args],
         cwd=str(root),

@@ -1,13 +1,13 @@
 # GEMINI.md - PaaS Project Context
 
-This project is a self-hosted, multi-tenant Platform-as-a-Service (PaaS) based on Hetzner, K3s, and Traefik. It follows a contract-driven deployment model where projects are isolated by Kubernetes namespaces.
+This project is a self-hosted, multi-tenant Platform-as-a-Service (PaaS) based on K3s and Traefik, with OVHcloud as target provider. It follows a contract-driven deployment model where projects are isolated by Kubernetes namespaces.
 
 ## Project Structure
 
 - `cli/`: Go-based command-line interface for platform management.
 - `dashboard/`: Next.js (TypeScript) web interface for visualizing and managing the platform.
 - `infra/`: Infrastructure as Code and platform configuration.
-  - `terraform/`: Infrastructure provisioning for Hetzner.
+  - `terraform/`: Infrastructure provisioning (OVHcloud staging to come, see ADR-0014).
   - `k3s/`: Kubernetes manifests organized by `base`, `ops`, and `projects`.
   - `scripts/`: Python-based renderers for manifests and Bash-based deployment scripts.
   - `platform-contract/`: JSON schemas defining the contract for projects and applications.
@@ -17,7 +17,7 @@ This project is a self-hosted, multi-tenant Platform-as-a-Service (PaaS) based o
 
 - **Languages**: Go (CLI), TypeScript (Dashboard), Python (Infra Renderers), Bash (Scripts), HCL (Terraform).
 - **Frontend**: Next.js 15, React 19, TailwindCSS, Lucide Icons.
-- **Infrastructure**: K3s, Traefik (Ingress), Hetzner Cloud.
+- **Infrastructure**: K3s, Traefik (Ingress), OVHcloud (planned).
 - **Security**: Keycloak (Identity), NetworkPolicies (Isolation).
 
 ## Development Workflows

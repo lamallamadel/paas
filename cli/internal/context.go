@@ -60,7 +60,9 @@ func SaveContext(ctx Context) error {
 	return os.WriteFile(contextFile(), []byte(strings.Join(lines, "\n")+"\n"), 0o644)
 }
 
-// ResolveKubeconfig returns the kubeconfig path from flags → env → context → default.
+// ResolveKubeconfig returns the kubeconfig path from flags → env → context.
+// It never falls back to the personal kubectl configuration: paas.sh reports that
+// no cluster is selected when the result is empty.
 func ResolveKubeconfig(flagValue string, ctx Context) string {
 	if flagValue != "" {
 		return flagValue
@@ -68,15 +70,7 @@ func ResolveKubeconfig(flagValue string, ctx Context) string {
 	if v := os.Getenv("KUBECONFIG"); v != "" {
 		return v
 	}
-	if ctx.Kubeconfig != "" {
-		return ctx.Kubeconfig
-	}
-	home, _ := os.UserHomeDir()
-	def := filepath.Join(home, ".kube", "config")
-	if _, err := os.Stat(def); err == nil {
-		return def
-	}
-	return ""
+	return ctx.Kubeconfig
 }
 
 // ResolveProjectName returns the project name from flags → env → context.

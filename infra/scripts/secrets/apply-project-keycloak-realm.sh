@@ -8,7 +8,7 @@ fi
 
 PROJECT_YAML="$1"
 CATALOG="${2:-infra/secrets/catalog.dev.yaml}"
-KUBECONFIG_PATH="${3:-${KUBECONFIG:-}}"
+KUBECONFIG_PATH="${3:-${KUBECONFIG:?No cluster selected, set KUBECONFIG to its kubeconfig file}}"
 
 if [[ ! -f "$PROJECT_YAML" ]]; then
   echo "ERROR: project contract not found: $PROJECT_YAML" >&2

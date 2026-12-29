@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+: "${KUBECONFIG:?No cluster selected, set KUBECONFIG to its kubeconfig file}"
+
 FILE=$1
 NS="platform-shared"
 SECRET="postgres-secret"

@@ -10,7 +10,7 @@ if [[ $# -lt 1 ]]; then
 fi
 
 PROJECT_NAME="$1"
-KUBECONFIG_PATH="${2:-$ROOT_DIR/.kube/paas-dev-k3s.yaml}"
+KUBECONFIG_PATH="${2:-${KUBECONFIG:?No cluster selected, set KUBECONFIG to its kubeconfig file}}"
 PROJECT_DIR="infra/k3s/projects/${PROJECT_NAME}"
 
 if [[ ! -d "$PROJECT_DIR" ]]; then

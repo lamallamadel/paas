@@ -42,12 +42,13 @@ Pour `platform-shared`, la validation exécute aussi :
 ### Validate all tracked projects
     bash infra/scripts/deploy/validate-all-projects.sh
 
-## Default kubeconfig
-Par défaut les scripts utilisent :
+## Cluster visé
+Aucun cluster n’est choisi par défaut. Il faut l’indiquer, au choix :
 
-    .kube/paas-dev-k3s.yaml
+- avec `export KUBECONFIG=<chemin>`
+- en second argument des scripts mono-projet, ou en premier argument des scripts all-projects
 
-Un autre chemin peut être fourni comme second argument pour les scripts mono-projet, ou comme premier argument pour les scripts all-projects.
+Sans cela, les scripts s’arrêtent avec `No cluster selected`.
 
 ## Typical dev flow
 

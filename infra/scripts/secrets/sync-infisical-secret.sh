@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+: "${KUBECONFIG:?No cluster selected, set KUBECONFIG to its kubeconfig file}"
+
 if [[ $# -lt 3 ]]; then
   echo "Usage: $0 <namespace> <k8s-secret-name> <KEY=INFISICAL_SECRET_NAME> [KEY=INFISICAL_SECRET_NAME ...]" >&2
   exit 1

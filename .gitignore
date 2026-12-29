@@ -1,5 +1,5 @@
 # local terraform values
-infra/terraform/environments/dev/terraform.tfvars
+infra/terraform/**/terraform.tfvars
 
 # local kube access
 .kube/
@@ -18,7 +18,7 @@ crash.log
 *.log
 .DS_Store
 
-infra/bootstrap/dev-inventory.env
+infra/bootstrap/*.env
 
 # local Infisical context
 .infisical.json

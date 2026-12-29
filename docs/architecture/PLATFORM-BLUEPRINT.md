@@ -86,7 +86,7 @@ Chaque projet reçoit :
 - nœud, base ou cluster dédié pour cas critiques
 
 ## 6. Stack day 1
-- Hetzner
+- OVHcloud (ADR-0014)
 - K3s
 - Traefik
 - PostgreSQL

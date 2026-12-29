@@ -4,12 +4,12 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 cd "$ROOT_DIR"
 
-source infra/scripts/bootstrap/load-dev-inventory.sh "${1:-infra/bootstrap/dev-inventory.env}"
+source infra/scripts/bootstrap/load-dev-inventory.sh "${1:-}"
 
 if [[ -z "${K3S_TOKEN}" ]]; then
   echo "ERROR: K3S_TOKEN is not set in the inventory."
   echo "Refusing automatic random token generation to avoid breaking an existing cluster bootstrap state."
-  echo "Set K3S_TOKEN explicitly in infra/bootstrap/dev-inventory.env."
+  echo "Set K3S_TOKEN explicitly in the inventory file."
   exit 1
 fi
 
@@ -42,4 +42,4 @@ ssh -p "$SSH_PORT" $SSH_OPTS "${SSH_USER}@${CONTROL_PLANE_IP}" \
 
 echo
 echo "OK: K3s install sequence completed."
-echo "Next step: bash infra/scripts/bootstrap/fetch-kubeconfig-dev.sh"
+echo "Next step: bash infra/scripts/bootstrap/fetch-kubeconfig-dev.sh ${1:-}"

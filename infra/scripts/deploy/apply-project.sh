@@ -22,7 +22,7 @@ if [[ $# -lt 1 ]]; then
 fi
 
 PROJECT_INPUT="$1"
-KUBECONFIG_PATH="${2:-$ROOT_DIR/.kube/paas-dev-k3s.yaml}"
+KUBECONFIG_PATH="${2:-${KUBECONFIG:?No cluster selected, set KUBECONFIG to its kubeconfig file}}"
 
 if [[ ! -f "$KUBECONFIG_PATH" ]]; then
   echo "ERROR: kubeconfig not found: $KUBECONFIG_PATH" >&2

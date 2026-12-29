@@ -55,6 +55,7 @@ need_file() {
 need_kubeconfig() {
   local f="$1"
   [[ -z "$f" ]] && return 0
+  [[ "$f" == "/dev/null" ]] && { echo "ERROR: No cluster selected, set KUBECONFIG to its kubeconfig file" >&2; exit 1; }
   [[ -f "$f" ]] || { echo "ERROR: kubeconfig not found: $f" >&2; exit 1; }
 }
 
@@ -114,8 +115,9 @@ PROJECT_BUNDLER="infra/scripts/platform/render-project-bundle.py"
 PROJECT_THEME_RENDERER="infra/scripts/platform/render-keycloak-theme.py"
 JSON_HELPER="infra/scripts/paas/paas_json.py"
 DEFAULT_KUBECONFIG="${KUBECONFIG:-}"
-if [[ -z "$DEFAULT_KUBECONFIG" && -f "$HOME/.kube/config" ]]; then
-  DEFAULT_KUBECONFIG="$HOME/.kube/config"
+# With an empty KUBECONFIG, kubectl would silently use the personal configuration.
+if [[ -z "$DEFAULT_KUBECONFIG" && -z "${KUBERNETES_SERVICE_HOST:-}" && "${PAAS_K8S_AUTH_MODE:-}" != "incluster" ]]; then
+  DEFAULT_KUBECONFIG="/dev/null"
 fi
 
 ## ── project command group ──────────────────────────────────────────────
@@ -1255,7 +1257,7 @@ print(json.dumps({'outputDir': '$OUT_DIR', 'files': files}))
   deploy)
     KUBECONFIG_PATH="${4:-$DEFAULT_KUBECONFIG}"
     # Ignore --namespace if passed to deploy
-    if [[ "$3" == "--namespace" ]]; then
+    if [[ "${3:-}" == "--namespace" ]]; then
         shift
     else
         KUBECONFIG_PATH="${3:-$DEFAULT_KUBECONFIG}"

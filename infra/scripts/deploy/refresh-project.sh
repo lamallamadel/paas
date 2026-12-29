@@ -11,7 +11,7 @@ if [[ $# -lt 1 ]]; then
 fi
 
 PROJECT_NAME="$1"
-KUBECONFIG_PATH="${2:-$ROOT_DIR/.kube/paas-dev-k3s.yaml}"
+KUBECONFIG_PATH="${2:-${KUBECONFIG:?No cluster selected, set KUBECONFIG to its kubeconfig file}}"
 
 # Apply manifests via existing script
 bash "$ROOT_DIR/infra/scripts/deploy/apply-project.sh" "$PROJECT_NAME" "$KUBECONFIG_PATH"
