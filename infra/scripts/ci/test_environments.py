@@ -160,6 +160,32 @@ class ControlPlane(unittest.TestCase):
             self.assertEqual(contract_registry.seed_example_contracts(ROOT)["seeded"], {"app": 0, "project": 0})
 
 
+class LoginRedirects(unittest.TestCase):
+    """Chrome applies form-action to the redirect that follows the login form."""
+
+    @staticmethod
+    def form_action(realm):
+        policy = realm["browserSecurityHeaders"]["contentSecurityPolicy"]
+        return next(d.split()[1:] for d in policy.split(";") if d.split()[:1] == ["form-action"])
+
+    def test_platform_login_can_return_to_the_dashboard(self):
+        path = ROOT / "infra/k3s/projects/platform-shared/auth/realm-paas-configmap.yaml"
+        realm = json.loads(yaml.safe_load(path.read_text())["data"]["realm-paas.json"])
+        self.assertEqual(self.form_action(realm), ["'self'", "__PAAS_LOCAL_DASHBOARD_URL__", "__PAAS_DASHBOARD_URL__"])
+
+    def test_project_login_can_return_to_its_apps(self):
+        client = {"clientId": "web", "clientType": "public", "redirectUris": [
+            "https://demo.example.com/callback", "https://demo.example.com/other", "http://localhost:3000/*",
+            "https://x.example.com; script-src */cb", "com.example.app:/callback"]}
+        with tempfile.NamedTemporaryFile("w", suffix=".project.yaml") as handle:
+            yaml.safe_dump({"name": "demo", "services": {"keycloak": {"clients": [client]}}}, handle)
+            handle.flush()
+            output = subprocess.run([sys.executable, str(ROOT / "infra/scripts/platform/render-realm-json.py"), handle.name],
+                                    check=True, capture_output=True, text=True).stdout
+        self.assertEqual(self.form_action(json.loads(output)),
+                         ["'self'", "https://demo.example.com", "http://localhost:3000"])
+
+
 class Secrets(unittest.TestCase):
     def test_staging_catalog_has_names_only(self):
         catalog = yaml.safe_load((ROOT / settings("staging")["secretsCatalog"]).read_text())
