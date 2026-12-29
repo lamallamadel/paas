@@ -27,6 +27,11 @@ fi
 
 mkdir -p .kube
 (umask 077; k3d kubeconfig get "$CLUSTER" > "$KUBECONFIG")
+# k3d returns before the API always answers, and "wait" fails while no node is registered.
+for _ in $(seq 45); do
+  [[ -n "$(kubectl get nodes -o name 2>/dev/null)" ]] && kubectl get --raw=/readyz >/dev/null 2>&1 && break
+  sleep 2
+done
 kubectl wait --for=condition=Ready node --all --timeout=120s
 kubectl -n kube-system create configmap paas-environment --from-literal=name=dev --dry-run=client -o yaml | kubectl apply -f -
 
