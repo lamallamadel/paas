@@ -17,7 +17,7 @@ CLUSTER = {"environment": "staging", "entry": "203.0.113.10", "ssh_user": "ubunt
     {"name": "worker-1", "role": "agent", "address": "10.30.0.11", "volume": "11111111-2222-3333-4444-555555555555"},
     {"name": "server-1", "role": "server", "address": "10.30.0.10", "volume": "aaaaaaaa-2222-3333-4444-555555555555"}]}
 STUB = """#!/bin/bash
-n=$(ls "$LOG" | wc -l)
+n=$(date +%s%N)$$  # both sides of a pipe start together
 printf '%s\\n' "$*" > "$LOG/$n.args"
 [[ "$(basename "$0")" == ssh && "$*" == *"bash -s"* ]] && cat > "$LOG/$n.in"
 [[ "$*" == *k3s.yaml* ]] && echo "server: https://127.0.0.1:6443"

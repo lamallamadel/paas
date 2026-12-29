@@ -53,10 +53,10 @@ jobs:
 
       - name: Build images and prepare the browser
         run: |
-          docker build -q -t ghcr.io/lamallamadel/paas-dashboard:dev dashboard & dashboard=$!
-          docker build -q -t ghcr.io/lamallamadel/paas-control-plane:dev control-plane & control_plane=$!
+          docker build --progress=plain -t ghcr.io/lamallamadel/paas-dashboard:dev dashboard & dashboard=$!
+          docker build --progress=plain -t ghcr.io/lamallamadel/paas-control-plane:dev control-plane & control_plane=$!
           (cd dashboard && npm ci --no-audit --no-fund && npx playwright install --with-deps chromium) & browser=$!
-          docker build -q -t ghcr.io/lamallamadel/paas-backup:dev infra/images/backup
+          docker build --progress=plain -t ghcr.io/lamallamadel/paas-backup:dev infra/images/backup
           wait "$dashboard"; wait "$control_plane"; wait "$browser"
 
       - name: Start the cluster and deploy the platform
