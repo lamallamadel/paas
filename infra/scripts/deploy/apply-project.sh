@@ -57,7 +57,7 @@ if [[ "$PROJECT_INPUT" == *.project.yaml ]]; then
 
   echo
   echo "==> Applying $PROJECT_NAME with kubeconfig $KUBECONFIG_PATH"
-  KUBECONFIG="$KUBECONFIG_PATH" kubectl apply -k "$OUTPUT_DIR"
+  KUBECONFIG="$KUBECONFIG_PATH" kubectl apply -k "$OUTPUT_DIR" --server-side --force-conflicts
 
   echo
   echo "==> Applied $PROJECT_NAME (contract-driven)"
@@ -93,7 +93,7 @@ else
 
   echo
   echo "==> Applying $PROJECT_NAME with kubeconfig $KUBECONFIG_PATH"
-  KUBECONFIG="$KUBECONFIG_PATH" kubectl apply -k "$PROJECT_DIR"
+  KUBECONFIG="$KUBECONFIG_PATH" kubectl apply -k "$PROJECT_DIR" --server-side --force-conflicts
 
   echo
   echo "==> Applied $PROJECT_NAME"

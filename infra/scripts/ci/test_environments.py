@@ -67,6 +67,13 @@ class StagingManifests(unittest.TestCase):
                     self.assertNotIn('"environment": "dev"', text)
                     self.assertNotIn('"APP_ENV": "dev"', text)
 
+    def test_configmaps_fit_in_kubernetes(self):
+        for docs in self.docs.values():
+            for doc in docs:
+                if doc["kind"] == "ConfigMap":
+                    # The hard limit is 1 MiB: leave room to notice before a deployment fails.
+                    self.assertLess(len(json.dumps(doc)), 800 * 1024, doc["metadata"]["name"])
+
     def test_addresses_come_from_the_environment(self):
         domain = self.env["domain"]
         dashboard, shared = self.docs["platform-dashboard"], self.docs["platform-shared"]
@@ -210,6 +217,11 @@ class DeployScripts(unittest.TestCase):
         code, output, calls = self.run_script(*self.COMMANDS[0], cluster="staging", env_name="staging")
         self.assertEqual(code, 0, output)
         self.assertIn("apply -k infra/k3s/environments/staging/platform-shared", calls)
+
+    def test_large_configmaps_can_be_applied(self):
+        # Client-side apply copies each object in an annotation limited to 256 KiB.
+        _, _, calls = self.run_script(*self.COMMANDS[0], cluster="staging", env_name="staging")
+        self.assertRegex(calls, r"apply -k \S+ --server-side")
 
     def test_dev_only_projects_never_reach_staging(self):
         code, _, calls = self.run_script("infra/scripts/deploy/apply-project.sh", "project-pilot",
