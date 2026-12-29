@@ -29,16 +29,13 @@ spec:
             - containerPort: 9000
               name: management
           env:
+            # Full URL: Keycloak 25 removed the separate hostname-url option.
             - name: KC_HOSTNAME
-              value: auth.dev.local
-            - name: KC_HOSTNAME_URL
               value: http://auth.dev.local
             - name: KC_HTTP_ENABLED
               value: "true"
             - name: KC_PROXY_HEADERS
               value: xforwarded
-            - name: KC_HOSTNAME_STRICT
-              value: "false"
             - name: KEYCLOAK_ADMIN
               valueFrom:
                 secretKeyRef:

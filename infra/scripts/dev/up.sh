@@ -56,14 +56,10 @@ python3 infra/scripts/dev/create-secrets.py
 
 echo "==> Deploying"
 bash infra/scripts/deploy/apply-project.sh platform-shared "$KUBECONFIG"
-for name in postgres redis object-storage event-bus auth; do
-  kubectl -n platform-shared rollout status "deployment/$name" --timeout=300s
-done
+kubectl -n platform-shared wait --for=condition=Available deployment --all --timeout=240s
 kubectl -n platform-shared wait --for=condition=Complete job/provision-paas-realm --timeout=180s
 bash infra/scripts/deploy/apply-project.sh platform-dashboard "$KUBECONFIG"
-for name in paas-control-plane paas-control-plane-operations-worker paas-dashboard; do
-  kubectl -n platform-dashboard rollout status "deployment/$name" --timeout=180s
-done
+kubectl -n platform-dashboard wait --for=condition=Available deployment --all --timeout=180s
 
 cat <<TXT
 
