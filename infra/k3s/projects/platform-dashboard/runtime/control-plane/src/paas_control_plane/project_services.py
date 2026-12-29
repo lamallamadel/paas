@@ -63,28 +63,21 @@ def _project_app_names(doc: dict[str, Any]) -> list[str]:
     return names
 
 
-def _resolve_project_app_ref(project_path: Path, ref: str) -> Path | None:
-    ref_path = Path(ref)
-    candidates = [ref_path]
-    if not ref_path.is_absolute():
-        candidates.extend([
-            project_path.parent / ref_path,
-            project_path.parents[2] / ref_path if len(project_path.parents) > 2 else project_path.parent / ref_path,
-        ])
-
-    for candidate in candidates:
+def _resolve_project_app_ref(root: Path, project_path: Path, ref: str) -> Path | None:
+    """A reference starts either from the root of the repository or from the project contract."""
+    for candidate in (root / ref, project_path.parent / ref):
         if candidate.exists():
             return candidate
     return None
 
 
-def _service_attached_apps(project_path: Path, doc: dict[str, Any], service_type: str) -> list[str]:
+def _service_attached_apps(root: Path, project_path: Path, doc: dict[str, Any], service_type: str) -> list[str]:
     attached_apps: list[str] = []
     for app_entry in doc.get("apps") or []:
         if not isinstance(app_entry, dict) or not isinstance(app_entry.get("ref"), str):
             continue
 
-        app_path = _resolve_project_app_ref(project_path, app_entry["ref"])
+        app_path = _resolve_project_app_ref(root, project_path, app_entry["ref"])
         if app_path is None:
             continue
 
@@ -149,7 +142,7 @@ def service_info_json(root: Path, project_name: str, service_type: str) -> dict[
         "storage": None,
         "image": None,
         "pods": [],
-        "attachedApps": _service_attached_apps(project_path, doc, service_type),
+        "attachedApps": _service_attached_apps(root, project_path, doc, service_type),
         "allApps": _project_app_names(doc),
     }
 
@@ -298,7 +291,7 @@ def remove_service_json(root: Path, project_name: str, service_type: str) -> dic
     if not svc_cfg or svc_cfg.get("mode", "none") == "none":
         return {"success": False, "error": f"Service '{service_type}' is not configured"}
 
-    attached_apps = _service_attached_apps(project_path, doc, service_type)
+    attached_apps = _service_attached_apps(root, project_path, doc, service_type)
 
     if attached_apps:
         return {
@@ -344,7 +337,7 @@ def attach_service_json(
         if not isinstance(app_entry, dict) or not isinstance(app_entry.get("ref"), str):
             continue
 
-        ref_path = _resolve_project_app_ref(project_path, app_entry["ref"])
+        ref_path = _resolve_project_app_ref(root, project_path, app_entry["ref"])
         if ref_path is None:
             continue
 
@@ -407,7 +400,7 @@ def detach_service_json(
         if not isinstance(app_entry, dict) or not isinstance(app_entry.get("ref"), str):
             continue
 
-        ref_path = _resolve_project_app_ref(project_path, app_entry["ref"])
+        ref_path = _resolve_project_app_ref(root, project_path, app_entry["ref"])
         if ref_path is None:
             continue
 
