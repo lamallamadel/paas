@@ -133,12 +133,13 @@ class BackupImage(unittest.TestCase):
             sums = tarfile.TarInfo("SHA256SUMS")
             sums.size = len(empty)
             tar.addfile(sums, io.BytesIO(empty))
-        late = {"PGHOST": f"{RUN}-late", "POSTGRES_PASSWORD": "late-pw", "BACKUP_NAME": "late"}
+        server = "late"
+        late = {"PGHOST": f"{RUN}-{server}", "POSTGRES_PASSWORD": f"{server}-pw", "BACKUP_NAME": server}
         with ThreadPoolExecutor() as pool:
             backup = pool.submit(self.backup, check=False, **late)
-            restore = pool.submit(self.tool, "late", "paas-restore", input=archive.getvalue(), text=False, check=False)
+            restore = pool.submit(self.tool, server, "paas-restore", input=archive.getvalue(), text=False, check=False)
             time.sleep(3)
-            self.start("late", "-e", "POSTGRES_USER=app", "-e", "POSTGRES_PASSWORD=late-pw", "postgres:16-alpine")
+            self.start(server, "-e", "POSTGRES_USER=app", "-e", f"POSTGRES_PASSWORD={server}-pw", "postgres:16-alpine")
         self.assertEqual(backup.result().returncode, 0, backup.result().stderr)
         self.assertEqual(restore.result().returncode, 0, restore.result().stderr)
 
