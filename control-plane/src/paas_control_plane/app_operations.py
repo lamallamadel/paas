@@ -79,7 +79,8 @@ def build_app_json(root: Path, app_name: str) -> dict[str, Any]:
         root,
         ["bash", str(build_script), str(contract_path), kube_path or "", str(root)],
         kube_path=kube_path,
-        timeout=900,
+        # The build stops by itself before this.
+        timeout=60 * int((doc.get("source") or {}).get("timeoutMinutes", 20)) + 120,
     )
 
     output = _combined(stdout, stderr)
@@ -96,6 +97,11 @@ def build_app_json(root: Path, app_name: str) -> dict[str, Any]:
 
     payload["success"] = True
     return payload
+
+
+def _create_pull_secret(root: Path, out_dir: Path) -> tuple[int, str, str]:
+    script = root / "infra" / "scripts" / "platform" / "registry_pull_secret.py"
+    return _run_local(root, ["python3", str(script), str(out_dir)], kube_path=kubeconfig(root), timeout=120)
 
 
 def _maybe_auto_build(root: Path, contract_path: Path, doc: dict[str, Any]) -> dict[str, Any] | None:
@@ -150,6 +156,11 @@ def _rollout_app(
     kustomize_code, manifests, kustomize_stderr = run_kubectl(root, ["kustomize", str(out_dir)])
     if kustomize_code != 0:
         payload["output"] = _combined(manifests, kustomize_stderr, "Kustomize build failed")
+        return payload
+
+    secret_code, secret_stdout, secret_stderr = _create_pull_secret(root, out_dir)
+    if secret_code != 0:
+        payload["output"] = _combined(secret_stdout, secret_stderr, "The registry credential could not be created")
         return payload
 
     commands = [["apply", "-k", str(out_dir)]]

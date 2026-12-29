@@ -75,6 +75,11 @@ jobs:
           export KUBECONFIG="$PWD/.kube/paas-dev.yaml" PAAS_ENV=dev
           bash infra/scripts/ci/check-backup-cluster.sh
 
+      - name: Build an image away from the projects
+        run: |
+          export KUBECONFIG="$PWD/.kube/paas-dev.yaml" PAAS_ENV=dev
+          bash infra/scripts/ci/check-build-cluster.sh
+
       - name: Run again on the existing cluster
         run: bash infra/scripts/dev/up.sh
 
@@ -94,5 +99,6 @@ jobs:
             echo "=== $target"
             kubectl -n "${target%%/*}" logs "${target#*/}" --all-containers --tail=40 || true
           done
+          kubectl -n platform-builds logs -l purpose=build --all-containers --tail=40 || true
           kubectl -n project-e2e get statefulsets,networkpolicies,configmaps || true
           kubectl -n project-e2e logs e2e-postgres-0 --tail=40 || true

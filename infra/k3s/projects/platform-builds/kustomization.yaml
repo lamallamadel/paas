@@ -1,0 +1,11 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Image builds (render-build-job.py). The secrets registry-push and build-git-token come
+# from the secret catalog, and never leave this namespace.
+resources:
+  - namespace.yaml
+  - resourcequota.yaml
+  - networkpolicy-deny-all.yaml
+  - networkpolicy-allow-dns.yaml
+  - networkpolicy-allow-internet.yaml

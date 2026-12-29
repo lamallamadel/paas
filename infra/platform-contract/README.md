@@ -186,6 +186,23 @@ Même structure pour `livenessProbe`.
 
 ---
 
+# Construire l'image depuis Git
+
+```yaml
+image: "<will-be-set-by-build>"
+source:
+  type: git
+  repo: https://github.com/acme/shop.git   # https uniquement, sans identifiants
+  ref: main                                # branche, étiquette ou commit complet
+  context: services/api                    # dossier du dépôt, "." par défaut
+  dockerfile: Dockerfile                   # relatif au context
+  registry: ghcr.io/acme                   # l'image devient ghcr.io/acme/<name>
+  timeoutMinutes: 20                       # 1 à 60
+```
+
+La construction tourne dans `platform-builds`, jamais dans le projet. Le `Dockerfile` ne voit aucun jeton : une image
+de base privée n'est donc pas encore possible. Le contrat reçoit l'image avec son empreinte.
+
 # Resources
 
 ## Container resources

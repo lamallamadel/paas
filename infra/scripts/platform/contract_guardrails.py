@@ -104,12 +104,44 @@ def _host_errors(app, namespace, prefix=""):
     return []
 
 
+GIT_REPO = re.compile(r"https://[a-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9_][A-Za-z0-9._-]*)+/?")
+GIT_REF = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._/+-]{0,199}")
+SOURCE_PATH = re.compile(r"[A-Za-z0-9._][A-Za-z0-9._/@+-]*")
+
+
+def source_errors(app, prefix=""):
+    """Where a build may read. Types and required fields are reported by the JSON schema."""
+    source = app.get("source") if isinstance(app, dict) else None
+    if not isinstance(source, dict) or source.get("type") != "git":
+        return []
+    path = f"- {prefix}source."
+    messages = []
+
+    def text(key):
+        return source.get(key) if isinstance(source.get(key), str) else None
+
+    repo, ref = text("repo"), text("ref")
+    if repo is not None and not GIT_REPO.fullmatch(repo):
+        messages.append(f"{path}repo: an https:// address without user name or password is required")
+    if ref is not None and (not GIT_REF.fullmatch(ref) or ".." in ref):
+        messages.append(f"{path}ref: {ref!r} is not a branch, a tag or a commit")
+    for key in ("context", "dockerfile"):
+        value = text(key)
+        if value is not None and (not SOURCE_PATH.fullmatch(value) or ".." in value.split("/")):
+            messages.append(f"{path}{key}: {value!r} is not a path inside the repository")
+    minutes = source.get("timeoutMinutes", 20)
+    if isinstance(minutes, bool) or not isinstance(minutes, int) or not 1 <= minutes <= 60:
+        messages.append(f"{path}timeoutMinutes: a whole number from 1 to 60 is required")
+    return messages
+
+
 def app_errors(app):
     if not isinstance(app, dict):
         return []
     return (_namespace_errors(app.get("name"), app.get("namespace"), PLATFORM_APPS, "namespace")
             + _volume_errors(app)
             + _secret_errors(app)
+            + source_errors(app)
             + _host_errors(app, app.get("namespace")))
 
 
@@ -158,5 +190,6 @@ def project_errors(project, repo_root: Path):
         else:
             messages += _volume_errors(app, f"apps.{i}.")
             messages += _secret_errors(app, f"apps.{i}: ")
+            messages += source_errors(app, f"apps.{i}.")
             messages += _host_errors(app, namespace, f"apps.{i}.")
     return messages

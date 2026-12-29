@@ -53,11 +53,22 @@ Le script peut être relancé. Les données sont sur un disque séparé, qu'il n
 `staging`). Les autres noms sont dans `infra/secrets/catalog.staging.yaml`. Tous les secrets sont neufs.
 
 ```bash
-kubectl apply -f infra/k3s/projects/platform-shared/namespace.yaml -f infra/k3s/projects/platform-dashboard/namespace.yaml
+kubectl apply -f infra/k3s/projects/platform-shared/namespace.yaml -f infra/k3s/projects/platform-dashboard/namespace.yaml -f infra/k3s/projects/platform-builds/namespace.yaml
 bash infra/scripts/secrets/sync-all-from-catalog.sh
 ```
 
-Créer aussi `ghcr-pull-secret` dans ces deux namespaces (`SECRETS-PROVISIONING-DEV.md`), avec un jeton limité à
+Pour les constructions d'images, trois jetons GitHub distincts :
+
+| Nom dans Infisical | Droit | Forme |
+|---|---|---|
+| `PLATFORM_REGISTRY_PUSH_CONFIG` | publier les paquets | `config.json` de Docker |
+| `PLATFORM_REGISTRY_PULL_CONFIG` | lire les paquets ; transmis aux projets | `config.json` de Docker |
+| `PLATFORM_BUILD_GIT_TOKEN` | lire le contenu des dépôts privés | le jeton seul |
+
+Un `config.json` s'écrit `{"auths":{"ghcr.io":{"auth":"…"}}}`, sur une ligne, où `auth` est `utilisateur:jeton`
+en base64.
+
+Créer aussi `ghcr-pull-secret` dans `platform-shared` et `platform-dashboard` (`SECRETS-PROVISIONING-DEV.md`), avec un jeton limité à
 la lecture des paquets.
 
 ## 4. Certificats

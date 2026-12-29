@@ -1,0 +1,11 @@
+# Two builds at the same time: the next ones wait.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: platform-builds-quota
+  namespace: platform-builds
+spec:
+  hard:
+    pods: "2"
+    services: "0"
+    persistentvolumeclaims: "0"

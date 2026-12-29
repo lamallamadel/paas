@@ -41,6 +41,7 @@ configMapGenerator:
     files:
       - paas.sh=runtime/scripts/paas/paas.sh
       - build.sh=runtime/scripts/paas/build.sh
+      - build_git.py=runtime/scripts/paas/build_git.py
       - update_contract_image.py=runtime/scripts/paas/update_contract_image.py
       - paas_json.py=runtime/scripts/paas/paas_json.py
   - name: platform-dashboard-runtime-platform
@@ -50,6 +51,8 @@ configMapGenerator:
       - validate-project-contract.py=runtime/scripts/platform/validate-project-contract.py
       - render-app-bundle.py=runtime/scripts/platform/render-app-bundle.py
       - render-project-bundle.py=runtime/scripts/platform/render-project-bundle.py
+      - render-build-job.py=runtime/scripts/platform/render-build-job.py
+      - registry_pull_secret.py=runtime/scripts/platform/registry_pull_secret.py
       - service_secrets.py=runtime/scripts/platform/service_secrets.py
       - render-app-namespace.py=runtime/scripts/platform/render-app-namespace.py
       - render-app-resourcequota.py=runtime/scripts/platform/render-app-resourcequota.py
@@ -79,9 +82,6 @@ configMapGenerator:
       - project-pilot.project.yaml=runtime/platform-contract/examples/project-pilot.project.yaml
       - project-ghost.project.yaml=runtime/platform-contract/examples/project-ghost.project.yaml
       - project-dashboard.project.yaml=runtime/platform-contract/examples/project-dashboard.project.yaml
-  - name: platform-dashboard-runtime-templates
-    files:
-      - kaniko-build-job.yaml=runtime/platform-contract/templates/kaniko-build-job.yaml
   - name: platform-dashboard-runtime-contract-examples
     files:
       - ghost-deployments.app.yaml=runtime/platform-contract/examples/ghost-deployments.app.yaml
