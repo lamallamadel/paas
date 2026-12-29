@@ -15,7 +15,7 @@ images:
   - name: ghcr.io/lamallamadel/paas-dashboard
     newTag: sha-92c0b70
   - name: ghcr.io/lamallamadel/paas-control-plane
-    newTag: sha-92c0b70
+    newTag: sha-dba99e7
 
 patches:
   - patch: |
@@ -36,7 +36,7 @@ patches:
         namespace: platform-dashboard
       data:
         PAAS_TLS_ISSUER: letsencrypt
-        PAAS_BACKUP_IMAGE: ghcr.io/lamallamadel/paas-backup:sha-92c0b70
+        PAAS_BACKUP_IMAGE: ghcr.io/lamallamadel/paas-backup:sha-dba99e7
         APP_ENV: staging
         PAAS_DOMAIN: paas.vercite.ai
   - target:
