@@ -11,6 +11,12 @@ replace=false
 : "${PGHOST:?}" "${POSTGRES_USER:?}" "${POSTGRES_PASSWORD:?}"
 export PGUSER="$POSTGRES_USER" PGPASSWORD="$POSTGRES_PASSWORD" PGDATABASE=template1 PGCONNECT_TIMEOUT=30
 
+# Kubernetes opens the network of a new pod a few seconds after its start.
+for _ in $(seq 60); do
+  pg_isready -q -t 2 && break
+  sleep 1
+done
+
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 tar -C "$work" -xf -

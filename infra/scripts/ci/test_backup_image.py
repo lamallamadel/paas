@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """A backup must restore the same content, and never silently lose data. Needs Docker."""
 import os
+import io
 import re
 import secrets
 import subprocess
+import tarfile
 import tempfile
 import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -119,6 +122,25 @@ class BackupImage(unittest.TestCase):
         broken = self.tool("target", "paas-restore", "--replace", input=plain[: len(plain) // 2], text=False, check=False)
         self.assertNotEqual(broken.returncode, 0)
         self.assertEqual(self.sql("target", CONTENT), self.sql("source", CONTENT))
+
+    def test_waits_for_the_network(self):
+        # Kubernetes opens the network of a new pod a few seconds after its start.
+        archive = io.BytesIO()
+        with tarfile.open(fileobj=archive, mode="w") as tar:
+            for name in ("databases.tsv", "globals.sql"):
+                tar.addfile(tarfile.TarInfo(name))
+            empty = b"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  globals.sql\n"
+            sums = tarfile.TarInfo("SHA256SUMS")
+            sums.size = len(empty)
+            tar.addfile(sums, io.BytesIO(empty))
+        late = {"PGHOST": f"{RUN}-late", "POSTGRES_PASSWORD": "late-pw", "BACKUP_NAME": "late"}
+        with ThreadPoolExecutor() as pool:
+            backup = pool.submit(self.backup, check=False, **late)
+            restore = pool.submit(self.tool, "late", "paas-restore", input=archive.getvalue(), text=False, check=False)
+            time.sleep(3)
+            self.start("late", "-e", "POSTGRES_USER=app", "-e", "POSTGRES_PASSWORD=late-pw", "postgres:16-alpine")
+        self.assertEqual(backup.result().returncode, 0, backup.result().stderr)
+        self.assertEqual(restore.result().returncode, 0, restore.result().stderr)
 
     def test_fails_rather_than_store_a_partial_backup(self):
         for change, message in (({"BACKUP_AGE_RECIPIENT": ""}, "BACKUP_AGE_RECIPIENT is missing"),
