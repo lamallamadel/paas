@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 import tempfile
@@ -13,6 +14,7 @@ from .app_readonly import find_app_contract
 from .project_contract import remove_app_refs_for_app
 from .k8s_runtime import run_kubectl
 from .app_revisions import delete_revisions, get_revision, record_revision
+from .hook_store import delete_hook
 from .contract_registry import delete_contract_record, upsert_contract_file
 from .rollout import failure_text, rendered_workloads, wait_for_rollout
 
@@ -186,6 +188,53 @@ def refresh_app_json(root: Path, app_name: str, *, actor: str | None = None) -> 
     return _rollout_app(root, app_name, restart=True, actor=actor)
 
 
+def announced_image_error(doc: dict[str, Any], image: Any) -> str | None:
+    """A CI can change the version of an app, not replace it with something else."""
+    current = str(doc.get("image", "")).split("@")[0]
+    repository = re.sub(r":[^:/]+$", "", current)
+    if not isinstance(image, str) or not re.fullmatch(r"[^\s@]+@sha256:[0-9a-f]{64}", image):
+        return "image must be pinned by digest, like registry/name@sha256:..."
+    if image.split("@")[0] != repository:
+        return f"the image must come from the same repository: {repository}"
+    return None
+
+
+def _replace_contract(root: Path, contract_path: Path, name: str, yaml_text: str) -> str | None:
+    """Checks the new contract before it replaces the current one. Returns what is wrong."""
+    with tempfile.TemporaryDirectory() as tmp:
+        candidate = Path(tmp) / contract_path.name
+        candidate.write_text(yaml_text, encoding="utf-8")
+        code, stdout, stderr = _validate_app(root, candidate)
+    if code != 0:
+        return _combined(stdout, stderr, "Validation failed")
+    contract_path.write_text(yaml_text, encoding="utf-8")
+    upsert_contract_file(root, "app", name, contract_path)
+    return None
+
+
+def release_app_json(root: Path, app_name: str, *, image: Any = None, actor: str | None = None) -> dict[str, Any]:
+    """Deploys a new version: the image that a CI announces or, without one, a build of the source."""
+    if image is None:
+        built = build_app_json(root, app_name)
+        if built.get("success") is not True:
+            return {**built, "phase": "build"}
+        return _rollout_app(root, app_name, restart=False, actor=actor)
+
+    contract_path = find_app_contract(root, app_name)
+    doc = _load_contract(contract_path)
+    payload = _payload(doc)
+    error = announced_image_error(doc, image)
+    if error:
+        payload["error"] = error
+        return payload
+    refused = _replace_contract(root, contract_path, str(doc["name"]), yaml.safe_dump(
+        {**doc, "image": image}, sort_keys=False, default_flow_style=False))
+    if refused:
+        payload["output"] = refused
+        return payload
+    return _rollout_app(root, app_name, restart=False, actor=actor)
+
+
 def rollback_app_json(root: Path, app_name: str, revision: int, *, actor: str | None = None) -> dict[str, Any]:
     """Deploys the contract of a past deployment again. The data of the app does not change."""
     contract_path = find_app_contract(root, app_name)
@@ -197,16 +246,10 @@ def rollback_app_json(root: Path, app_name: str, revision: int, *, actor: str | 
         return payload
 
     # The rules may have changed since: check before replacing the contract.
-    with tempfile.TemporaryDirectory() as tmp:
-        candidate = Path(tmp) / contract_path.name
-        candidate.write_text(item["yamlText"], encoding="utf-8")
-        code, stdout, stderr = _validate_app(root, candidate)
-    if code != 0:
-        payload["output"] = _combined(stdout, stderr, "Validation failed")
+    refused = _replace_contract(root, contract_path, str(doc["name"]), item["yamlText"])
+    if refused:
+        payload["output"] = refused
         return payload
-
-    contract_path.write_text(item["yamlText"], encoding="utf-8")
-    upsert_contract_file(root, "app", str(doc["name"]), contract_path)
     return _rollout_app(root, app_name, restart=False, actor=actor, restored_from=revision)
 
 
@@ -251,6 +294,9 @@ def delete_app_json(root: Path, app_name: str, *, purge: bool = False) -> dict[s
     if delete_code != 0:
         payload["output"] = payload["output"] or "Delete failed"
         return payload
+
+    # Otherwise the next push would bring the app back.
+    delete_hook(root, str(doc.get("name") or app_name))
 
     if purge:
         contract_name = str(doc.get("name") or app_name)

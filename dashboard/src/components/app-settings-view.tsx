@@ -2,6 +2,7 @@
 
 import type { AppInfo } from "@/lib/types";
 import { usePolled } from "@/lib/use-polled";
+import { DeployHookSection } from "./deploy-hook-section";
 import { DeleteSection } from "./delete-section";
 import { Details, row, Section } from "./detail";
 import { ErrorPanel, LoadingPanel } from "./ui-state";
@@ -58,6 +59,8 @@ export function AppSettingsView({ appName, projectName }: { appName: string; pro
           </li>
         ))}
       </Section>
+
+      <DeployHookSection appName={appName} />
 
       <DeleteSection
         kind="app"

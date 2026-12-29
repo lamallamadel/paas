@@ -200,8 +200,28 @@ source:
   timeoutMinutes: 20                       # 1 à 60
 ```
 
-La construction tourne dans `platform-builds`, jamais dans le projet. Le `Dockerfile` ne voit aucun jeton : une image
-de base privée n'est donc pas encore possible. Le contrat reçoit l'image avec son empreinte.
+La construction tourne dans `platform-builds`, jamais dans le projet. Le `Dockerfile` ne voit aucun jeton. Le contrat
+reçoit l'image avec son empreinte.
+
+Une image de base privée est téléchargée avant, par une étape qui n'exécute rien du projet. Elle doit être fixée par
+son empreinte, sinon la construction échoue avec `UNAUTHORIZED` :
+
+```dockerfile
+FROM ghcr.io/acme/base@sha256:…
+```
+
+Le jeton de lecture est commun à la plateforme : un projet peut utiliser toute image privée que ce jeton peut lire.
+
+## Déploiement automatique
+
+Les paramètres d'une application, dans le dashboard, ouvrent une adresse `/api/hooks/apps/<name>` et donnent son secret,
+affiché une seule fois. Chaque adresse n'agit que sur son application :
+
+- **`source.type: git`** : un push GitHub sur `source.ref` construit puis déploie. Les autres pushs sont ignorés.
+- **sinon** : une CI annonce une image du même dépôt, fixée par son empreinte. Le dashboard affiche la commande.
+
+Une signature fausse, un appel déjà reçu ou trop ancien (5 minutes, ou 3 jours pour un push) est refusé. Une réponse
+`202` signifie que le déploiement est en file d'attente, pas qu'il a réussi : voir la page « Opérations ».
 
 # Resources
 

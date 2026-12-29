@@ -11,6 +11,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 from . import auth
 from .app_build import app_build_status_json
 from .app_contract import app_contract_result_dict, create_app_contract
+from . import app_hooks
 from .app_revisions import list_revisions_json
 from .app_readonly import app_diff_json, app_doctor_json, app_events_json, app_health_json, app_info_json, app_metrics_json, app_status_json, list_apps_json
 from .app_logs import app_logs_follow_process, app_logs_json
@@ -94,6 +95,12 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         path = urlparse(self.path).path
 
+        # Called by GitHub or a CI: the signature of the body replaces the token of a person.
+        called_app = self.match_hook_call_path(path)
+        if called_app is not None:
+            self.handle_hook_call(called_app)
+            return
+
         if not self.authorize_mutation(path):
             return
 
@@ -124,6 +131,11 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
 
         if path == "/v1/projects":
             self.handle_create_project()
+            return
+
+        hook_match = self.match_app_hook_path(path)
+        if hook_match:
+            self.handle_app_hook(*hook_match)
             return
 
         app_operation_match = self.match_app_operation_path(path)
@@ -255,6 +267,9 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
         if path == "/v1/projects":
             return "projects:create", None, name.strip() if name else None
 
+        hook_match = self.match_app_hook_path(path)
+        if hook_match:
+            return "apps:deploy", hook_match[0], None
         app_match = self.match_app_operation_path(path)
         if app_match:
             return auth.OPERATION_PERMISSIONS[f"app.{app_match[1]}"], app_match[0], None
@@ -322,8 +337,21 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             return None, "list"
         if len(parts) == 3 and parts[0] == "v1" and parts[1] == "apps":
             return unquote(parts[2]), "info"
-        if len(parts) == 4 and parts[0] == "v1" and parts[1] == "apps" and parts[3] in {"status", "health", "events", "doctor", "diff", "metrics", "metrics-series", "logs", "manifests", "build", "revisions"}:
+        if len(parts) == 4 and parts[0] == "v1" and parts[1] == "apps" and parts[3] in {"status", "health", "events", "doctor", "diff", "metrics", "metrics-series", "logs", "manifests", "build", "revisions", "hook"}:
             return unquote(parts[2]), parts[3]
+        return None
+
+    def match_hook_call_path(self, path: str) -> str | None:
+        parts = [part for part in path.split("/") if part]
+        if len(parts) == 4 and parts[:3] == ["v1", "hooks", "apps"]:
+            return unquote(parts[3])
+        return None
+
+    def match_app_hook_path(self, path: str) -> tuple[str, bool] | None:
+        """App name, and whether its deployment address is removed."""
+        parts = [part for part in path.split("/") if part]
+        if parts[:2] == ["v1", "apps"] and parts[3:] in (["hook"], ["hook", "delete"]):
+            return unquote(parts[2]), len(parts) == 5
         return None
 
     def match_app_operation_path(self, path: str) -> tuple[str, str] | None:
@@ -547,6 +575,9 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             if view == "revisions":
                 self.write_json(200, list_revisions_json(ROOT_DIR, app_name))
                 return
+            if view == "hook":
+                self.write_json(200, app_hooks.hook_status_json(ROOT_DIR, app_name))
+                return
             if view == "build":
                 self.write_json(200, app_build_status_json(ROOT_DIR, app_name))
                 return
@@ -557,6 +588,42 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             self.write_json(504, {"success": False, "error": "control-plane runtime command timed out"})
         except Exception as exc:
             self.write_json(500, {"success": False, "error": str(exc)})
+
+    def handle_app_hook(self, app_name: str, remove: bool) -> None:
+        try:
+            if remove:
+                app_hooks.delete_hook(ROOT_DIR, app_name)
+                self.write_json(200, {"success": True, **app_hooks.hook_status_json(ROOT_DIR, app_name)})
+            elif self.auth_key is None:
+                self.write_json(503, {"success": False, "error": "authentication is not configured"})
+            else:
+                actor = self.identity.get("name") or self.identity["sub"]
+                self.write_json(201, {"success": True, **app_hooks.create_hook(ROOT_DIR, self.auth_key, app_name, actor)})
+            self.log_message("deployment address app=%r removed=%s actor=%r", app_name, remove, self.identity["sub"])
+        except app_hooks.HookError as exc:
+            self.write_json(exc.status, {"success": False, "error": str(exc)})
+        except (FileNotFoundError, ValueError) as exc:
+            self.write_json(404, {"success": False, "error": str(exc)})
+        except Exception as exc:
+            self.write_json(500, {"success": False, "error": str(exc)})
+
+    def handle_hook_call(self, app_name: str) -> None:
+        try:
+            size = self.headers.get("content-length") or "0"
+            if not size.isdecimal() or int(size) > app_hooks.MAX_BODY:
+                raise app_hooks.HookError(413, "the body is too large")
+            if self.auth_key is None:
+                raise app_hooks.HookError(503, "authentication is not configured")
+            result = app_hooks.receive_call(ROOT_DIR, self.auth_key, app_name, self.headers, self.rfile.read(int(size)))
+            self.log_message("deployment call app=%r result=%r", app_name, result)
+            self.write_json(202 if result["accepted"] else 200, {"success": True, **result})
+        except app_hooks.HookError as exc:
+            self.log_message("deployment call refused app=%r reason=%r", app_name, str(exc))
+            self.write_json(exc.status, {"success": False, "error": str(exc)})
+        except Exception as exc:
+            # Anyone can reach this route: the details stay in the log.
+            self.log_message("deployment call failed app=%r error=%r", app_name, str(exc))
+            self.write_json(500, {"success": False, "error": "the call could not be recorded"})
 
     def handle_app_operation(self, app_name: str, operation: str) -> None:
         try:
