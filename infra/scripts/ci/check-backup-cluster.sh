@@ -135,6 +135,8 @@ grep -q 'is not empty' "$WORK/refusal"
 bash infra/scripts/backup/restore.sh e2e --app notes --key "$WORK/key" --file "$WORK/files" --replace
 kubectl -n project-e2e rollout status deployment/notes --timeout=120s
 [[ "$(note "print(c.execute('SELECT v FROM t').fetchone()[0])")" == precious ]] || { echo "ERROR: the files were not restored" >&2; exit 1; }
+# Its finished pod holds the volume, and nothing owns this copy of the job.
+kubectl -n project-e2e delete job backup-now
 for app in notes reader; do kubectl delete -k "$WORK/$app" --timeout=120s; done
 
 echo "==> Platform database: restored in a temporary server"
