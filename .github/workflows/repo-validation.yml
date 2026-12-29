@@ -162,6 +162,7 @@ jobs:
           bash -n infra/scripts/bootstrap/install-k3s.sh
           bash -n infra/scripts/bootstrap/install-cert-manager.sh
           bash -n infra/scripts/ci/check-tls-cluster.sh
+          bash -n infra/scripts/ci/check-aether-cluster.sh
 
       - name: Check CI scripts syntax
         run: |
