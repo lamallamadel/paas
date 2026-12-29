@@ -5,9 +5,11 @@ Contrat : `infra/platform-contract/staging/aether.project.yaml`. Sept applicatio
 
 ## 1. Images
 
-Lancer le workflow `images` d'`aether-cloud` (`docs/base-images.md` dans ce dépôt). Reporter dans le contrat l'empreinte de
-chaque image, donnée par son résumé : `ghcr.io/lamallamadel/aether-server@sha256:…`. Les étiquettes `sha-…` du contrat
-sont celles des derniers commits au moment de sa rédaction ; **elles n'existent qu'une fois le workflow passé**.
+Le contrat fixe chaque image par son empreinte. Après un changement dans un service, lancer le workflow `images`
+d'`aether-cloud` (`docs/base-images.md` dans ce dépôt), puis reporter dans le contrat les empreintes données par son
+résumé : `ghcr.io/lamallamadel/aether-server@sha256:…`.
+
+Ces images sont privées : le jeton de `PLATFORM_REGISTRY_PULL_CONFIG` (`STAGING.md`) doit pouvoir les lire.
 
 ## 2. Connexion GitHub
 

@@ -1,8 +1,8 @@
 # Aether on the staging of OVHcloud. Only aether-ui is public: it serves the interface and
 # forwards /api, /ws, /v1 and /docs. See docs/operations/AETHER.md before deploying.
 #
-# The images are built by the "images" workflow of aether-cloud. Its summary gives their
-# digests: write them here (name@sha256:...), because a tag can be moved.
+# The images are built by the "images" workflow of aether-cloud, whose summary gives their
+# digests. After each build, write the new ones here: a tag can be moved, a digest cannot.
 name: aether
 displayName: Aether
 description: Aether agent platform
@@ -24,7 +24,7 @@ networkPolicies:
 
 apps:
   - name: aether-governor
-    image: ghcr.io/lamallamadel/aether-governor:sha-fbab3dbc2077
+    image: ghcr.io/lamallamadel/aether-governor@sha256:e32c8ea0fd72c4c15f6601dd3b00b18ff65c5c254172388e9b9b5035502962dd  # sha-fbab3dbc2077
     imagePullSecretName: registry-pull
     port: 3004
     healthPath: /health
@@ -42,7 +42,7 @@ apps:
       port: 3004
 
   - name: aether-judge
-    image: ghcr.io/lamallamadel/aether-judge:sha-5a1714def189
+    image: ghcr.io/lamallamadel/aether-judge@sha256:76ecb712b9707f8455d33b4f5f34a7be856e064abcd5891409f8e8da922aa906  # sha-5a1714def189
     imagePullSecretName: registry-pull
     port: 3003
     healthPath: /health
@@ -60,7 +60,7 @@ apps:
       port: 3003
 
   - name: aether-rag
-    image: ghcr.io/lamallamadel/aether-rag:sha-50184e28d5d0
+    image: ghcr.io/lamallamadel/aether-rag@sha256:060c75583c6629f75ef73a3466e8c51670f84e8148229422af1e1ded1edf1503  # sha-50184e28d5d0
     imagePullSecretName: registry-pull
     port: 3002
     healthPath: /health
@@ -88,7 +88,7 @@ apps:
       port: 3002
 
   - name: aether-mind
-    image: ghcr.io/lamallamadel/aether-mind:sha-b69d354d6d18
+    image: ghcr.io/lamallamadel/aether-mind@sha256:20ead1e017697b6dfffd948fbd1ed8df32315c88cd73d213998963696a1066cc  # sha-b69d354d6d18
     imagePullSecretName: registry-pull
     port: 3001
     healthPath: /health
@@ -121,7 +121,7 @@ apps:
       port: 3001
 
   - name: aether-server
-    image: ghcr.io/lamallamadel/aether-server:sha-7eb171a9ba6e
+    image: ghcr.io/lamallamadel/aether-server@sha256:26b4eb0673cdb8400af9a26c4fb9893f1d9f512f227f8362b74a618e0043d7ef  # sha-7eb171a9ba6e
     imagePullSecretName: registry-pull
     port: 3000
     healthPath: /health
@@ -171,7 +171,7 @@ apps:
       port: 3000
 
   - name: aether-api
-    image: ghcr.io/lamallamadel/aether-api:sha-c4d4d79061ab
+    image: ghcr.io/lamallamadel/aether-api@sha256:caeb455482de71ea02149fbf134fae1e2b3726bde62fe0398d2e109be4318a3e  # sha-c4d4d79061ab
     imagePullSecretName: registry-pull
     port: 4000
     healthPath: /health
@@ -206,7 +206,7 @@ apps:
       port: 4000
 
   - name: aether-ui
-    image: ghcr.io/lamallamadel/aether-ui:sha-9d5321d94476
+    image: ghcr.io/lamallamadel/aether-ui@sha256:841c6bef6f1fb48334ecb12c52900b43309c85a2cb14cae08528b523c58bafe8  # sha-9d5321d94476
     imagePullSecretName: registry-pull
     port: 8080
     healthPath: /
