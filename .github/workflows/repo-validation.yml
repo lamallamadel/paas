@@ -115,6 +115,27 @@ jobs:
       - name: Check environments
         run: python infra/scripts/ci/test_environments.py
 
+      - name: Check HTTPS
+        run: python infra/scripts/ci/test_tls.py
+
+      - name: Check the installation of K3s
+        run: python infra/scripts/ci/test_install_k3s.py
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.14.7
+          terraform_wrapper: false
+
+      # Offline: no account, and nothing is created.
+      - name: Check Terraform
+        run: |
+          terraform fmt -check -recursive infra/terraform
+          cd infra/terraform/environments/staging
+          terraform init -backend=false -input=false -lockfile=readonly
+          terraform validate
+          terraform test
+
       - name: Check platform network flows
         run: python infra/scripts/ci/check-platform-network-flows.py
 
@@ -130,10 +151,9 @@ jobs:
 
       - name: Check bootstrap scripts syntax
         run: |
-          bash -n infra/scripts/bootstrap/load-dev-inventory.sh
-          bash -n infra/scripts/bootstrap/check-dev-connectivity.sh
-          bash -n infra/scripts/bootstrap/install-k3s-dev.sh
-          bash -n infra/scripts/bootstrap/fetch-kubeconfig-dev.sh
+          bash -n infra/scripts/bootstrap/install-k3s.sh
+          bash -n infra/scripts/bootstrap/install-cert-manager.sh
+          bash -n infra/scripts/ci/check-tls-cluster.sh
 
       - name: Check CI scripts syntax
         run: |

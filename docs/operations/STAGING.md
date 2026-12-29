@@ -1,0 +1,124 @@
+# Staging sur OVHcloud
+
+Trois serveurs K3s sur `*.paas.vercite.ai`. **Rien de ce document n'a encore été exécuté chez OVHcloud** :
+le code est testé hors ligne, et l'installation de K3s, les certificats et les sauvegardes sur des clusters jetables.
+
+## Avant de commencer
+
+| À préparer | Pourquoi |
+|---|---|
+| Un projet Public Cloud, et ses prix du jour | les serveurs sont facturés dès leur création |
+| Clés API OVHcloud (`OVH_*`) et fichier `openrc` d'un utilisateur OpenStack (`OS_*`) | Terraform |
+| Un bucket privé et versionné, avec ses clés S3 | état de Terraform, qui contient des secrets |
+| Une clé SSH et votre adresse IP publique | seules adresses admises sur les ports 22 et 6443 |
+| Une clé `age` (`docs/data/BACKUP-POLICY.md`) et un `K3S_TOKEN` (`openssl rand -hex 32`) | **à garder à deux endroits hors du cluster** : sans eux, aucune restauration |
+
+Vérifier dans la console que la région, le modèle de serveur et l'image de `variables.tf` existent.
+
+## 1. Créer les serveurs et les buckets
+
+```bash
+cd infra/terraform/environments/staging
+cp terraform.tfvars.example terraform.tfvars      # à remplir, jamais commité
+cat > staging.tfbackend <<'TXT'
+bucket    = "<bucket de l'état>"
+region    = "gra"
+endpoints = { s3 = "https://s3.gra.io.cloud.ovh.net" }
+TXT
+export AWS_ACCESS_KEY_ID=… AWS_SECRET_ACCESS_KEY=…   # clés du bucket de l'état
+terraform init -backend-config=staging.tfbackend
+terraform plan -out staging.tfplan                   # à relire : il crée des ressources payantes
+terraform apply staging.tfplan
+```
+
+Puis créer l'enregistrement DNS `*.paas.vercite.ai` vers `terraform output -raw entry_address`.
+
+## 2. Installer K3s
+
+Depuis la racine du dépôt :
+
+```bash
+mkdir -p infra/bootstrap
+terraform -chdir=infra/terraform/environments/staging output -json cluster > infra/bootstrap/staging.json
+export PAAS_ENV=staging K3S_TOKEN=…
+bash infra/scripts/bootstrap/install-k3s.sh infra/bootstrap/staging.json
+export KUBECONFIG=$PWD/.kube/paas-staging.yaml
+```
+
+Le script peut être relancé. Les données sont sur un disque séparé, qu'il ne formate que s'il est vide.
+
+## 3. Saisir les secrets
+
+`terraform output -json infisical` donne les valeurs du stockage, sous leur nom dans Infisical (environnement
+`staging`). Les autres noms sont dans `infra/secrets/catalog.staging.yaml`. Tous les secrets sont neufs.
+
+```bash
+kubectl apply -f infra/k3s/projects/platform-shared/namespace.yaml -f infra/k3s/projects/platform-dashboard/namespace.yaml
+bash infra/scripts/secrets/sync-all-from-catalog.sh
+```
+
+Créer aussi `ghcr-pull-secret` dans ces deux namespaces (`SECRETS-PROVISIONING-DEV.md`), avec un jeton limité à
+la lecture des paquets.
+
+## 4. Certificats
+
+```bash
+bash infra/scripts/bootstrap/install-cert-manager.sh
+bash infra/scripts/deploy/apply-project.sh platform-certificates
+```
+
+Essayer d'abord le serveur de test de Let's Encrypt, dont les quotas sont larges :
+
+```bash
+kubectl apply -f - <<'TXT'
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata: {name: essai, namespace: default}
+spec:
+  secretName: essai-tls
+  dnsNames: [essai.paas.vercite.ai]
+  issuerRef: {kind: ClusterIssuer, name: letsencrypt-test}
+TXT
+kubectl wait certificate/essai --for=condition=Ready --timeout=180s
+kubectl delete certificate/essai secret/essai-tls
+```
+
+## 5. Déployer
+
+D'abord, mettre à jour les étiquettes `sha-…` des surcouches `infra/k3s/environments/staging/` avec les images du
+dernier commit de `master` : `sha-92c0b70` range les sauvegardes dans des dossiers que le bucket ne nettoie pas et
+que `restore.sh` ne lit pas.
+
+```bash
+bash infra/scripts/deploy/apply-project.sh platform-shared       # PostgreSQL, sauvegarde, Keycloak
+bash infra/scripts/deploy/apply-project.sh platform-dashboard    # dashboard et control plane
+kubectl get certificates -A
+```
+
+Ensuite, avant d'y mettre de vraies données :
+1. lancer les scripts `infra/scripts/ci/check-platform-dashboard-*.sh` ;
+2. créer, puis supprimer une application jetable depuis le dashboard ;
+3. lancer une sauvegarde et la restaurer ailleurs avec `restore-drill.sh` ;
+4. vérifier de l'extérieur que seuls les ports 80 et 443 répondent.
+
+## Remplacer un serveur
+
+`terraform apply -replace='openstack_compute_instance_v2.node["worker-1"]'`, puis relancer `install-k3s.sh`. Le
+serveur garde ses adresses, son disque et son nom. Sa clé SSH change : `ssh-keygen -R <adresse>` avant de le joindre.
+
+## Restaurer l'état de K3s
+
+K3s envoie un instantané toutes les 6 h dans le bucket `…-etcd`. Il contient les objets Kubernetes, **pas les
+données des volumes**. Sur le serveur de contrôle, après y avoir copié le fichier :
+
+```bash
+sudo systemctl stop k3s
+sudo k3s server --cluster-reset --cluster-reset-restore-path=<fichier>   # K3S_TOKEN d'origine exigé
+sudo systemctl start k3s
+```
+
+## Limites
+
+- Un seul serveur de contrôle : s'il tombe, le site est coupé jusqu'à son remplacement.
+- Un volume reste lié au serveur qui l'a créé.
+- L'alerte de dépense prévient, elle n'arrête rien.

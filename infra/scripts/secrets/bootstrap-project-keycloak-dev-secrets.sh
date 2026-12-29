@@ -60,5 +60,5 @@ PY
 
 rm -f "$TMP_FRAGMENT"
 
-bash infra/scripts/secrets/validate-catalog-invariants.sh "$CATALOG"
+PAAS_ENV=dev bash infra/scripts/secrets/validate-catalog-invariants.sh "$CATALOG"
 echo "OK: project keycloak dev secrets bootstrapped into $CATALOG"

@@ -202,23 +202,24 @@ class Secrets(unittest.TestCase):
                   if i["namespace"].startswith("platform-") and "mappings" in i}
         # The dev cluster is thrown away: nothing is saved outside of it.
         needed |= {(namespace, "paas-backup-storage") for namespace in ("platform-shared", "platform-dashboard")}
+        needed.add(("kube-system", "k3s-etcd-snapshot-s3-config"))
         self.assertEqual({(i["namespace"], i["secretName"]) for i in catalog["secrets"]}, needed)
 
 
 class DeployScripts(unittest.TestCase):
-    def run_script(self, *command, cluster="", env_name=None):
+    def run_script(self, *command, cluster="", env_name=None, secret="value"):
         with tempfile.TemporaryDirectory() as tmp:
             log, stub = Path(tmp, "log"), Path(tmp, "kubectl")
             log.touch()
             stub.write_text('#!/bin/sh\necho "$@" >> "$STUB_LOG"\n'
                             'case "$*" in *paas-environment*) printf %s "$STUB_CLUSTER";; esac\n')
             stub.chmod(0o755)
-            Path(tmp, "infisical").write_text('#!/bin/sh\necho value\n')
+            Path(tmp, "infisical").write_text('#!/bin/sh\nprintf "\\ninfisical %s\\n" "$*" >> "$STUB_LOG"\necho "$STUB_SECRET"\n')
             Path(tmp, "infisical").chmod(0o755)
             config = Path(tmp, "cluster.yaml")
             config.touch()
             env = {**os.environ, "PATH": f"{tmp}:{os.environ['PATH']}", "KUBECONFIG": str(config), "HOME": tmp,
-                   "STUB_LOG": str(log), "STUB_CLUSTER": cluster}
+                   "STUB_LOG": str(log), "STUB_CLUSTER": cluster, "STUB_SECRET": secret}
             env.pop("PAAS_ENV", None)
             if env_name:
                 env["PAAS_ENV"] = env_name
@@ -228,7 +229,27 @@ class DeployScripts(unittest.TestCase):
     COMMANDS = (["infra/scripts/deploy/apply-project.sh", "platform-shared"],
                 ["infra/scripts/deploy/apply-all-projects.sh"],
                 ["infra/scripts/deploy/refresh-project.sh", "platform-shared"],
-                ["infra/scripts/secrets/sync-all-from-catalog.sh"])
+                ["infra/scripts/secrets/sync-all-from-catalog.sh"],
+                ["infra/scripts/secrets/sync-infisical-secret.sh", "platform-shared", "example", "KEY=NAME"])
+
+    def test_secrets_come_from_the_same_environment(self):
+        # Without --env, Infisical answers with the values of dev.
+        for command in self.COMMANDS[3:]:
+            with self.subTest(command=command):
+                code, output, calls = self.run_script(*command, cluster="staging", env_name="staging")
+                self.assertEqual(code, 0, output)
+                reads = [c for c in calls.splitlines() if c.startswith("infisical ")]
+                self.assertTrue(reads)
+                self.assertEqual([c for c in reads if "--env staging" not in c], [])
+
+    def test_a_missing_secret_stops_the_sync(self):
+        # Infisical says nothing and succeeds when a secret does not exist.
+        for command in self.COMMANDS[3:]:
+            with self.subTest(command=command):
+                code, output, calls = self.run_script(*command, cluster="staging", env_name="staging", secret="")
+                self.assertNotEqual(code, 0)
+                self.assertIn("not found in Infisical", output)
+                self.assertNotIn("create secret", calls)
 
     def test_environment_is_mandatory(self):
         for command in self.COMMANDS:

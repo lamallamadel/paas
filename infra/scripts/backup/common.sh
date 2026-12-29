@@ -15,7 +15,9 @@ store() {
       -e RCLONE_CONFIG_STORE_SECRET_ACCESS_KEY "$BACKUP_IMAGE" rclone "$@"
 }
 
-list_backups() { store lsf --recursive --files-only "store:$BACKUP_S3_BUCKET/$1" | sort; }
+list_backups() {
+  store lsf --recursive --files-only --include "/daily/$1/**" --include "/weekly/$1/**" "store:$BACKUP_S3_BUCKET" | sort
+}
 
 # Downloads the backup $2 of $1, or the last one, in the file $3.
 fetch_backup() {
@@ -24,8 +26,8 @@ fetch_backup() {
     backup="$(list_backups "$1" | grep '^daily/' | tail -n 1)" || true
     [[ -n "$backup" ]] || { echo "ERROR: no backup of $1" >&2; return 1; }
   fi
-  echo "==> Downloading $1/$backup" >&2
-  store cat "store:$BACKUP_S3_BUCKET/$1/$backup" > "$3"
+  echo "==> Downloading $backup" >&2
+  store cat "store:$BACKUP_S3_BUCKET/$backup" > "$3"
 }
 
 # The private key stays on this machine, and the decrypted data is never written on its disk.

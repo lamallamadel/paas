@@ -17,7 +17,8 @@ Ce flux couvre :
 - bootstrap K3s déjà réconcilié
 
 Référence :
-- `docs/operations/CLUSTER-BOOTSTRAP-DEV.md`
+- `infra/scripts/dev/up.sh` pour le cluster local
+- `docs/operations/STAGING.md` pour le staging
 
 ## Scripts disponibles
 

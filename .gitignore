@@ -12,13 +12,14 @@ kubeconfig
 **/*.tfstate
 **/*.tfstate.backup
 **/*.tfplan
+*.tfbackend
 crash.log
 
 # generic local/env noise
 *.log
 .DS_Store
 
-infra/bootstrap/*.env
+infra/bootstrap/
 
 # local Infisical context
 .infisical.json

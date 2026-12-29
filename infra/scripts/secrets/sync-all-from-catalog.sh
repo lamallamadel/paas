@@ -60,7 +60,7 @@ PY
 
   while IFS='=' read -r k v; do
     [[ -z "$k" || -z "$v" ]] && continue
-    secret_value="$(infisical secrets get "$v" --plain | tail -n 1)"
+    secret_value="$(read_secret "$v")"
     args+=(--from-literal="${k}=${secret_value}")
   done < <(python3 - <<'PY' "$mappings_json"
 import json, sys

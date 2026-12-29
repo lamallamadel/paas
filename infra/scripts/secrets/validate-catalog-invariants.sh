@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-CATALOG="${1:-infra/secrets/catalog.dev.yaml}"
+: "${PAAS_ENV:?No environment selected, set PAAS_ENV to dev or staging}"
+source "$(dirname "${BASH_SOURCE[0]}")/../deploy/environment.sh"
+CATALOG="${1:-$(environment_value secretsCatalog)}"
 
 if [[ ! -f "$CATALOG" ]]; then
   echo "ERROR: catalog not found: $CATALOG" >&2
@@ -82,10 +84,10 @@ PY
 
 echo "==> validating platform-shared invariants"
 
-pg_user="$(infisical secrets get "$pg_user_key" --plain | tail -n 1)"
-pg_pass="$(infisical secrets get "$pg_pass_key" --plain | tail -n 1)"
-kc_user="$(infisical secrets get "$kc_user_key" --plain | tail -n 1)"
-kc_pass="$(infisical secrets get "$kc_pass_key" --plain | tail -n 1)"
+pg_user="$(read_secret "$pg_user_key")"
+pg_pass="$(read_secret "$pg_pass_key")"
+kc_user="$(read_secret "$kc_user_key")"
+kc_pass="$(read_secret "$kc_pass_key")"
 
 fail=0
 

@@ -80,7 +80,7 @@ class BackupImage(unittest.TestCase):
 
     def test_restores_the_same_content(self):
         sent = self.backup().stdout
-        path = "/data/backups/" + re.search(r"sent (platform/daily/\S+)", sent).group(1)
+        path = "/data/backups/" + re.search(r"sent (daily/platform/\S+)", sent).group(1)
         self.assertIn(path, self.stored())
         encrypted = docker("exec", f"{RUN}-s3", "cat", path, text=False).stdout
         self.assertTrue(encrypted.startswith(b"age-encryption.org/"))

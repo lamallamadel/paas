@@ -78,6 +78,12 @@ jobs:
       - name: Run again on the existing cluster
         run: bash infra/scripts/dev/up.sh
 
+      # Last: it moves the entry of the cluster to HTTPS.
+      - name: Get a certificate and visit an app in HTTPS
+        run: |
+          export KUBECONFIG="$PWD/.kube/paas-dev.yaml" PAAS_ENV=dev
+          bash infra/scripts/ci/check-tls-cluster.sh
+
       - name: Diagnostics
         if: failure()
         run: |

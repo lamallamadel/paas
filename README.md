@@ -89,7 +89,7 @@ Le repo ne doit pas contenir :
 
 1. `docs/operations/REPO-STATUS.md`
 2. `docs/operations/DEPLOYMENT-RUNBOOK-DEV.md`
-3. `docs/operations/CLUSTER-BOOTSTRAP-DEV.md`
+3. `docs/operations/STAGING.md`
 4. `docs/operations/POST-BOOTSTRAP-DEV.md`
 5. `docs/operations/SMOKE-TESTS-DEV.md`
 6. `docs/operations/DNS-AND-INGRESS-DEV.md`
