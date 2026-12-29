@@ -1,0 +1,7 @@
+# K3s on OVHcloud servers (ADR-0014).
+name: staging
+domain: paas.vercite.ai
+scheme: https
+# Private address reserved for the control-plane server: Terraform must use the same one.
+kubeApiAddress: 10.30.0.10
+secretsCatalog: infra/secrets/catalog.staging.yaml

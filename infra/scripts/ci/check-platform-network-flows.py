@@ -25,8 +25,6 @@ GRAFANA = ("platform-observability", "grafana")
 PROMTAIL = ("platform-observability", "promtail")
 TRAEFIK = ("kube-system", "traefik")
 TENANT = ("project-example", "example")
-# Service IP, then the address behind it: policies may be evaluated after DNAT.
-KUBE_API = (("10.43.0.1", 443), ("10.20.1.1", 6443))
 
 REQUIRED = [
     (TRAEFIK, DASHBOARD, 3000),
@@ -40,7 +38,6 @@ REQUIRED = [
     (GRAFANA, PROMETHEUS, 9090),
     (GRAFANA, LOKI, 3100),
     (PROMTAIL, LOKI, 3100),
-    *[(src, ip, port) for src in (CONTROL_PLANE, WORKER, PROMTAIL) for ip, port in KUBE_API],
 ]
 FORBIDDEN = [
     (TENANT, CONTROL_PLANE, 8787),
@@ -48,15 +45,21 @@ FORBIDDEN = [
     (TENANT, POSTGRES, 5432),
     (TENANT, PROMETHEUS, 9090),
     (TENANT, LOKI, 3100),
-    *[(DASHBOARD, ip, port) for ip, port in KUBE_API if port == 6443],
 ]
 
 
-def load():
+def api_flows(address):
+    # Service IP, then the address behind it: policies may be evaluated after DNAT.
+    api = (("10.43.0.1", 443), (address, 6443))
+    return ([(src, ip, port) for src in (CONTROL_PLANE, WORKER, PROMTAIL) for ip, port in api],
+            [(DASHBOARD, address, 6443)])
+
+
+def load(root):
     policies, labels = [], {}
     for project in PROJECTS:
         rendered = subprocess.run(
-            ["kubectl", "kustomize", str(ROOT / "infra/k3s/projects" / project)],
+            ["kubectl", "kustomize", str(root / project)],
             check=True, capture_output=True, text=True,
         ).stdout
         for doc in filter(None, yaml.safe_load_all(rendered)):
@@ -119,8 +122,11 @@ def side_allows(policies, labels, direction, local, remote, port):
     return False
 
 
-def main():
-    policies, workloads = load()
+def check(environment, root):
+    policies, workloads = load(root)
+    address = yaml.safe_load((ROOT / f"infra/environments/{environment}.yaml").read_text())["kubeApiAddress"]
+    api_required, api_forbidden = api_flows(address)
+    required, forbidden = REQUIRED + api_required, FORBIDDEN + api_forbidden
 
     def labels(endpoint):
         if endpoint in workloads:
@@ -130,7 +136,7 @@ def main():
         raise KeyError(f"workload not found in rendered manifests: {endpoint}")
 
     failures = 0
-    for flows, expected in ((REQUIRED, True), (FORBIDDEN, False)):
+    for flows, expected in ((required, True), (forbidden, False)):
         for src, dst, port in flows:
             egress = side_allows(policies, labels, "Egress", src, dst, port)
             ingress = side_allows(policies, labels, "Ingress", dst, src, port)
@@ -138,12 +144,18 @@ def main():
                 failures += 1
                 show = lambda e: e if isinstance(e, str) else "/".join(e)
                 want = "must be allowed" if expected else "must be blocked"
-                print(f"FAIL {show(src)} -> {show(dst)}:{port} {want} (egress={egress}, ingress={ingress})")
+                print(f"FAIL {environment}: {show(src)} -> {show(dst)}:{port} {want} (egress={egress}, ingress={ingress})")
+    if not failures:
+        print(f"OK {environment}: {len(required)} required flows allowed, {len(forbidden)} forbidden flows blocked.")
+    return failures
+
+
+def main():
+    failures = (check("dev", ROOT / "infra/k3s/projects")
+                + check("staging", ROOT / "infra/k3s/environments/staging"))
     if failures:
         print(f"\n{failures} network flow(s) do not match expectations.", file=sys.stderr)
-        return 1
-    print(f"OK: {len(REQUIRED)} required flows allowed, {len(FORBIDDEN)} forbidden flows blocked.")
-    return 0
+    return 1 if failures else 0
 
 
 if __name__ == "__main__":

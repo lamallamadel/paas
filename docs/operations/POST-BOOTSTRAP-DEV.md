@@ -50,6 +50,8 @@ Aucun cluster n’est choisi par défaut. Il faut l’indiquer, au choix :
 
 Sans cela, les scripts s’arrêtent avec `No cluster selected`.
 
+Les scripts qui appliquent des manifests ou des secrets exigent aussi `PAAS_ENV` (`dev` ou `staging`), qui doit correspondre au nom enregistré dans le cluster (voir `infra/k3s/environments/README.md`).
+
 ## Typical dev flow
 
 ### 1. Reconcile all

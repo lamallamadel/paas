@@ -11,7 +11,10 @@ if [[ ! -f "$KUBECONFIG_PATH" ]]; then
   exit 1
 fi
 
-mapfile -t PROJECTS < <(find infra/k3s/projects -mindepth 2 -maxdepth 2 -type f -name kustomization.yaml | sort | xargs -r -n1 dirname | xargs -r -n1 basename)
+source infra/scripts/deploy/environment.sh
+require_environment "$KUBECONFIG_PATH"
+
+mapfile -t PROJECTS < <(environment_projects)
 
 if [[ ${#PROJECTS[@]} -eq 0 ]]; then
   echo "ERROR: no projects found" >&2

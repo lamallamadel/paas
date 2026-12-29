@@ -45,6 +45,8 @@ spec:
                 -e "s|__PAAS_AUDITOR_PASSWORD__|$PAAS_AUDITOR_PASSWORD|g" \
                 -e "s|__PAAS_VIEWER_PASSWORD__|$PAAS_VIEWER_PASSWORD|g" \
                 -e "s|__PAAS_DASHBOARD_CLIENT_SECRET__|$PAAS_DASHBOARD_CLIENT_SECRET|g" \
+                -e "s|__PAAS_DASHBOARD_URL__|$PAAS_DASHBOARD_URL|g" \
+                -e "s|__PAAS_LOCAL_DASHBOARD_URL__|$PAAS_LOCAL_DASHBOARD_URL|g" \
                 /config/realm-paas.json > "$RENDERED_REALM"
 
               echo "== check realm =="
@@ -65,6 +67,11 @@ spec:
           env:
             - name: HOME
               value: /tmp
+            - name: PAAS_DASHBOARD_URL
+              value: http://dashboard.dev.local
+            # Dashboard started on a workstation with "npm run dev".
+            - name: PAAS_LOCAL_DASHBOARD_URL
+              value: http://localhost:3000
             - name: KEYCLOAK_ADMIN
               valueFrom:
                 secretKeyRef:

@@ -18,6 +18,7 @@ if [[ $# -lt 1 ]]; then
   echo "Usage: bash infra/scripts/deploy/apply-project.sh <project-dir-or-contract> [kubeconfig-path] [--force]" >&2
   echo "  Accepts a kustomize project dir name (infra/k3s/projects/<name>)" >&2
   echo "  or a .project.yaml contract file path." >&2
+  echo "  PAAS_ENV must name the environment of the cluster: dev or staging." >&2
   exit 1
 fi
 
@@ -28,6 +29,9 @@ if [[ ! -f "$KUBECONFIG_PATH" ]]; then
   echo "ERROR: kubeconfig not found: $KUBECONFIG_PATH" >&2
   exit 1
 fi
+
+source infra/scripts/deploy/environment.sh
+require_environment "$KUBECONFIG_PATH"
 
 # Detect mode: project.yaml contract vs legacy kustomize directory
 if [[ "$PROJECT_INPUT" == *.project.yaml ]]; then
@@ -72,7 +76,7 @@ if [[ "$PROJECT_INPUT" == *.project.yaml ]]; then
 else
   # --- Legacy kustomize directory deployment ---
   PROJECT_NAME="$PROJECT_INPUT"
-  PROJECT_DIR="infra/k3s/projects/${PROJECT_NAME}"
+  PROJECT_DIR="$(environment_project_dir "$PROJECT_NAME")"
 
   if [[ ! -d "$PROJECT_DIR" ]]; then
     echo "ERROR: project directory not found: $PROJECT_DIR" >&2

@@ -110,7 +110,7 @@ class ClusterSelection(unittest.TestCase):
                             ["infra/scripts/paas/paas.sh", "restart", APP],
                             ["infra/scripts/paas/paas.sh", "deploy", APP, "--output", "json"]):
                 with self.subTest(command=command):
-                    _, calls, _ = run(["bash", *command], KUBECONFIG=chosen.name)
+                    _, calls, _ = run(["bash", *command], KUBECONFIG=chosen.name, PAAS_ENV="dev")
                     self.assertEqual({c[1] for c in calls}, {chosen.name})
 
     def test_control_plane_never_guesses_a_cluster(self):

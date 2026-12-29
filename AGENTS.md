@@ -104,8 +104,9 @@ python3 infra/scripts/ci/check-projects-structure.py
 python3 infra/scripts/ci/check-secret-governance.py
 bash infra/scripts/ci/check-kustomize-builds.sh
 
-# Cluster selection
+# Cluster and environment selection
 python3 infra/scripts/ci/test_cluster_selection.py
+python3 infra/scripts/ci/test_environments.py
 
 # Shell syntax checks
 bash -n infra/scripts/deploy/apply-project.sh
@@ -139,6 +140,7 @@ kubectl get nodes -o wide
 For project deployment and validation:
 
 ```bash
+export KUBECONFIG=<path> PAAS_ENV=dev
 bash infra/scripts/deploy/apply-project.sh <project-name>
 bash infra/scripts/deploy/validate-project.sh <project-name>
 ```
@@ -156,6 +158,7 @@ bash infra/scripts/paas/paas.sh deploy <contract.app.yaml>
 - `check-projects-structure.py` emits warnings for `platform-observability` and `platform-shared` (profile not recognized as app or gateway) — this is expected and not a failure.
 - `check-yaml.py` only parses YAML under `infra/k3s/**` and `.github/workflows/**`; it does **not** validate Markdown docs or arbitrary YAML outside those roots.
 - `check-forbidden-tracked-files.sh` fails if tracked files include `.kube/`, `.terraform/`, `*.tfstate`, or `kubeconfig*` artifacts.
+- `PAAS_ENV` (`dev` or `staging`) is mandatory for the scripts that apply manifests or secrets, and must match the `kube-system/paas-environment` ConfigMap of the cluster.
 - Cluster scripts fail with "No cluster selected" when no kubeconfig is given.
 - `validate-project.sh` expects ingress HTTP `401` for `project-ghost-registry` and `project-ghost-deployments`; other projects default to HTTP `200`.
 - Several smoke scripts use fixed local ports and `/tmp`, so failures can come from local port conflicts rather than repo regressions.

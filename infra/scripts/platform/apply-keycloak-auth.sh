@@ -83,6 +83,15 @@ print(match.group(1) if match else "")
 PY
 )"
 
+if [[ -z "$DRY_RUN" ]]; then
+  source infra/scripts/deploy/environment.sh
+  require_environment "$KUBECONFIG"
+  if [[ "$PAAS_ENV" != dev ]]; then
+    echo "ERROR: this manifest holds the dev addresses, use: bash infra/scripts/deploy/apply-project.sh platform-shared" >&2
+    exit 1
+  fi
+fi
+
 echo "Applying Keycloak auth deployment"
 echo "namespace:       ${NAMESPACE}"
 echo "deployment:      ${DEPLOYMENT}"

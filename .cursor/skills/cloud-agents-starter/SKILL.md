@@ -21,7 +21,7 @@ Utiliser ce skill en premier quand un agent Cloud doit:
    - récupérer le kubeconfig:
        bash infra/scripts/bootstrap/fetch-kubeconfig-dev.sh infra/bootstrap/<cluster>.env
    - exporter kubeconfig pour la session:
-       export KUBECONFIG="$PWD/.kube/<cluster>.yaml"
+       export KUBECONFIG="$PWD/.kube/<cluster>.yaml" PAAS_ENV=dev
    - sanity check:
        kubectl get nodes -o wide
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import re
 import tempfile
 from dataclasses import dataclass, replace
@@ -63,7 +64,8 @@ def build_app_contract_dict(input_data: dict[str, Any]) -> dict[str, Any]:
         namespace = resolve_project_namespace(Path(str(input_data.get("_root"))), project_name)
     if not namespace:
         namespace = f"project-{name}"
-    host = _string(input_data, "host", f"{name}.dev.local").strip() or f"{name}.dev.local"
+    default_host = f"{name}.{os.environ.get('PAAS_DOMAIN') or 'dev.local'}"
+    host = _string(input_data, "host", default_host).strip() or default_host
 
     image = _string(input_data, "image", "").strip()
     if source_type == "git":

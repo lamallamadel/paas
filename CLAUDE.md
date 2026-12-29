@@ -91,6 +91,7 @@ Complete local commands listed in `AGENTS.md` lines 106–132.
 ### Cluster Operations
 
 ```bash
+export KUBECONFIG=<path> PAAS_ENV=dev
 bash infra/scripts/deploy/apply-project.sh <project-name>
 bash infra/scripts/deploy/validate-project.sh <project-name>
 bash infra/scripts/deploy/reconcile-dev.sh          # full cluster reconciliation
@@ -113,6 +114,8 @@ Project contracts can contain nested app definitions and service configurations 
 
 - `terraform/` — empty until the OVHcloud staging environment is described (ADR-0014)
 - `k3s/base/` — platform primitives (policies, resource limits)
+- `environments/` — settings of dev and staging (domain, API address, secret catalog)
+- `k3s/environments/` — Kustomize overlays for everything that differs from dev
 - `k3s/projects/` — per-project Kubernetes manifests (platform-shared, platform-observability, platform-dashboard, project-pilot, project-ghost-registry, project-ghost-deployments, ghost-gateway, _template)
 - `platform-contract/` — contract schemas, renderers (Python), examples
 - `platform-auth/` — Keycloak realm configuration
@@ -151,7 +154,7 @@ Project contracts can contain nested app definitions and service configurations 
 
 ### Domain Convention
 
-All dev hostnames use `*.dev.local` per ADR-0006 (e.g., `dashboard.dev.local`, `auth.dev.local`, `pilot.dev.local`).
+Staging uses `*.paas.vercite.ai` (ADR-0014): never hardcode a domain, read `PAAS_DOMAIN`. All dev hostnames use `*.dev.local` per ADR-0006 (e.g., `dashboard.dev.local`, `auth.dev.local`, `pilot.dev.local`).
 
 ## Non-Obvious Caveats
 
@@ -160,6 +163,7 @@ All dev hostnames use `*.dev.local` per ADR-0006 (e.g., `dashboard.dev.local`, `
 - `check-forbidden-tracked-files.sh` fails if `.kube/`, `.terraform/`, `*.tfstate`, or `kubeconfig*` are tracked
 - `validate-project.sh` expects HTTP 401 for ghost-registry/ghost-deployments, 200 for others
 - No command guesses its cluster: pass a kubeconfig path or set `KUBECONFIG`. The personal `kubectl` configuration is never used silently (checked by `infra/scripts/ci/test_cluster_selection.py`). Never commit a kubeconfig
+- `PAAS_ENV` (`dev` or `staging`) is mandatory for the scripts that apply manifests or secrets, and must match the `kube-system/paas-environment` ConfigMap of the cluster
 - Bootstrap scripts take the inventory file as argument (`infra/bootstrap/inventory.env.example`); real inventories stay untracked
 - The Go CLI has no yaml library — it parses YAML line-by-line. When modifying contract structure, verify both the Python validators/renderers and the Go CLI parser handle the changes
 - Dashboard API routes run server-side and call `paas.sh` via `spawnSync` — the dashboard container must have bash, python3, kubectl, and the infra scripts available
