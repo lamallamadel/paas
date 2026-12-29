@@ -12,4 +12,6 @@ export async function login(page: Page) {
   await page.fill("#username", "paas-admin");
   await page.fill("#password", password);
   await page.click("#kc-login");
+  // The session only exists once Keycloak has sent the browser back.
+  await expect(page).toHaveURL((url) => url.pathname === "/", { timeout: 20_000 });
 }

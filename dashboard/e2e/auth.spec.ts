@@ -29,14 +29,6 @@ test.describe("Authentication flow", () => {
     // 5. Logout
     await page.goto(baseURL + "/api/auth/federated-logout");
     
-    // Keycloak might show a logout confirmation page
-    if (page.url().includes("/protocol/openid-connect/logout")) {
-        const confirmButton = page.locator('input[type="submit"], button#kc-logout, text=Logout, text=Déconnexion');
-        if (await confirmButton.isVisible()) {
-            await confirmButton.click();
-        }
-    }
-    
     // 6. Should be redirected back to /login safely
     await expect(page).toHaveURL(baseURL + "/login", { timeout: 15000 });
   });

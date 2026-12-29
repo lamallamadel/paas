@@ -150,7 +150,7 @@ data:
             "__PAAS_DASHBOARD_URL__/api/auth/callback/keycloak"
           ],
           "attributes": {
-            "post.logout.redirect.uris": "__PAAS_LOCAL_DASHBOARD_URL__/api/auth/callback/keycloak*##__PAAS_DASHBOARD_URL__/api/auth/callback/keycloak*"
+            "post.logout.redirect.uris": "__PAAS_LOCAL_DASHBOARD_URL__/login##__PAAS_DASHBOARD_URL__/login"
           },
           "webOrigins": [
             "__PAAS_LOCAL_DASHBOARD_URL__",
