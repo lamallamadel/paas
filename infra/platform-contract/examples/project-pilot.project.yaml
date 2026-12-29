@@ -26,14 +26,6 @@ networkPolicies:
   allowDns: true
   allowFromTraefik: true
 
-services:
-  postgres:
-    mode: shared
-    shared:
-      host: postgres.platform-shared.svc
-      database: pilot
-      secretName: pilot-db-credentials
-
 telemetry:
   metrics: true
   logs: true

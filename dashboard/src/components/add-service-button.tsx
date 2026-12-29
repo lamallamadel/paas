@@ -13,19 +13,14 @@ import { primaryButton, secondaryButton, SERVICES } from "./detail";
 import { Dialog } from "./dialog";
 import { OperationSummary } from "./operation-summary";
 
-const MODES = [
-  { value: "dedicated", label: "Dédié", description: "Une instance pour ce projet, avec son propre stockage" },
-  { value: "shared", label: "Partagé", description: "L’instance commune de la plateforme" },
-];
-
 const SIZES = [
   { value: "small", label: "Petite", description: "Jusqu’à 0,5 CPU et 512 Mi" },
   { value: "medium", label: "Moyenne", description: "Jusqu’à 1 CPU et 1 Gi" },
   { value: "large", label: "Grande", description: "Jusqu’à 2 CPU et 2 Gi" },
 ];
 
-/** Services without a dedicated instance, and what the project gets instead. */
-const SHARED_ONLY: Record<string, string> = {
+/** Services that run outside the project, and what it gets there. The others get their own instance. */
+const HOSTED: Record<string, string> = {
   keycloak: "Le projet reçoit son propre realm sur le Keycloak de la plateforme.",
   s3: "Le projet utilise son propre bucket chez OVHcloud. Le bucket et ses clés d’accès doivent être créés séparément.",
 };
@@ -42,7 +37,6 @@ export function AddServiceButton({
   const { data: session } = useSession();
   const [open, setOpen] = useState(false);
   const [service, setService] = useState("");
-  const [chosenMode, setMode] = useState("dedicated");
   const [size, setSize] = useState("small");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -51,14 +45,13 @@ export function AddServiceButton({
   const available = Object.entries(SERVICES)
     .filter(([name]) => !existingServices.includes(name))
     .map(([value, { label, description }]) => ({ value, label, description }));
-  const mode = service in SHARED_ONLY ? "shared" : chosenMode;
+  const mode = service in HOSTED ? "shared" : "dedicated";
 
   if (!canPerformAction("service:add", session?.roles) || available.length === 0) return null;
 
   function close() {
     setOpen(false);
     setService("");
-    setMode("dedicated");
     setSize("small");
     setError(null);
     setOperation(null);
@@ -105,10 +98,10 @@ export function AddServiceButton({
       <Dialog open={open} title="Ajouter un service" onClose={close}>
         <form onSubmit={submit} className="mt-5 space-y-6">
           <Choices legend="Service" name="service" options={available} value={service} onChange={setService} />
-          {service in SHARED_ONLY ? (
-            <p className="text-sm text-[var(--color-text-muted)]">{SHARED_ONLY[service]}</p>
-          ) : (
-            service && <Choices legend="Mode" name="mode" columns="sm:grid-cols-2" options={MODES} value={mode} onChange={setMode} />
+          {service && (
+            <p className="text-sm text-[var(--color-text-muted)]">
+              {HOSTED[service] ?? "Le projet reçoit sa propre instance, avec son stockage. Les autres projets n’y ont pas accès."}
+            </p>
           )}
           {service && mode === "dedicated" && (
             <Choices legend="Taille" name="size" columns="sm:grid-cols-3" options={SIZES} value={size} onChange={setSize} />

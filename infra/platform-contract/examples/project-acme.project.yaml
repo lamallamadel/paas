@@ -63,7 +63,7 @@ services:
         type: local
         path: infra/platform-auth/themes/acme-theme
     shared:
-      host: keycloak.platform-shared.svc
+      host: auth.platform-shared.svc
       secretName: acme-keycloak-credentials
     clients:
       - clientId: acme-storefront

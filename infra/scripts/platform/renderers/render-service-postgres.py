@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render Postgres service manifests for a project (shared or dedicated)."""
+"""Render Postgres service manifests for a project (dedicated instance)."""
 import sys
 from pathlib import Path
 
@@ -19,7 +19,7 @@ out_dir = Path(sys.argv[2]).resolve()
 pg = (project.get("services") or {}).get("postgres") or {}
 mode = pg.get("mode", "none")
 
-if mode == "none":
+if mode != "dedicated":
     sys.exit(0)
 
 project_name = project["name"]
@@ -27,34 +27,7 @@ scope = project.get("scope", "project")
 ns_override = (project.get("namespace") or {}).get("name")
 namespace = ns_override or (f"platform-{project_name}" if scope == "platform" else f"project-{project_name}")
 
-if mode == "shared":
-    shared = pg.get("shared", {})
-    host = shared.get("host", "postgres.platform-shared.svc")
-    database = shared.get("database", project_name)
-    secret_name = shared.get("secretName", f"{project_name}-db-credentials")
-
-    configmap = {
-        "apiVersion": "v1",
-        "kind": "ConfigMap",
-        "metadata": {
-            "name": f"{project_name}-postgres-config",
-            "namespace": namespace,
-            "labels": {
-                "app.kubernetes.io/name": "postgres",
-                "app.kubernetes.io/part-of": project_name,
-                "app.kubernetes.io/component": "database",
-                "platform.scope": scope,
-            },
-        },
-        "data": {
-            "POSTGRES_HOST": host,
-            "POSTGRES_DB": database,
-        },
-    }
-    (out_dir / "service-postgres-config.yaml").write_text(yaml.safe_dump(configmap, sort_keys=False))
-    print(f"- service-postgres-config.yaml")
-
-elif mode == "dedicated":
+if mode == "dedicated":
     dedicated = pg.get("dedicated", {})
     image = dedicated.get("image", "postgres:16-alpine")
     storage = dedicated.get("storage", "5Gi")

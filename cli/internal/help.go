@@ -120,7 +120,7 @@ Commands:
 Flags:
   -p, --project NAME    target project (required)
   -a, --app NAME        target app (for attach/detach)
-  --mode <shared|dedicated>  service mode (default: shared)
+  --mode <mode>         only shared for keycloak and s3, dedicated for the others (default)
   --as <alias>          env var prefix alias
 `)
 }

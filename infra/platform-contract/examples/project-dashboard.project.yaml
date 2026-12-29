@@ -46,7 +46,7 @@ services:
         type: local
         path: infra/platform-auth/themes/platform-default
     shared:
-      host: keycloak.platform-shared.svc
+      host: auth.platform-shared.svc
       secretName: dashboard-keycloak-credentials
     clients:
       - clientId: paas-dashboard
