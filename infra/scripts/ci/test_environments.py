@@ -16,7 +16,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[3]
 ENVIRONMENTS = ROOT / "infra/environments"
 OVERLAYS = ROOT / "infra/k3s/environments"
-PLATFORM = ("platform-dashboard", "platform-observability", "platform-shared")
+PLATFORM = ("platform-builds", "platform-dashboard", "platform-observability", "platform-shared")
 sys.path.insert(0, str(ROOT / "control-plane/src"))
 
 

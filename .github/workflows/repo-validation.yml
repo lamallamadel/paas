@@ -44,6 +44,11 @@ jobs:
       - name: Test contract security guardrails
         run: python infra/scripts/ci/test_contract_guardrails.py
 
+      - name: Test the image builds
+        run: |
+          python infra/scripts/ci/test_build_job.py
+          python infra/scripts/ci/test_build_flow.py
+
       - name: Check runtime mirror freshness
         run: bash infra/scripts/ci/check-runtime-mirror-freshness.sh
 

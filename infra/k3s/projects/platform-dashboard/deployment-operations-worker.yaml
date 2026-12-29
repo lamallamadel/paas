@@ -61,9 +61,6 @@ spec:
         - name: runtime-project-examples
           configMap:
             name: platform-dashboard-runtime-project-examples
-        - name: runtime-templates
-          configMap:
-            name: platform-dashboard-runtime-templates
         - name: runtime-control-plane-src
           configMap:
             name: platform-dashboard-runtime-control-plane-src
@@ -86,7 +83,6 @@ spec:
               mkdir -p /platform/infra/scripts/platform
               mkdir -p /platform/infra/scripts/platform/renderers
               mkdir -p /platform/infra/platform-contract/examples
-              mkdir -p /platform/infra/platform-contract/templates
               mkdir -p /platform/.paas/audit
               mkdir -p /platform/.kube
               mkdir -p /platform/control-plane/src/paas_control_plane
@@ -97,7 +93,6 @@ spec:
               cp /runtime-src/contracts/* /platform/infra/platform-contract/
               cp /runtime-src/contracts-examples/* /platform/infra/platform-contract/examples/
               cp /runtime-src/project-examples/* /platform/infra/platform-contract/examples/
-              cp /runtime-src/templates/* /platform/infra/platform-contract/templates/
               cp /runtime-src/control-plane-src/* /platform/control-plane/src/paas_control_plane/
               cp /runtime-src/control-plane-scripts/* /platform/control-plane/scripts/
               chmod +x /platform/control-plane/scripts/operations-worker.py
@@ -145,8 +140,6 @@ spec:
               mountPath: /runtime-src/project-renderers
             - name: runtime-project-examples
               mountPath: /runtime-src/project-examples
-            - name: runtime-templates
-              mountPath: /runtime-src/templates
             - name: runtime-control-plane-src
               mountPath: /runtime-src/control-plane-src
             - name: runtime-control-plane-scripts
@@ -190,11 +183,16 @@ spec:
                 secretKeyRef:
                   name: paas-dashboard-postgres-secret
                   key: POSTGRES_PASSWORD
+            # Given to the projects whose images are private.
+            - name: PAAS_REGISTRY_PULL_CONFIG
+              valueFrom:
+                secretKeyRef:
+                  name: registry-pull
+                  key: config.json
+                  optional: true
           envFrom:
             - configMapRef:
                 name: paas-control-plane-config
-            - secretRef:
-                name: paas-dashboard-auth-secret
             # Given to the backup job of each project.
             - secretRef:
                 name: paas-backup-storage

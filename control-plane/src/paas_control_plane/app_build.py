@@ -8,6 +8,9 @@ import yaml
 from .k8s_runtime import run_kubectl_json
 from .app_readonly import find_app_contract
 
+# See infra/scripts/platform/render-build-job.py.
+BUILD_NAMESPACE = "platform-builds"
+
 
 def _is_placeholder_image(value: Any) -> bool:
     return isinstance(value, str) and "<will-be-set-by-build>" in value
@@ -63,18 +66,17 @@ def app_build_status_json(root: Path, app_name: str) -> dict[str, Any]:
 
     repo = source.get("repo") if isinstance(source, dict) else None
     repo_configured = isinstance(repo, str) and bool(repo.strip())
-    namespace = str(doc.get("namespace") or "")
 
     try:
         data = run_kubectl_json(
             root,
             [
                 "-n",
-                namespace,
+                BUILD_NAMESPACE,
                 "get",
                 "jobs",
                 "-l",
-                f"app.kubernetes.io/name={app_name},purpose=build",
+                f"app.kubernetes.io/name={app_name},purpose=build,paas.build/namespace={doc.get('namespace')}",
                 "-o",
                 "json",
             ],

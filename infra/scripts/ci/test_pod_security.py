@@ -103,8 +103,15 @@ class PodSecurity(unittest.TestCase):
                     self.check([doc for f in files for doc in documents(f)], contract.name)
 
     def test_image_build(self):
-        text = (ROOT / "infra/platform-contract/templates/kaniko-build-job.yaml").read_text()
-        self.check([yaml.safe_load(text.replace("{{", "").replace("}}", ""))], "kaniko")
+        app = {"name": "demo", "namespace": "project-demo", "source": {
+            "type": "git", "repo": "https://github.com/acme/demo", "registry": "ghcr.io/acme"}}
+        with tempfile.NamedTemporaryFile("w", suffix=".app.yaml") as handle:
+            yaml.safe_dump(app, handle)
+            handle.flush()
+            job = subprocess.run([sys.executable, str(PLATFORM / "render-build-job.py"), handle.name,
+                                  "--image", "ghcr.io/acme/demo:1", "--id", "1"],
+                                 check=True, capture_output=True, text=True).stdout
+        self.check([yaml.safe_load(job)], "build")
 
     def test_the_check_sees_forbidden_settings(self):
         pod = {
@@ -114,14 +121,6 @@ class PodSecurity(unittest.TestCase):
                             "ports": [{"hostPort": 80}]}],
         }
         self.assertEqual(len(baseline_errors(pod)), 5)
-
-
-class BuildNamespace(unittest.TestCase):
-    def test_a_build_never_removes_the_labels_of_the_namespace(self):
-        script = (ROOT / "infra/scripts/paas/build.sh").read_text()
-        # `create --dry-run | apply` describes a namespace without labels, so apply removes them.
-        self.assertNotIn("create namespace", script)
-        self.assertIn("render-app-namespace.py", script)
 
 
 if __name__ == "__main__":

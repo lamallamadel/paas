@@ -79,6 +79,11 @@ def _create_service_secrets(root: Path, project_path: Path, out_dir: Path) -> tu
                       kube_path=kubeconfig(root), timeout=120)
 
 
+def _create_pull_secret(root: Path, out_dir: Path) -> tuple[int, str, str]:
+    script = root / "infra" / "scripts" / "platform" / "registry_pull_secret.py"
+    return _run_local(root, ["python3", str(script), str(out_dir)], kube_path=kubeconfig(root), timeout=120)
+
+
 def _record_apps(root: Path, project: dict[str, Any], images: dict[str, dict[str, str]], actor: str | None) -> None:
     """Apps written in the project itself have no contract of their own to restore."""
     for app in project.get("apps") or []:
@@ -113,6 +118,11 @@ def deploy_project_json(root: Path, project_name: str, *, actor: str | None = No
     secrets_code, secrets_stdout, secrets_stderr = _create_service_secrets(root, project_path, out_dir)
     if secrets_code != 0:
         payload["output"] = _combined(secrets_stdout, secrets_stderr, "Service secrets could not be created")
+        return payload
+
+    pull_code, pull_stdout, pull_stderr = _create_pull_secret(root, out_dir)
+    if pull_code != 0:
+        payload["output"] = _combined(pull_stdout, pull_stderr, "The registry credential could not be created")
         return payload
 
     apply_code, apply_stdout, apply_stderr = run_kubectl(root, ["apply", "-k", str(out_dir)])

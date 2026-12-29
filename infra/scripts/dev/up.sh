@@ -54,7 +54,7 @@ done
 k3d image import --cluster "$CLUSTER" "${IMAGES[@]}"
 
 echo "==> Creating missing secrets"
-for project in platform-shared platform-dashboard; do
+for project in platform-shared platform-dashboard platform-builds; do
   kubectl apply -f "infra/k3s/projects/$project/namespace.yaml"
 done
 python3 infra/scripts/dev/create-secrets.py
@@ -63,6 +63,7 @@ echo "==> Deploying"
 bash infra/scripts/deploy/apply-project.sh platform-shared "$KUBECONFIG"
 kubectl -n platform-shared wait --for=condition=Available deployment --all --timeout=240s
 kubectl -n platform-shared wait --for=condition=Complete job/provision-paas-realm --timeout=180s
+bash infra/scripts/deploy/apply-project.sh platform-builds "$KUBECONFIG"
 bash infra/scripts/deploy/apply-project.sh platform-dashboard "$KUBECONFIG"
 kubectl -n platform-dashboard wait --for=condition=Available deployment --all --timeout=180s
 

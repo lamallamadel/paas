@@ -8,7 +8,7 @@ set -euo pipefail
 #   bash setup-registry-secret.sh <namespace> <secret-name> --server <registry> --user <user> --token <token> [kubeconfig]
 #
 # Example:
-#   bash setup-registry-secret.sh project-myapp ghcr-push-secret --server ghcr.io --user myuser --token ghp_xxx
+#   bash setup-registry-secret.sh project-myapp registry-pull --server ghcr.io --user myuser --token ghp_xxx
 
 usage() {
   cat <<'EOF'

@@ -12,7 +12,7 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[3]
-PROJECTS = ("platform-dashboard", "platform-shared", "platform-observability")
+PROJECTS = ("platform-dashboard", "platform-shared", "platform-observability", "platform-builds")
 
 DASHBOARD = ("platform-dashboard", "paas-dashboard")
 CONTROL_PLANE = ("platform-dashboard", "paas-control-plane")
@@ -25,6 +25,8 @@ GRAFANA = ("platform-observability", "grafana")
 PROMTAIL = ("platform-observability", "promtail")
 TRAEFIK = ("kube-system", "traefik")
 TENANT = ("project-example", "example")
+# Pods of the image builds, which run code of the projects.
+BUILD = ("platform-builds", "build")
 
 REQUIRED = [
     (TRAEFIK, DASHBOARD, 3000),
@@ -38,6 +40,8 @@ REQUIRED = [
     (GRAFANA, PROMETHEUS, 9090),
     (GRAFANA, LOKI, 3100),
     (PROMTAIL, LOKI, 3100),
+    (BUILD, "140.82.121.3", 443),
+    (BUILD, "151.101.2.132", 80),
 ]
 FORBIDDEN = [
     (TENANT, CONTROL_PLANE, 8787),
@@ -45,6 +49,13 @@ FORBIDDEN = [
     (TENANT, POSTGRES, 5432),
     (TENANT, PROMETHEUS, 9090),
     (TENANT, LOKI, 3100),
+    (TENANT, BUILD, 443),
+    (BUILD, CONTROL_PLANE, 8787),
+    (BUILD, POSTGRES, 5432),
+    (BUILD, TENANT, 443),
+    (BUILD, "169.254.169.254", 80),
+    (BUILD, "192.168.1.1", 443),
+    (BUILD, "140.82.121.3", 22),
 ]
 
 
@@ -52,7 +63,7 @@ def api_flows(address):
     # Service IP, then the address behind it: policies may be evaluated after DNAT.
     api = (("10.43.0.1", 443), (address, 6443))
     return ([(src, ip, port) for src in (CONTROL_PLANE, WORKER, PROMTAIL) for ip, port in api],
-            [(DASHBOARD, address, 6443)])
+            [(src, ip, port) for src in (DASHBOARD, BUILD) for ip, port in api if (src, port) != (DASHBOARD, 443)])
 
 
 def load(root):
@@ -84,10 +95,11 @@ def selects(selector, labels):
 
 def peer_matches(peer, endpoint, labels, policy_ns):
     if "ipBlock" in peer:
-        if peer["ipBlock"].get("except"):
-            raise ValueError("ipBlock.except is not supported")
-        return isinstance(endpoint, str) and \
-            ipaddress.ip_address(endpoint) in ipaddress.ip_network(peer["ipBlock"]["cidr"])
+        if not isinstance(endpoint, str):
+            return False
+        inside = [ipaddress.ip_address(endpoint) in ipaddress.ip_network(cidr)
+                  for cidr in [peer["ipBlock"]["cidr"], *(peer["ipBlock"].get("except") or [])]]
+        return inside[0] and not any(inside[1:])
     if isinstance(endpoint, str):
         return False
     namespace = endpoint[0]
@@ -131,7 +143,7 @@ def check(environment, root):
     def labels(endpoint):
         if endpoint in workloads:
             return workloads[endpoint]
-        if endpoint in (TRAEFIK, TENANT):
+        if endpoint in (TRAEFIK, TENANT, BUILD):
             return {"app.kubernetes.io/name": endpoint[1]}
         raise KeyError(f"workload not found in rendered manifests: {endpoint}")
 

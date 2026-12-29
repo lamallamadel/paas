@@ -26,7 +26,7 @@ fi
 
 section "Runtime paas asset drift"
 
-for f in paas.sh build.sh paas_json.py; do
+for f in paas.sh build.sh build_git.py paas_json.py; do
   src="infra/scripts/paas/$f"
   runtime="infra/k3s/projects/platform-dashboard/runtime/scripts/paas/$f"
 
