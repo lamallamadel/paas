@@ -431,3 +431,17 @@ export interface TopologyData {
   nodes: TopologyNode[];
   edges: TopologyEdge[];
 }
+
+/** A successful deployment that can be restored. */
+export interface AppRevision {
+  revision: number;
+  image: string;
+  actor: string | null;
+  createdAt: string;
+  restoredFrom: number | null;
+}
+
+export interface AppRevisionsPayload {
+  name: string;
+  revisions: AppRevision[];
+}

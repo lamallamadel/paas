@@ -9,7 +9,14 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from .app_operations import build_app_json, delete_app_json, deploy_app_json, refresh_app_json, restart_app_json
+from .app_operations import (
+    build_app_json,
+    delete_app_json,
+    deploy_app_json,
+    refresh_app_json,
+    restart_app_json,
+    rollback_app_json,
+)
 from .platform_actions import platform_restart_json
 from .project_create import create_project_json
 from .project_operations import delete_project_json, deploy_project_json
@@ -202,7 +209,9 @@ def _options(params: dict[str, Any]) -> list[str]:
     return [str(item) for item in raw]
 
 
-def _execute_operation(root: Path, operation_type: str, target: dict[str, Any], params: dict[str, Any]) -> dict[str, Any]:
+def _execute_operation(
+    root: Path, operation_type: str, target: dict[str, Any], params: dict[str, Any], actor: str | None = None
+) -> dict[str, Any]:
     if operation_type == "platform.restart":
         name = operation_target_name(target, params)
         namespace = _string(target.get("namespace")) or _string(params.get("namespace"))
@@ -211,11 +220,16 @@ def _execute_operation(root: Path, operation_type: str, target: dict[str, Any], 
     if operation_type == "app.build":
         return build_app_json(root, operation_target_name(target, params))
     if operation_type == "app.deploy":
-        return deploy_app_json(root, operation_target_name(target, params))
+        return deploy_app_json(root, operation_target_name(target, params), actor=actor)
+    if operation_type == "app.rollback":
+        revision = params.get("revision")
+        if type(revision) is not int:
+            raise ValueError("operation revision must be an integer")
+        return rollback_app_json(root, operation_target_name(target, params), revision, actor=actor)
     if operation_type == "app.restart":
         return restart_app_json(root, operation_target_name(target, params))
     if operation_type == "app.refresh":
-        return refresh_app_json(root, operation_target_name(target, params))
+        return refresh_app_json(root, operation_target_name(target, params), actor=actor)
     if operation_type == "app.delete":
         return delete_app_json(root, operation_target_name(target, params), purge=params.get("purge") is True)
 
@@ -224,7 +238,7 @@ def _execute_operation(root: Path, operation_type: str, target: dict[str, Any], 
         profile = params.get("profile")
         return create_project_json(root, name, profile if isinstance(profile, str) else None)
     if operation_type == "project.deploy":
-        return deploy_project_json(root, operation_target_name(target, params))
+        return deploy_project_json(root, operation_target_name(target, params), actor=actor)
     if operation_type == "project.delete":
         return delete_project_json(root, operation_target_name(target, params), purge=params.get("purge") is True)
 
@@ -307,7 +321,8 @@ def run_operation_json(root: Path, operation_id: str, worker_id: str | None = No
             if not isinstance(params, dict):
                 raise ValueError("operation params must be an object")
 
-            result = _execute_operation(root, str(operation["type"]), target, params)
+            result = _execute_operation(
+                root, str(operation["type"]), target, params, operation.get("actorName") or operation.get("actor"))
             failed = isinstance(result, dict) and (result.get("success") is False or bool(result.get("error")))
             operation["status"] = "failed" if failed else "succeeded"
             operation["result"] = result
@@ -726,7 +741,8 @@ def _pg_finish_operation(root: Path, operation: dict[str, Any]) -> dict[str, Any
         if not isinstance(params, dict):
             raise ValueError("operation params must be an object")
 
-        result = _execute_operation(root, str(operation["type"]), target, params)
+        result = _execute_operation(
+                root, str(operation["type"]), target, params, operation.get("actorName") or operation.get("actor"))
         failed = isinstance(result, dict) and (result.get("success") is False or bool(result.get("error")))
         operation["status"] = "failed" if failed else "succeeded"
         operation["result"] = result

@@ -5,13 +5,14 @@ import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { buildMessage, canStartDeploy } from "@/lib/diagnostics";
 import { appHealth, readableWarning } from "@/lib/project-health";
-import type { AppBuildStatusPayload, AppInfo } from "@/lib/types";
+import type { AppBuildStatusPayload, AppInfo, AppRevisionsPayload } from "@/lib/types";
 import { canAccessUiAction } from "@/lib/ui-permissions";
 import { useAppAction } from "@/lib/use-app-action";
 import { usePolled } from "@/lib/use-polled";
 import { DeploymentPipeline } from "./deployment-pipeline";
 import { Details, Issues, PodList, primaryButton, secondaryButton } from "./detail";
 import { OperationSummary } from "./operation-summary";
+import { RevisionList } from "./revision-list";
 import { ErrorPanel, LoadingPanel } from "./ui-state";
 
 export function DeploymentsView({ projectName, appName }: { projectName: string; appName: string }) {
@@ -21,9 +22,15 @@ export function DeploymentsView({ projectName, appName }: { projectName: string;
     "L’application n’a pas pu être chargée."
   );
   const { data: build, reload: reloadBuild } = usePolled<AppBuildStatusPayload>(`/api/apps/${appName}/build`, "");
+  const revisions = usePolled<AppRevisionsPayload>(
+    `/api/apps/${appName}/revisions`,
+    "Les versions n’ont pas pu être chargées.",
+    30_000
+  );
   const { run, requesting, summary } = useAppAction(appName, () => {
     reload();
     reloadBuild();
+    revisions.reload();
   });
 
   const [output, setOutput] = useState<string | null>(null);
@@ -91,6 +98,13 @@ export function DeploymentsView({ projectName, appName }: { projectName: string;
       />
 
       <OperationSummary {...summary} />
+
+      <RevisionList
+        revisions={revisions.data?.revisions}
+        error={revisions.error}
+        busy={requesting}
+        onRestore={canDeploy ? (revision) => run("rollback", { revision }) : undefined}
+      />
 
       {deployments.map((item) => (
         <Details

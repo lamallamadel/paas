@@ -11,6 +11,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 from . import auth
 from .app_build import app_build_status_json
 from .app_contract import app_contract_result_dict, create_app_contract
+from .app_revisions import list_revisions_json
 from .app_readonly import app_diff_json, app_doctor_json, app_events_json, app_health_json, app_info_json, app_metrics_json, app_status_json, list_apps_json
 from .app_logs import app_logs_follow_process, app_logs_json
 from .contract_registry import seed_example_contracts
@@ -321,13 +322,13 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             return None, "list"
         if len(parts) == 3 and parts[0] == "v1" and parts[1] == "apps":
             return unquote(parts[2]), "info"
-        if len(parts) == 4 and parts[0] == "v1" and parts[1] == "apps" and parts[3] in {"status", "health", "events", "doctor", "diff", "metrics", "metrics-series", "logs", "manifests", "build"}:
+        if len(parts) == 4 and parts[0] == "v1" and parts[1] == "apps" and parts[3] in {"status", "health", "events", "doctor", "diff", "metrics", "metrics-series", "logs", "manifests", "build", "revisions"}:
             return unquote(parts[2]), parts[3]
         return None
 
     def match_app_operation_path(self, path: str) -> tuple[str, str] | None:
         parts = [part for part in path.split("/") if part]
-        if len(parts) == 4 and parts[0] == "v1" and parts[1] == "apps" and parts[3] in {"build", "deploy", "restart", "refresh", "delete"}:
+        if len(parts) == 4 and parts[0] == "v1" and parts[1] == "apps" and parts[3] in {"build", "deploy", "rollback", "restart", "refresh", "delete"}:
             return unquote(parts[2]), parts[3]
         return None
 
@@ -543,6 +544,9 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             if view == "manifests":
                 self.write_json(200, app_manifests_json(ROOT_DIR, app_name))
                 return
+            if view == "revisions":
+                self.write_json(200, list_revisions_json(ROOT_DIR, app_name))
+                return
             if view == "build":
                 self.write_json(200, app_build_status_json(ROOT_DIR, app_name))
                 return
@@ -557,12 +561,15 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
     def handle_app_operation(self, app_name: str, operation: str) -> None:
         try:
             body = self.read_json()
-            if operation not in {"build", "deploy", "restart", "refresh", "delete"}:
+            if operation not in {"build", "deploy", "rollback", "restart", "refresh", "delete"}:
                 self.write_json(404, {"success": False, "error": "not found"})
                 return
 
             operation_type = f"app.{operation}"
             params = self.operation_params(body)
+            if operation == "rollback" and (type(body.get("revision")) is not int or body["revision"] < 1):
+                self.write_json(400, {"success": False, "error": "revision must be a positive integer"})
+                return
             self.write_json(
                 202,
                 self.create_operation(

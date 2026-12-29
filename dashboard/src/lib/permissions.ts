@@ -83,6 +83,8 @@ export const ACTION_PERMISSIONS: Record<string, PlatformPermission> = {
   create: "apps:create",
   deploy: "apps:deploy",
   refresh: "apps:deploy",
+  rollback: "apps:deploy",
+  revisions: "apps:read",
   restart: "apps:restart",
   delete: "apps:delete",
   build: "apps:deploy",

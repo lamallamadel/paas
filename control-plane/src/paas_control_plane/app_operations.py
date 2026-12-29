@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -11,7 +12,9 @@ from ._runtime import kubeconfig, shell_env
 from .app_readonly import find_app_contract
 from .project_contract import remove_app_refs_for_app
 from .k8s_runtime import run_kubectl
-from .contract_registry import delete_contract_record
+from .app_revisions import delete_revisions, get_revision, record_revision
+from .contract_registry import delete_contract_record, upsert_contract_file
+from .rollout import failure_text, rendered_workloads, wait_for_rollout
 
 
 def _load_contract(contract_path: Path) -> dict[str, Any]:
@@ -110,7 +113,19 @@ def _maybe_auto_build(root: Path, contract_path: Path, doc: dict[str, Any]) -> d
     return None
 
 
-def deploy_app_json(root: Path, app_name: str) -> dict[str, Any]:
+def _wait_for_app(root: Path, payload: dict[str, Any], workloads: list[tuple[str, str]]) -> dict[str, dict[str, str]]:
+    """Completes the payload of an operation, and returns the images that run."""
+    result = wait_for_rollout(root, str(payload["namespace"]), workloads)
+    if result.failure:
+        payload["failure"] = result.failure
+        payload["error"] = failure_text(result.failure)
+    payload["success"] = result.failure is None
+    return result.images
+
+
+def _rollout_app(
+    root: Path, app_name: str, *, restart: bool, actor: str | None = None, restored_from: int | None = None
+) -> dict[str, Any]:
     contract_path = find_app_contract(root, app_name)
     doc = _load_contract(contract_path)
     out_dir = _render_dir(root, doc)
@@ -118,6 +133,7 @@ def deploy_app_json(root: Path, app_name: str) -> dict[str, Any]:
     auto_build_failure = _maybe_auto_build(root, contract_path, doc)
     if auto_build_failure is not None:
         return auto_build_failure
+    doc = _load_contract(contract_path)  # The build writes the image.
 
     payload = _payload(doc)
 
@@ -131,113 +147,66 @@ def deploy_app_json(root: Path, app_name: str) -> dict[str, Any]:
         payload["output"] = _combined(render_stdout, render_stderr, "Render failed")
         return payload
 
-    kustomize_code, kustomize_stdout, kustomize_stderr = run_kubectl(root, ["kustomize", str(out_dir)])
+    kustomize_code, manifests, kustomize_stderr = run_kubectl(root, ["kustomize", str(out_dir)])
     if kustomize_code != 0:
-        payload["output"] = _combined(kustomize_stdout, kustomize_stderr, "Kustomize build failed")
+        payload["output"] = _combined(manifests, kustomize_stderr, "Kustomize build failed")
         return payload
 
-    apply_code, apply_stdout, apply_stderr = run_kubectl(root, ["apply", "-k", str(out_dir)])
-    payload["output"] = _combined(apply_stdout, apply_stderr)
-    if apply_code != 0:
-        return payload
+    commands = [["apply", "-k", str(out_dir)]]
+    if restart:
+        commands.append(["-n", str(doc["namespace"]), "rollout", "restart", f"deployment/{doc['name']}"])
+    for command in commands:
+        code, stdout, stderr = run_kubectl(root, command)
+        payload["output"] = _combined(payload["output"], _combined(stdout, stderr if code != 0 else ""))
+        if code != 0:
+            return payload
 
-    payload["success"] = True
+    images = _wait_for_app(root, payload, rendered_workloads(manifests))
+    if payload["success"]:
+        record_revision(root, doc, images.get(str(doc["name"]), {}), actor=actor, restored_from=restored_from)
     return payload
+
+
+def deploy_app_json(root: Path, app_name: str, *, actor: str | None = None) -> dict[str, Any]:
+    return _rollout_app(root, app_name, restart=False, actor=actor)
+
+
+def refresh_app_json(root: Path, app_name: str, *, actor: str | None = None) -> dict[str, Any]:
+    return _rollout_app(root, app_name, restart=True, actor=actor)
+
+
+def rollback_app_json(root: Path, app_name: str, revision: int, *, actor: str | None = None) -> dict[str, Any]:
+    """Deploys the contract of a past deployment again. The data of the app does not change."""
+    contract_path = find_app_contract(root, app_name)
+    doc = _load_contract(contract_path)
+    payload = _payload(doc)
+    item = get_revision(root, str(doc["name"]), revision)
+    if item is None:
+        payload["error"] = f"revision {revision} of {app_name} no longer exists"
+        return payload
+
+    # The rules may have changed since: check before replacing the contract.
+    with tempfile.TemporaryDirectory() as tmp:
+        candidate = Path(tmp) / contract_path.name
+        candidate.write_text(item["yamlText"], encoding="utf-8")
+        code, stdout, stderr = _validate_app(root, candidate)
+    if code != 0:
+        payload["output"] = _combined(stdout, stderr, "Validation failed")
+        return payload
+
+    contract_path.write_text(item["yamlText"], encoding="utf-8")
+    upsert_contract_file(root, "app", str(doc["name"]), contract_path)
+    return _rollout_app(root, app_name, restart=False, actor=actor, restored_from=revision)
 
 
 def restart_app_json(root: Path, app_name: str) -> dict[str, Any]:
-    contract_path = find_app_contract(root, app_name)
-    doc = _load_contract(contract_path)
-    name = str(doc["name"])
-    namespace = str(doc["namespace"])
-
+    doc = _load_contract(find_app_contract(root, app_name))
     payload = _payload(doc)
-
-    restart_code, restart_stdout, restart_stderr = run_kubectl(
-        root,
-        ["-n", namespace, "rollout", "restart", f"deployment/{name}"],
-    )
-    if restart_code != 0:
-        payload["output"] = _combined(restart_stdout, restart_stderr, "Restart failed")
-        return payload
-
-    status_code, status_stdout, status_stderr = run_kubectl(
-        root,
-        ["-n", namespace, "rollout", "status", f"deployment/{name}", "--timeout=180s"],
-        timeout=210,
-    )
-
-    payload["output"] = _combined(
-        "\n".join(part for part in [restart_stdout.strip(), status_stdout.strip()] if part),
-        status_stderr if status_code != 0 else "",
-    )
-    if status_code != 0:
-        return payload
-
-    payload["success"] = True
-    return payload
-
-
-def refresh_app_json(root: Path, app_name: str) -> dict[str, Any]:
-    contract_path = find_app_contract(root, app_name)
-    doc = _load_contract(contract_path)
-    name = str(doc["name"])
-    namespace = str(doc["namespace"])
-    out_dir = _render_dir(root, doc)
-
-    auto_build_failure = _maybe_auto_build(root, contract_path, doc)
-    if auto_build_failure is not None:
-        return auto_build_failure
-
-    payload = _payload(doc)
-
-    validate_code, validate_stdout, validate_stderr = _validate_app(root, contract_path)
-    if validate_code != 0:
-        payload["output"] = _combined(validate_stdout, validate_stderr, "Validation failed")
-        return payload
-
-    render_code, render_stdout, render_stderr = _render_app(root, contract_path, out_dir)
-    if render_code != 0:
-        payload["output"] = _combined(render_stdout, render_stderr, "Render failed")
-        return payload
-
-    kustomize_code, kustomize_stdout, kustomize_stderr = run_kubectl(root, ["kustomize", str(out_dir)])
-    if kustomize_code != 0:
-        payload["output"] = _combined(kustomize_stdout, kustomize_stderr, "Kustomize build failed")
-        return payload
-
-    output_parts: list[str] = []
-
-    apply_code, apply_stdout, apply_stderr = run_kubectl(root, ["apply", "-k", str(out_dir)])
-    output_parts.append(apply_stdout.strip())
-    if apply_code != 0:
-        output_parts.append(apply_stderr.strip())
-        payload["output"] = "\n".join(part for part in output_parts if part).strip()
-        return payload
-
-    restart_code, restart_stdout, restart_stderr = run_kubectl(
-        root,
-        ["-n", namespace, "rollout", "restart", f"deployment/{name}"],
-    )
-    output_parts.append(restart_stdout.strip())
-    if restart_code != 0:
-        output_parts.append(restart_stderr.strip())
-        payload["output"] = "\n".join(part for part in output_parts if part).strip()
-        return payload
-
-    status_code, status_stdout, status_stderr = run_kubectl(
-        root,
-        ["-n", namespace, "rollout", "status", f"deployment/{name}", "--timeout=180s"],
-        timeout=210,
-    )
-    output_parts.append(status_stdout.strip())
-    if status_code != 0:
-        output_parts.append(status_stderr.strip())
-        payload["output"] = "\n".join(part for part in output_parts if part).strip()
-        return payload
-
-    payload["output"] = "\n".join(part for part in output_parts if part).strip()
-    payload["success"] = True
+    code, stdout, stderr = run_kubectl(
+        root, ["-n", str(doc["namespace"]), "rollout", "restart", f"deployment/{doc['name']}"])
+    payload["output"] = _combined(stdout, stderr if code != 0 else "", "Restart failed" if code != 0 else "")
+    if code == 0:
+        _wait_for_app(root, payload, [("Deployment", str(doc["name"]))])
     return payload
 
 
@@ -276,6 +245,7 @@ def delete_app_json(root: Path, app_name: str, *, purge: bool = False) -> dict[s
         contract_name = str(doc.get("name") or app_name)
         updated_projects = remove_app_refs_for_app(root, contract_name)
         delete_contract_record("app", contract_name)
+        delete_revisions(root, contract_name)
         contract_path.unlink(missing_ok=True)
         payload["purged"] = True
         payload["updatedProjects"] = updated_projects

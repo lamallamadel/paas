@@ -88,6 +88,7 @@ const OPERATION_LABELS: Record<string, string> = {
   "app.build": "Construction",
   "app.deploy": "Déploiement",
   "app.refresh": "Actualisation",
+  "app.rollback": "Retour à une version",
   "app.restart": "Redémarrage",
   "app.delete": "Suppression",
   "project.create": "Création de projet",

@@ -19,7 +19,7 @@ interface PipelineProps {
   imageConfigured?: boolean;
   imagePlaceholder?: boolean;
   deployable?: boolean;
-  activeAction?: "deploy" | "restart" | "refresh" | "operation" | null;
+  activeAction?: "deploy" | "restart" | "refresh" | "rollback" | "operation" | null;
   operationStatus?: string;
 }
 
