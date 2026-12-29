@@ -1,0 +1,7 @@
+# The image installs and builds everything itself. A node_modules copied from here
+# replaces its own, and is sometimes only half written when both run together.
+node_modules
+.next
+test-results
+playwright-report
+.env*
