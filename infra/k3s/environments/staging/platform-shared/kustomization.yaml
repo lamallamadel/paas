@@ -23,8 +23,6 @@ patches:
               - name: keycloak
                 env:
                   - name: KC_HOSTNAME
-                    value: auth.paas.vercite.ai
-                  - name: KC_HOSTNAME_URL
                     value: https://auth.paas.vercite.ai
   - patch: |
       apiVersion: batch/v1

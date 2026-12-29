@@ -13,3 +13,11 @@ patches:
       - op: replace
         path: /spec/template/spec/containers/0/imagePullPolicy
         value: IfNotPresent
+  # The MinIO image can no longer be downloaded, and the platform itself does not use it.
+  - target:
+      kind: Deployment
+      name: object-storage
+    patch: |
+      - op: replace
+        path: /spec/replicas
+        value: 0

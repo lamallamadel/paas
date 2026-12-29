@@ -76,7 +76,7 @@ class StagingManifests(unittest.TestCase):
                          f"https://dashboard.{domain}")
         keycloak = find(shared, "Deployment", "auth")["spec"]["template"]["spec"]["containers"][0]
         env = {e["name"]: e.get("value") for e in keycloak["env"]}
-        self.assertEqual((env["KC_HOSTNAME"], env["KC_HOSTNAME_URL"]), (f"auth.{domain}", f"https://auth.{domain}"))
+        self.assertEqual((env["KC_HOSTNAME"], env.get("KC_HOSTNAME_URL")), (f"https://auth.{domain}", None))
         job = find(shared, "Job", "provision-paas-realm")["spec"]["template"]["spec"]["containers"][0]
         env = {e["name"]: e.get("value") for e in job["env"]}
         self.assertEqual(env["PAAS_DASHBOARD_URL"], f"https://dashboard.{domain}")
