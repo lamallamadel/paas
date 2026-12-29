@@ -40,7 +40,7 @@ type ServiceEnvWiring struct {
 
 // SERVICE_ENV_VARS maps service types to the environment variables they inject.
 var serviceEnvVars = map[string][]string{
-	"postgres": {"POSTGRES_HOST", "POSTGRES_PORT", "POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD"},
+	"postgres": {"DATABASE_URL", "POSTGRES_HOST", "POSTGRES_PORT", "POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD"},
 	"redis":    {"REDIS_URL", "REDIS_HOST", "REDIS_PORT"},
 	"s3":       {"S3_ENDPOINT", "S3_REGION", "S3_BUCKET", "S3_ACCESS_KEY", "S3_SECRET_KEY"},
 	"nats":     {"NATS_URL", "NATS_HOST", "NATS_PORT"},

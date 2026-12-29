@@ -356,6 +356,7 @@ print(json.dumps({'outputDir': '$OUT_DIR', 'files': files}))
       python3 "$PROJECT_VALIDATOR" "$PROJECT_ABS"
       python3 "$PROJECT_BUNDLER" "$PROJECT_ABS" "$OUT_DIR"
       KUBECONFIG="$KUBECONFIG_PATH" kubectl kustomize "$OUT_DIR" >/dev/null
+      KUBECONFIG="$KUBECONFIG_PATH" python3 infra/scripts/platform/service_secrets.py "$PROJECT_ABS" "$OUT_DIR"
       KUBECONFIG="$KUBECONFIG_PATH" kubectl apply -k "$OUT_DIR"
       ;;
 

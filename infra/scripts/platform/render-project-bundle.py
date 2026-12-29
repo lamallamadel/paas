@@ -9,7 +9,7 @@ Generates:
 4. networkpolicy-*.yaml
 5. Service manifests (postgres, redis, s3, nats)
 6. Per-app manifests (via render-app-bundle.py --skip-namespace-resources)
-7. Telemetry (ServiceMonitor)
+7. Keycloak realm
 8. kustomization.yaml
 """
 import subprocess
@@ -232,6 +232,28 @@ for svc_name, renderer_path in service_renderers.items():
             rendered_files.append(fname)
 
 
+# A dedicated service only talks to its own project. The shared ones stay closed: they
+# also hold the data of the platform, and projects have no account of their own there.
+SERVICE_PORTS = {"postgres": 5432, "redis": 6379, "nats": 4222}
+for svc_name, port in SERVICE_PORTS.items():
+    if (services_cfg.get(svc_name) or {}).get("mode") != "dedicated":
+        continue
+    pods = {"matchLabels": {"app.kubernetes.io/name": svc_name, "app.kubernetes.io/part-of": project_name}}
+    ports = [{"protocol": "TCP", "port": port}]
+    for direction, spec in (
+        ("ingress", {"podSelector": pods, "policyTypes": ["Ingress"],
+                     "ingress": [{"from": [{"podSelector": {}}], "ports": ports}]}),
+        ("egress", {"podSelector": {}, "policyTypes": ["Egress"],
+                    "egress": [{"to": [{"podSelector": pods}], "ports": ports}]}),
+    ):
+        write_yaml(f"networkpolicy-allow-{svc_name}-{direction}.yaml", {
+            "apiVersion": "networking.k8s.io/v1",
+            "kind": "NetworkPolicy",
+            "metadata": {"name": f"allow-{svc_name}-{direction}", "namespace": namespace},
+            "spec": spec,
+        })
+
+
 # ── 6. Per-app rendering ──────────────────────────────────────────────
 app_bundler = Path(__file__).resolve().parent / "render-app-bundle.py"
 
@@ -300,22 +322,7 @@ for app_def in apps:
     rendered_files.append(app_name)
 
 
-# ── 7. Telemetry ──────────────────────────────────────────────────────
-telemetry_renderer = Path(__file__).resolve().parent / "renderers" / "render-telemetry.py"
-telemetry = project.get("telemetry") or {}
-if telemetry.get("metrics", True):
-    result = subprocess.run(
-        [sys.executable, str(telemetry_renderer), str(project_path), str(out_dir)],
-        capture_output=True, text=True, check=False,
-    )
-    if result.returncode == 0:
-        for line in result.stdout.strip().splitlines():
-            fname = line.lstrip("- ").strip()
-            if fname and (out_dir / fname).exists():
-                rendered_files.append(fname)
-
-
-# ── 7b. Shared Keycloak realm provisioning artifacts ───────────────────
+# ── 7. Shared Keycloak realm provisioning artifacts ───────────────────
 kc_cfg = services_cfg.get("keycloak") or {}
 if kc_cfg.get("mode", "none") != "none":
     kc_renderer = Path(__file__).resolve().parent / "render-keycloak-realm-bundle.py"

@@ -138,6 +138,19 @@ elif mode == "dedicated":
         },
     }
 
+    configmap = {
+        "apiVersion": "v1",
+        "kind": "ConfigMap",
+        "metadata": {"name": f"{project_name}-redis-config", "namespace": namespace, "labels": labels},
+        "data": {
+            "REDIS_HOST": f"{project_name}-redis",
+            "REDIS_PORT": "6379",
+            "REDIS_URL": f"redis://{project_name}-redis:6379",
+        },
+    }
+
+    (out_dir / "service-redis-config.yaml").write_text(yaml.safe_dump(configmap, sort_keys=False))
+    print("- service-redis-config.yaml")
     (out_dir / "service-redis-statefulset.yaml").write_text(yaml.safe_dump(statefulset, sort_keys=False))
     (out_dir / "service-redis-service.yaml").write_text(yaml.safe_dump(service, sort_keys=False))
     print(f"- service-redis-statefulset.yaml")

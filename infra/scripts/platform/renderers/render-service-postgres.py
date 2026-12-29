@@ -97,6 +97,8 @@ elif mode == "dedicated":
                         "image": image,
                         "ports": [{"name": "postgres", "containerPort": 5432}],
                         "envFrom": [{"secretRef": {"name": f"{project_name}-db-credentials"}}],
+                        # initdb refuses the root of a volume, which it does not own.
+                        "env": [{"name": "PGDATA", "value": "/var/lib/postgresql/data/pgdata"}],
                         "resources": resources,
                         "volumeMounts": [{"name": "data", "mountPath": "/var/lib/postgresql/data"}],
                         "readinessProbe": {
@@ -140,6 +142,15 @@ elif mode == "dedicated":
         },
     }
 
+    configmap = {
+        "apiVersion": "v1",
+        "kind": "ConfigMap",
+        "metadata": {"name": f"{project_name}-postgres-config", "namespace": namespace, "labels": labels},
+        "data": {"POSTGRES_HOST": f"{project_name}-postgres", "POSTGRES_PORT": "5432"},
+    }
+
+    (out_dir / "service-postgres-config.yaml").write_text(yaml.safe_dump(configmap, sort_keys=False))
+    print("- service-postgres-config.yaml")
     (out_dir / "service-postgres-statefulset.yaml").write_text(yaml.safe_dump(statefulset, sort_keys=False))
     (out_dir / "service-postgres-service.yaml").write_text(yaml.safe_dump(service, sort_keys=False))
     print(f"- service-postgres-statefulset.yaml")

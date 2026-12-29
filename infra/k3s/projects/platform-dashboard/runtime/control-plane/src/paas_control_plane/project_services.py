@@ -14,7 +14,7 @@ SERVICE_CATEGORIES: dict[str, dict[str, Any]] = {
         "label": "PostgreSQL",
         "icon": "DB",
         "defaultPort": 5432,
-        "connectionVars": ["DATABASE_URL", "PGHOST", "PGPORT", "PGDATABASE", "PGUSER", "PGPASSWORD"],
+        "connectionVars": ["DATABASE_URL", "POSTGRES_HOST", "POSTGRES_PORT", "POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD"],
     },
     "redis": {
         "category": "cache",

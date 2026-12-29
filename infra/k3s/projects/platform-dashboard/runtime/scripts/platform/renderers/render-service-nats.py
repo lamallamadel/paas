@@ -142,6 +142,19 @@ elif mode == "dedicated":
         },
     }
 
+    configmap = {
+        "apiVersion": "v1",
+        "kind": "ConfigMap",
+        "metadata": {"name": f"{project_name}-nats-config", "namespace": namespace, "labels": labels},
+        "data": {
+            "NATS_HOST": f"{project_name}-nats",
+            "NATS_PORT": "4222",
+            "NATS_URL": f"nats://{project_name}-nats:4222",
+        },
+    }
+
+    (out_dir / "service-nats-config.yaml").write_text(yaml.safe_dump(configmap, sort_keys=False))
+    print("- service-nats-config.yaml")
     (out_dir / "service-nats-statefulset.yaml").write_text(yaml.safe_dump(statefulset, sort_keys=False))
     (out_dir / "service-nats-service.yaml").write_text(yaml.safe_dump(service, sort_keys=False))
     print(f"- service-nats-statefulset.yaml")
