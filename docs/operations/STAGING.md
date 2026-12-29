@@ -85,9 +85,8 @@ kubectl delete certificate/essai secret/essai-tls
 
 ## 5. Déployer
 
-D'abord, mettre à jour les étiquettes `sha-…` des surcouches `infra/k3s/environments/staging/` avec les images du
-dernier commit de `master` : `sha-92c0b70` range les sauvegardes dans des dossiers que le bucket ne nettoie pas et
-que `restore.sh` ne lit pas.
+D'abord, vérifier que les étiquettes `sha-…` des surcouches `infra/k3s/environments/staging/` désignent la dernière
+image construite de chaque composant. Une image n'est reconstruite que si son code change : les étiquettes peuvent différer.
 
 ```bash
 bash infra/scripts/deploy/apply-project.sh platform-shared       # PostgreSQL, sauvegarde, Keycloak

@@ -13,7 +13,7 @@ labels:
 # Fixed version: "dev" follows master.
 images:
   - name: ghcr.io/lamallamadel/paas-backup
-    newTag: sha-92c0b70
+    newTag: sha-dba99e7
 
 patches:
   - patch: |
