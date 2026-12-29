@@ -200,6 +200,8 @@ Même structure pour `livenessProbe`.
 
 ## ResourceQuota namespace
 
+Optional. It applies to every app of the namespace, so prefer `quotas` in the project contract.
+
     resourceQuota:
       requests.cpu: "2"
       requests.memory: 4Gi
@@ -210,6 +212,8 @@ Même structure pour `livenessProbe`.
       persistentvolumeclaims: "5"
 
 ## LimitRange namespace
+
+Optional. It applies to every app of the namespace, so prefer `limits` in the project contract.
 
     limitRange:
       defaultRequest:

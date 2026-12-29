@@ -76,12 +76,12 @@ write_yaml("namespace.yaml", {
 
 # ── 2. resourcequota.yaml ─────────────────────────────────────────────
 quotas = project.get("quotas") or {
-    "requests.cpu": "1",
-    "requests.memory": "1Gi",
-    "limits.cpu": "2",
-    "limits.memory": "2Gi",
-    "pods": "10",
-    "services": "5",
+    "requests.cpu": "2",
+    "requests.memory": "4Gi",
+    "limits.cpu": "4",
+    "limits.memory": "8Gi",
+    "pods": "20",
+    "services": "10",
     "persistentvolumeclaims": "5",
 }
 
