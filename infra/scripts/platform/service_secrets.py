@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Create the password of a project's dedicated PostgreSQL, once, and give it the backup storage.
+"""Create the password of a project's dedicated PostgreSQL, once, and give the project the backup storage.
 
 Runs before the deployment: apps read the secret when they start. An existing one is
 never read nor replaced, because the database keeps the password of its first start.
@@ -28,12 +28,18 @@ def postgres_values(project_name: str) -> dict[str, str]:
     }
 
 
+def _has_backup(rendered: Path) -> bool:
+    return any(doc.get("kind") == "CronJob" for path in rendered.rglob("*.yaml")
+               for doc in yaml.safe_load_all(path.read_text()) if isinstance(doc, dict))
+
+
 def main(args: list[str]) -> int:
     if len(args) != 2:
         print("usage: service_secrets.py <project.yaml> <rendered-dir>", file=sys.stderr)
         return 2
     project = yaml.safe_load(Path(args[0]).read_text())
-    if ((project.get("services") or {}).get("postgres") or {}).get("mode") != "dedicated":
+    database = ((project.get("services") or {}).get("postgres") or {}).get("mode") == "dedicated"
+    if not database and not _has_backup(Path(args[1])):
         return 0
 
     name = project["name"]
@@ -52,11 +58,12 @@ def main(args: list[str]) -> int:
         "stringData": postgres_values(name),
     }
     # Through standard input: other processes can read the arguments of a command.
-    created = subprocess.run(["kubectl", "create", "-f", "-"], input=json.dumps(manifest),
-                             capture_output=True, text=True, check=False)
-    if created.returncode != 0 and "(AlreadyExists)" not in created.stderr:
-        print(created.stderr.strip() or "The database password could not be created", file=sys.stderr)
-        return 1
+    if database:
+        created = subprocess.run(["kubectl", "create", "-f", "-"], input=json.dumps(manifest),
+                                 capture_output=True, text=True, check=False)
+        if created.returncode != 0 and "(AlreadyExists)" not in created.stderr:
+            print(created.stderr.strip() or "The database password could not be created", file=sys.stderr)
+            return 1
 
     # The key only adds files, and the backups are encrypted: a project cannot read them.
     storage = {key: os.environ.get(key, "") for key in BACKUP_KEYS}

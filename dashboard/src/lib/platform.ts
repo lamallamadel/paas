@@ -26,6 +26,8 @@ export type PlatformRoute = {
 
 export type PlatformBackup = {
   name: string;
+  /** Set when the files of an app are saved, and not a database. */
+  app?: string | null;
   namespace: string;
   lastSuccess: string | null;
   state: "ok" | "waiting" | "late";
@@ -65,9 +67,10 @@ export function restartableDeployments(pods: PlatformPod[]): Array<{ name: strin
   return [...found.values()];
 }
 
-export function describeBackup({ namespace, lastSuccess, state }: PlatformBackup) {
+export function describeBackup({ namespace, app, lastSuccess, state }: PlatformBackup) {
+  const owner = namespace === "platform-shared" ? "Plateforme" : `Projet ${namespace.replace(/^project-/, "")}`;
   return {
-    database: namespace === "platform-shared" ? "Plateforme" : `Projet ${namespace.replace(/^project-/, "")}`,
+    database: app ? `${owner} · fichiers de ${app}` : owner,
     tone: state === "late" ? ("error" as const) : state === "waiting" ? ("unknown" as const) : ("ok" as const),
     label: lastSuccess
       ? `Dernière : ${formatDate(lastSuccess)}`

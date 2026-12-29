@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Saves the volumes mounted under /volumes, encrypts the result, then sends it.
+# Runs next to the app, as the same user. Files are copied while the app may write them;
+# SQLite databases are copied by SQLite itself, so that they stay consistent.
+set -euo pipefail
+
+for name in BACKUP_NAME BACKUP_S3_ENDPOINT BACKUP_S3_REGION BACKUP_S3_BUCKET BACKUP_S3_ACCESS_KEY_ID \
+  BACKUP_S3_SECRET_ACCESS_KEY BACKUP_AGE_RECIPIENT; do
+  [[ -n "${!name:-}" ]] || { echo "ERROR: backups are not configured, $name is missing" >&2; exit 1; }
+done
+
+work="$(mktemp -d)"
+trap 'chmod -R u+rwX "$work"; rm -rf "$work"' EXIT
+mkdir "$work/tree"
+
+for source in /volumes/*/; do
+  volume="$(basename "$source")"
+  echo "saving $volume"
+  mkdir "$work/tree/$volume"
+  set +e
+  # What a restoration set aside is not saved again.
+  tar -C "$source" --anchored --exclude='./.before_*' --exclude='./.restore_*' --exclude='./lost+found' -cf - . \
+    | tar -C "$work/tree/$volume" -xpf -
+  codes=("${PIPESTATUS[@]}")
+  set -e
+  # 1: a file changed or disappeared during the copy. 2: a file could not be read.
+  (( codes[0] <= 1 && codes[1] == 0 )) || { echo "ERROR: $volume could not be copied" >&2; exit 1; }
+done
+
+databases=0
+while IFS= read -r -d '' file; do
+  header=""
+  IFS= read -r -n 15 header < "$file" || true
+  [[ "$header" == "SQLite format 3" ]] || continue
+  source="/volumes/${file#"$work/tree/"}"
+  [[ -e "$source" ]] || continue
+  rm -f "$work/database"*
+  if sqlite3 -bail "$source" ".timeout 60000" ".backup '$work/database'" 2> "$work/error"; then
+    chmod "$(stat -c %a "$file")" "$work/database"
+    mv -f "$work/database" "$file"
+    rm -f "$file-wal" "$file-shm" "$file-journal"
+    databases=$((databases + 1))
+  elif grep -Eq 'not a database|malformed' "$work/error"; then
+    echo "WARNING: $source is not a valid database, copied as it is" >&2
+  else
+    cat "$work/error" >&2
+    echo "ERROR: the database $source could not be copied" >&2
+    exit 1
+  fi
+done < <(find "$work/tree" -type f -print0 2> /dev/null)
+echo "$databases databases copied by SQLite"
+
+# Last in the archive: a restoration refuses an archive that stops before it.
+touch "$work/COMPLETE"
+tar -C "$work" -cf - tree COMPLETE | age --recipient "$BACKUP_AGE_RECIPIENT" --output "$work/backup.tar.age"
+paas-backup-send "$work/backup.tar.age"

@@ -77,6 +77,8 @@ jobs:
           python control-plane/tests/test_deployments.py
           python control-plane/tests/test_deploy_hooks.py
           python control-plane/tests/test_backups.py
+          python control-plane/tests/test_project_network.py
+          python control-plane/tests/test_import_project.py
           python infra/scripts/ci/test_pod_security.py
 
       - name: Smoke control-plane contract validation

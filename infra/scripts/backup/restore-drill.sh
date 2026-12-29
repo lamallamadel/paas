@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
-# Proves that a backup can be restored, in a temporary PostgreSQL on this machine.
+# Proves that a backup can be restored: a database in a temporary PostgreSQL on this machine,
+# the files of an app by checking the archive and its SQLite databases.
 # To run every month: a backup that nobody restored is not a backup.
 set -euo pipefail
 
-usage() { echo "usage: restore-drill.sh platform|project-<name> --key <private-key-file> [--file <local file>]" >&2; exit 2; }
+usage() { echo "usage: restore-drill.sh platform|project-<name>[.<app>] --key <private-key-file> [--file <local file>]" >&2; exit 2; }
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../../.."
 source infra/scripts/backup/common.sh
 
 NAME="${1:-}" KEY="" FILE=""
-[[ "$NAME" == platform || "$NAME" =~ ^project-[a-z0-9]([a-z0-9-]*[a-z0-9])?$ ]] || usage
+[[ "$NAME" == platform || "$NAME" =~ ^project-[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)?$ ]] || usage
 shift
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -26,6 +27,12 @@ trap 'rm -rf "$WORK"; docker rm -fv "$RUN" >/dev/null 2>&1 || true; docker netwo
 if [[ -z "$FILE" ]]; then
   FILE="$WORK/backup.tar.age"
   fetch_backup "$NAME" "" "$FILE"
+fi
+
+if [[ "$NAME" == *.* ]]; then
+  decrypt "$KEY" "$FILE" | docker run --rm -i "$BACKUP_IMAGE" paas-restore-files --check
+  echo "OK: the backup can be restored"
+  exit
 fi
 
 docker network create "$RUN" >/dev/null

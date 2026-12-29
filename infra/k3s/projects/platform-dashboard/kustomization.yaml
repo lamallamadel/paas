@@ -64,6 +64,8 @@ configMapGenerator:
       - render-app-service.py=runtime/scripts/platform/render-app-service.py
       - render-app-ingress.py=runtime/scripts/platform/render-app-ingress.py
       - render-app-pvc.py=runtime/scripts/platform/render-app-pvc.py
+      - render-app-traffic.py=runtime/scripts/platform/render-app-traffic.py
+      - render-app-backup.py=runtime/scripts/platform/render-app-backup.py
       - render-app-kustomization.py=runtime/scripts/platform/render-app-kustomization.py
   - name: platform-dashboard-runtime-contracts
     files:
@@ -126,5 +128,6 @@ configMapGenerator:
   - name: platform-dashboard-runtime-control-plane-scripts
     files:
       - issue-token.py=runtime/control-plane/scripts/issue-token.py
+      - import-project.py=runtime/control-plane/scripts/import-project.py
       - operations-worker.py=runtime/control-plane/scripts/operations-worker.py
       - serve.py=runtime/control-plane/scripts/serve.py

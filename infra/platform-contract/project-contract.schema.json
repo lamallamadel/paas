@@ -1041,6 +1041,18 @@
                     }
                   }
                 }
+              },
+              "dependsOn": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": "Names of the apps of the same project that this app may reach. An empty list takes the access back"
+              },
+              "internetAccess": {
+                "type": "boolean",
+                "description": "Lets the app reach the Internet over HTTPS. Write false to take the access back"
               }
             },
             "additionalProperties": false

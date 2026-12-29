@@ -83,6 +83,11 @@
               "type": "string",
               "minLength": 1
             }
+          },
+          "backup": {
+            "type": "boolean",
+            "default": true,
+            "description": "Saved every night, for the apps of a project"
           }
         }
       }
@@ -698,7 +703,7 @@
         "type": "string",
         "minLength": 1
       },
-      "description": "Names of other apps in the same project this app depends on"
+      "description": "Names of the apps of the same project that this app may reach. An empty list takes the access back"
     },
     "exposure": {
       "type": "string",
@@ -852,6 +857,10 @@
           }
         }
       }
+    },
+    "internetAccess": {
+      "type": "boolean",
+      "description": "Lets the app reach the Internet over HTTPS. Write false to take the access back"
     }
   }
 }

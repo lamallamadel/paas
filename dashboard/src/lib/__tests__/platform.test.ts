@@ -47,6 +47,11 @@ describe("backups", () => {
     });
   });
 
+  it("name the app when its files are saved", () => {
+    const files = { ...backup, name: "api-files-backup", app: "api", lastSuccess: null, state: "waiting" as const };
+    expect(describeBackup(files).database).toBe("Projet acme · fichiers de api");
+  });
+
   it("are a problem when they are old or have never worked", () => {
     expect(describeBackup({ ...backup, lastSuccess: null, state: "late" })).toMatchObject({
       tone: "error",
