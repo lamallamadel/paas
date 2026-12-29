@@ -1,3 +1,4 @@
+import { formatDate } from "./operations";
 import type { Tone } from "./project-health";
 
 export type PlatformStatus = "ok" | "warn" | "error" | "unknown";
@@ -23,11 +24,20 @@ export type PlatformRoute = {
   servicePort: number | string | null;
 };
 
+export type PlatformBackup = {
+  name: string;
+  namespace: string;
+  lastSuccess: string | null;
+  state: "ok" | "waiting" | "late";
+};
+
 export type PlatformModule = {
   status: PlatformStatus;
   pods?: PlatformPod[];
   pvc?: Array<{ name: string; status: string; storage: string | null }>;
   routes?: PlatformRoute[];
+  /** null when the cluster did not tell. Only for the databases. */
+  backups?: PlatformBackup[] | null;
   warnings?: string[];
 };
 
@@ -53,6 +63,18 @@ export function restartableDeployments(pods: PlatformPod[]): Array<{ name: strin
     }
   }
   return [...found.values()];
+}
+
+export function describeBackup({ namespace, lastSuccess, state }: PlatformBackup) {
+  return {
+    database: namespace === "platform-shared" ? "Plateforme" : `Projet ${namespace.replace(/^project-/, "")}`,
+    tone: state === "late" ? ("error" as const) : state === "waiting" ? ("unknown" as const) : ("ok" as const),
+    label: lastSuccess
+      ? `Dernière : ${formatDate(lastSuccess)}`
+      : state === "waiting"
+        ? "Première sauvegarde cette nuit"
+        : "Aucune sauvegarde réussie",
+  };
 }
 
 export function summarizePlatform(statuses: PlatformStatus[]): { tone: Tone; title: string } {

@@ -56,6 +56,7 @@ jobs:
           docker build -q -t ghcr.io/lamallamadel/paas-dashboard:dev dashboard & dashboard=$!
           docker build -q -t ghcr.io/lamallamadel/paas-control-plane:dev control-plane & control_plane=$!
           (cd dashboard && npm ci --no-audit --no-fund && npx playwright install --with-deps chromium) & browser=$!
+          docker build -q -t ghcr.io/lamallamadel/paas-backup:dev infra/images/backup
           wait "$dashboard"; wait "$control_plane"; wait "$browser"
 
       - name: Start the cluster and deploy the platform
@@ -68,6 +69,11 @@ jobs:
           echo "::add-mask::$PAAS_ADMIN_PASSWORD"
           export PAAS_ADMIN_PASSWORD
           cd dashboard && npx playwright test auth.spec.ts platform.spec.ts --workers=1 --reporter=line
+
+      - name: Save the databases, lose data, restore it
+        run: |
+          export KUBECONFIG="$PWD/.kube/paas-dev.yaml" PAAS_ENV=dev
+          bash infra/scripts/ci/check-backup-cluster.sh
 
       - name: Run again on the existing cluster
         run: bash infra/scripts/dev/up.sh

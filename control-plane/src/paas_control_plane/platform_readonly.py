@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -160,13 +161,40 @@ def _shared_component_json(
     return payload
 
 
+# Saved every night, plus the time of a slow or repeated backup.
+BACKUP_MAX_AGE = timedelta(hours=26)
+
+
+def _backup_payload(cronjob: dict[str, Any]) -> dict[str, Any]:
+    metadata, status = cronjob.get("metadata") or {}, cronjob.get("status") or {}
+    success = status.get("lastSuccessfulTime")
+    since = datetime.fromisoformat(success or metadata["creationTimestamp"])
+    late = datetime.now(timezone.utc) - since > BACKUP_MAX_AGE
+    return {
+        "name": metadata.get("name", "unknown"),
+        "namespace": metadata.get("namespace"),
+        "lastSuccess": success,
+        "state": "late" if late else "ok" if success else "waiting",
+    }
+
+
 def platform_database_json(root: Path) -> dict[str, Any]:
-    return _shared_component_json(
+    payload = _shared_component_json(
         root,
         component="postgres",
         service_name="postgres",
         label_name="postgres",
     )
+    raw, error = try_kubectl_json(
+        root, ["get", "cronjobs", "-A", "-l", "app.kubernetes.io/name=postgres-backup", "-o", "json"])
+    if raw is None:
+        payload["backups"] = None
+        payload.setdefault("warnings", []).append(f"backups: {error}")
+        return payload
+    payload["backups"] = [_backup_payload(item) for item in raw.get("items") or []]
+    if payload["status"] == "ok" and (not payload["backups"] or any(b["state"] == "late" for b in payload["backups"])):
+        payload["status"] = "warn"
+    return payload
 
 
 def platform_cache_json(root: Path) -> dict[str, Any]:

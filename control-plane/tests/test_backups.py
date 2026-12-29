@@ -1,0 +1,146 @@
+#!/usr/bin/env python3
+"""Every database is saved each night, without giving projects the means to touch the backups."""
+import datetime
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path[:0] = [str(ROOT / "control-plane/src"), str(ROOT / "infra/scripts/platform")]
+
+import contract_guardrails  # noqa: E402
+import service_secrets  # noqa: E402
+from paas_control_plane import platform_readonly  # noqa: E402
+
+STORAGE = {f"BACKUP_{key}": key.lower() for key in (
+    "S3_ENDPOINT", "S3_REGION", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY", "AGE_RECIPIENT")}
+PROJECT = {"name": "acme", "services": {"postgres": {"mode": "dedicated"}}}
+
+
+def project_docs():
+    with tempfile.TemporaryDirectory() as tmp:
+        path, out = Path(tmp) / "acme.project.yaml", Path(tmp) / "out"
+        path.write_text(yaml.safe_dump(PROJECT))
+        script = ROOT / "infra/scripts/platform/render-project-bundle.py"
+        subprocess.run([sys.executable, str(script), str(path), str(out)], check=True, capture_output=True)
+        names = yaml.safe_load((out / "kustomization.yaml").read_text())["resources"]
+        return [yaml.safe_load((out / name).read_text()) for name in names]
+
+
+def platform_docs():
+    out = subprocess.run(["kubectl", "kustomize", str(ROOT / "infra/k3s/projects/platform-shared")],
+                         check=True, capture_output=True, text=True).stdout
+    return list(yaml.safe_load_all(out))
+
+
+class Manifests(unittest.TestCase):
+    def test_each_server_is_saved_every_night(self):
+        for docs, name, host, secret in ((project_docs(), "project-acme", "acme-postgres", "acme-db-credentials"),
+                                         (platform_docs(), "platform", "postgres", "postgres-secret")):
+            job, = [d for d in docs if d["kind"] == "CronJob"]
+            self.assertRegex(job["spec"]["schedule"], r"^\d+ [1-4] \* \* \*$")
+            self.assertEqual(job["spec"]["concurrencyPolicy"], "Forbid")
+            # A finished pod is not a stopped application.
+            self.assertEqual(job["spec"]["successfulJobsHistoryLimit"], 0)
+            template = job["spec"]["jobTemplate"]["spec"]["template"]
+            container, = template["spec"]["containers"]
+            self.assertEqual({e["name"]: e["value"] for e in container["env"]}, {"BACKUP_NAME": name, "PGHOST": host})
+            self.assertEqual(container["envFrom"], [{"secretRef": {"name": secret}},
+                                                    {"secretRef": {"name": "paas-backup-storage", "optional": True}}])
+            labels = template["metadata"]["labels"]
+            for service in (d for d in docs if d["kind"] == "Service"):
+                self.assertFalse(service["spec"]["selector"].items() <= labels.items(), service["metadata"]["name"])
+            egress, = [d for d in docs if d["kind"] == "NetworkPolicy" and d["metadata"]["name"] == "allow-backup-egress"]
+            selector = egress["spec"]["podSelector"]["matchLabels"]
+            self.assertTrue(selector and selector.items() <= labels.items())
+            for other in (d for d in docs if d["kind"] in ("Deployment", "StatefulSet")):
+                self.assertFalse(selector.items() <= other["spec"]["template"]["metadata"]["labels"].items())
+
+    def test_the_control_plane_may_manage_and_read_them(self):
+        for role, verbs in (("clusterrole", {"get", "list"}), ("clusterrole-deployer", {"create", "patch"})):
+            doc = yaml.safe_load((ROOT / f"infra/k3s/projects/platform-dashboard/{role}.yaml").read_text())
+            granted = {v for rule in doc["rules"] if "cronjobs" in rule["resources"] for v in rule["verbs"]}
+            self.assertLessEqual(verbs, granted, role)
+
+
+class Storage(unittest.TestCase):
+    def deploy(self, env):
+        calls = []
+
+        def run(args, input=None, **_options):
+            calls.append((args, yaml.safe_load(input) if input else None))
+            exists = args[1] == "create"
+            return subprocess.CompletedProcess(args, int(exists), "", "(AlreadyExists)" if exists else "")
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, env), \
+                mock.patch.object(service_secrets.subprocess, "run", run):
+            path = Path(tmp) / "acme.project.yaml"
+            path.write_text(yaml.safe_dump(PROJECT))
+            self.assertEqual(service_secrets.main([str(path), tmp]), 0)
+        return [(args, doc) for args, doc in calls if doc and doc["metadata"]["name"] == "paas-backup-storage"]
+
+    def test_the_project_receives_the_current_settings(self):
+        (args, doc), = self.deploy(STORAGE)
+        self.assertEqual(args[1], "apply")  # New keys replace the old ones.
+        self.assertEqual((doc["metadata"]["namespace"], doc["stringData"]), ("project-acme", STORAGE))
+        self.assertFalse([value for value in STORAGE.values() if value in args])
+
+    def test_nothing_is_sent_when_backups_are_not_configured(self):
+        self.assertEqual(self.deploy({key: "" for key in STORAGE}), [])
+
+    def test_apps_cannot_use_the_storage_key(self):
+        app = {"name": "api", "namespace": "project-acme"}
+        self.assertEqual(contract_guardrails.app_errors(app), [])
+        secret = "paas-backup-storage"
+        for extra in ({"secretName": secret}, {"extraVolumes": [{"name": "s", "secret": {"secretName": secret}}]},
+                      {"env": [{"name": "K", "valueFrom": {"secretKeyRef": {"name": secret, "key": "k"}}}]},
+                      {"attachedServices": [{"service": "s3", "params": {"secretName": secret}}]}):
+            self.assertTrue(contract_guardrails.app_errors({**app, **extra}), extra)
+            project = {"name": "acme", "apps": [{"name": "api", **extra}]}
+            self.assertTrue(contract_guardrails.project_errors(project, ROOT), extra)
+
+
+class Status(unittest.TestCase):
+    def database(self, *cronjobs, error=None):
+        pod = {"metadata": {"name": "postgres-1", "namespace": "platform-shared"}, "spec": {"containers": [{}]},
+               "status": {"phase": "Running", "containerStatuses": [{"ready": True}]}}
+
+        def kubectl(_root, args, **_options):
+            if args[1] == "cronjobs":
+                return (None, error) if error else ({"items": list(cronjobs)}, None)
+            return {"items": [pod] if args[1] == "pods" else []}, None
+
+        with mock.patch.object(platform_readonly, "try_kubectl_json", kubectl):
+            return platform_readonly.platform_module_json(ROOT, "database")
+
+    def cronjob(self, *, created, success=None):
+        at = lambda hours: (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        return {"metadata": {"name": "acme-postgres-backup", "namespace": "project-acme", "creationTimestamp": at(created)},
+                "status": {"lastSuccessfulTime": at(success)} if success is not None else {}}
+
+    def test_an_old_or_missing_backup_is_a_problem(self):
+        for job, state, status in ((self.cronjob(created=90, success=20), "ok", "ok"),
+                                   (self.cronjob(created=90, success=27), "late", "warn"),
+                                   (self.cronjob(created=27), "late", "warn"),
+                                   (self.cronjob(created=2), "waiting", "ok")):
+            result = self.database(job)
+            self.assertEqual((result["backups"][0]["state"], result["status"]), (state, status))
+            self.assertEqual(result["backups"][0]["namespace"], "project-acme")
+
+    def test_no_backup_at_all_is_a_problem(self):
+        self.assertEqual(self.database()["status"], "warn")
+
+    def test_unknown_when_the_cluster_does_not_tell(self):
+        result = self.database(error="Forbidden")
+        self.assertEqual((result["backups"], result["status"]), (None, "ok"))
+        self.assertIn("backups: Forbidden", result["warnings"])
+
+
+if __name__ == "__main__":
+    unittest.main()

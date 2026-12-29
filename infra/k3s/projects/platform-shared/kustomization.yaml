@@ -15,6 +15,8 @@ resources:
   - postgres/service.yaml
   - postgres/pvc.yaml
   - postgres/deployment.yaml
+  - postgres/cronjob-backup.yaml
+  - postgres/networkpolicy-allow-backup-egress.yaml
   - auth/service.yaml
   - auth/serviceaccount.yaml
   - auth/ingress.yaml

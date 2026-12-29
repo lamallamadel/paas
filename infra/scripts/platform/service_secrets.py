@@ -1,16 +1,21 @@
 #!/usr/bin/env python3
-"""Create the password of a project's dedicated PostgreSQL, once.
+"""Create the password of a project's dedicated PostgreSQL, once, and give it the backup storage.
 
 Runs before the deployment: apps read the secret when they start. An existing one is
 never read nor replaced, because the database keeps the password of its first start.
 """
 import json
+import os
 import secrets
 import subprocess
 import sys
 from pathlib import Path
 
 import yaml
+
+
+BACKUP_KEYS = ("BACKUP_S3_ENDPOINT", "BACKUP_S3_REGION", "BACKUP_S3_BUCKET", "BACKUP_S3_ACCESS_KEY_ID",
+               "BACKUP_S3_SECRET_ACCESS_KEY", "BACKUP_AGE_RECIPIENT")
 
 
 def postgres_values(project_name: str) -> dict[str, str]:
@@ -52,6 +57,18 @@ def main(args: list[str]) -> int:
     if created.returncode != 0 and "(AlreadyExists)" not in created.stderr:
         print(created.stderr.strip() or "The database password could not be created", file=sys.stderr)
         return 1
+
+    # The key only adds files, and the backups are encrypted: a project cannot read them.
+    storage = {key: os.environ.get(key, "") for key in BACKUP_KEYS}
+    if all(storage.values()):
+        manifest["metadata"]["name"] = "paas-backup-storage"
+        manifest["stringData"] = storage
+        # Applied each time, so that new keys replace the old ones.
+        applied = subprocess.run(["kubectl", "apply", "-f", "-"], input=json.dumps(manifest),
+                                 capture_output=True, text=True, check=False)
+        if applied.returncode != 0:
+            print(applied.stderr.strip() or "The backup storage could not be configured", file=sys.stderr)
+            return 1
     return 0
 
 

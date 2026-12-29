@@ -31,11 +31,8 @@ Le repo reflète actuellement une fondation de plateforme / cluster / onboarding
 - scripts secrets présents :
   - `infra/scripts/secrets/sync-infisical-secret.sh`
   - `infra/scripts/secrets/sync-all-from-catalog.sh`
-- backup/restore baseline dev prouvés :
-  - PostgreSQL backup OK
-  - PostgreSQL restore vérifié sur base temporaire
-  - object-storage backup OK
-  - object-storage restore vérifié sur bucket/fichier test
+- sauvegarde et restauration de PostgreSQL vérifiées à chaque PR sur un cluster jetable
+  (`docs/data/BACKUP-POLICY.md`)
 - `ghost-gateway` runtime prouvé
 - `ghost-gateway` sert de brique Zero-Trust minimale pour les ingress Ghost
 - middlewares présents dans le cluster :
@@ -91,12 +88,8 @@ Toujours distinguer :
 - catalogue central des secrets dev disponible :
   `infra/secrets/catalog.dev.yaml`
 - scripts backup / restore disponibles :
-  `infra/scripts/backup/postgres-backup.sh`
-  `infra/scripts/backup/postgres-restore.sh`
-  `infra/scripts/backup/object-storage-backup.sh`
-  `infra/scripts/backup/object-storage-restore.sh`
-- restore PostgreSQL vérifié sur base temporaire de contrôle
-- restore object-storage vérifié via bucket/fichier de test
+  `infra/scripts/backup/restore.sh`
+  `infra/scripts/backup/restore-drill.sh`
 - sync générique Infisical -> Kubernetes disponible :
   `infra/scripts/secrets/sync-infisical-secret.sh`
 - sync bulk depuis catalogue disponible :

@@ -43,8 +43,8 @@ done | python3 -c '
 import sys, yaml
 images = set()
 for doc in filter(None, yaml.safe_load_all(sys.stdin)):
-    if doc["kind"] == "Deployment":
-        spec = doc["spec"]["template"]["spec"]
+    if doc["kind"] in ("Deployment", "CronJob"):
+        spec = doc["spec"].get("jobTemplate", doc)["spec"]["template"]["spec"]
         images |= {c["image"] for c in spec["containers"] + (spec.get("initContainers") or [])}
 print("\n".join(sorted(i for i in images if i.startswith("ghcr.io/lamallamadel/"))))')
 printf ' - %s\n' "${IMAGES[@]}"

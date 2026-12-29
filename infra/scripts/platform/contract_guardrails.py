@@ -45,6 +45,22 @@ RESERVED_HOSTS = {
 ALLOWED_VOLUME_SOURCES = {"configMap", "emptyDir", "persistentVolumeClaim", "secret"}
 
 
+# Holds the key of the backup storage, in the namespace of each project with a database.
+BACKUP_SECRET = "paas-backup-storage"
+
+
+def _uses(value, name):
+    if isinstance(value, dict):
+        return any(_uses(item, name) for item in value.values())
+    if isinstance(value, list):
+        return any(_uses(item, name) for item in value)
+    return value == name
+
+
+def _secret_errors(app, prefix=""):
+    return [f"- {prefix or 'app: '}{BACKUP_SECRET} is reserved by the platform"] if _uses(app, BACKUP_SECRET) else []
+
+
 def _namespace_errors(name, namespace, platform_names, path):
     if not isinstance(namespace, str):
         return []  # reported by the JSON schema
@@ -93,6 +109,7 @@ def app_errors(app):
         return []
     return (_namespace_errors(app.get("name"), app.get("namespace"), PLATFORM_APPS, "namespace")
             + _volume_errors(app)
+            + _secret_errors(app)
             + _host_errors(app, app.get("namespace")))
 
 
@@ -140,5 +157,6 @@ def project_errors(project, repo_root: Path):
             messages += _ref_errors(app["ref"], repo_root, f"apps.{i}")
         else:
             messages += _volume_errors(app, f"apps.{i}.")
+            messages += _secret_errors(app, f"apps.{i}: ")
             messages += _host_errors(app, namespace, f"apps.{i}.")
     return messages
