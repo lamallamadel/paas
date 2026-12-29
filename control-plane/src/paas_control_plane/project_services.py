@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import yaml
 from pathlib import Path
 from typing import Any
@@ -22,12 +23,12 @@ SERVICE_CATEGORIES: dict[str, dict[str, Any]] = {
         "defaultPort": 6379,
         "connectionVars": ["REDIS_URL", "REDIS_HOST", "REDIS_PORT"],
     },
-    "minio": {
+    "s3": {
         "category": "storage",
-        "label": "MinIO",
+        "label": "Object storage",
         "icon": "S3",
-        "defaultPort": 9000,
-        "connectionVars": ["S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY", "S3_SECRET_KEY"],
+        "defaultPort": 443,
+        "connectionVars": ["S3_ENDPOINT", "S3_REGION", "S3_BUCKET", "S3_ACCESS_KEY", "S3_SECRET_KEY"],
     },
     "nats": {
         "category": "messaging",
@@ -173,11 +174,22 @@ def service_info_json(root: Path, project_name: str, service_type: str) -> dict[
 
     if service_type == "postgres":
         payload["connection"]["database"] = shared.get("database", actual_project_name)
-    if service_type == "minio":
-        payload["connection"]["endpoint"] = shared.get("endpoint")
-        payload["connection"]["bucket"] = shared.get("bucket")
+    if service_type == "s3":
+        payload["connection"].update(host=None, port=None, internalUrl=None,
+                                     endpoint=shared.get("endpoint"), bucket=shared.get("bucket"))
 
     return payload
+
+
+def object_storage_defaults(project_name: str) -> dict[str, str]:
+    """Bucket of a project in the provider's S3 storage. Empty when the environment has none."""
+    endpoint, region = os.environ.get("PAAS_S3_ENDPOINT"), os.environ.get("PAAS_S3_REGION")
+    if not endpoint or not region:
+        return {}
+    # Bucket names are shared by all the customers of the provider: the domain makes ours unique.
+    prefix = (os.environ.get("PAAS_DOMAIN") or "dev.local").replace(".", "-")
+    return {"endpoint": endpoint, "region": region, "bucket": f"{prefix}-{project_name}",
+            "secretName": f"{project_name}-s3-credentials"}
 
 
 def add_service_json(
@@ -204,6 +216,17 @@ def add_service_json(
     if mode not in ("shared", "dedicated"):
         return {"success": False, "error": f"Invalid mode: {mode}. Use 'shared' or 'dedicated'"}
 
+    if service_type == "s3":
+        error = None
+        if mode != "shared":
+            error = "Object storage is hosted by the cloud provider: use the 'shared' mode"
+        elif not object_storage_defaults(project_name):
+            error = "This environment has no object storage: set PAAS_S3_ENDPOINT and PAAS_S3_REGION"
+        elif len(object_storage_defaults(project_name)["bucket"]) > 63:
+            error = "The project name is too long for a bucket name (63 characters with the domain)"
+        if error:
+            return {"success": False, "error": error}
+
     extra_cfg: dict[str, str] = {}
     for arg in (options or []):
         if "=" in arg:
@@ -221,10 +244,8 @@ def add_service_json(
         elif service_type == "redis":
             shared["host"] = extra_cfg.get("host", "redis.platform-shared.svc")
             shared["secretName"] = extra_cfg.get("secretName", f"{project_name}-redis-credentials")
-        elif service_type == "minio":
-            shared["endpoint"] = extra_cfg.get("endpoint", "minio.platform-shared.svc:9000")
-            shared["bucket"] = extra_cfg.get("bucket", project_name)
-            shared["secretName"] = extra_cfg.get("secretName", f"{project_name}-minio-credentials")
+        elif service_type == "s3":
+            shared = {key: extra_cfg.get(key, value) for key, value in object_storage_defaults(project_name).items()}
         elif service_type == "nats":
             shared["host"] = extra_cfg.get("host", "nats.platform-shared.svc")
             shared["secretName"] = extra_cfg.get("secretName", f"{project_name}-nats-credentials")
@@ -240,7 +261,6 @@ def add_service_json(
         defaults = {
             "postgres": {"image": "postgres:16-alpine", "storage": "5Gi"},
             "redis": {"image": "redis:7.4-alpine", "storage": "1Gi"},
-            "minio": {"image": "minio/minio:latest", "storage": "10Gi"},
             "nats": {"image": "nats:2.10-alpine", "storage": "1Gi"},
             "keycloak": {"image": "quay.io/keycloak/keycloak:26.1.4", "storage": "1Gi"},
         }

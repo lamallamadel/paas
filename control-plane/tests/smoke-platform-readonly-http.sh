@@ -46,7 +46,6 @@ port = sys.argv[1]
 expected = {
     "database": "postgres",
     "cache": "redis",
-    "storage": "object-storage",
     "auth": "auth",
     "messaging": "event-bus",
     "edge": "edge",

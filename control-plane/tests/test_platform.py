@@ -63,10 +63,10 @@ class Status(unittest.TestCase):
         self.assertEqual(self.module("database", pods)["status"], "ok")
 
     def test_missing_component_is_an_error(self):
-        self.assertEqual(self.module("storage")["status"], "error")
+        self.assertEqual(self.module("cache")["status"], "error")
 
     def test_status_is_unknown_when_the_cluster_does_not_answer(self):
-        for name in ("database", "cache", "storage", "auth", "messaging", "edge", "observability"):
+        for name in ("database", "cache", "auth", "messaging", "edge", "observability"):
             with self.subTest(module=name):
                 result = self.module(name, error="connection refused")
                 self.assertEqual(result["status"], "unknown")

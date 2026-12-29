@@ -287,15 +287,15 @@
             }
           }
         },
-        "minio": {
+        "s3": {
           "type": "object",
           "additionalProperties": false,
+          "description": "Bucket in the S3 storage of the cloud provider (ADR-0015)",
           "properties": {
             "mode": {
               "type": "string",
               "enum": [
                 "shared",
-                "dedicated",
                 "none"
               ],
               "default": "none"
@@ -303,63 +303,45 @@
             "shared": {
               "type": "object",
               "additionalProperties": false,
+              "required": [
+                "endpoint",
+                "region",
+                "bucket"
+              ],
               "properties": {
                 "endpoint": {
+                  "type": "string",
+                  "pattern": "^https://[A-Za-z0-9.-]+$"
+                },
+                "region": {
                   "type": "string",
                   "minLength": 1
                 },
                 "bucket": {
                   "type": "string",
-                  "minLength": 1
+                  "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$"
                 },
                 "secretName": {
                   "type": "string",
                   "minLength": 1
                 }
               }
-            },
-            "dedicated": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "image": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "storage": {
-                  "type": "string",
-                  "minLength": 1
-                },
-                "resources": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "properties": {
-                    "requests": {
-                      "type": "object",
-                      "properties": {
-                        "cpu": {
-                          "type": "string"
-                        },
-                        "memory": {
-                          "type": "string"
-                        }
-                      }
-                    },
-                    "limits": {
-                      "type": "object",
-                      "properties": {
-                        "cpu": {
-                          "type": "string"
-                        },
-                        "memory": {
-                          "type": "string"
-                        }
-                      }
-                    }
-                  }
-                }
-              }
             }
+          },
+          "if": {
+            "properties": {
+              "mode": {
+                "const": "shared"
+              }
+            },
+            "required": [
+              "mode"
+            ]
+          },
+          "then": {
+            "required": [
+              "shared"
+            ]
           }
         },
         "nats": {
@@ -1066,7 +1048,7 @@
                       "enum": [
                         "postgres",
                         "redis",
-                        "minio",
+                        "s3",
                         "nats",
                         "keycloak"
                       ]

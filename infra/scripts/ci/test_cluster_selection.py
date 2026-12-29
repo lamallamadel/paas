@@ -24,7 +24,6 @@ ARGUMENTS = {
     "infra/scripts/deploy/refresh-project.sh": [["project-pilot"]],
     "infra/scripts/deploy/validate-project.sh": [["project-pilot"]],
     "infra/scripts/backup/postgres-restore.sh": [["/dev/null"]],
-    "infra/scripts/backup/object-storage-restore.sh": [["/tmp"]],
     "infra/scripts/secrets/sync-infisical-secret.sh": [["project-pilot", "example", "KEY=NAME"]],
     "infra/scripts/secrets/apply-project-keycloak-realm.sh": [[PROJECT]],
     "infra/scripts/paas/build.sh": [["{git_app}"]],

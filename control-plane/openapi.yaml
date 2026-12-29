@@ -179,14 +179,6 @@ paths:
         "200":
           description: Platform cache status
 
-  /v1/platform/storage:
-    get:
-      summary: Get platform storage status
-      operationId: getPlatformStorage
-      responses:
-        "200":
-          description: Platform storage status
-
   /v1/platform/auth:
     get:
       summary: Get platform auth status

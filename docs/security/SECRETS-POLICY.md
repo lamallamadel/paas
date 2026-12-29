@@ -19,7 +19,6 @@
 
 Exemples :
 - platform/db/postgres-admin
-- platform/objectstorage/minio-root
 - platform/ingress/acme-account
 
 ### secrets projet

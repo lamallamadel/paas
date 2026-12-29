@@ -44,5 +44,5 @@ Ces smoke tests ne remplacent pas :
 - l’attendu HTTP peut dépendre du projet
 - `project-ghost-registry` attend `404` sur `/` au niveau ingress, mais `200` sur `/health`, `/api/extensions` et `/api/categories`
 - `project-ghost-deployments` vérifie `/api/health` via port-forward service
-- `platform-shared` vérifie la connectivité minimale des services shared (redis, postgres, object-storage, auth, event-bus)
+- `platform-shared` vérifie la connectivité minimale des services shared (redis, postgres, auth, event-bus)
 - une erreur DNS ou timeout signale un problème de résolution, d’exposition ou de routage

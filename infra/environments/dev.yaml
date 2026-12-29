@@ -6,3 +6,6 @@ scheme: http
 # the server any address of the subnet set in infra/scripts/dev/k3d.yaml: all are allowed.
 kubeApiAddress: 172.28.0.2
 secretsCatalog: infra/secrets/catalog.dev.yaml
+# Object storage of OVHcloud, for the files of the projects (ADR-0015).
+s3Endpoint: https://s3.gra.io.cloud.ovh.net
+s3Region: gra

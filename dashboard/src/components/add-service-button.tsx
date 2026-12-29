@@ -24,6 +24,12 @@ const SIZES = [
   { value: "large", label: "Grande", description: "Jusqu’à 2 CPU et 2 Gi" },
 ];
 
+/** Services without a dedicated instance, and what the project gets instead. */
+const SHARED_ONLY: Record<string, string> = {
+  keycloak: "Le projet reçoit son propre realm sur le Keycloak de la plateforme.",
+  s3: "Le projet utilise son propre bucket chez OVHcloud. Le bucket et ses clés d’accès doivent être créés séparément.",
+};
+
 export function AddServiceButton({
   projectName,
   existingServices,
@@ -45,8 +51,7 @@ export function AddServiceButton({
   const available = Object.entries(SERVICES)
     .filter(([name]) => !existingServices.includes(name))
     .map(([value, { label, description }]) => ({ value, label, description }));
-  // The platform has no dedicated Keycloak: a project always gets a realm on the shared one.
-  const mode = service === "keycloak" ? "shared" : chosenMode;
+  const mode = service in SHARED_ONLY ? "shared" : chosenMode;
 
   if (!canPerformAction("service:add", session?.roles) || available.length === 0) return null;
 
@@ -100,10 +105,8 @@ export function AddServiceButton({
       <Dialog open={open} title="Ajouter un service" onClose={close}>
         <form onSubmit={submit} className="mt-5 space-y-6">
           <Choices legend="Service" name="service" options={available} value={service} onChange={setService} />
-          {service === "keycloak" ? (
-            <p className="text-sm text-[var(--color-text-muted)]">
-              Le projet reçoit son propre realm sur le Keycloak de la plateforme.
-            </p>
+          {service in SHARED_ONLY ? (
+            <p className="text-sm text-[var(--color-text-muted)]">{SHARED_ONLY[service]}</p>
           ) : (
             service && <Choices legend="Mode" name="mode" columns="sm:grid-cols-2" options={MODES} value={mode} onChange={setMode} />
           )}

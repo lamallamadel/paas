@@ -4,7 +4,6 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - infisicalsecret-platform-shared-postgres.yaml
-  - infisicalsecret-platform-shared-object-storage.yaml
   - infisicalsecret-platform-shared-auth.yaml
   - infisicalsecret-ghost-registry.yaml
   - infisicalsecret-ghost-deployments.yaml

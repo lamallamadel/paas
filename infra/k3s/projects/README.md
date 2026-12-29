@@ -26,7 +26,7 @@ Statut : implémenté
 Profil : shared
 Rôle :
 - namespace mutualisé pour les services communs de plateforme
-- héberge `redis`, `postgres`, `object-storage`, `auth service`, `event bus`
+- héberge `redis`, `postgres`, `auth service`, `event bus`
 
 Observation :
 - foundation namespace/quota/limits/networkpolicy matérialisée

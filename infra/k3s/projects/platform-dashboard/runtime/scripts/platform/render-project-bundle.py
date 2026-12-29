@@ -7,7 +7,7 @@ Generates:
 2. resourcequota.yaml
 3. limitrange.yaml
 4. networkpolicy-*.yaml
-5. Service manifests (postgres, redis, minio, nats)
+5. Service manifests (postgres, redis, s3, nats)
 6. Per-app manifests (via render-app-bundle.py --skip-namespace-resources)
 7. Telemetry (ServiceMonitor)
 8. kustomization.yaml
@@ -209,7 +209,7 @@ if allow_traefik and has_ingress:
 service_renderers = {
     "postgres": Path(__file__).resolve().parent / "renderers" / "render-service-postgres.py",
     "redis": Path(__file__).resolve().parent / "renderers" / "render-service-redis.py",
-    "minio": Path(__file__).resolve().parent / "renderers" / "render-service-minio.py",
+    "s3": Path(__file__).resolve().parent / "renderers" / "render-service-s3.py",
     "nats": Path(__file__).resolve().parent / "renderers" / "render-service-nats.py",
 }
 

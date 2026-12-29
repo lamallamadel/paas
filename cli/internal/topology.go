@@ -42,7 +42,7 @@ type ServiceEnvWiring struct {
 var serviceEnvVars = map[string][]string{
 	"postgres": {"POSTGRES_HOST", "POSTGRES_PORT", "POSTGRES_DB", "POSTGRES_USER", "POSTGRES_PASSWORD"},
 	"redis":    {"REDIS_URL", "REDIS_HOST", "REDIS_PORT"},
-	"minio":    {"MINIO_ENDPOINT", "MINIO_ACCESS_KEY", "MINIO_SECRET_KEY", "MINIO_BUCKET"},
+	"s3":       {"S3_ENDPOINT", "S3_REGION", "S3_BUCKET", "S3_ACCESS_KEY", "S3_SECRET_KEY"},
 	"nats":     {"NATS_URL", "NATS_HOST", "NATS_PORT"},
 	"keycloak": {"KEYCLOAK_URL", "KEYCLOAK_REALM", "KEYCLOAK_CLIENT_ID", "KEYCLOAK_CLIENT_SECRET"},
 }

@@ -18,7 +18,9 @@ require_environment() {
     return 1
   fi
   PAAS_DOMAIN="$(environment_value domain)" || return 1
-  export PAAS_ENV PAAS_DOMAIN
+  PAAS_S3_ENDPOINT="$(environment_value s3Endpoint)" || return 1
+  PAAS_S3_REGION="$(environment_value s3Region)" || return 1
+  export PAAS_ENV PAAS_DOMAIN PAAS_S3_ENDPOINT PAAS_S3_REGION
 }
 
 environment_value() {
