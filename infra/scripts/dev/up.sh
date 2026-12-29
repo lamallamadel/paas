@@ -31,9 +31,18 @@ kubectl wait --for=condition=Ready node --all --timeout=120s
 kubectl -n kube-system create configmap paas-environment --from-literal=name=dev --dry-run=client -o yaml | kubectl apply -f -
 
 echo "==> Importing the platform images"
+# Only what Deployments run: the example contracts embedded in ConfigMaps name other images.
 mapfile -t IMAGES < <(for project in platform-shared platform-dashboard; do
   kubectl kustomize "infra/k3s/environments/dev/$project"
-done | sed -nE 's/^ *(- )?image: (ghcr\.io\/lamallamadel\/[^ ]+).*/\2/p' | sort -u)
+done | python3 -c '
+import sys, yaml
+images = set()
+for doc in filter(None, yaml.safe_load_all(sys.stdin)):
+    if doc["kind"] == "Deployment":
+        spec = doc["spec"]["template"]["spec"]
+        images |= {c["image"] for c in spec["containers"] + (spec.get("initContainers") or [])}
+print("\n".join(sorted(i for i in images if i.startswith("ghcr.io/lamallamadel/"))))')
+printf ' - %s\n' "${IMAGES[@]}"
 for image in "${IMAGES[@]}"; do
   docker image inspect "$image" >/dev/null 2>&1 || docker pull "$image"
 done
