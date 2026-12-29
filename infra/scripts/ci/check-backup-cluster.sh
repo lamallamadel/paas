@@ -64,8 +64,13 @@ done
 save() { # namespace, cronjob, file
   kubectl -n "$1" delete job backup-now --ignore-not-found
   kubectl -n "$1" create job backup-now --from="cronjob/$2"
-  kubectl -n "$1" wait --for=condition=Complete job/backup-now --timeout=180s \
-    || { kubectl -n "$1" describe job backup-now; kubectl -n "$1" logs job/backup-now; exit 1; }
+  local state=""
+  for _ in $(seq 90); do
+    state="$(kubectl -n "$1" get job backup-now -o jsonpath='{.status.conditions[?(@.status=="True")].type}')"
+    [[ "$state" != *Complete* && "$state" != *Failed* ]] || break
+    sleep 2
+  done
+  [[ "$state" == *Complete* ]] || { kubectl -n "$1" describe job backup-now; kubectl -n "$1" logs job/backup-now; exit 1; }
   local path
   path="$(kubectl -n "$1" logs job/backup-now | sed -n 's/^sent \([^ ]*daily[^ ]*\) .*/\1/p')"
   kubectl -n "$STORAGE" exec fake-s3 -- cat "/tmp/data/backups/$path" > "$3"
@@ -76,9 +81,10 @@ sql() { kubectl -n project-e2e exec e2e-postgres-0 -- psql -XAtq -v ON_ERROR_STO
 sql "CREATE TABLE IF NOT EXISTS kept (v text); TRUNCATE kept; INSERT INTO kept VALUES ('precious')"
 save project-e2e e2e-postgres-backup "$WORK/project"
 sql "DROP TABLE kept; CREATE TABLE newer (v int)"
-if bash infra/scripts/backup/restore.sh e2e --key "$WORK/key" --file "$WORK/project"; then
+if bash infra/scripts/backup/restore.sh e2e --key "$WORK/key" --file "$WORK/project" 2>&1 | tee "$WORK/refusal"; then
   echo "ERROR: a database that holds data was replaced without --replace" >&2; exit 1
 fi
+grep -q 'is not empty' "$WORK/refusal"
 bash infra/scripts/backup/restore.sh e2e --key "$WORK/key" --file "$WORK/project" --replace
 [[ "$(sql "SELECT v FROM kept")" == precious ]] || { echo "ERROR: the data was not restored" >&2; exit 1; }
 
