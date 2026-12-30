@@ -25,8 +25,11 @@ Perte maximale acceptée : 24 h. Seul PostgreSQL 16 ou antérieur est pris en ch
 
 ## Règles
 
-- **La clé privée n'est jamais dans le cluster ni dans Infisical.** Elle est gardée à deux endroits. Sans elle,
-  les sauvegardes sont illisibles.
+- **La clé privée n'est jamais dans le cluster.** Elle est gardée à deux endroits, dont un hors ligne. Sans elle, les
+  sauvegardes sont illisibles.
+- **Pour le staging, le premier endroit est Infisical**, dans le dossier `/recovery`, que rien ne copie dans le cluster.
+  La clé qui télécharge les sauvegardes n'y est pas : une fuite d'Infisical seule ne les donne pas. **En production, la
+  clé privée reste hors d'Infisical.**
 - **La clé S3 du cluster peut seulement ajouter des fichiers** : ni lire, ni lister, ni supprimer.
 - **Le bucket est dans une autre région que les serveurs**, avec les versions activées et un verrou de 14 jours.
 - **La conservation est faite par le bucket** : `daily/` 14 jours, `weekly/` 56 jours.
@@ -40,7 +43,7 @@ Créer la clé sur un poste de confiance :
 docker run --rm ghcr.io/lamallamadel/paas-backup:dev age-keygen > paas-backup.agekey
 ```
 
-Garder ce fichier à deux endroits hors du cluster. La ligne `# public key: age1…` donne `PLATFORM_BACKUP_AGE_RECIPIENT`.
+Garder ce fichier aux deux endroits prévus ci-dessus (`PAAS_BACKUP_AGE_KEY` dans `/recovery`). La ligne `# public key: age1…` donne `PLATFORM_BACKUP_AGE_RECIPIENT`.
 
 Terraform crée le bucket et les deux comptes. Droits de l'utilisateur S3 du cluster : il ne doit **pas** être le propriétaire du bucket : OVHcloud donne tous les
 droits au propriétaire, quelle que soit la règle.
