@@ -45,3 +45,10 @@ rules:
       - get
       - list
       - watch
+  # Current CPU and memory ("kubectl top").
+  - apiGroups: ["metrics.k8s.io"]
+    resources:
+      - pods
+    verbs:
+      - get
+      - list
