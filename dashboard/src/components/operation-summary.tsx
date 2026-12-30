@@ -7,7 +7,6 @@ import {
   isSucceededOperation,
   type OperationSummaryInfo,
 } from "@/lib/operation-result";
-import { StatusText, type StatusTone } from "./status-text";
 
 type ActionKind =
   | "operation"
@@ -187,7 +186,6 @@ export function OperationSummary({
   useEffect(() => {
     if (!current?.operationId) return;
 
-    // Never reset: on a retry, the previous result is still current for one render.
     const key = `${current.operationId}:${current.operationStatus || "unknown"}`;
     if (notifiedRef.current === key) return;
 
@@ -206,84 +204,133 @@ export function OperationSummary({
   const phase = phaseFor(current, requesting, error);
   const copy = ACTION_COPY[action];
 
-  const view = useMemo((): { title: string; description: string; tone: StatusTone; activeStep: number } | null => {
-    switch (phase) {
-      case "request_sent":
-        return { title: copy.requestSent, description: "Envoi à la plateforme.", tone: "progress", activeStep: 0 };
-      case "accepted":
-        return { title: copy.accepted, description: "Le travail est en file d’attente.", tone: "progress", activeStep: 1 };
-      case "running":
-        return { title: copy.running, description: "Cela peut prendre un moment.", tone: "progress", activeStep: 2 };
-      case "succeeded":
-        return { title: copy.succeeded, description: "", tone: "ok", activeStep: 3 };
-      case "failed":
-        return {
-          title: copy.failed,
-          description: current?.error || "La plateforme n’a pas pu terminer l’opération.",
-          tone: "error",
-          activeStep: 3,
-        };
-      case "transport_error":
-        return {
-          title: "La demande n’a pas abouti",
-          description: error || "La plateforme n’a pas répondu.",
-          tone: "error",
-          activeStep: 0,
-        };
-      case "unknown":
-        return {
-          title: "État de l’opération inconnu",
-          description: current?.operationSummary || "",
-          tone: "unknown",
-          activeStep: 1,
-        };
-      default:
-        return null;
+  const view = useMemo(() => {
+    if (phase === "request_sent") {
+      return {
+        title: copy.requestSent,
+        description: "Envoi de la demande à la plateforme.",
+        badge: "Envoi",
+        shell: "border-sky-500/30 bg-sky-500/10",
+        text: "text-sky-200",
+        dot: "bg-sky-400 animate-pulse",
+        activeStep: 0,
+      };
     }
+
+    if (phase === "accepted") {
+      return {
+        title: copy.accepted,
+        description: "La demande attend son tour.",
+        badge: "En file",
+        shell: "border-sky-500/30 bg-sky-500/10",
+        text: "text-sky-200",
+        dot: "bg-sky-400 animate-pulse",
+        activeStep: 1,
+      };
+    }
+
+    if (phase === "running") {
+      return {
+        title: copy.running,
+        description: "Cela peut prendre quelques minutes. Vous pouvez quitter cette page.",
+        badge: "En cours",
+        shell: "border-amber-500/30 bg-amber-500/10",
+        text: "text-amber-200",
+        dot: "bg-amber-400 animate-pulse",
+        activeStep: 2,
+      };
+    }
+
+    if (phase === "succeeded") {
+      return {
+        title: copy.succeeded,
+        description: "Tout s’est bien passé.",
+        badge: "Réussie",
+        shell: "border-emerald-500/30 bg-emerald-500/10",
+        text: "text-emerald-200",
+        dot: "bg-emerald-400",
+        activeStep: 3,
+      };
+    }
+
+    if (phase === "failed") {
+      return {
+        title: copy.failed,
+        description: current?.error || "La plateforme n’a pas donné de cause.",
+        badge: "Échouée",
+        shell: "border-red-500/30 bg-red-500/10",
+        text: "text-red-200",
+        dot: "bg-red-400",
+        activeStep: 3,
+      };
+    }
+
+    if (phase === "transport_error") {
+      return {
+        title: "La demande a échoué",
+        description: error || "La plateforme n’a pas répondu.",
+        badge: "Erreur",
+        shell: "border-red-500/30 bg-red-500/10",
+        text: "text-red-200",
+        dot: "bg-red-400",
+        activeStep: 0,
+      };
+    }
+
+    if (phase === "unknown") {
+      return {
+        title: "État de l’opération inconnu",
+        description: current?.operationSummary || "La plateforme a renvoyé un état que le dashboard ne connaît pas.",
+        badge: "Inconnue",
+        shell: "border-zinc-500/30 bg-zinc-500/10",
+        text: "text-zinc-200",
+        dot: "bg-zinc-400",
+        activeStep: 1,
+      };
+    }
+
+    return null;
   }, [phase, copy, current?.error, current?.operationSummary, error]);
 
   if (!view) return null;
 
-  const steps = ["Envoyée", "Acceptée", "En cours", phase === "failed" ? "Échouée" : "Terminée"];
-  const barColor =
-    view.tone === "error"
-      ? "bg-[var(--color-error)]"
-      : view.tone === "ok"
-        ? "bg-[var(--color-success)]"
-        : "bg-[var(--color-primary)]";
-  const named = target && view.description.startsWith(`${target} :`);
-  const description = [!named && target, view.description].filter(Boolean).join(" · ");
+  const steps = ["Envoyée", "En file", "En cours", phase === "failed" ? "Échouée" : "Terminée"];
 
   return (
-    <div
-      role={view.tone === "error" ? "alert" : "status"}
-      className="rounded-[14px] border border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-4"
-    >
-      <div className="font-semibold">
-        <StatusText tone={view.tone}>{view.title}</StatusText>
+    <div role={phase === "failed" || phase === "transport_error" ? "alert" : "status"} className={`rounded-xl border px-4 py-3 shadow-[var(--shadow-sm)] ${view.shell}`}>
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <span className={`h-2.5 w-2.5 rounded-full ${view.dot}`} />
+            <div className={`text-sm font-semibold ${view.text}`}>{view.title}</div>
+          </div>
+          <p className="mt-1 text-xs text-[var(--color-text-muted)] [overflow-wrap:anywhere]">
+            {target ? `${target} · ${view.description}` : view.description}
+          </p>
+        </div>
+        <span className={`shrink-0 rounded-full border border-current/20 px-2 py-0.5 text-[11px] font-medium ${view.text}`}>
+          {view.badge}
+        </span>
       </div>
-      {description && (
-        <p className="mt-1 text-sm text-[var(--color-text-muted)] [overflow-wrap:anywhere]">{description}</p>
-      )}
 
-      <ol className="mt-4 grid grid-cols-4 gap-2">
-        {steps.map((step, index) => (
-          <li key={step} className="space-y-1.5">
-            <div className={`h-1 rounded-full ${index <= view.activeStep ? barColor : "bg-[var(--color-border)]"}`} />
-            <div
-              className={`text-[13px] ${index <= view.activeStep ? "" : "text-[var(--color-text-muted)]"}`}
-              aria-current={index === view.activeStep ? "step" : undefined}
-            >
-              {step}
+      <div className="mt-3 grid grid-cols-4 gap-2">
+        {steps.map((step, index) => {
+          const done = index <= view.activeStep;
+          return (
+            <div key={step} className="space-y-1">
+              <div className={`h-1.5 rounded-full ${done ? "bg-current" : "bg-[var(--color-border)]"} ${view.text}`} />
+              <div className="text-[10px] uppercase tracking-[0.12em] text-[var(--color-text-muted)]">
+                {step}
+              </div>
             </div>
-          </li>
-        ))}
-      </ol>
+          );
+        })}
+      </div>
 
       {current?.operationId && (
-        <details className="mt-4 text-[13px] text-[var(--color-text-muted)]">
+        <details className="mt-3 text-[11px] text-[var(--color-text-muted)]">
           <summary className="cursor-pointer select-none">Détails techniques</summary>
-          <div className="mt-2 space-y-1 font-mono [overflow-wrap:anywhere]">
+          <div className="mt-2 space-y-1 font-mono">
             <div>opération : {current.operationId}</div>
             {current.operationType && <div>type : {current.operationType}</div>}
             {current.operationStatus && <div>état : {current.operationStatus}</div>}

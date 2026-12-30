@@ -5,16 +5,22 @@ import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { draftErrors, emptyDraft, NAME_HELP, sourceReady, type AppDraft } from "@/lib/app-draft";
 import { canPerformAction } from "@/lib/permissions";
-import { field, primaryButton, secondaryButton } from "./detail";
-import { panel } from "./project-list";
-import { StatusText } from "./status-text";
+import { panel, primaryButton, secondaryButton } from "./detail";
+import { ContractPreview } from "./contract-preview";
 
 type Repo = { full_name: string; html_url: string; default_branch: string };
 type Check = { state: "ok" | "error" | "unavailable"; errors: string[]; yaml: string };
 
+const STEPS = ["Identité", "Réseau", "Ressources"];
+
 const SOURCES = [
-  { value: "image", label: "Image existante", description: "Déjà publiée dans un registre" },
-  { value: "git", label: "Dépôt Git", description: "L’image est construite par la plateforme" },
+  { value: "image", label: "Image" },
+  { value: "git", label: "Dépôt Git" },
+] as const;
+
+const PROFILES = [
+  { value: "default", label: "Standard" },
+  { value: "nginx", label: "Nginx" },
 ] as const;
 
 export function CreateAppForm({ projectName, domain }: { projectName: string; domain: string }) {
@@ -26,6 +32,7 @@ export function CreateAppForm({ projectName, domain }: { projectName: string; do
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<string | null>(null);
+  const [step, setStep] = useState(1);
   const repoList = useId();
 
   const errors = draftErrors(draft);
@@ -139,165 +146,205 @@ export function CreateAppForm({ projectName, domain }: { projectName: string; do
     <Field label={label} value={draft[key]} error={errors[key]} onChange={(value) => set(key, value as never)} {...extra} />
   );
 
+  const identified = draft.name !== "" && sourceReady(draft) && !errors.name;
+  const canProceed = step === 1 ? identified : !errors.port;
+  const message = !complete
+    ? Object.keys(errors).length > 0
+      ? "Corrigez les champs signalés pour voir le contrat."
+      : "Indiquez un nom et une origine pour voir le contrat."
+    : !check
+      ? "Vérification…"
+      : check.state === "ok"
+        ? "Le contrat peut être créé."
+        : check.state === "error"
+          ? "Le contrat est refusé."
+          : "La vérification n’a pas abouti.";
+
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-[28px] font-semibold leading-tight">Nouvelle application</h1>
-        <p className="mt-1.5 text-sm text-[var(--color-text-muted)]">Dans le projet {projectName}.</p>
-      </div>
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (step < 3) {
+            if (canProceed) setStep(step + 1);
+          } else create(true);
+        }}
+        className={`min-w-0 self-start p-6 ${panel}`}
+      >
+        <div className="mb-6 flex items-center gap-2">
+          {STEPS.map((title, index) => {
+            const number = index + 1;
+            return (
+              <button
+                key={title}
+                type="button"
+                aria-label={`Étape ${number} : ${title}`}
+                aria-current={number === step ? "step" : undefined}
+                disabled={number > 1 && !identified}
+                onClick={() => setStep(number)}
+                className={`h-8 w-8 cursor-pointer rounded-full text-sm font-semibold transition-colors disabled:cursor-not-allowed ${
+                  number === step
+                    ? "bg-[var(--color-accent)] text-white"
+                    : number < step
+                      ? "bg-[var(--color-accent)]/20 text-[var(--color-accent)]"
+                      : "bg-[var(--color-border)] text-[var(--color-text-muted)]"
+                }`}
+              >
+                {number}
+              </button>
+            );
+          })}
+          <span className="ml-2 text-sm text-[var(--color-text-muted)]">{STEPS[step - 1]}</span>
+        </div>
 
-      <div className="grid gap-10 xl:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            create(true);
-          }}
-          className="max-w-2xl space-y-6"
-        >
-          {input("name", "Nom", { help: NAME_HELP, required: true })}
+        {step === 1 && (
+          <div className="space-y-4">
+            {input("name", "Nom", { help: NAME_HELP, required: true, placeholder: "mon-app" })}
+            <Choice label="Origine" options={SOURCES} value={draft.sourceType} onChange={(value) => set("sourceType", value)} />
+            <Choice
+              label="Profil"
+              options={PROFILES}
+              value={draft.profile}
+              onChange={(value) => set("profile", value)}
+              help="Nginx : écoute sur le port 80 et dispose des dossiers temporaires dont Nginx a besoin."
+            />
+            {git ? (
+              <>
+                {input("repo", "Adresse du dépôt", {
+                  placeholder: "https://github.com/mon-org/mon-app",
+                  required: true,
+                  list: repoList,
+                  onBlur: findBranch,
+                })}
+                <datalist id={repoList}>
+                  {repos.map((repo) => (
+                    <option key={repo.full_name} value={repo.html_url}>
+                      {repo.full_name}
+                    </option>
+                  ))}
+                </datalist>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  {input("ref", "Branche ou tag")}
+                  {input("dockerfile", "Dockerfile")}
+                </div>
+                {input("context", "Dossier de construction", { help: "Un point désigne la racine du dépôt." })}
+                {input("registry", "Registre où publier l’image", { placeholder: "ghcr.io/mon-org", required: true })}
+              </>
+            ) : (
+              input("image", "Image", { placeholder: "ghcr.io/mon-org/mon-app:1.0", required: true })
+            )}
+          </div>
+        )}
 
-          <fieldset>
-            <legend className="pb-2 text-sm font-medium">Origine</legend>
-            <div className="grid rounded-lg border border-[var(--color-border)] py-1 sm:grid-cols-2">
-              {SOURCES.map((source) => (
-                <label key={source.value} className="flex min-h-11 cursor-pointer items-start gap-3 px-4 py-2.5 text-sm">
-                  <input
-                    type="radio"
-                    name="source"
-                    checked={draft.sourceType === source.value}
-                    onChange={() => set("sourceType", source.value)}
-                    className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-primary)]"
-                  />
-                  <span>
-                    <span className="block font-medium">{source.label}</span>
-                    <span className="block text-[var(--color-text-muted)]">{source.description}</span>
-                  </span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
+        {step === 2 && (
+          <div className="space-y-4">
+            {input("port", "Port de l’application", {
+              placeholder: draft.profile === "nginx" ? "80" : "8080",
+              inputMode: "numeric",
+            })}
+            {input("host", "Nom d’hôte", { placeholder: `${draft.name || "application"}.${domain}` })}
+          </div>
+        )}
 
-          {git ? (
-            <>
-              {input("repo", "Adresse du dépôt", {
-                help: "Par exemple https://github.com/mon-org/mon-app",
-                required: true,
-                list: repoList,
-                onBlur: findBranch,
-              })}
-              <datalist id={repoList}>
-                {repos.map((repo) => (
-                  <option key={repo.full_name} value={repo.html_url}>
-                    {repo.full_name}
-                  </option>
-                ))}
-              </datalist>
-              {input("registry", "Registre où publier l’image", {
-                help: "Par exemple ghcr.io/mon-org",
-                required: true,
-              })}
-              <div className="grid gap-6 sm:grid-cols-2">
-                {input("ref", "Branche ou tag")}
-                {input("dockerfile", "Dockerfile")}
-              </div>
-              {input("context", "Dossier de construction", { help: "Un point désigne la racine du dépôt." })}
-            </>
-          ) : (
-            input("image", "Image", { help: "Par exemple ghcr.io/mon-org/mon-app:1.0", required: true })
-          )}
-
-          <details className="border-t border-[var(--color-border)] pt-4">
-            <summary className="cursor-pointer text-sm font-medium">Réseau et ressources</summary>
-            <div className="mt-5 grid gap-6 sm:grid-cols-2">
-              {input("port", "Port de l’application", {
-                placeholder: draft.profile === "nginx" ? "80" : "8080",
-                inputMode: "numeric",
-              })}
-              {input("host", "Nom d’hôte", { placeholder: `${draft.name || "application"}.${domain}` })}
-              <div className="sm:col-span-2">{input("replicas", "Instances", { inputMode: "numeric" })}</div>
+        {step === 3 && (
+          <div className="space-y-4">
+            {input("replicas", "Instances", { inputMode: "numeric" })}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {input("cpuRequest", "CPU réservé")}
               {input("cpuLimit", "CPU maximum")}
               {input("memoryRequest", "Mémoire réservée")}
               {input("memoryLimit", "Mémoire maximum")}
-              <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm sm:col-span-2">
-                <input
-                  type="checkbox"
-                  checked={draft.profile === "nginx"}
-                  onChange={(event) => set("profile", event.target.checked ? "nginx" : "default")}
-                  className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-primary)]"
-                />
-                <span>
-                  <span className="block font-medium">L’image est basée sur Nginx</span>
-                  <span className="block text-[var(--color-text-muted)]">
-                    Écoute sur le port 80 et dispose des dossiers temporaires dont Nginx a besoin.
-                  </span>
-                </span>
-              </label>
             </div>
-          </details>
+          </div>
+        )}
 
-          {error && (
-            <p role="alert" className={`px-5 py-4 text-sm [overflow-wrap:anywhere] ${panel}`}>
-              {error}
-            </p>
-          )}
+        {error && (
+          <div
+            role="alert"
+            className="mt-4 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-400 [overflow-wrap:anywhere]"
+          >
+            {error}
+          </div>
+        )}
 
-          <div className="flex flex-wrap items-center gap-3">
-            <button type="submit" disabled={check?.state !== "ok" || submitting} className={primaryButton}>
-              {submitting ? "Création…" : "Créer et déployer"}
+        <div className="mt-6 flex flex-wrap justify-between gap-3">
+          {step > 1 ? (
+            <button type="button" onClick={() => setStep(step - 1)} className={secondaryButton}>
+              Retour
             </button>
-            {/* A git app has no image until its first deployment builds it. */}
-            {!git && (
-              <button
-                type="button"
-                onClick={() => create(false)}
-                disabled={check?.state !== "ok" || submitting}
-                className={secondaryButton}
-              >
-                Créer sans déployer
-              </button>
-            )}
-          </div>
-        </form>
-
-        <section aria-label="Contrat généré" className="min-w-0">
-          <h2 className="pb-3 text-base font-semibold">Contrat généré</h2>
-          <div role="status" className="pb-3 text-sm">
-            {!complete ? (
-              <span className="text-[var(--color-text-muted)]">
-                {Object.keys(errors).length > 0
-                  ? "Corrigez les champs signalés pour voir le contrat."
-                  : "Indiquez un nom et une origine pour voir le contrat."}
-              </span>
-            ) : !check ? (
-              <StatusText tone="progress">Vérification…</StatusText>
-            ) : check.state === "ok" ? (
-              <StatusText tone="ok">Contrat valide</StatusText>
-            ) : (
-              <>
-                <StatusText tone="error">
-                  {check.state === "error" ? "Contrat refusé" : "La vérification n’a pas abouti"}
-                </StatusText>
-                <ul className="mt-2 space-y-1 [overflow-wrap:anywhere]">
-                  {check.errors.map((text) => (
-                    <li key={text}>{text}</li>
-                  ))}
-                </ul>
-              </>
-            )}
-          </div>
-          {check?.yaml && (
-            <pre
-              tabIndex={0}
-              aria-label="Contrat"
-              className="max-h-[640px] overflow-auto rounded-[14px] border border-[var(--color-border)] bg-[var(--color-surface)] p-5 font-mono text-[13px] leading-relaxed focus-visible:outline-2 focus-visible:outline-[var(--color-primary)]"
-            >
-              {check.yaml}
-            </pre>
+          ) : (
+            <div />
           )}
-        </section>
-      </div>
+          {step < 3 ? (
+            <button key="next" type="submit" disabled={!canProceed} className={primaryButton}>
+              Suivant
+            </button>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {/* A git app has no image until its first deployment builds it. */}
+              {!git && (
+                <button
+                  type="button"
+                  onClick={() => create(false)}
+                  disabled={check?.state !== "ok" || submitting}
+                  className={secondaryButton}
+                >
+                  Créer sans déployer
+                </button>
+              )}
+              <button key="create" type="submit" disabled={check?.state !== "ok" || submitting} className={primaryButton}>
+                {submitting ? "Création…" : "Créer et déployer"}
+              </button>
+            </div>
+          )}
+        </div>
+      </form>
+
+      <ContractPreview
+        yaml={check?.yaml ?? ""}
+        valid={!complete || !check ? null : check.state === "ok"}
+        message={message}
+        errors={check?.errors ?? []}
+      />
     </div>
+  );
+}
+
+function Choice<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+  help,
+}: {
+  label: string;
+  options: ReadonlyArray<{ value: T; label: string }>;
+  value: T;
+  onChange: (value: T) => void;
+  help?: string;
+}) {
+  return (
+    <fieldset>
+      <legend className="mb-2 block text-sm text-[var(--color-text-muted)]">{label}</legend>
+      <div className="flex gap-3">
+        {options.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={value === option.value}
+            onClick={() => onChange(option.value)}
+            className={`flex-1 cursor-pointer rounded-lg border px-4 py-2 text-sm font-medium transition-colors ${
+              value === option.value
+                ? "border-[var(--color-accent)] bg-[var(--color-accent)]/15 text-[var(--color-accent)]"
+                : "border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-[var(--color-text-muted)]"
+            }`}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+      {help && <p className="mt-1 text-xs text-[var(--color-text-muted)]">{help}</p>}
+    </fieldset>
   );
 }
 
@@ -316,8 +363,8 @@ function Field({ label, value, onChange, error, help, ...input }: FieldProps) {
   const id = useId();
   const note = error ?? help;
   return (
-    <div className="text-sm">
-      <label htmlFor={id} className="mb-2 block font-medium">
+    <div>
+      <label htmlFor={id} className="mb-1.5 block text-sm text-[var(--color-text-muted)]">
         {label}
       </label>
       <input
@@ -329,11 +376,13 @@ function Field({ label, value, onChange, error, help, ...input }: FieldProps) {
         spellCheck={false}
         aria-invalid={Boolean(error)}
         aria-describedby={note ? `${id}-note` : undefined}
-        className={field}
+        className={`w-full rounded-lg border bg-[var(--color-bg)] px-3 py-2 text-sm text-[var(--color-text)] transition-colors placeholder:text-[var(--color-text-faint)] focus:border-[var(--color-accent)] focus:outline-none ${
+          error ? "border-red-500/50" : "border-[var(--color-border)]"
+        }`}
         {...input}
       />
       {note && (
-        <p id={`${id}-note`} className={`mt-1.5 ${error ? "text-[var(--color-error)]" : "text-[var(--color-text-muted)]"}`}>
+        <p id={`${id}-note`} className={`mt-1 text-xs ${error ? "text-red-400" : "text-[var(--color-text-muted)]"}`}>
           {note}
         </p>
       )}

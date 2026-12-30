@@ -4,15 +4,13 @@ import { doctorText } from "@/lib/diagnostics";
 import { readableWarning } from "@/lib/project-health";
 import type { AppDoctorPayload } from "@/lib/types";
 import { usePolled } from "@/lib/use-polled";
-import { secondaryButton } from "./detail";
-import { panel } from "./project-list";
-import { StatusText, type StatusTone } from "./status-text";
+import { panel, secondaryButton, sectionTitle, Warnings } from "./detail";
 import { ErrorPanel, LoadingPanel } from "./ui-state";
 
-const RESULTS: Record<string, { tone: StatusTone; label: string; title: string }> = {
-  ok: { tone: "ok", label: "Réussi", title: "Tous les contrôles sont réussis" },
-  warn: { tone: "attention", label: "À vérifier", title: "Certains contrôles sont à vérifier" },
-  error: { tone: "error", label: "Échec", title: "Au moins un contrôle a échoué" },
+const RESULTS = {
+  ok: { label: "Réussi", title: "Tous les contrôles sont réussis", style: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30" },
+  warn: { label: "À vérifier", title: "Certains contrôles sont à vérifier", style: "bg-amber-500/15 text-amber-300 border-amber-500/30" },
+  error: { label: "Échec", title: "Au moins un contrôle a échoué", style: "bg-red-500/15 text-red-300 border-red-500/30" },
 };
 
 /** Checks the contract of an app or of a project. Runs once: each run renders the manifests. */
@@ -22,11 +20,17 @@ export function DoctorView({ url }: { url: string }) {
   if (!data) return error ? <ErrorPanel message={error} onRetry={reload} /> : <LoadingPanel message="Contrôles en cours…" />;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+    <div className="space-y-4">
+      {error && <Warnings items={[`Ces résultats sont ceux du contrôle précédent : ${error}`]} />}
+
+      <div className={`flex flex-wrap items-center justify-between gap-4 px-4 py-3 ${panel}`}>
         <div>
-          <h1 className="text-[28px] font-semibold leading-tight">Diagnostic</h1>
-          <p className="mt-1.5 text-sm text-[var(--color-text-muted)]">
+          <h2 className={sectionTitle}>Résultat</h2>
+          <div className="mt-2 flex flex-wrap items-center gap-2" role="status">
+            <StatusChip status={data.overallStatus} />
+            <span className="text-sm">{(RESULTS[data.overallStatus] ?? RESULTS.warn).title}</span>
+          </div>
+          <p className="mt-2 text-xs text-[var(--color-text-muted)]">
             Vérifie que le contrat est déployable. L’état des pods se lit dans la vue d’ensemble.
           </p>
         </div>
@@ -35,32 +39,27 @@ export function DoctorView({ url }: { url: string }) {
         </button>
       </div>
 
-      {error && (
-        <p role="alert" className={`px-5 py-4 text-sm ${panel}`}>
-          Les résultats ci-dessous sont ceux du contrôle précédent : {error}
-        </p>
-      )}
-
-      <p className="text-base font-semibold" role="status">
-        {(RESULTS[data.overallStatus] ?? RESULTS.warn).title}
-      </p>
-      <ul className={`divide-y divide-[var(--color-border)] ${panel}`}>
+      <div className="space-y-3">
         {data.steps.map((step) => {
           const { label, message } = doctorText(step);
-          const result = RESULTS[step.status] ?? RESULTS.warn;
           return (
-            <li key={step.name} className="px-5 py-3.5 text-sm">
-              <div className="flex items-start justify-between gap-4">
-                <span className="text-[15px] font-medium">{label}</span>
-                <StatusText tone={result.tone}>{result.label}</StatusText>
+            <div key={step.name} className={`p-4 ${panel}`}>
+              <div className="flex items-center justify-between gap-3">
+                <div className="font-medium">{label}</div>
+                <StatusChip status={step.status} />
               </div>
-              <p className="mt-1 whitespace-pre-wrap text-[var(--color-text-muted)] [overflow-wrap:anywhere]">
+              <p className="mt-2 whitespace-pre-wrap text-sm text-[var(--color-text-muted)] [overflow-wrap:anywhere]">
                 {step.status === "warn" ? readableWarning(message) : message}
               </p>
-            </li>
+            </div>
           );
         })}
-      </ul>
+      </div>
     </div>
   );
+}
+
+function StatusChip({ status }: { status: keyof typeof RESULTS }) {
+  const { label, style } = RESULTS[status] ?? RESULTS.warn;
+  return <span className={`inline-flex shrink-0 rounded-full border px-2 py-0.5 text-xs font-medium ${style}`}>{label}</span>;
 }

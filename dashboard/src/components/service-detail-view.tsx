@@ -10,23 +10,16 @@ import { canPerformAction } from "@/lib/permissions";
 import { servicePods, serviceState } from "@/lib/project-health";
 import type { ProjectInfo, ServiceInfoPayload } from "@/lib/types";
 import { usePolled } from "@/lib/use-polled";
-import {
-  dangerButton,
-  Details,
-  field,
-  Issues,
-  PodList,
-  primaryButton,
-  row,
-  secondaryButton,
-  Section,
-  SERVICE_MODES,
-  SERVICES,
-} from "./detail";
+import { dangerButton, field, panel, primaryButton, secondaryButton, SERVICE_MODES, SERVICES, Warnings } from "./detail";
 import { Dialog } from "./dialog";
 import { OperationSummary } from "./operation-summary";
-import { HealthText } from "./status-text";
+import { StatusBadge } from "./status-badge";
 import { ErrorPanel, LoadingPanel } from "./ui-state";
+
+const MODE_STYLES: Record<string, string> = {
+  dedicated: "bg-violet-500/10 text-violet-300 border-violet-500/20",
+  shared: "bg-sky-500/10 text-sky-300 border-sky-500/20",
+};
 
 type Action = "attach-service" | "detach-service" | "delete-service";
 
@@ -96,32 +89,29 @@ export function ServiceDetailView({ projectName, serviceType }: { projectName: s
   const free = (info.allApps ?? []).filter((app) => !attached.includes(app));
   const canManage = canPerformAction("service:remove", session?.roles);
   const state = project && serviceState(project, serviceType);
-  const connection = info.connection;
-  const code = (value?: string | null) => value && <code className="text-[13px]">{value}</code>;
+  const pods = project ? servicePods(project, serviceType) : [];
 
   return (
-    <div className="space-y-8">
-      <div>
-        <Link
-          href={`/projects/${projectName}/services`}
-          className="text-sm text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:underline"
-        >
-          Services
-        </Link>
-        <h1 className="mt-1 text-[28px] font-semibold leading-tight">{label}</h1>
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[var(--color-text-muted)]">
-          {state && (
-            <span className="text-[var(--color-text)]">
-              <HealthText state={state} />
+    <div className="space-y-6">
+      <div className="flex items-center gap-3">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[var(--color-accent)]/10 text-lg font-bold text-[var(--color-accent)]">
+          {SERVICES[serviceType]?.icon ?? info.icon}
+        </span>
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-xl font-semibold">{label}</h2>
+            <span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${MODE_STYLES[info.mode]}`}>
+              {SERVICE_MODES[info.mode] ?? info.mode}
             </span>
-          )}
-          <span>
-            {info.mode === "shared" ? "Hébergé en dehors du projet" : "Dédié à ce projet"}
-          </span>
+            {state && <StatusBadge status={state} />}
+          </div>
+          <p className="mt-0.5 text-sm text-[var(--color-text-muted)]">
+            {info.mode === "shared" ? "Hébergé en dehors du projet" : `Réservé à ce projet, dans ${info.namespace}`}
+          </p>
         </div>
       </div>
 
-      <Issues items={info.warnings ?? []} />
+      <Warnings items={info.warnings ?? []} />
 
       <OperationSummary
         operation={operation}
@@ -132,113 +122,188 @@ export function ServiceDetailView({ projectName, serviceType }: { projectName: s
         onSucceeded={() => done(action)}
       />
 
-      <div className="grid gap-10 xl:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="min-w-0 space-y-10">
-          <div>
-            <Section
-              title="Applications rattachées"
-              action={
-                canManage &&
-                free.length > 0 && (
+      {serviceType === "keycloak" && <KeycloakThemePreview projectName={projectName} apps={info.allApps ?? []} />}
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        {/* Connexion */}
+        <div className={`min-w-0 ${panel}`}>
+          <div className="border-b border-[var(--color-border)] px-4 py-3">
+            <h3 className="text-sm font-medium">Connexion</h3>
+          </div>
+          <div className="p-4 space-y-2">
+            {info.connection.host && (
+              <InfoRow label="Hôte" value={info.connection.host} mono />
+            )}
+            {info.connection.port && (
+              <InfoRow label="Port" value={String(info.connection.port)} mono />
+            )}
+            {info.connection.database && (
+              <InfoRow label="Base de données" value={info.connection.database} mono />
+            )}
+            {info.connection.internalUrl && (
+              <InfoRow label="URL interne" value={info.connection.internalUrl} mono />
+            )}
+            {info.connection.clusterIP && (
+              <InfoRow label="Adresse interne" value={info.connection.clusterIP} mono />
+            )}
+            {info.connection.secretName && (
+              <InfoRow label="Secret Kubernetes" value={info.connection.secretName} mono />
+            )}
+            {info.connection.endpoint && (
+              <InfoRow label="Point d’accès" value={info.connection.endpoint} mono />
+            )}
+            {info.connection.bucket && (
+              <InfoRow label="Bucket" value={info.connection.bucket} mono />
+            )}
+          </div>
+        </div>
+
+        {/* Configuration */}
+        <div className={`min-w-0 ${panel}`}>
+          <div className="border-b border-[var(--color-border)] px-4 py-3">
+            <h3 className="text-sm font-medium">Configuration</h3>
+          </div>
+          <div className="p-4 space-y-2">
+            {info.image && <InfoRow label="Image" value={info.image} mono />}
+            {info.storage && <InfoRow label="Stockage" value={info.storage} />}
+            {info.resources?.requests?.cpu && (
+              <InfoRow label="CPU réservé" value={info.resources.requests.cpu} />
+            )}
+            {info.resources?.requests?.memory && (
+              <InfoRow label="Mémoire réservée" value={info.resources.requests.memory} />
+            )}
+            {info.resources?.limits?.cpu && (
+              <InfoRow label="CPU maximum" value={info.resources.limits.cpu} />
+            )}
+            {info.resources?.limits?.memory && (
+              <InfoRow label="Mémoire maximum" value={info.resources.limits.memory} />
+            )}
+          </div>
+        </div>
+
+        {/* Connection Variables */}
+        <div className={`min-w-0 ${panel}`}>
+          <div className="border-b border-[var(--color-border)] px-4 py-3">
+            <h3 className="text-sm font-medium">Variables d’environnement</h3>
+            <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">
+              Fournies aux applications rattachées
+            </p>
+          </div>
+          <div className="p-4">
+            <div className="space-y-1">
+              {(info.connectionVars ?? []).map((v) => (
+                <div
+                  key={v}
+                  className="rounded-md bg-[var(--color-bg)] px-3 py-1.5 font-mono text-xs text-[var(--color-text-muted)]"
+                >
+                  {v}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Attached Apps */}
+        <div className={`min-w-0 ${panel}`}>
+          <div className="flex items-center justify-between gap-3 border-b border-[var(--color-border)] px-4 py-3">
+            <h3 className="text-sm font-medium">Applications rattachées ({attached.length})</h3>
+            {canManage && free.length > 0 && (
+              <button
+                type="button"
+                onClick={() => openDialog("attach", free[0])}
+                disabled={requesting}
+                className="cursor-pointer rounded-md bg-[var(--color-accent)] px-2.5 py-1 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
+              >
+                + Rattacher
+              </button>
+            )}
+          </div>
+          <div className="space-y-2 p-4">
+            {attached.length === 0 && (
+              <p className="text-sm text-[var(--color-text-muted)]">Aucune application n’utilise ce service.</p>
+            )}
+            {attached.map((app) => (
+              <div key={app} className="flex items-center justify-between gap-3 rounded-md bg-[var(--color-bg)] px-3 py-2">
+                <Link href={`/projects/${projectName}/apps/${app}`} className="min-w-0 truncate text-sm font-medium hover:underline">
+                  {app}
+                </Link>
+                {canManage && (
                   <button
                     type="button"
-                    onClick={() => openDialog("attach", free[0])}
+                    onClick={() => openDialog("detach", app)}
                     disabled={requesting}
-                    className="min-h-6 cursor-pointer text-sm text-[var(--color-primary)] hover:underline disabled:opacity-60"
+                    className="cursor-pointer text-xs text-red-400 hover:text-red-300 disabled:opacity-50"
                   >
-                    Rattacher<span className="sr-only"> une application</span>
+                    Détacher<span className="sr-only"> {app}</span>
                   </button>
-                )
-              }
-              empty={attached.length === 0 && "Aucune application n’utilise ce service."}
-            >
-              {attached.map((app) => (
-                <li key={app} className={row}>
-                  <Link
-                    href={`/projects/${projectName}/apps/${app}`}
-                    className="min-w-0 truncate text-[15px] font-medium hover:underline"
-                  >
-                    {app}
-                  </Link>
-                  {canManage && (
-                    <button
-                      type="button"
-                      onClick={() => openDialog("detach", app)}
-                      disabled={requesting}
-                      className="min-h-6 cursor-pointer text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:underline disabled:opacity-60"
-                    >
-                      Détacher
-                      <span className="sr-only"> {app}</span>
-                    </button>
-                  )}
-                </li>
-              ))}
-            </Section>
-            <p className="mt-3 text-sm text-[var(--color-text-muted)]">
+                )}
+              </div>
+            ))}
+            <p className="pt-1 text-xs text-[var(--color-text-muted)]">
               Un changement s’applique au prochain déploiement du projet.
             </p>
           </div>
-
-          <PodList pods={project ? servicePods(project, serviceType) : []} />
-
-          <Details
-            title="Connexion"
-            rows={[
-              ["Hôte", code(connection.host)],
-              ["Port", connection.port || null],
-              ["Base de données", code(connection.database)],
-              ["Bucket", code(connection.bucket)],
-              ["Point d’accès", code(connection.endpoint)],
-              ["Secret Kubernetes", code(connection.secretName)],
-            ]}
-          />
-
-          {(info.connectionVars ?? []).length > 0 && (
-            <Section title="Variables fournies aux applications">
-              {info.connectionVars.map((name) => (
-                <li key={name} className="px-5 py-3 font-mono text-[13px] [overflow-wrap:anywhere]">
-                  {name}
-                </li>
-              ))}
-            </Section>
-          )}
-
-          {serviceType === "keycloak" && <KeycloakThemePreview projectName={projectName} apps={info.allApps ?? []} />}
         </div>
+      </div>
 
-        <div className="grid min-w-0 content-start gap-10 md:grid-cols-2 xl:grid-cols-1">
-          <Details
-            title="Informations"
-            rows={[
-              ["Mode", SERVICE_MODES[info.mode] ?? info.mode],
-              ["Image", code(info.image)],
-              ["Stockage", info.storage],
-              ["CPU réservé", info.resources?.requests?.cpu],
-              ["Mémoire réservée", info.resources?.requests?.memory],
-              ["Limite CPU", info.resources?.limits?.cpu],
-              ["Limite mémoire", info.resources?.limits?.memory],
-            ]}
-          />
-          {canManage && (
-            <section aria-label="Supprimer le service">
-              <h2 className="pb-2 text-base font-semibold">Supprimer le service</h2>
-              <p className="pb-4 text-sm text-[var(--color-text-muted)]">
+      {/* Pods (dedicated mode only) */}
+      {pods.length > 0 && (
+        <div className={`min-w-0 ${panel}`}>
+          <div className="border-b border-[var(--color-border)] px-4 py-3">
+            <h3 className="text-sm font-medium">Pods</h3>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-[var(--color-border)] text-xs text-[var(--color-text-muted)]">
+                  <th className="px-4 py-2 font-medium">Nom</th>
+                  <th className="px-4 py-2 font-medium">État</th>
+                  <th className="px-4 py-2 font-medium">Prêt</th>
+                  <th className="px-4 py-2 font-medium">Redémarrages</th>
+                </tr>
+              </thead>
+              <tbody>
+                {pods.map((pod) => (
+                  <tr key={pod.name} className="border-b border-[var(--color-border)] last:border-none">
+                    <td className="px-4 py-2 font-mono text-xs">{pod.name}</td>
+                    <td className="px-4 py-2">{pod.waitingReason ?? pod.phase}</td>
+                    <td className="px-4 py-2">
+                      {pod.readyContainers}/{pod.totalContainers}
+                    </td>
+                    <td className="px-4 py-2">{pod.restartCount}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {canManage && (
+        <div className="overflow-hidden rounded-xl border border-red-500/30 bg-[var(--color-surface)] shadow-[var(--shadow-sm)]">
+          <div className="border-b border-red-500/30 px-4 py-3">
+            <h3 className="text-sm font-medium text-red-400">Zone de danger</h3>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-4 p-4">
+            <div className="min-w-0 flex-1 basis-72">
+              <p className="text-sm font-medium">Supprimer le service</p>
+              <p className={`mt-0.5 text-xs ${attached.length > 0 ? "text-amber-300" : "text-[var(--color-text-muted)]"}`}>
                 {attached.length > 0
                   ? "Détachez d’abord toutes les applications."
                   : "Le service est retiré du contrat du projet."}
               </p>
-              <button
-                type="button"
-                onClick={() => openDialog("delete")}
-                disabled={attached.length > 0 || requesting}
-                className={dangerButton}
-              >
-                Supprimer {label}
-              </button>
-            </section>
-          )}
+            </div>
+            <button
+              type="button"
+              onClick={() => openDialog("delete")}
+              disabled={attached.length > 0 || requesting}
+              className={dangerButton}
+            >
+              Supprimer {label}
+            </button>
+          </div>
         </div>
-      </div>
+      )}
 
       <Dialog open={dialog === "attach"} title={`Rattacher ${label}`} onClose={() => setDialog(null)}>
         <form
@@ -339,6 +404,17 @@ function DialogActions({ onCancel, children }: { onCancel: () => void; children:
         Annuler
       </button>
       {children}
+    </div>
+  );
+}
+
+function InfoRow({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
+  return (
+    <div className="flex items-center justify-between gap-4">
+      <span className="text-xs text-[var(--color-text-muted)]">{label}</span>
+      <span className={`text-sm ${mono ? "font-mono text-xs" : ""} min-w-0 text-right [overflow-wrap:anywhere]`}>
+        {value}
+      </span>
     </div>
   );
 }

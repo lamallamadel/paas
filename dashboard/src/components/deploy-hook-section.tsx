@@ -6,9 +6,8 @@ import { formatDate } from "@/lib/operations";
 import { canPerformAction } from "@/lib/permissions";
 import type { AppHook } from "@/lib/types";
 import { usePolled } from "@/lib/use-polled";
-import { dangerButton, primaryButton, secondaryButton } from "./detail";
+import { dangerButton, panel, primaryButton, secondaryButton, sectionTitle } from "./detail";
 import { Dialog } from "./dialog";
-import { panel } from "./project-list";
 
 function Copyable({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = useState(false);
@@ -80,9 +79,9 @@ export function DeployHookSection({ appName }: { appName: string }) {
 
   const push = hook?.accepts === "push";
   return (
-    <section aria-label="Déploiement automatique">
-      <h2 className="pb-3 text-base font-semibold">Déploiement automatique</h2>
-      <div className={`space-y-4 p-5 text-sm ${panel}`}>
+    <section aria-label="Déploiement automatique" className={`overflow-hidden ${panel}`}>
+      <h3 className={`border-b border-[var(--color-border)] px-4 py-3 ${sectionTitle}`}>Déploiement automatique</h3>
+      <div className="space-y-4 p-4 text-sm">
         {!hook ? (
           <p className="text-[var(--color-text-muted)]">{loadError ?? "Chargement…"}</p>
         ) : (

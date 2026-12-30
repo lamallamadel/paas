@@ -19,15 +19,12 @@ export default function ProjectDetailLayout({
 
   return (
     <div>
-      {/* The sidebar shows the same links on large screens. */}
-      <div className="lg:hidden">
-        <Breadcrumb
-          segments={[
-            { label: "Projets", href: "/projects" },
-            { label: name },
-          ]}
-        />
-      </div>
+      <Breadcrumb
+        segments={[
+          { label: "Projets", href: "/projects" },
+          { label: name },
+        ]}
+      />
       <ProjectTabBar projectName={name} />
       {children}
     </div>

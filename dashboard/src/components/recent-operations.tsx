@@ -5,18 +5,27 @@ import { useEffect, useState } from "react";
 import { formatDate, type Operation, type OperationsPage } from "@/lib/operations";
 import { operationLabel } from "@/lib/project-health";
 import { ApiError, apiGet } from "@/lib/ui-api";
-import { StatusText, type StatusTone } from "./status-text";
+import { panel } from "./detail";
 
-const display: Record<string, { tone: StatusTone; label: string }> = {
-  accepted: { tone: "progress", label: "En file" },
-  running: { tone: "progress", label: "En cours" },
-  succeeded: { tone: "ok", label: "Réussie" },
-  failed: { tone: "error", label: "Échouée" },
+const display: Record<string, { tone: string; label: string }> = {
+  accepted: { tone: "border-sky-500/30 bg-sky-500/10 text-sky-300", label: "En file" },
+  running: { tone: "border-sky-500/30 bg-sky-500/10 text-sky-300", label: "En cours" },
+  succeeded: { tone: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300", label: "Réussie" },
+  failed: { tone: "border-red-500/30 bg-red-500/10 text-red-300", label: "Échouée" },
 };
 
 export function OperationStatus({ status }: { status: string }) {
-  const { tone, label } = display[status] ?? { tone: "unknown" as const, label: status };
-  return <StatusText tone={tone}>{label}</StatusText>;
+  const { tone, label } = display[status] ?? {
+    tone: "border-zinc-500/30 bg-zinc-500/10 text-zinc-300",
+    label: status,
+  };
+  return (
+    <span
+      className={`inline-flex shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] ${tone}`}
+    >
+      {label}
+    </span>
+  );
 }
 
 export function RecentOperations() {
@@ -52,26 +61,26 @@ export function RecentOperations() {
 
   return (
     <section aria-labelledby="recent-operations">
-      <div className="flex items-baseline justify-between gap-4 pb-2">
-        <h2 id="recent-operations" className="text-base font-semibold">
+      <div className="mb-4 flex items-center justify-between gap-4">
+        <h2 id="recent-operations" className="text-lg font-semibold">
           Opérations récentes
         </h2>
-        <Link href="/operations" className="text-sm text-[var(--color-primary)] hover:underline">
+        <Link href="/operations" className="text-sm text-[var(--color-accent)] hover:underline">
           Tout voir
         </Link>
       </div>
 
       {error ? (
-        <p className="py-3 text-sm text-[var(--color-text-muted)]">{error}</p>
+        <p className={`px-4 py-3 text-sm text-[var(--color-text-muted)] ${panel}`}>{error}</p>
       ) : operations === null ? (
-        <p className="py-3 text-sm text-[var(--color-text-muted)]">Chargement…</p>
+        <p className={`px-4 py-3 text-sm text-[var(--color-text-muted)] ${panel}`}>Chargement…</p>
       ) : operations.length === 0 ? (
-        <p className="py-3 text-sm text-[var(--color-text-muted)]">Aucune opération pour le moment.</p>
+        <p className={`px-4 py-3 text-sm text-[var(--color-text-muted)] ${panel}`}>Aucune opération pour le moment.</p>
       ) : (
-        <ul className="divide-y divide-[var(--color-border)]">
+        <ul className={`divide-y divide-[var(--color-border)] ${panel}`}>
           {operations.map((operation) => {
             return (
-              <li key={operation.operationId} className="flex items-start justify-between gap-4 py-3">
+              <li key={operation.operationId} className="flex items-start justify-between gap-4 px-4 py-3">
                 <div className="min-w-0">
                   <div className="text-sm [overflow-wrap:anywhere]">
                     {operationLabel(operation.type, operation.target)}

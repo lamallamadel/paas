@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { field, primaryButton } from "@/components/detail";
+import { field, panel, primaryButton } from "@/components/detail";
 import { OperationSummary } from "@/components/operation-summary";
 import { NAME, NAME_HELP } from "@/lib/app-draft";
 import { extractOperationSummary, isPendingOperation, type OperationSummaryInfo } from "@/lib/operation-result";
@@ -42,15 +42,15 @@ export default function CreateProjectPage() {
   }
 
   return (
-    <div className="max-w-lg space-y-8">
+    <div className="mx-auto max-w-lg space-y-6">
       <div>
-        <h1 className="text-[28px] font-semibold leading-tight">Nouveau projet</h1>
+        <h1 className="text-2xl font-bold">Nouveau projet</h1>
         <p className="mt-1.5 text-sm text-[var(--color-text-muted)]">
           Un projet regroupe des applications et leurs services, isolés des autres projets.
         </p>
       </div>
 
-      <form onSubmit={create} className="space-y-6">
+      <form onSubmit={create} className={`space-y-6 p-6 ${panel}`}>
         <label className="block text-sm font-medium">
           <span className="mb-2 block">Nom du projet</span>
           <input
@@ -73,7 +73,7 @@ export default function CreateProjectPage() {
         >
           {NAME_HELP} Il ne pourra pas être changé.
         </p>
-        <button type="submit" disabled={!NAME.test(name) || busy} className={primaryButton}>
+        <button type="submit" disabled={!NAME.test(name) || busy} className={`w-full ${primaryButton}`}>
           Créer le projet
         </button>
       </form>

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { formatDate } from "@/lib/operations";
 import type { AppRevision } from "@/lib/types";
-import { Section, dangerButton, row, secondaryButton } from "./detail";
+import { dangerButton, panel, secondaryButton, sectionTitle } from "./detail";
 import { Dialog } from "./dialog";
 
 /** The digest is what makes an image unique, but it hides the tag that people know. */
@@ -28,15 +28,24 @@ export function RevisionList({
 
   return (
     <>
-      <Section title="Versions déployées" empty={empty}>
+      <section aria-labelledby="revisions" className={`overflow-hidden ${panel}`}>
+        <h2 id="revisions" className={`border-b border-[var(--color-border)] px-4 py-3 ${sectionTitle}`}>
+          Versions déployées
+        </h2>
+        {empty && <p className="p-4 text-sm text-[var(--color-text-muted)]">{empty}</p>}
+        <ul className="divide-y divide-[var(--color-border)]">
         {revisions?.map((item, index) => (
-          <li key={item.revision} className={`${row} flex-wrap`}>
+          <li key={item.revision} className="flex flex-wrap items-center gap-4 px-4 py-3 text-sm">
             <div className="min-w-0 flex-1 basis-64">
               <div className="font-medium">
                 Version {item.revision}
-                {index === 0 && <span className="font-normal text-[var(--color-text-muted)]"> · dernière réussie</span>}
+                {index === 0 && (
+                  <span className="ml-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-[11px] text-emerald-300">
+                    dernière réussie
+                  </span>
+                )}
               </div>
-              <code className="text-[13px] [overflow-wrap:anywhere]">{readableImage(item.image)}</code>
+              <code className="font-mono text-xs [overflow-wrap:anywhere]">{readableImage(item.image)}</code>
               <div className="mt-0.5 text-[13px] text-[var(--color-text-muted)]">
                 {[
                   formatDate(item.createdAt),
@@ -55,7 +64,8 @@ export function RevisionList({
             )}
           </li>
         ))}
-      </Section>
+        </ul>
+      </section>
 
       <Dialog open={asked !== null} title={`Rétablir la version ${asked?.revision} ?`} onClose={() => setAsked(null)}>
         <div className="mt-3 space-y-3 text-sm text-[var(--color-text-muted)]">

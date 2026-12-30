@@ -68,7 +68,7 @@ export function MetricsChart({
   }
 
   return (
-    <figure className="min-w-0 rounded-[14px] border border-[var(--color-border)] bg-[var(--color-surface)] p-5">
+    <figure className="min-w-0 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 shadow-[var(--shadow-sm)]">
       <figcaption className="flex flex-wrap items-baseline justify-between gap-x-4 text-sm">
         <span className="font-semibold">{title}</span>
         <span className="text-[var(--color-text-muted)]" aria-live="polite">
@@ -96,7 +96,7 @@ export function MetricsChart({
           onPointerLeave={() => setActive(null)}
           onKeyDown={move}
           onBlur={() => setActive(null)}
-          className="block max-w-full touch-pan-y rounded focus-visible:outline-2 focus-visible:outline-[var(--color-primary)]"
+          className="block max-w-full touch-pan-y rounded focus-visible:outline-2 focus-visible:outline-[var(--color-accent)]"
         >
           {ticks.map((tick) => (
             <g key={tick}>
@@ -139,13 +139,13 @@ export function MetricsChart({
           )}
           {splitAtGaps(points).map((part) =>
             part.length === 1 ? (
-              <circle key={part[0].time} cx={x(part[0].time)} cy={y(part[0].value)} r={2} fill="var(--color-primary)" />
+              <circle key={part[0].time} cx={x(part[0].time)} cy={y(part[0].value)} r={2} fill="var(--color-accent)" />
             ) : (
               <polyline
                 key={part[0].time}
                 points={part.map((point) => `${x(point.time).toFixed(1)},${y(point.value).toFixed(1)}`).join(" ")}
                 fill="none"
-                stroke="var(--color-primary)"
+                stroke="var(--color-accent)"
                 strokeWidth={2}
                 strokeLinejoin="round"
                 strokeLinecap="round"
@@ -159,7 +159,7 @@ export function MetricsChart({
             cx={x((shown ?? last).time)}
             cy={y((shown ?? last).value)}
             r={4}
-            fill="var(--color-primary)"
+            fill="var(--color-accent)"
             stroke="var(--color-surface)"
             strokeWidth={2}
           />

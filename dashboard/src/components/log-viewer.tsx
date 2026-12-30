@@ -2,13 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { apiGet } from "@/lib/ui-api";
-import { secondaryButton } from "./detail";
-import { panel } from "./project-list";
 
 const MAX_LINES = 500;
 
 /** Live output of an app, or the output of its previous container after a crash. */
-export function LogViewer({ appName, previous }: { appName: string; previous: boolean }) {
+export function LogViewer({ appName }: { appName: string }) {
+  const [previous, setPrevious] = useState(false);
   const [lines, setLines] = useState<string[]>([]);
   const [following, setFollowing] = useState(true);
   const [status, setStatus] = useState("Connexion…");
@@ -79,10 +78,12 @@ export function LogViewer({ appName, previous }: { appName: string; previous: bo
     if (viewport.current && atBottom.current) viewport.current.scrollTop = viewport.current.scrollHeight;
   }, [lines]);
 
-  function toggle() {
-    setStatus(following ? "En pause" : "Connexion…");
+  function show(mode: "live" | "paused" | "previous") {
     setError(null);
-    setFollowing(!following);
+    if (mode === "previous" && !previous) setLines([]);
+    setPrevious(mode === "previous");
+    setFollowing(mode === "live");
+    setStatus(mode === "live" ? "Connexion…" : mode === "paused" ? "En pause" : "Lecture…");
   }
 
   function download() {
@@ -95,50 +96,71 @@ export function LogViewer({ appName, previous }: { appName: string; previous: bo
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p role="status" className="text-sm text-[var(--color-text-muted)]">
-          {status}
-        </p>
-        <div className="flex gap-3">
-          {!previous && (
-            <button type="button" onClick={toggle} className={secondaryButton}>
-              {following ? "Mettre en pause" : "Reprendre"}
-            </button>
-          )}
-          <button type="button" onClick={download} disabled={lines.length === 0} className={secondaryButton}>
+    <div className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-sm)]">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-border)] px-4 py-3">
+        <div>
+          <h2 className="text-sm font-semibold">Logs</h2>
+          <p role="status" className="text-xs text-[var(--color-text-muted)]">
+            {status}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" aria-pressed={!previous && following} onClick={() => show("live")} className={buttonClass(!previous && following)}>
+            En direct
+          </button>
+          <button type="button" aria-pressed={!previous && !following} disabled={previous} onClick={() => show("paused")} className={buttonClass(!previous && !following)}>
+            Pause
+          </button>
+          <button
+            type="button"
+            aria-pressed={previous}
+            onClick={() => show("previous")}
+            title="Utile après un redémarrage : la sortie du conteneur qui s’est arrêté."
+            className={buttonClass(previous)}
+          >
+            Conteneur précédent
+          </button>
+          <button type="button" onClick={download} disabled={lines.length === 0} className={buttonClass(false)}>
             Télécharger
           </button>
         </div>
       </div>
+
       {error && (
-        <p role="alert" className={`px-5 py-4 text-sm [overflow-wrap:anywhere] ${panel}`}>
+        <div role="alert" className="border-b border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-300 [overflow-wrap:anywhere]">
           {error}
-        </p>
-      )}
-      {(lines.length > 0 || !error) && (
-        <div
-          ref={viewport}
-          tabIndex={0}
-          role="region"
-          aria-label="Lignes de logs"
-          onScroll={(event) => {
-            const { scrollHeight, scrollTop, clientHeight } = event.currentTarget;
-            atBottom.current = scrollHeight - scrollTop - clientHeight < 40;
-          }}
-          className="h-[520px] overflow-auto rounded-[14px] border border-[var(--color-border)] bg-[var(--color-surface)] p-5 font-mono text-[13px] leading-relaxed focus-visible:outline-2 focus-visible:outline-[var(--color-primary)]"
-        >
-          {lines.length === 0 ? (
-            <p className="font-sans text-sm text-[var(--color-text-muted)]">Aucune ligne pour le moment.</p>
-          ) : (
-            lines.map((line, index) => (
-              <div key={index} className="whitespace-pre-wrap [overflow-wrap:anywhere]">
-                {line}
-              </div>
-            ))
-          )}
         </div>
       )}
+
+      <div
+        ref={viewport}
+        tabIndex={0}
+        role="region"
+        aria-label="Lignes de logs"
+        onScroll={(event) => {
+          const { scrollHeight, scrollTop, clientHeight } = event.currentTarget;
+          atBottom.current = scrollHeight - scrollTop - clientHeight < 40;
+        }}
+        className="h-[520px] overflow-auto bg-[var(--color-bg)] px-4 py-4 font-mono text-sm leading-relaxed"
+      >
+        {lines.length === 0 ? (
+          <p className="text-[var(--color-text-muted)]">Aucune ligne pour le moment.</p>
+        ) : (
+          lines.map((line, index) => (
+            <div key={index} className="whitespace-pre-wrap [overflow-wrap:anywhere]">
+              {line}
+            </div>
+          ))
+        )}
+      </div>
     </div>
   );
+}
+
+function buttonClass(active: boolean) {
+  return `cursor-pointer rounded-lg border px-3 py-1.5 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+    active
+      ? "border-[var(--color-accent)] bg-[var(--color-accent)]/15 text-[var(--color-accent)]"
+      : "border-[var(--color-border)] text-[var(--color-text-muted)] enabled:hover:bg-[var(--color-surface-hover)] enabled:hover:text-[var(--color-text)]"
+  }`;
 }

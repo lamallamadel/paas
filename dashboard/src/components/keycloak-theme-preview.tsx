@@ -81,10 +81,10 @@ export function KeycloakThemePreview({
   const accent = preview?.palette.accent || "#2563eb";
 
   return (
-    <div className="overflow-hidden rounded-[14px] border border-[var(--color-border)] bg-[var(--color-surface)]">
+    <div className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[var(--shadow-sm)]">
       <div className="flex flex-col gap-3 border-b border-[var(--color-border)] px-4 py-3 md:flex-row md:items-center md:justify-between">
         <div>
-          <h2 className="text-base font-semibold">Aperçu de la page de connexion</h2>
+          <h2 className="text-sm font-medium">Aperçu de la page de connexion</h2>
           <p className="mt-0.5 text-sm text-[var(--color-text-muted)]">
             D’après le contrat du projet. Keycloak n’est pas modifié.
           </p>
@@ -114,7 +114,7 @@ export function KeycloakThemePreview({
         </div>
       </div>
 
-      <div className="grid gap-0 ">
+      <div className="grid grid-cols-1 gap-0 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div
           className="min-h-[460px] p-6"
           style={{
@@ -185,7 +185,7 @@ export function KeycloakThemePreview({
           </div>
         </div>
 
-        <div className="border-t border-[var(--color-border)] p-4 ">
+        <div className="border-t border-[var(--color-border)] p-4 lg:border-l lg:border-t-0">
           {error && (
             <div className="mb-3 rounded-md border border-[var(--color-error)] px-3 py-2 text-sm">
               {error}

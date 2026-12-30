@@ -3,52 +3,260 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
-import { AuthStatus } from "../auth-status";
-import { LogoMark } from "../logo-mark";
-import { ShellNav } from "../nav/shell-nav";
+import { useSession } from "next-auth/react";
+import { ArrowLeft, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import {
+  globalNav,
+  appTabs,
+  getProjectAppTabHref,
+  navContext,
+  projectTabs,
+  getProjectTabHref,
+} from "@/lib/navigation";
 import { ThemeToggle } from "../theme-toggle";
+import { LogoMark } from "../logo-mark";
+import { primaryRoleLabel } from "@/lib/ui-permissions";
 
-export function SidebarShell({ authEnabled }: { authEnabled: boolean }) {
+export function SidebarShell({}: {
+  readOnly: boolean;
+}) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
-  const toggleLabel = collapsed ? "Déplier le menu" : "Replier le menu";
+  const { data: session } = useSession();
+
+  const displayName = session?.user?.name || "PaaS Admin";
+  const role = primaryRoleLabel(session?.roles);
+  const initials = displayName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("") || "PA";
+
+  const { project: projectName, app: appName } = navContext(pathname);
 
   return (
     <aside
-      className={`sticky top-0 hidden h-screen shrink-0 flex-col border-r border-[var(--color-border)] lg:flex ${
-        collapsed ? "w-20" : "w-60"
+      className={`hidden xl:flex xl:shrink-0 xl:flex-col xl:border-r xl:border-[var(--color-border)] xl:bg-[var(--color-surface)] xl:transition-all ${
+        collapsed ? "xl:w-20" : "xl:w-72"
       }`}
     >
-      <div className={`flex items-center gap-3 px-5 py-6 ${collapsed ? "flex-col" : "justify-between"}`}>
-        <Link href="/" className="flex min-w-0 items-center gap-3 text-[15px] font-semibold" aria-label="Federal PaaS, accueil">
-          <LogoMark size={26} className="shrink-0 text-[var(--color-primary)]" />
-          {!collapsed && <span>Federal PaaS</span>}
-        </Link>
-        <button
-          type="button"
-          onClick={() => setCollapsed((value) => !value)}
-          className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--color-text-muted)] transition-colors hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
-          aria-expanded={!collapsed}
-          aria-label={toggleLabel}
-          title={toggleLabel}
-        >
-          {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
-        </button>
+      <div className="border-b border-[var(--color-border)] p-5">
+        <div className="flex items-start justify-between gap-3">
+          <Link href="/" className="flex min-w-0 items-center gap-2 font-semibold" style={{ fontFamily: "var(--font-display)" }}>
+            <LogoMark size={22} className="shrink-0 text-[var(--color-primary)]" />
+            {!collapsed && <span className="text-sm tracking-tight">Federal PaaS</span>}
+          </Link>
+
+          <button
+            type="button"
+            onClick={() => setCollapsed((value) => !value)}
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--color-border)] text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)] transition-colors"
+            aria-label={collapsed ? "Déplier le menu" : "Replier le menu"}
+            title={collapsed ? "Déplier le menu" : "Replier le menu"}
+          >
+            {collapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
+          </button>
+        </div>
+
+        {!collapsed && (
+          <div className="mt-3 flex flex-wrap gap-2 text-xs text-[var(--color-text-muted)]">
+            <span className="rounded-full border border-[var(--color-border)] px-2 py-1">
+              fédéré
+            </span>
+          </div>
+        )}
       </div>
 
-      <div className="flex-1 overflow-y-auto px-3 pb-4">
-        <ShellNav pathname={pathname} collapsed={collapsed} />
-      </div>
+      <nav className="flex-1 overflow-y-auto p-4">
+        {projectName && appName ? (
+          <AppContextNav pathname={pathname} projectName={projectName} appName={appName} collapsed={collapsed} />
+        ) : projectName ? (
+          <ProjectContextNav pathname={pathname} projectName={projectName} collapsed={collapsed} />
+        ) : (
+          <GlobalContextNav pathname={pathname} collapsed={collapsed} />
+        )}
+      </nav>
 
-      <div
-        className={`flex items-center gap-2 border-t border-[var(--color-border)] px-4 py-4 ${
-          collapsed ? "flex-col" : "justify-between"
-        }`}
-      >
-        <AuthStatus enabled={authEnabled} compact={collapsed} />
-        <ThemeToggle />
+      <div className="border-t border-[var(--color-border)] p-4">
+        <div className={`flex items-center ${collapsed ? "justify-center" : "gap-3"}`}>
+          <ThemeToggle />
+          {!collapsed && (
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--color-accent)] text-xs font-semibold text-white">
+                {initials}
+              </div>
+              <div className="min-w-0">
+                <div className="truncate text-sm font-medium">{displayName}</div>
+                <div className="truncate text-xs text-[var(--color-text-muted)]">{role}</div>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </aside>
+  );
+}
+
+function GlobalContextNav({
+  pathname,
+  collapsed,
+}: {
+  pathname: string;
+  collapsed: boolean;
+}) {
+  return (
+    <div>
+      {!collapsed && (
+        <div className="mb-3 text-xs uppercase tracking-wide text-[var(--color-text-muted)]">
+          Navigation
+        </div>
+      )}
+      <div className="space-y-1">
+        {globalNav.map((item) => {
+          const active =
+            item.href === "/"
+              ? pathname === "/"
+              : pathname.startsWith(item.href);
+          return (
+            <Link
+              key={item.label}
+              href={item.href}
+              title={collapsed ? item.label : undefined}
+              className={`flex items-center rounded-lg px-3 py-2 text-sm transition-colors ${
+                collapsed ? "justify-center" : "gap-2.5"
+              } ${
+                active
+                  ? "bg-[var(--color-accent)]/15 text-[var(--color-accent)]"
+                  : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
+              }`}
+            >
+              {item.icon && <item.icon size={16} />}
+              {!collapsed && item.label}
+            </Link>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function ProjectContextNav({
+  pathname,
+  projectName,
+  collapsed,
+}: {
+  pathname: string;
+  projectName: string;
+  collapsed: boolean;
+}) {
+  return (
+    <div>
+      <Link
+        href="/projects"
+        title="Retour aux projets"
+        className={`mb-4 flex items-center text-sm text-[var(--color-text-muted)] transition-colors hover:text-[var(--color-text)] ${
+          collapsed ? "justify-center" : "gap-1.5"
+        }`}
+      >
+        <ArrowLeft size={14} />
+        {!collapsed && "Retour aux projets"}
+      </Link>
+
+      {!collapsed && (
+        <div className="mb-1 px-3">
+          <div className="text-xs uppercase tracking-wide text-[var(--color-text-muted)]">
+            Projet
+          </div>
+          <div className="mt-1 flex items-center gap-2 truncate text-sm font-semibold">
+            <span className="truncate">{projectName}</span>
+          </div>
+        </div>
+      )}
+
+      <div className="mt-4 space-y-1">
+        {projectTabs.map((tab) => {
+          const href = getProjectTabHref(projectName, tab);
+          const active = pathname === href;
+          return (
+            <Link
+              key={tab.label}
+              href={href}
+              title={collapsed ? tab.label : undefined}
+              className={`flex items-center rounded-lg px-3 py-2 text-sm transition-colors ${
+                collapsed ? "justify-center" : "gap-2.5"
+              } ${
+                active
+                  ? "bg-[var(--color-accent)]/15 text-[var(--color-accent)]"
+                  : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
+              }`}
+            >
+              {tab.icon && <tab.icon size={16} />}
+              {!collapsed && tab.label}
+            </Link>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function AppContextNav({
+  pathname,
+  projectName,
+  appName,
+  collapsed,
+}: {
+  pathname: string;
+  projectName: string;
+  appName: string;
+  collapsed: boolean;
+}) {
+  return (
+    <div>
+      <Link
+        href={`/projects/${projectName}/apps`}
+        title={`Retour à ${projectName}`}
+        className={`mb-4 flex items-center text-sm text-[var(--color-text-muted)] transition-colors hover:text-[var(--color-text)] ${
+          collapsed ? "justify-center" : "gap-1.5"
+        }`}
+      >
+        <ArrowLeft size={14} />
+        {!collapsed && `Retour à ${projectName}`}
+      </Link>
+
+      {!collapsed && (
+        <div className="mb-4 px-3">
+          <div className="text-xs uppercase tracking-wide text-[var(--color-text-muted)]">
+            Application
+          </div>
+          <div className="mt-1 truncate text-sm font-semibold">{appName}</div>
+        </div>
+      )}
+
+      <div className="space-y-1">
+        {appTabs.map((tab) => {
+          const href = getProjectAppTabHref(projectName, appName, tab);
+          const active = pathname === href;
+          return (
+            <Link
+              key={tab.label}
+              href={href}
+              title={collapsed ? tab.label : undefined}
+              className={`flex items-center rounded-lg px-3 py-2 text-sm transition-colors ${
+                collapsed ? "justify-center" : "gap-2.5"
+              } ${
+                active
+                  ? "bg-[var(--color-accent)]/15 text-[var(--color-accent)]"
+                  : "text-[var(--color-text-muted)] hover:bg-[var(--color-surface-hover)] hover:text-[var(--color-text)]"
+              }`}
+            >
+              {tab.icon && <tab.icon size={16} />}
+              {!collapsed && tab.label}
+            </Link>
+          );
+        })}
+      </div>
+    </div>
   );
 }

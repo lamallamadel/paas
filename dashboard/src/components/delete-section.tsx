@@ -8,7 +8,6 @@ import { canPerformAction } from "@/lib/permissions";
 import { dangerButton, field, secondaryButton } from "./detail";
 import { Dialog } from "./dialog";
 import { OperationSummary } from "./operation-summary";
-import { panel } from "./project-list";
 
 /** Deletes an app or a project, after its name has been typed. */
 export function DeleteSection({
@@ -64,23 +63,32 @@ export function DeleteSection({
   }
 
   return (
-    <section aria-label={title}>
-      <h2 className="pb-3 text-base font-semibold">{title}</h2>
-      <div className={`flex flex-wrap items-center justify-between gap-4 p-5 text-sm ${panel}`}>
-        <p className="min-w-0 max-w-prose flex-1 basis-72 text-[var(--color-text-muted)]">{blocked ?? consequence}</p>
-        <button
-          type="button"
-          onClick={() => {
-            setTyped("");
-            setOpen(true);
-          }}
-          disabled={Boolean(blocked) || requesting || isPendingOperation(operation)}
-          className={dangerButton}
-        >
-          Supprimer
-        </button>
+    <section aria-label={title} className="space-y-4">
+      <div className="overflow-hidden rounded-xl border border-red-500/30 bg-[var(--color-surface)] shadow-[var(--shadow-sm)]">
+        <div className="border-b border-red-500/30 px-4 py-3">
+          <h3 className="text-sm font-medium text-red-400">Zone de danger</h3>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-4 p-4">
+          <div className="min-w-0 flex-1 basis-72">
+            <p className="text-sm font-medium">{title}</p>
+            <p className={`mt-0.5 text-xs ${blocked ? "text-amber-300" : "text-[var(--color-text-muted)]"}`}>
+              {blocked ?? consequence}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setTyped("");
+              setOpen(true);
+            }}
+            disabled={Boolean(blocked) || requesting || isPendingOperation(operation)}
+            className={dangerButton}
+          >
+            Supprimer
+          </button>
+        </div>
       </div>
-      <div className="mt-4 empty:hidden">
+      <div className="empty:hidden">
         <OperationSummary
           operation={operation}
           action={kind === "app" ? "delete-app" : "delete-project"}

@@ -1,20 +1,18 @@
-import { HeaderShell } from "../header-shell";
+"use client";
+
 import { SidebarShell } from "./sidebar-shell";
 
 export function DashboardShell({
   children,
-  authEnabled,
+  readOnly = false,
 }: {
   children: React.ReactNode;
-  authEnabled: boolean;
+  readOnly?: boolean;
 }) {
   return (
-    <div className="min-h-screen bg-[var(--color-bg)] lg:flex">
-      <SidebarShell authEnabled={authEnabled} />
-      <div className="min-w-0 flex-1">
-        <HeaderShell authEnabled={authEnabled} />
-        <main className="mx-auto max-w-7xl px-4 py-6 lg:px-10 lg:py-8">{children}</main>
-      </div>
+    <div className="min-h-screen bg-[var(--color-bg)] xl:flex">
+      <SidebarShell readOnly={readOnly} />
+      <div className="min-w-0 flex-1">{children}</div>
     </div>
   );
 }

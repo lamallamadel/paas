@@ -13,13 +13,15 @@ import {
 } from "@/lib/operations";
 import { operationLabel } from "@/lib/project-health";
 import { usePolled } from "@/lib/use-polled";
-import { field, Issues, secondaryButton } from "./detail";
-import { panel } from "./project-list";
+import { secondaryButton, Warnings } from "./detail";
 import { OperationStatus } from "./recent-operations";
 import { ErrorPanel, LoadingPanel } from "./ui-state";
 
 /** Largest page that the control plane returns. */
 const MAX = 200;
+
+const card =
+  "rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-[var(--shadow-sm)]";
 
 const FILTERS = [
   ["", "Toutes"],
@@ -43,65 +45,73 @@ export function OperationsHistoryView() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[28px] font-semibold leading-tight">Opérations</h1>
-          <p className="mt-1.5 text-sm text-[var(--color-text-muted)]">
-            Tout ce que la plateforme a exécuté, du plus récent au plus ancien.
-          </p>
+      <div className={card}>
+        <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+          <div>
+            <p className="text-xs uppercase tracking-[0.2em] text-[var(--color-text-muted)]">Control plane</p>
+            <h1 className="mt-1 text-2xl font-semibold">Opérations</h1>
+            <p className="mt-2 text-sm text-[var(--color-text-muted)]">
+              Tout ce que la plateforme a exécuté, du plus récent au plus ancien.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <select
+              aria-label="Filtrer par état"
+              value={status}
+              onChange={(event) => {
+                setStatus(event.target.value);
+                setLimit(50);
+              }}
+              className="rounded-lg border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-2 text-sm"
+            >
+              {FILTERS.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <button type="button" onClick={reload} disabled={loading} className={secondaryButton}>
+              Actualiser
+            </button>
+          </div>
         </div>
-        <label className="block w-full text-sm font-medium sm:w-48">
-          <span className="mb-2 block">État</span>
-          <select
-            value={status}
-            onChange={(event) => {
-              setStatus(event.target.value);
-              setLimit(50);
-            }}
-            className={field}
-          >
-            {FILTERS.map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
       </div>
 
       {stalled > 0 && (
-        <Issues
+        <Warnings
           items={[
             `${stalled === 1 ? "Une opération attend" : `${stalled} opérations attendent`} depuis plus de 5 minutes. Le service qui les exécute est peut-être arrêté.`,
           ]}
         />
       )}
-      {data && error && <Issues items={[`La liste n’est plus à jour : ${error}`]} />}
+      {data && error && <Warnings items={[`La liste n’est plus à jour : ${error}`]} />}
 
       {!data || (outdated && !error) ? (
         error ? <ErrorPanel message={error} onRetry={reload} /> : <LoadingPanel />
-      ) : outdated ? null : operations.length === 0 ? (
-        <p className={`p-6 text-sm text-[var(--color-text-muted)] ${panel}`}>
-          {status ? "Aucune opération dans cet état." : "Aucune opération pour le moment."}
-        </p>
-      ) : (
-        <>
-          <ul className={`divide-y divide-[var(--color-border)] ${panel}`}>
+      ) : outdated ? null : (
+        <div className={card}>
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="font-semibold">Historique</h2>
+            <span className="text-xs text-[var(--color-text-muted)]">
+              {operations.length} sur {data.total}
+            </span>
+          </div>
+          {operations.length === 0 && (
+            <p className="text-sm text-[var(--color-text-muted)]">
+              {status ? "Aucune opération dans cet état." : "Aucune opération pour le moment."}
+            </p>
+          )}
+          <ul className="space-y-3">
             {operations.map((operation) => (
               <OperationRow key={operation.operationId} operation={operation} />
             ))}
           </ul>
-          <div className="flex flex-wrap items-center justify-between gap-4 text-sm text-[var(--color-text-muted)]">
-            <span>
-              {operations.length} sur {data.total}
-            </span>
-            {data.total > operations.length && limit < MAX && (
-              <button type="button" onClick={() => setLimit(MAX)} disabled={loading} className={secondaryButton}>
-                Afficher plus
-              </button>
-            )}
-          </div>
-        </>
+          {data.total > operations.length && limit < MAX && (
+            <button type="button" onClick={() => setLimit(MAX)} disabled={loading} className={`mt-4 ${secondaryButton}`}>
+              Afficher plus
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
@@ -119,10 +129,10 @@ function OperationRow({ operation }: { operation: Operation }) {
   ].filter(Boolean);
 
   return (
-    <li className="px-5 py-3.5 text-sm">
+    <li className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-4 py-3 text-sm">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <div className="text-[15px] font-medium [overflow-wrap:anywhere]">
+          <div className="font-medium [overflow-wrap:anywhere]">
             {href ? (
               <Link href={href} className="hover:underline">
                 {label}
@@ -131,12 +141,16 @@ function OperationRow({ operation }: { operation: Operation }) {
               label
             )}
           </div>
-          <div className="mt-0.5 text-[var(--color-text-muted)]">{facts.join(" · ")}</div>
+          <div className="mt-1 text-xs text-[var(--color-text-muted)]">{facts.join(" · ")}</div>
         </div>
         <OperationStatus status={operation.status} />
       </div>
-      {failure && <p className="mt-2 whitespace-pre-wrap [overflow-wrap:anywhere]">{failure}</p>}
-      <details className="mt-2 text-[13px] text-[var(--color-text-muted)]">
+      {failure && (
+        <p className="mt-3 whitespace-pre-wrap rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2 text-xs text-red-300 [overflow-wrap:anywhere]">
+          {failure}
+        </p>
+      )}
+      <details className="mt-2 text-xs text-[var(--color-text-muted)]">
         <summary className="cursor-pointer select-none">Détails techniques</summary>
         <div className="mt-1 font-mono [overflow-wrap:anywhere]">
           {operation.operationId} · {operation.type}

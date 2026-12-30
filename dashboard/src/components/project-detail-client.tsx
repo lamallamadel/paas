@@ -1,36 +1,13 @@
 "use client";
 
-import React, { useEffect, useState, useCallback } from "react";
 import type { ProjectInfo } from "@/lib/types";
+import { usePolled } from "@/lib/use-polled";
 import { ProjectOverview } from "./project-overview";
-import { LoadingPanel, ErrorPanel } from "./ui-state";
-import { apiGet } from "@/lib/ui-api";
+import { ErrorPanel, LoadingPanel } from "./ui-state";
 
 export function ProjectDetailClient({ name }: { name: string }) {
-  const [project, setProject] = useState<ProjectInfo | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { data, error, reload } = usePolled<ProjectInfo>(`/api/projects/${name}`, "Le projet n’a pas pu être chargé.");
 
-  const fetchProject = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await apiGet<ProjectInfo>(`/api/projects/${name}`);
-      setProject(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Le projet n’a pas pu être chargé.");
-    } finally {
-      setLoading(false);
-    }
-  }, [name]);
-
-  useEffect(() => {
-    fetchProject();
-  }, [fetchProject]);
-
-  if (loading) return <LoadingPanel message={"Chargement du projet…"} />;
-  if (error) return <ErrorPanel message={error} onRetry={fetchProject} />;
-  if (!project) return null;
-
-  return <ProjectOverview initialProject={project} />;
+  if (!data) return error ? <ErrorPanel message={error} onRetry={reload} /> : <LoadingPanel message={`Lecture du projet ${name}…`} />;
+  return <ProjectOverview project={data} stale={Boolean(error)} onChanged={reload} />;
 }

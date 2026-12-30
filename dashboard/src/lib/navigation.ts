@@ -1,6 +1,5 @@
 import type { LucideIcon } from "lucide-react";
 import {
-  History,
   Home,
   FolderKanban,
   Server,
@@ -15,6 +14,7 @@ import {
   Box,
   Database,
   Network,
+  History,
   ScrollText,
 } from "lucide-react";
 
@@ -43,10 +43,11 @@ export const appTabs: NavItem[] = [
   { label: "Paramètres", href: "/settings", icon: Settings },
 ];
 
-export function getAppTabHref(appName: string, tab: NavItem): string {
-  void appName;
-  void tab;
-  return "/projects";
+/** The project and the app that a page is about. */
+export function navContext(pathname: string): { project: string | null; app: string | null } {
+  const [, project, app] = pathname.match(/^\/projects\/([^/]+)(?:\/apps\/([^/]+))?/) ?? [];
+  if (!project || project === "new") return { project: null, app: null };
+  return { project, app: app && app !== "new" ? app : null };
 }
 
 export const projectTabs: NavItem[] = [

@@ -25,7 +25,7 @@ interface ErrorPanelProps {
 }
 
 export function ErrorPanel({ 
-  title = "Une erreur est survenue", 
+  title = "Un problème est survenu", 
   message, 
   onRetry, 
   className = "" 
@@ -35,12 +35,12 @@ export function ErrorPanel({
       <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-500/10">
         <AlertCircle className="h-6 w-6 text-red-500" />
       </div>
-      <h3 className="mb-2 text-lg font-semibold ">{title}</h3>
-      <p className="mx-auto max-w-md text-sm text-[var(--color-text-muted)]">{message}</p>
+      <h3 className="mb-2 text-lg font-semibold text-red-200">{title}</h3>
+      <p className="mx-auto max-w-md text-sm text-red-400/80 [overflow-wrap:anywhere]">{message}</p>
       {onRetry && (
         <button
           onClick={onRetry}
-          className="mt-6 inline-flex items-center gap-2 rounded-lg bg-red-500/10 px-4 py-2 text-sm font-medium text-[var(--color-text)] transition-colors hover:bg-red-500/20"
+          className="mt-6 inline-flex cursor-pointer items-center gap-2 rounded-lg bg-red-500/10 px-4 py-2 text-sm font-medium text-red-400 transition-colors hover:bg-red-500/20"
         >
           <RefreshCw className="h-4 w-4" />
           Réessayer
@@ -59,7 +59,7 @@ interface EmptyStateProps {
 }
 
 export function EmptyState({
-  title = "Rien à afficher",
+  title = "Aucun élément",
   message,
   icon = <Inbox className="h-8 w-8 text-[var(--color-text-muted)]" />,
   action,

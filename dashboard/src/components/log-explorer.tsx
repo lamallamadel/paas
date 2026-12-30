@@ -1,15 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { RefreshCw, Search } from "lucide-react";
 import { LOG_TIME_RANGES } from "@/lib/time-ranges";
 import { apiGet } from "@/lib/ui-api";
-import { field, secondaryButton } from "./detail";
-import { panel } from "./project-list";
-import { RANGE_LABELS } from "./range-labels";
+import { panel } from "./detail";
 
 type LogEntry = { ts: string; line: string; labels: Record<string, string> };
 
 const LIMIT = 500;
+const control =
+  "rounded border border-[var(--color-border)] bg-[var(--color-bg)] py-1.5 text-xs text-[var(--color-text)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:ring-1 focus:ring-[var(--color-accent)]";
 const time = new Intl.DateTimeFormat("fr-FR", {
   day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit",
 });
@@ -55,88 +56,121 @@ export function LogExplorer({ appName }: { appName: string }) {
   }, [search]);
 
   return (
-    <div className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-[11rem_11rem_minmax(0,1fr)_auto] sm:items-end">
-        <label className="text-sm font-medium">
-          <span className="mb-2 block">Période</span>
-          <select value={range} onChange={(event) => setRange(event.target.value)} className={field}>
+    <div className={`overflow-hidden ${panel}`}>
+      <div className="space-y-2 border-b border-[var(--color-border)] px-4 py-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <h3 className="text-sm font-medium">Historique des logs</h3>
+          <div className="ml-auto flex flex-wrap gap-1">
             {LOG_TIME_RANGES.map((value) => (
-              <option key={value} value={value}>
-                {RANGE_LABELS[value]}
-              </option>
+              <button
+                key={value}
+                type="button"
+                aria-pressed={range === value}
+                onClick={() => setRange(value)}
+                className={`cursor-pointer rounded px-2 py-0.5 text-xs transition-colors ${
+                  range === value
+                    ? "bg-[var(--color-accent)] text-white"
+                    : "bg-[var(--color-bg)] text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
+                }`}
+              >
+                {value.replace("d", " j").replace("h", " h").replace("m", " min")}
+              </button>
             ))}
-          </select>
-        </label>
-        <label className="text-sm font-medium">
-          <span className="mb-2 block">Niveau</span>
-          <select value={level} onChange={(event) => setLevel(event.target.value)} className={field}>
-            <option value="">Tous</option>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-48 flex-1">
+            <Search
+              aria-hidden="true"
+              className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--color-text-muted)]"
+            />
+            <input
+              type="search"
+              aria-label="Rechercher dans les logs"
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              placeholder="Rechercher dans les logs"
+              className={`w-full pl-8 pr-3 ${control}`}
+            />
+          </div>
+          <select aria-label="Niveau" value={level} onChange={(event) => setLevel(event.target.value)} className={`px-2 ${control}`}>
+            <option value="">Tous les niveaux</option>
             <option value="warn">Avertissements</option>
             <option value="error">Erreurs</option>
           </select>
-        </label>
-        <label className="text-sm font-medium">
-          <span className="mb-2 block">Contient</span>
-          <input type="search" value={text} onChange={(event) => setText(event.target.value)} className={field} />
-        </label>
-        <button type="button" onClick={search} disabled={loading} className={secondaryButton}>
-          Actualiser
-        </button>
+          <button
+            type="button"
+            onClick={search}
+            disabled={loading}
+            aria-label="Actualiser les logs"
+            className={`cursor-pointer px-2 disabled:opacity-50 ${control}`}
+          >
+            <RefreshCw aria-hidden="true" className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+          </button>
+        </div>
       </div>
 
-      {error ? (
-        <p role="alert" className={`px-5 py-4 text-sm ${panel}`}>
+      {error && (
+        <div role="alert" className="border-b border-amber-500/20 bg-amber-500/10 px-4 py-3 text-xs text-amber-300">
           {error}
-        </p>
-      ) : entries === null ? (
-        <p className={`px-5 py-4 text-sm text-[var(--color-text-muted)] ${panel}`}>Recherche…</p>
-      ) : (
-        <>
-          <p role="status" className="text-sm text-[var(--color-text-muted)]">
-            {entries.length === 0
-              ? "Aucune ligne ne correspond."
-              : entries.length >= LIMIT
-                ? `Les ${LIMIT} lignes les plus récentes. Affinez la recherche pour voir les autres.`
-                : `${entries.length} ligne${entries.length > 1 ? "s" : ""}, la plus récente en premier`}
-          </p>
-          {entries.length > 0 && (
-            <ul
-              className={`max-h-[600px] divide-y divide-[var(--color-border)] overflow-y-auto! transition-opacity ${panel} ${loading ? "opacity-60" : ""}`}
-            >
-              {entries.map((entry, index) => (
-                <li key={`${entry.ts}-${index}`}>
-                  <LogLine entry={entry} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
+        </div>
       )}
+
+      <div className={`max-h-[480px] overflow-y-auto transition-opacity ${loading && entries ? "opacity-60" : ""}`}>
+        {!error && !entries?.length && (
+          <p className="p-8 text-center text-sm text-[var(--color-text-muted)]">
+            {entries === null ? "Recherche…" : "Aucune ligne ne correspond."}
+          </p>
+        )}
+        {entries?.map((entry, index) => <LogLine key={`${entry.ts}-${index}`} entry={entry} />)}
+      </div>
+
+      <div className="border-t border-[var(--color-border)] px-4 py-2 text-[11px] text-[var(--color-text-muted)]">
+        {!entries
+          ? "Source : Loki"
+          : entries.length >= LIMIT
+            ? `Les ${LIMIT} lignes les plus récentes. Affinez la recherche pour voir les autres.`
+            : `${entries.length} ligne${entries.length > 1 ? "s" : ""}, la plus récente en premier`}
+      </div>
     </div>
   );
 }
 
 function LogLine({ entry }: { entry: LogEntry }) {
+  const json = prettyJson(entry.line);
   return (
-    <details className="group font-mono text-[13px]">
-      <summary className="flex cursor-pointer list-none flex-col gap-x-4 px-5 py-2 hover:bg-[var(--color-surface-hover)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--color-primary)] sm:flex-row">
+    <details className="group border-b border-[var(--color-border)] font-mono text-xs last:border-b-0">
+      <summary className="flex cursor-pointer list-none items-start gap-3 px-4 py-1.5 transition-colors hover:bg-[var(--color-bg)]">
         <time dateTime={entry.ts} className="shrink-0 tabular-nums text-[var(--color-text-muted)]">
           {time.format(new Date(entry.ts))}
         </time>
-        <span className="min-w-0 line-clamp-2 [overflow-wrap:anywhere] group-open:line-clamp-none">{entry.line}</span>
+        <span className={`min-w-0 line-clamp-2 [overflow-wrap:anywhere] group-open:line-clamp-none ${levelColor(entry)}`}>
+          {entry.line}
+        </span>
       </summary>
-      <div className="space-y-2 px-5 pb-3 text-[var(--color-text-muted)]">
-        {prettyJson(entry.line) && (
-          <pre className="whitespace-pre-wrap [overflow-wrap:anywhere]">{prettyJson(entry.line)}</pre>
-        )}
-        <p className="[overflow-wrap:anywhere]">
-          {Object.entries(entry.labels)
-            .map(([key, value]) => `${key}=${value}`)
-            .join("  ")}
-        </p>
+      <div className="space-y-2 px-4 pb-2 text-[11px] text-[var(--color-text-muted)]">
+        {json && <pre className="whitespace-pre-wrap rounded bg-[var(--color-bg)] p-2 [overflow-wrap:anywhere]">{json}</pre>}
+        <div className="flex flex-wrap gap-1">
+          {Object.entries(entry.labels).map(([key, value]) => (
+            <span key={key} className="rounded bg-[var(--color-bg)] px-1.5 py-0.5 [overflow-wrap:anywhere]">
+              {key}={value}
+            </span>
+          ))}
+        </div>
       </div>
     </details>
   );
+}
+
+function levelColor(entry: LogEntry): string {
+  const level =
+    entry.labels.level?.toLowerCase() ??
+    /"level":"(\w+)"|level=(\w+)|\s(error|warn)\s/i.exec(entry.line)?.slice(1).find(Boolean)?.toLowerCase() ??
+    "";
+  if (/^(error|fatal)/.test(level)) return "text-red-400";
+  if (level.startsWith("warn")) return "text-amber-400";
+  if (/^(debug|trace)/.test(level)) return "text-[var(--color-text-muted)]";
+  return "";
 }
 
 function prettyJson(line: string): string | null {
