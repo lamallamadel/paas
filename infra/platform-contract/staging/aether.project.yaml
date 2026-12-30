@@ -151,6 +151,7 @@ apps:
       AETHER_USER_REPOS_DIR: /data/repos
       AETHER_RUNTIME_ARTIFACT_DIR: /data/runtime
       AETHER_OPT_PATH: /usr/local/bin/aether-opt
+      LLM_PROVIDER: cerebras
       AETHER_MIND_URL: http://aether-mind:3001
       # Always set the ports: Kubernetes gives other values to variables with these names.
       AETHER_GOVERNOR_HOST: http://aether-governor
