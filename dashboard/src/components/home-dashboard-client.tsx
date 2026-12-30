@@ -87,12 +87,11 @@ export function HomeDashboardClient() {
       <section>
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-semibold">Projets</h2>
-          <Link
-            href="/projects"
-            className="text-sm text-[var(--color-accent)] hover:underline"
-          >
-            Tout voir
-          </Link>
+          {canCreate && (
+            <Link href="/projects/new" className={secondaryButton}>
+              Nouveau projet
+            </Link>
+          )}
         </div>
         {names.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-[var(--color-border)] bg-[var(--color-surface)] p-12 text-center">
@@ -120,28 +119,6 @@ export function HomeDashboardClient() {
 
       <RecentOperations />
 
-      <section>
-        <h2 className="text-lg font-semibold mb-3">Accès rapides</h2>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <QuickLink
-            href="/projects"
-            label="Tous les projets"
-            description={`${names.length} projet${names.length > 1 ? "s" : ""}`}
-          />
-          <QuickLink
-            href="/infrastructure"
-            label="Infrastructure"
-            description="Santé et composants"
-          />
-          {canCreate && (
-            <QuickLink
-              href="/projects/new"
-              label="Créer un projet"
-              description="Définir un nouveau contrat de projet"
-            />
-          )}
-        </div>
-      </section>
     </div>
   );
 }
@@ -169,27 +146,5 @@ function Metric({
       <div className="text-ui-label text-[var(--color-text-muted)] text-[10px] uppercase tracking-wider font-medium">{label}</div>
       <div className="text-ui-metric mt-2 text-3xl font-semibold">{value}</div>
     </div>
-  );
-}
-
-function QuickLink({
-  href,
-  label,
-  description,
-}: {
-  href: string;
-  label: string;
-  description: string;
-}) {
-  return (
-    <Link
-      href={href}
-      className="rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 hover:bg-[var(--color-surface-hover)] transition-colors shadow-[var(--shadow-sm)] group"
-    >
-      <div className="text-sm font-semibold group-hover:text-[var(--color-accent)] transition-colors">{label}</div>
-      <div className="mt-1 text-xs leading-5 text-[var(--color-text-muted)]">
-        {description}
-      </div>
-    </Link>
   );
 }

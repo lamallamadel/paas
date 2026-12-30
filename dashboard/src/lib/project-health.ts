@@ -162,3 +162,15 @@ export function operationLabel(type: string, target?: Record<string, unknown>): 
   const label = OPERATION_LABELS[type] ?? type;
   return typeof target?.name === "string" && target.name ? `${label} · ${target.name}` : label;
 }
+
+const MESSAGES: Record<HealthState, { app: string; project: string }> = {
+  running: { app: "L’application fonctionne", project: "Tout fonctionne" },
+  pending: { app: "L’application n’est pas entièrement prête", project: "Le projet n’est pas entièrement prêt" },
+  error: { app: "L’application ne fonctionne pas", project: "Au moins un composant ne fonctionne pas" },
+  unknown: { app: "L’état de l’application est inconnu", project: "L’état du projet est inconnu" },
+  idle: { app: "L’application n’est pas déployée", project: "Rien n’est déployé" },
+};
+
+export function healthMessage(subject: "app" | "project", state: HealthState): string {
+  return MESSAGES[state][subject];
+}

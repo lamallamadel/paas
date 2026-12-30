@@ -1,20 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Search, Menu, X } from "lucide-react";
 import { AuthStatus } from "./auth-status";
 import { ThemeToggle } from "./theme-toggle";
 import { LogoMark } from "./logo-mark";
-import {
-  globalNav,
-  appTabs,
-  getProjectAppTabHref,
-  navContext,
-  projectTabs,
-  getProjectTabHref,
-} from "@/lib/navigation";
+import { globalNav } from "@/lib/navigation";
 
 export function HeaderShell({
   authEnabled,
@@ -26,62 +19,31 @@ export function HeaderShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
 
-  const { project: projectName, app: appName } = navContext(pathname);
-
-  const mobileContext = useMemo(() => {
-    if (projectName && appName) {
-      return {
-        label: `Application · ${appName}`,
-        items: appTabs.map((tab) => ({
-          label: tab.label,
-          href: getProjectAppTabHref(projectName, appName, tab),
-          icon: tab.icon,
-        })),
-      };
-    }
-
-    if (projectName) {
-      return {
-        label: `Projet · ${projectName}`,
-        items: projectTabs.map((tab) => ({
-          label: tab.label,
-          href: getProjectTabHref(projectName, tab),
-          icon: tab.icon,
-        })),
-      };
-    }
-
-    return {
-      label: "Navigation",
-      items: globalNav,
-    };
-  }, [appName, projectName]);
 
   return (
     <header className="border-b border-[var(--color-border)] bg-[var(--color-surface)]/95 backdrop-blur">
       <div className="mx-auto max-w-7xl px-4 py-3">
         <div className="flex items-center justify-between gap-4">
           <div className="min-w-0">
-            <Link href="/" className="flex items-center gap-2 font-semibold" style={{ fontFamily: "var(--font-display)" }}>
+            <Link href="/" className="flex items-center gap-2 font-semibold xl:hidden" style={{ fontFamily: "var(--font-display)" }}>
               <LogoMark size={22} className="shrink-0 text-[var(--color-primary)]" />
               <span className="text-base">Federal PaaS</span>
             </Link>
 
-            <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-[var(--color-text-muted)]">
+            <div className="mt-1 flex flex-wrap items-center gap-3 text-xs xl:mt-0 text-[var(--color-text-muted)]">
               <span className="uppercase tracking-[0.16em] text-[var(--color-text-faint)]">
                 Plan de contrôle fédéré
               </span>
               <span>domaine : {domain}</span>
-              <span>connexion : {authEnabled ? "keycloak" : "désactivée"}</span>
             </div>
           </div>
 
           <div className="hidden items-center gap-3 md:flex">
             <SearchBox className="rounded-lg bg-transparent py-1.5" inputClassName="w-36" />
 
-            <div className="h-6 w-px bg-[var(--color-border)]" />
+            <div className="h-6 w-px bg-[var(--color-border)] xl:hidden" />
 
-            <nav className="flex items-center gap-5 text-sm text-[var(--color-text-muted)]">
+            <nav aria-label="Menu principal" className="flex items-center gap-5 text-sm text-[var(--color-text-muted)] xl:hidden">
               {globalNav.map((item) => (
                 <Link key={item.href} href={item.href} className="transition-colors hover:text-[var(--color-text)]">
                   {item.label}
@@ -114,10 +76,10 @@ export function HeaderShell({
 
             <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-3">
               <div className="mb-3 text-[11px] uppercase tracking-[0.16em] text-[var(--color-text-muted)]">
-                {mobileContext.label}
+                Menu
               </div>
               <nav className="space-y-1">
-                {mobileContext.items.map((item) => {
+                {globalNav.map((item) => {
                   const active =
                     item.href === "/"
                       ? pathname === "/"

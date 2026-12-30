@@ -43,13 +43,6 @@ export const appTabs: NavItem[] = [
   { label: "Paramètres", href: "/settings", icon: Settings },
 ];
 
-/** The project and the app that a page is about. */
-export function navContext(pathname: string): { project: string | null; app: string | null } {
-  const [, project, app] = pathname.match(/^\/projects\/([^/]+)(?:\/apps\/([^/]+))?/) ?? [];
-  if (!project || project === "new") return { project: null, app: null };
-  return { project, app: app && app !== "new" ? app : null };
-}
-
 export const projectTabs: NavItem[] = [
   { label: "Vue d’ensemble", href: "", icon: Eye },
   { label: "Topologie", href: "/topology", icon: Network },
@@ -61,18 +54,3 @@ export const projectTabs: NavItem[] = [
   { label: "Diagnostic", href: "/doctor", icon: Stethoscope },
   { label: "Paramètres", href: "/settings", icon: Settings },
 ];
-
-export function getProjectTabHref(
-  projectName: string,
-  tab: NavItem
-): string {
-  return `/projects/${projectName}${tab.href}`;
-}
-
-export function getProjectAppTabHref(
-  projectName: string,
-  appName: string,
-  tab: NavItem
-): string {
-  return `/projects/${projectName}/apps/${appName}${tab.href}`;
-}

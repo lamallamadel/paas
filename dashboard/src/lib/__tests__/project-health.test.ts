@@ -4,6 +4,7 @@ import {
   appHealth,
   appState,
   describeIssue,
+  healthMessage,
   operationLabel,
   projectState,
   readableWarning,
@@ -209,5 +210,18 @@ describe("readableWarning", () => {
       "Le cluster ne répond pas"
     );
     expect(readableWarning("quota exceeded")).toBe("quota exceeded");
+  });
+});
+
+describe("healthMessage", () => {
+  it("never says that nothing is deployed when the cluster gave no answer", () => {
+    expect(healthMessage("app", "unknown")).toBe("L’état de l’application est inconnu");
+    expect(healthMessage("project", "unknown")).toBe("L’état du projet est inconnu");
+    expect(healthMessage("app", "idle")).toBe("L’application n’est pas déployée");
+  });
+
+  it("does not call a starting app broken", () => {
+    expect(healthMessage("app", "pending")).toBe("L’application n’est pas entièrement prête");
+    expect(healthMessage("app", "error")).toBe("L’application ne fonctionne pas");
   });
 });

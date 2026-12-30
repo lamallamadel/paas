@@ -3,9 +3,8 @@
 import { appHealth, readableWarning } from "@/lib/project-health";
 import type { AppInfo } from "@/lib/types";
 import { AppActions } from "./app-actions";
-import { AppStatusBanner } from "./app-status-banner";
 import { panel, sectionTitle, Warnings } from "./detail";
-import { StatusBadge } from "./status-badge";
+import { StatusBanner } from "./status-banner";
 
 export function AppOverview({
   app,
@@ -18,7 +17,8 @@ export function AppOverview({
   stale: boolean;
   onChanged: () => void;
 }) {
-  const warnings = app.warnings.map(readableWarning);
+  const health = appHealth(app);
+  const warnings = app.warnings.map(readableWarning).filter((text) => text !== health.issue);
   if (stale) warnings.push("La dernière actualisation a échoué : ces informations peuvent être périmées.");
 
   return (
@@ -27,7 +27,6 @@ export function AppOverview({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-3xl font-semibold tracking-tight">{app.name}</h1>
-            <StatusBadge status={appHealth(app).state} />
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[var(--color-text-muted)]">
             <span className="rounded-full border border-[var(--color-border)] bg-[var(--color-bg)] px-2 py-0.5 font-mono uppercase tracking-[0.14em]">
@@ -43,7 +42,13 @@ export function AppOverview({
         </div>
       </div>
 
-      <AppStatusBanner app={app} />
+      <StatusBanner
+        subject="app"
+        state={health.state}
+        issue={health.issue}
+        replicas={health.replicas}
+        note={app.url ? undefined : "Accessible depuis le cluster seulement"}
+      />
 
       {warnings.length > 0 && (
         <div className="mb-6 space-y-3">
@@ -55,7 +60,6 @@ export function AppOverview({
         <Panel title="Identité">
           <InfoRow label="Image" value={app.image} mono />
           <InfoRow label="Instances demandées" value={String(app.replicas ?? 1)} />
-          <InfoRow label="Profil" value={app.profile} />
           <InfoRow label="Portée" value={!app.scope || app.scope === "project" ? "projet" : app.scope} />
           <InfoRow label="Contrat" value={app.contract} mono />
         </Panel>
@@ -96,11 +100,6 @@ export function AppOverview({
                     {deployment.readyReplicas}/{deployment.replicas} prêtes ·{" "}
                     {deployment.availableReplicas ?? 0} disponibles
                   </div>
-                  {deployment.image && (
-                    <div className="mt-1 text-xs font-mono text-[var(--color-text-muted)] [overflow-wrap:anywhere]">
-                      {deployment.image}
-                    </div>
-                  )}
                 </div>
               ))}
             </div>
@@ -146,22 +145,6 @@ export function AppOverview({
           )}
         </Panel>
 
-        <Panel title="Adresses publiques">
-          {app.live.ingresses.length === 0 ? (
-            <EmptyState label="Aucune adresse publique" />
-          ) : (
-            <div className="space-y-3">
-              {app.live.ingresses.map((ingress) => (
-                <div key={ingress.name} className="rounded-lg bg-[var(--color-bg)] px-3 py-3">
-                  <div className="font-medium">{ingress.name}</div>
-                  <div className="mt-1 text-sm text-[var(--color-text-muted)]">
-                    {ingress.hosts.join(", ") || "Aucune adresse"}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </Panel>
       </div>
     </div>
   );

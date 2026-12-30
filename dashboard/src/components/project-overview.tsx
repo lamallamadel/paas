@@ -5,12 +5,11 @@ import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { extractOperationSummary, type OperationSummaryInfo } from "@/lib/operation-result";
 import { canPerformAction } from "@/lib/permissions";
-import { appState, projectState, readableWarning } from "@/lib/project-health";
+import { appState, describeIssue, projectState, readableWarning } from "@/lib/project-health";
 import type { ProjectInfo } from "@/lib/types";
 import { panel, sectionTitle, SERVICE_MODES, SERVICES, Warnings } from "./detail";
 import { OperationSummary } from "./operation-summary";
-import { ProjectStatusBanner } from "./project-status-banner";
-import { StatusBadge } from "./status-badge";
+import { StatusBanner } from "./status-banner";
 
 const DOTS = {
   running: "bg-[var(--color-success)]",
@@ -44,7 +43,8 @@ export function ProjectOverview({
   const totalReplicas = deployments.reduce((s, d) => s + (d.replicas ?? 0), 0);
 
   const state = projectState(project);
-  const warnings = (project.warnings ?? []).map(readableWarning);
+  const issue = describeIssue(project);
+  const warnings = (project.warnings ?? []).map(readableWarning).filter((text) => text !== issue);
   if (stale) warnings.push("La dernière actualisation a échoué : ces informations peuvent être périmées.");
 
   async function deploy() {
@@ -73,7 +73,6 @@ export function ProjectOverview({
             <h1 className="text-3xl font-semibold tracking-tight">
               {project.displayName || project.name}
             </h1>
-            <StatusBadge status={state} />
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[var(--color-text-muted)]">
             <span className="rounded-full border border-[var(--color-border)] bg-[var(--color-bg)] px-2 py-0.5 font-mono uppercase tracking-[0.14em]">
@@ -108,7 +107,12 @@ export function ProjectOverview({
         )}
       </div>
 
-      <ProjectStatusBanner project={project} />
+      <StatusBanner
+        subject="project"
+        state={state}
+        issue={issue}
+        replicas={totalReplicas > 0 ? `${totalReady}/${totalReplicas}` : null}
+      />
 
       <OperationSummary
         operation={lastOperation}
@@ -120,28 +124,6 @@ export function ProjectOverview({
         onFailed={onChanged}
       />
 
-      {/* Stat Chips */}
-      <div className="flex flex-wrap items-center gap-2">
-        <StatChip
-          label={`${appCount} application${appCount > 1 ? "s" : ""}`}
-          variant="primary"
-        />
-        <StatChip
-          label={`${serviceEntries.length} service${serviceEntries.length > 1 ? "s" : ""}`}
-          variant="accent"
-        />
-        {totalReplicas > 0 && (
-          <StatChip
-            label={`${totalReady}/${totalReplicas} instances prêtes`}
-            variant={totalReady === totalReplicas ? "success" : "warning"}
-          />
-        )}
-        <StatChip
-          label={`${pods.length} pod${pods.length > 1 ? "s" : ""}`}
-          variant="default"
-        />
-      </div>
-
       {/* Warnings */}
       <Warnings items={warnings} />
 
@@ -150,8 +132,6 @@ export function ProjectOverview({
         <Card title="Identité">
           <dl className="space-y-2 text-sm">
             <Row label="Nom" value={project.name} />
-            <Row label="Namespace" value={project.namespace} />
-            <Row label="Portée" value={project.scope === "project" ? "projet" : project.scope} />
             <Row label="Contrat" value={project.contract} mono />
           </dl>
         </Card>
@@ -197,7 +177,7 @@ export function ProjectOverview({
         </Card>
 
         {/* Services */}
-        <Card title="Services">
+        <Card title={`Services (${serviceEntries.length})`}>
           {serviceEntries.length > 0 ? (
             <div className="space-y-2">
               {serviceEntries.map(([svc, mode]) => (
@@ -208,38 +188,6 @@ export function ProjectOverview({
             <p className="text-sm text-[var(--color-text-muted)]">
               Aucun service géré.
             </p>
-          )}
-        </Card>
-
-        {/* Deployments */}
-        <Card title={`Déploiements (${deployments.length})`}>
-          {deployments.length > 0 ? (
-            <div className="space-y-3">
-              {deployments.map((d) => (
-                <div key={d.name}>
-                  <div className="flex justify-between items-center text-sm mb-1">
-                    <span className="font-mono text-xs">{d.name}</span>
-                    <span className="text-[var(--color-text-muted)]">
-                      {d.readyReplicas}/{d.replicas}
-                    </span>
-                  </div>
-                  <div className="h-1.5 rounded-full bg-[var(--color-bg)] overflow-hidden">
-                    <div
-                      className={`h-full rounded-full transition-all ${
-                        d.readyReplicas === d.replicas
-                          ? "bg-[var(--color-success)]"
-                          : "bg-[var(--color-warning)]"
-                      }`}
-                      style={{
-                        width: `${d.replicas ? (d.readyReplicas / d.replicas) * 100 : 0}%`,
-                      }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="text-sm text-[var(--color-text-muted)]">Aucun déploiement.</p>
           )}
         </Card>
 
@@ -322,35 +270,5 @@ function ServiceCard({ project, name, mode }: { project: string; name: string; m
         {SERVICE_MODES[mode] ?? mode}
       </span>
     </Link>
-  );
-}
-
-function StatChip({
-  label,
-  variant,
-}: {
-  label: string;
-  variant: "primary" | "accent" | "success" | "warning" | "default";
-}) {
-  const styles = {
-    primary:
-      "bg-[var(--color-primary-highlight)] text-[var(--color-primary)] border-[var(--color-primary)]/20",
-    accent:
-      "bg-[var(--color-accent)]/10 text-[var(--color-accent)] border-[var(--color-accent)]/20",
-    success:
-      "bg-[var(--color-success-highlight)] text-[var(--color-success)] border-[var(--color-success)]/20",
-    warning:
-      "bg-[var(--color-warning-highlight)] text-[var(--color-warning)] border-[var(--color-warning)]/20",
-    default:
-      "bg-[var(--color-bg)] text-[var(--color-text-muted)] border-[var(--color-border)]",
-  };
-
-  return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${styles[variant]}`}
-    >
-      <span className="h-1.5 w-1.5 rounded-full bg-current" />
-      {label}
-    </span>
   );
 }

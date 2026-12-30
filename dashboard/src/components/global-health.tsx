@@ -2,9 +2,7 @@
 
 import { PLATFORM_MODULES, summarizePlatform, type PlatformStatus } from "@/lib/platform";
 import { computePriority } from "@/lib/priority-engine";
-import { readableWarning } from "@/lib/project-health";
 import type { PlatformState } from "@/lib/use-platform";
-import { MODULE_STATUS } from "./health-strip";
 import { OperatorInsights, type Deployment } from "./operator-insights";
 
 const TONES: Record<PlatformStatus, { panel: string; label: string }> = {
@@ -51,23 +49,6 @@ export function GlobalHealth({
         <Metric label="Dégradés" value={count("warn")} tone="border-amber-500/20 bg-amber-500/8" />
         <Metric label="En panne" value={count("error")} tone="border-red-500/20 bg-red-500/8" />
         <Metric label="Inconnus" value={count("unknown")} tone="border-[var(--color-border)] bg-[var(--color-bg)]" />
-      </div>
-
-      <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        {computePriority(modules).map((module) => (
-          <div key={module.name} className="rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3 py-3">
-            <div className="text-ui-label">{module.label}</div>
-            <div className="mt-2 flex items-center gap-2 text-sm font-medium text-[var(--color-text)]">
-              <span aria-hidden="true" className={`h-2 w-2 rounded-full ${MODULE_STATUS[module.status].dot}`} />
-              {MODULE_STATUS[module.status].label}
-            </div>
-            {module.warnings?.[0] && (
-              <div className="mt-1 truncate text-xs text-[var(--color-text-muted)]" title={module.warnings[0]}>
-                {readableWarning(module.warnings[0].replace(/^\w+: /, ""))}
-              </div>
-            )}
-          </div>
-        ))}
       </div>
 
       <div className="mt-6">

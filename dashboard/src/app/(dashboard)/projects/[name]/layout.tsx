@@ -2,7 +2,8 @@
 
 import { useParams } from "next/navigation";
 import { Breadcrumb } from "@/components/nav/breadcrumb";
-import { ProjectTabBar } from "@/components/nav/project-tab-bar";
+import { TabBar } from "@/components/nav/tab-bar";
+import { projectTabs } from "@/lib/navigation";
 
 export default function ProjectDetailLayout({
   children,
@@ -25,7 +26,7 @@ export default function ProjectDetailLayout({
           { label: name },
         ]}
       />
-      <ProjectTabBar projectName={name} />
+      <TabBar base={`/projects/${name}`} tabs={projectTabs} />
       {children}
     </div>
   );

@@ -1,17 +1,9 @@
-"use client";
-
 import { SidebarShell } from "./sidebar-shell";
 
-export function DashboardShell({
-  children,
-  readOnly = false,
-}: {
-  children: React.ReactNode;
-  readOnly?: boolean;
-}) {
+export function DashboardShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-[var(--color-bg)] xl:flex">
-      <SidebarShell readOnly={readOnly} />
+      <SidebarShell />
       <div className="min-w-0 flex-1">{children}</div>
     </div>
   );

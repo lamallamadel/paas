@@ -2,7 +2,8 @@
 
 import { useParams } from "next/navigation";
 import { Breadcrumb } from "@/components/nav/breadcrumb";
-import { AppTabBar } from "@/components/nav/app-tab-bar";
+import { TabBar } from "@/components/nav/tab-bar";
+import { appTabs } from "@/lib/navigation";
 
 export default function ProjectAppDetailLayout({
   children,
@@ -23,7 +24,7 @@ export default function ProjectAppDetailLayout({
           { label: appName },
         ]}
       />
-      <AppTabBar appName={appName} projectName={projectName} />
+      <TabBar base={`/projects/${projectName}/apps/${appName}`} tabs={appTabs} />
       {children}
     </div>
   );
