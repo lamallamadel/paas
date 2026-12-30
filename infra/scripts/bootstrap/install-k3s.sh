@@ -73,6 +73,9 @@ ADDRESS='$3'
 CONFIG='$(config "$1" "$2" "$3")'
 SH
   cat <<'SH'
+# K3s must not listen on a server that is open to everyone.
+nft list table inet paas_firewall >/dev/null || { echo "ERROR: the firewall of this server is not loaded" >&2; exit 1; }
+
 # Pods of different servers talk through the private network. K3s would take the public one.
 interface="$(ip -o -4 addr show | awk -v ip="$ADDRESS" '{ split($4, a, "/"); if (a[1] == ip) print $2 }')"
 [[ -n "$interface" ]] || { echo "ERROR: this server does not have the address $ADDRESS" >&2; exit 1; }

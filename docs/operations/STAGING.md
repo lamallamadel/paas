@@ -114,6 +114,23 @@ Ensuite, avant d'y mettre de vraies données :
 3. lancer une sauvegarde et la restaurer ailleurs avec `restore-drill.sh` ;
 4. vérifier de l'extérieur que seuls les ports 80 et 443 répondent.
 
+## Pare-feu et adresse d'administration
+
+Seuls 80 et 443 sont publics, sur le serveur d'entrée. Les ports 22 et 6443 n'acceptent que `admin_cidrs`. Ces règles
+existent à deux endroits :
+- **dans chaque serveur** (`firewall.sh.tftpl`), dès son premier démarrage et avant SSH. `install-k3s.sh` refuse un
+  serveur qui ne les a pas ;
+- **dans le réseau d'OVHcloud** (groupes de sécurité), sauf avec `security_groups = false`, nécessaire quand le quota
+  du projet est de 0 groupe. Repasser à `true` ne remplace pas les serveurs.
+
+Quand votre adresse change, mettre à jour `admin_cidrs`, puis :
+- **si vous avez encore accès au serveur**, corriger l'adresse dans `/etc/paas-firewall.nft` et lancer
+  `sudo systemctl restart paas-firewall` ;
+- **sinon**, remplacer `server-1` comme ci-dessous : il démarre avec la nouvelle adresse. Le site est coupé pendant
+  l'opération, les données sont conservées.
+
+Avec les groupes de sécurité, lancer aussi `terraform apply`.
+
 ## Remplacer un serveur
 
 `terraform apply -replace='openstack_compute_instance_v2.node["worker-1"]'`, puis relancer `install-k3s.sh`. Le

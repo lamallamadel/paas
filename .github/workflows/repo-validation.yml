@@ -144,6 +144,9 @@ jobs:
           terraform validate
           terraform test
 
+      - name: Check the firewall of the servers
+        run: python infra/scripts/ci/test_host_firewall.py
+
       - name: Check platform network flows
         run: python infra/scripts/ci/check-platform-network-flows.py
 

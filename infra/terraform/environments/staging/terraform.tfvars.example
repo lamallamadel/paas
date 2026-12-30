@@ -5,4 +5,5 @@ ssh_public_key    = "ssh-ed25519 ..."
 alert_email       = "<address that receives the spending alerts>"
 monthly_alert_eur = 150
 
+# security_groups     = false # when OVHcloud grants no security group: the servers keep their own firewall
 # projects_with_files = ["acme"]

@@ -64,6 +64,7 @@ Use the smallest useful validation set first:
   - Against real servers, only when asked to: `docs/operations/STAGING.md`
 - `infra/terraform/**`
   - `terraform fmt -check`, then `validate` and `test` in the environment (offline). Never `apply` without being asked to.
+  - `python3 infra/scripts/ci/test_host_firewall.py` (needs `nft`) when `firewall.sh.tftpl` or `network.tf` changes: both hold the same rules
 - `docs/**`
   - There is **no automatic Markdown linting** in CI for docs-only changes.
   - Manually verify referenced paths, commands, and examples.
@@ -128,6 +129,7 @@ terraform fmt -check -recursive infra/terraform
 terraform -chdir=infra/terraform/environments/staging init -backend=false
 terraform -chdir=infra/terraform/environments/staging validate
 terraform -chdir=infra/terraform/environments/staging test
+python3 infra/scripts/ci/test_host_firewall.py   # needs nft
 bash -n infra/scripts/ci/check-forbidden-tracked-files.sh
 bash -n infra/scripts/ci/check-kustomize-builds.sh
 bash -n infra/scripts/ci/check-ghost-registry-api.sh
