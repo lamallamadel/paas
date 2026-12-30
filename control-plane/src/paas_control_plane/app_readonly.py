@@ -9,6 +9,7 @@ from typing import Any
 import yaml
 
 from ._runtime import shell_env
+from .embedded_apps import bundle_options, find_embedded_app, list_embedded_apps
 from .k8s_runtime import run_kubectl, try_kubectl_json
 from .contract_registry import get_contract_record, list_contract_records, materialize_contract_record, registry_enabled
 
@@ -32,6 +33,9 @@ def _load_yaml(path: Path) -> dict[str, Any]:
 def find_app_contract(root: Path, app_name: str) -> Path:
     if registry_enabled():
         record = get_contract_record("app", app_name)
+        embedded = find_embedded_app(root, app_name) if record is None else None
+        if embedded is not None:
+            return embedded
         if record is None:
             raise FileNotFoundError(f"app contract not found for app: {app_name}")
         return materialize_contract_record(root, record)
@@ -49,6 +53,10 @@ def find_app_contract(root: Path, app_name: str) -> Path:
     if fallback.exists():
         return fallback
 
+    embedded = find_embedded_app(root, app_name)
+    if embedded is not None:
+        return embedded
+
     raise FileNotFoundError(f"app contract not found for app: {app_name}")
 
 def list_app_contracts(root: Path) -> list[tuple[str, Path]]:
@@ -59,7 +67,7 @@ def list_app_contracts(root: Path) -> list[tuple[str, Path]]:
             name = str(record["name"])
             path = materialize_contract_record(root, record)
             apps.append((name, path))
-        return apps
+        return _with_embedded_apps(root, apps)
 
     for path in sorted(_examples_dir(root).glob("*.app.yaml")):
         try:
@@ -68,7 +76,13 @@ def list_app_contracts(root: Path) -> list[tuple[str, Path]]:
             continue
         name = str(data.get("name") or path.name.removesuffix(".app.yaml"))
         apps.append((name, path))
-    return apps
+    return _with_embedded_apps(root, apps)
+
+
+def _with_embedded_apps(root: Path, apps: list[tuple[str, Path]]) -> list[tuple[str, Path]]:
+    known = {name for name, _ in apps}
+    return apps + [(name, path) for name, path in list_embedded_apps(root) if name not in known]
+
 
 def _app_status_fallback(doc: dict[str, Any]) -> dict[str, Any]:
     return {
@@ -589,7 +603,7 @@ def _direct_app_doctor(root: Path, contract_path: Path) -> dict[str, Any]:
         out_dir.parent.mkdir(parents=True, exist_ok=True)
         render_code, render_stdout, render_stderr = _run_local_jsonless_command(
             root,
-            ["python3", str(bundler), str(contract_path), str(out_dir)],
+            ["python3", str(bundler), str(contract_path), str(out_dir), *bundle_options(root, contract_path)],
         )
         if render_code == 0:
             rendered_files = sorted(path.name for path in out_dir.iterdir()) if out_dir.exists() else []
@@ -693,7 +707,7 @@ def _direct_app_diff(root: Path, contract_path: Path) -> dict[str, Any]:
 
     render_code, render_stdout, render_stderr = _run_local_jsonless_command(
         root,
-        ["python3", str(bundler), str(contract_path), str(out_dir)],
+        ["python3", str(bundler), str(contract_path), str(out_dir), *bundle_options(root, contract_path)],
     )
     if render_code != 0:
         payload["warnings"] = [_combined_message(render_stdout, render_stderr, "Render failed")]

@@ -35,16 +35,20 @@ export async function GET(
     );
   }
 
-  const controlPlaneResult = await getAppMetricsSeriesViaControlPlane(name, {
-    range,
-    metrics: requestedMetrics,
-  });
-  if (!controlPlaneResult) {
-    return NextResponse.json(
-      { error: "Control-plane unavailable for app metrics series", source: "control-plane" },
-      { status: 503 }
-    );
-  }
+  try {
+    const controlPlaneResult = await getAppMetricsSeriesViaControlPlane(name, {
+      range,
+      metrics: requestedMetrics,
+    });
+    if (!controlPlaneResult) {
+      return NextResponse.json(
+        { error: "Control-plane unavailable for app metrics series", source: "control-plane" },
+        { status: 503 }
+      );
+    }
 
-  return NextResponse.json(controlPlaneResult);
+    return NextResponse.json(controlPlaneResult);
+  } catch {
+    return NextResponse.json({ error: "App not found" }, { status: 404 });
+  }
 }

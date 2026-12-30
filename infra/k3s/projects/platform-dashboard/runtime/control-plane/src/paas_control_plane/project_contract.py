@@ -9,6 +9,7 @@ import yaml
 
 from ._runtime import safe_path_under_root
 from .contract_validation import ValidationResult, validate_contract_file
+from .embedded_apps import project_contract_paths
 from .contract_registry import get_contract_record, list_contract_records, materialize_contract_record, registry_enabled, save_contract
 
 
@@ -191,10 +192,9 @@ def _project_app_ref_matches(item: Any, app_name: str) -> bool:
 def remove_app_refs_for_app(root: Path, app_name: str) -> list[str]:
     updated_projects: list[str] = []
 
-    for record in list_contract_records("project"):
-        project_name = str(record["name"])
-        project_path = materialize_contract_record(root, record)
+    for project_path in project_contract_paths(root):
         project = _load_yaml(project_path)
+        project_name = str(project.get("name") or project_path.name.removesuffix(".project.yaml"))
 
         apps = project.get("apps")
         if apps is None:

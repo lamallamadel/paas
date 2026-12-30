@@ -66,9 +66,7 @@ def _project_app_names_from_contract(project_path: Path, doc: dict[str, Any]) ->
             continue
 
         if isinstance(app_entry.get("name"), str):
-            app_name = app_entry["name"]
-            if _app_contract_exists(app_name):
-                names.append(app_name)
+            names.append(app_entry["name"])
             continue
 
         ref = app_entry.get("ref")

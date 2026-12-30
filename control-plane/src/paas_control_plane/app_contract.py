@@ -11,6 +11,7 @@ import yaml
 
 from ._runtime import safe_path_under_root
 from .app_readonly import list_app_contracts
+from .embedded_apps import find_embedded_app
 from .contract_validation import ValidationResult, validate_contract_file
 from .contract_registry import get_contract_record, registry_enabled, save_contract
 from .project_contract import project_contains_app, resolve_project_namespace
@@ -200,6 +201,9 @@ def create_app_contract(
     project_name = _string(input_data, "projectName").strip()
     if project_name and project_contains_app(root, project_name, name):
         raise FileExistsError(f'app "{name}" already exists in project "{project_name}"')
+
+    if find_embedded_app(root, name):
+        raise FileExistsError(f'app "{name}" already exists')
 
     # Validate first: an invalid contract must not be stored, or its name would be taken.
     with tempfile.TemporaryDirectory(prefix="paas-control-plane-app-") as tmp:

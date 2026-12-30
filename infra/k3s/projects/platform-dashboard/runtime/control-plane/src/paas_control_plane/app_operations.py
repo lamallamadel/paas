@@ -15,7 +15,8 @@ from .project_contract import remove_app_refs_for_app
 from .k8s_runtime import run_kubectl
 from .app_revisions import delete_revisions, get_revision, record_revision
 from .hook_store import delete_hook
-from .contract_registry import delete_contract_record, save_contract
+from .contract_registry import delete_contract_record
+from .embedded_apps import bundle_options, save_app_contract
 from .rollout import failure_text, rendered_workloads, wait_for_rollout
 
 
@@ -150,7 +151,7 @@ def _rollout_app(
         payload["output"] = _combined(validate_stdout, validate_stderr, "Validation failed")
         return payload
 
-    render_code, render_stdout, render_stderr = _render_app(root, contract_path, out_dir)
+    render_code, render_stdout, render_stderr = _render_app(root, contract_path, out_dir, *bundle_options(root, contract_path))
     if render_code != 0:
         payload["output"] = _combined(render_stdout, render_stderr, "Render failed")
         return payload
@@ -207,7 +208,7 @@ def _replace_contract(root: Path, contract_path: Path, name: str, yaml_text: str
         code, stdout, stderr = _validate_app(root, candidate)
     if code != 0:
         return _combined(stdout, stderr, "Validation failed")
-    save_contract(root, "app", name, contract_path, yaml_text)
+    save_app_contract(root, name, contract_path, yaml_text)
     return None
 
 

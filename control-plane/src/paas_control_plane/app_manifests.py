@@ -7,6 +7,7 @@ from typing import Any
 
 from ._runtime import shell_env
 from .app_readonly import find_app_contract
+from .embedded_apps import bundle_options
 
 
 def app_manifests_json(root: Path, app_name: str) -> dict[str, Any]:
@@ -21,7 +22,7 @@ def app_manifests_json(root: Path, app_name: str) -> dict[str, Any]:
         raise FileNotFoundError(f"app renderer not found: {renderer}")
 
     result = subprocess.run(
-        ["python3", str(renderer), str(contract_path), str(output_dir)],
+        ["python3", str(renderer), str(contract_path), str(output_dir), *bundle_options(root, contract_path)],
         cwd=str(root),
         env=shell_env(""),
         text=True,
