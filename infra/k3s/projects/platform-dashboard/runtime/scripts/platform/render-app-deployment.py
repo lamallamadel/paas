@@ -10,6 +10,8 @@ except Exception as e:
     print(f"Missing dependency: {e}", file=sys.stderr)
     sys.exit(2)
 
+from service_requirements import container_env, object_name
+
 if len(sys.argv) != 2:
     print("usage: render-app-deployment.py <app.yaml>", file=sys.stderr)
     sys.exit(2)
@@ -34,13 +36,10 @@ extra_volumes = app.get("extraVolumes", [])
 extra_volume_mounts = app.get("extraVolumeMounts", [])
 scope = app.get("scope", "project")
 part_of = app.get("partOf", name)
-# Services belong to the project, and contracts written by the dashboard have no partOf.
-service_owner = app.get("partOf") or namespace.removeprefix("project-")
 container_name = app.get("containerName", name)
 command = app.get("command")
 args = app.get("args")
 ports = app.get("ports", [{"containerPort": port, "name": "http"}])
-env = app.get("env")
 default_probe_port = "http"
 if ports:
     first_port = ports[0]
@@ -149,54 +148,15 @@ if secret_name:
     env_from.append({"secretRef": {"name": secret_name}})
 
 # Inject envFrom for attached services
-attached_services = app.get("attachedServices", [])
-SERVICE_SECRET_NAMES = {
-    "postgres": "{project}-db-credentials",
-    "redis": "{project}-redis-credentials",
-    "s3": "{project}-s3-credentials",
-    "nats": "{project}-nats-credentials",
-    "keycloak": "paas-dashboard-auth-secret" if name == "paas-dashboard" else "{project}-keycloak-credentials",
-}
-SERVICE_CONFIGMAP_NAMES = {
-    "postgres": "{project}-postgres-config",
-    "redis": "{project}-redis-config",
-    "s3": "{project}-s3-config",
-    "nats": "{project}-nats-config",
-}
-for att in attached_services:
-    svc_type = att.get("service", "")
-    att_params = att.get("params", {}) if isinstance(att, dict) else {}
-    att_theme = att_params.get("theme", {}) if isinstance(att_params, dict) else {}
-
-    # --- Keycloak explicit env injection ---
-    if svc_type == "keycloak":
-        auth_cfg = app.get("auth") or {}
-        realm_name = auth_cfg.get("realm", service_owner)
-        client_id = auth_cfg.get("clientId", name)
-        kc_env = [
-            {"name": "KEYCLOAK_URL", "value": "http://auth.platform-shared.svc.cluster.local:8080"},
-            {"name": "KEYCLOAK_REALM", "value": realm_name},
-            {"name": "KEYCLOAK_ISSUER", "value": f"http://auth.platform-shared.svc.cluster.local:8080/realms/{realm_name}"},
-            {"name": "KEYCLOAK_CLIENT_ID", "value": client_id},
-        ]
-        container.setdefault("env", []).extend(kc_env)
-
-        theme_annotations = {}
-        if att_theme.get("login"):
-            theme_annotations["paas.dev/keycloak-theme-login"] = att_theme["login"]
-        if theme_annotations:
-            deployment["metadata"].setdefault("annotations", {}).update(theme_annotations)
-            deployment["spec"]["template"]["metadata"].setdefault("annotations", {}).update(theme_annotations)
-
-    secret_override = att_params.get("secretName") if isinstance(att_params, dict) else None
-    secret_tpl = SERVICE_SECRET_NAMES.get(svc_type)
-    if secret_override:
-        env_from.append({"secretRef": {"name": secret_override, "optional": True}})
-    elif secret_tpl:
-        env_from.append({"secretRef": {"name": secret_tpl.format(project=service_owner), "optional": True}})
-    cm_tpl = SERVICE_CONFIGMAP_NAMES.get(svc_type)
-    if cm_tpl:
-        env_from.append({"configMapRef": {"name": cm_tpl.format(project=service_owner), "optional": True}})
+for att in app.get("attachedServices", []):
+    svc_type = att["service"]
+    login_theme = ((att.get("params") or {}).get("theme") or {}).get("login")
+    if svc_type == "keycloak" and login_theme:
+        for metadata in (deployment["metadata"], deployment["spec"]["template"]["metadata"]):
+            metadata.setdefault("annotations", {})["paas.dev/keycloak-theme-login"] = login_theme
+    env_from.append({"secretRef": {"name": object_name(app, svc_type, "Secret"), "optional": True}})
+    if svc_type != "keycloak":
+        env_from.append({"configMapRef": {"name": object_name(app, svc_type, "ConfigMap"), "optional": True}})
 
 # Pods read their settings when they start: a change must replace them.
 if app.get("configMapData"):
@@ -206,6 +166,7 @@ if app.get("configMapData"):
 if env_from:
     container["envFrom"] = env_from
 
+env = container_env(app)
 if env:
     container["env"] = env
 

@@ -53,6 +53,7 @@ configMapGenerator:
       - render-project-bundle.py=runtime/scripts/platform/render-project-bundle.py
       - render-build-job.py=runtime/scripts/platform/render-build-job.py
       - registry_pull_secret.py=runtime/scripts/platform/registry_pull_secret.py
+      - service_requirements.py=runtime/scripts/platform/service_requirements.py
       - service_secrets.py=runtime/scripts/platform/service_secrets.py
       - render-app-namespace.py=runtime/scripts/platform/render-app-namespace.py
       - render-app-resourcequota.py=runtime/scripts/platform/render-app-resourcequota.py
@@ -102,6 +103,7 @@ configMapGenerator:
       - validator_runtime.py=runtime/control-plane/src/paas_control_plane/validator_runtime.py
       - auth.py=runtime/control-plane/src/paas_control_plane/auth.py
       - app_build.py=runtime/control-plane/src/paas_control_plane/app_build.py
+      - app_connections.py=runtime/control-plane/src/paas_control_plane/app_connections.py
       - app_contract.py=runtime/control-plane/src/paas_control_plane/app_contract.py
       - app_logs.py=runtime/control-plane/src/paas_control_plane/app_logs.py
       - app_manifests.py=runtime/control-plane/src/paas_control_plane/app_manifests.py
@@ -121,6 +123,7 @@ configMapGenerator:
       - project_create.py=runtime/control-plane/src/paas_control_plane/project_create.py
       - project_operations.py=runtime/control-plane/src/paas_control_plane/project_operations.py
       - project_readonly.py=runtime/control-plane/src/paas_control_plane/project_readonly.py
+      - service_needs.py=runtime/control-plane/src/paas_control_plane/service_needs.py
       - project_services.py=runtime/control-plane/src/paas_control_plane/project_services.py
       - project_theme_preview.py=runtime/control-plane/src/paas_control_plane/project_theme_preview.py
       - project_topology.py=runtime/control-plane/src/paas_control_plane/project_topology.py

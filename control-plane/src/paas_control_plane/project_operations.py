@@ -14,6 +14,7 @@ from .embedded_apps import find_embedded_app
 from .contract_registry import delete_contract_record
 from .project_readonly import find_project_contract
 from .rollout import failure_text, rendered_workloads, wait_for_rollout
+from .service_needs import cluster_keys, refuse, rules
 
 
 def _load_project(project_path: Path) -> dict[str, Any]:
@@ -107,6 +108,10 @@ def deploy_project_json(root: Path, project_name: str, *, actor: str | None = No
         payload["output"] = _combined(validate_stdout, validate_stderr, "Validation failed")
         return payload
 
+    apps, services = rules.project_apps(doc, root), doc.get("services") or {}
+    if refuse(payload, apps, services, None):
+        return payload
+
     render_code, render_stdout, render_stderr = _render_project(root, project_path, out_dir)
     if render_code != 0:
         payload["output"] = _combined(render_stdout, render_stderr, "Render failed")
@@ -120,6 +125,11 @@ def deploy_project_json(root: Path, project_name: str, *, actor: str | None = No
     secrets_code, secrets_stdout, secrets_stderr = _create_service_secrets(root, project_path, out_dir)
     if secrets_code != 0:
         payload["output"] = _combined(secrets_stdout, secrets_stderr, "Service secrets could not be created")
+        return payload
+
+    # Now that the passwords exist: what is still missing must be created by a person.
+    live = cluster_keys(root, str(payload["namespace"]), run_kubectl)
+    if refuse(payload, apps, services, rules.with_rendered(rules.rendered_keys(kustomize_stdout), live)):
         return payload
 
     pull_code, pull_stdout, pull_stderr = _create_pull_secret(root, out_dir)

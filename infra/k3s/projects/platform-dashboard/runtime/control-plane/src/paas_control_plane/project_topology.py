@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from .service_needs import rules
 from .k8s_runtime import try_kubectl_json
 
 import yaml
@@ -123,12 +124,7 @@ def project_topology_json(root: Path, project_name: str) -> dict[str, Any]:
             if not app_id:
                 continue
 
-            attached_services = app_def.get("attachedServices") or []
-            attached = [
-                str(item.get("service"))
-                for item in attached_services
-                if isinstance(item, dict) and item.get("service")
-            ]
+            attached = rules.connected_services(app_def)
 
             depends_on_raw = app_def.get("dependsOn") or []
             depends_on = [str(item) for item in depends_on_raw] if isinstance(depends_on_raw, list) else []

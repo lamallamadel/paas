@@ -18,6 +18,7 @@ from .hook_store import delete_hook
 from .contract_registry import delete_contract_record
 from .embedded_apps import bundle_options, save_app_contract
 from .rollout import failure_text, rendered_workloads, wait_for_rollout
+from .service_needs import cluster_keys, project_of, refuse
 
 
 def _load_contract(contract_path: Path) -> dict[str, Any]:
@@ -139,12 +140,17 @@ def _rollout_app(
     doc = _load_contract(contract_path)
     out_dir = _render_dir(root, doc)
 
+    # Before the build, which can take several minutes.
+    payload = _payload(doc)
+    project = project_of(root, doc)
+    services = None if project is None else project.get("services") or {}
+    if refuse(payload, [doc], services, cluster_keys(root, str(doc["namespace"]), run_kubectl)):
+        return payload
+
     auto_build_failure = _maybe_auto_build(root, contract_path, doc)
     if auto_build_failure is not None:
         return auto_build_failure
     doc = _load_contract(contract_path)  # The build writes the image.
-
-    payload = _payload(doc)
 
     validate_code, validate_stdout, validate_stderr = _validate_app(root, contract_path)
     if validate_code != 0:

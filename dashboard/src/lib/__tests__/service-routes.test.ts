@@ -46,3 +46,27 @@ describe.each(cases)("$name service route", (route) => {
     expect(route.call).not.toHaveBeenCalled();
   });
 });
+
+describe("connection of an app", () => {
+  const send = (body: object) => {
+    const request = new NextRequest("http://localhost/api", { method: "POST", body: JSON.stringify(body) });
+    return attach(request, { params: Promise.resolve({ name: "demo", service: "postgres" }) });
+  };
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(attachServiceViaControlPlane).mockResolvedValue({ success: true } as never);
+    vi.mocked(requireIdentity).mockResolvedValue({ authenticated: true, roles: ["operator"] } as never);
+  });
+
+  it("transmits the names that the app reads", async () => {
+    const body = { appName: "web", variables: { DB_HOST: "host" }, values: {} };
+    expect((await send(body)).status).toBe(200);
+    expect(attachServiceViaControlPlane).toHaveBeenCalledWith("demo", "postgres", expect.objectContaining(body));
+  });
+
+  it.each([{ variables: ["host"] }, { variables: { A: 1 } }, { variables: {}, values: "x" }])("refuses %j", async (extra) => {
+    expect((await send({ appName: "web", ...extra })).status).toBe(400);
+    expect(attachServiceViaControlPlane).not.toHaveBeenCalled();
+  });
+});

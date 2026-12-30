@@ -11,6 +11,7 @@ except Exception as e:
     sys.exit(2)
 
 from contract_guardrails import project_errors
+from service_requirements import contract_errors
 
 if len(sys.argv) != 2:
     print("usage: validate-project-contract.py <project.yaml>", file=sys.stderr)
@@ -68,6 +69,7 @@ apps = data.get("apps") or []
 for i, app in enumerate(apps):
     if not isinstance(app, dict):
         continue
+    messages += contract_errors(app, f"apps.{i}.")
     attached = app.get("attachedServices") or []
     for j, att in enumerate(attached):
         if not isinstance(att, dict) or att.get("service") != "keycloak":

@@ -1,3 +1,6 @@
+import { problemTexts } from "./service-connections";
+import type { RequirementProblem } from "./types";
+
 export type OperationSummaryInfo = {
   operationId: string;
   operationType?: string;
@@ -41,6 +44,7 @@ export function extractOperationSummary(payload: unknown): OperationSummaryInfo 
       : `Operation ${operationId}${operationType ? ` · ${operationType}` : ""}${operationStatus ? ` · ${operationStatus}` : ""}`;
 
   const error =
+    refusal(data.result) ??
     rolloutFailure(data.result) ??
     (typeof data.error === "string"
       ? data.error
@@ -59,6 +63,12 @@ export function extractOperationSummary(payload: unknown): OperationSummaryInfo 
     operationSummary,
     error,
   };
+}
+
+/** The deployment did not start: an app lacks a service that it declares. */
+function refusal(result: unknown): string | undefined {
+  const problems = (result as { requirements?: RequirementProblem[] } | null | undefined)?.requirements;
+  return problems?.length ? `Déploiement refusé : ${problemTexts(problems).join(" ")}` : undefined;
 }
 
 const ROLLOUT_FAILURES: Record<string, string> = {

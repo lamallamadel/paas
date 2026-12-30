@@ -455,3 +455,35 @@ export interface AppRevisionsPayload {
   name: string;
   revisions: AppRevision[];
 }
+
+/** Something that an app declares, and that a deployment would refuse to miss. */
+export interface RequirementProblem {
+  app?: string;
+  service: string;
+  reason: "service" | "value" | "custom";
+  variable?: string;
+  source?: string;
+  key?: string;
+}
+
+export interface ServiceConnection {
+  service: string;
+  /** The project has this service. */
+  available: boolean;
+  connected: boolean;
+  /** Values that the service provides. */
+  values: string[];
+  variables: { name: string; value: string; source?: string; key?: string }[];
+  problems: RequirementProblem[];
+  hints: { variable: string; provided: boolean }[];
+  inLogs: boolean;
+  suggested: boolean;
+  proposal: { name: string; value: string }[];
+}
+
+export interface AppConnections {
+  name: string;
+  project: string | null;
+  verified: boolean;
+  services: ServiceConnection[];
+}

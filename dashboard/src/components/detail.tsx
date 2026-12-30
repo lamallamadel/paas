@@ -1,17 +1,11 @@
 import Link from "next/link";
 import type { LivePod } from "@/lib/types";
+import { SERVICES } from "@/lib/services";
 import { panel } from "./project-list";
 import { StatusText } from "./status-text";
 
 /** Building blocks shared by the project, app and service pages. */
-
-export const SERVICES: Record<string, { label: string; description: string }> = {
-  postgres: { label: "PostgreSQL", description: "Base de données relationnelle" },
-  redis: { label: "Redis", description: "Cache et sessions" },
-  s3: { label: "Stockage objet", description: "Fichiers, compatible S3, hébergés par OVHcloud" },
-  nats: { label: "NATS", description: "Messagerie entre applications" },
-  keycloak: { label: "Keycloak", description: "Connexion et gestion des comptes" },
-};
+export { SERVICES };
 
 export const SERVICE_MODES: Record<string, string> = { shared: "Hébergé", dedicated: "Dédié" };
 

@@ -20,10 +20,15 @@ const SIZES = [
 ];
 
 /** Services that run outside the project, and what it gets there. The others get their own instance. */
-const HOSTED: Record<string, string> = {
+export const HOSTED: Record<string, string> = {
   keycloak: "Le projet reçoit son propre realm sur le Keycloak de la plateforme.",
   s3: "Le projet utilise son propre bucket chez OVHcloud. Le bucket et ses clés d’accès doivent être créés séparément.",
 };
+
+/** What the project asks for, with the mode that the service allows. */
+export function creationOptions(service: string, size = "small") {
+  return service in HOSTED ? { mode: "shared", options: [] } : { mode: "dedicated", options: [`--preset=${size}`] };
+}
 
 export function AddServiceButton({
   projectName,
@@ -45,7 +50,7 @@ export function AddServiceButton({
   const available = Object.entries(SERVICES)
     .filter(([name]) => !existingServices.includes(name))
     .map(([value, { label, description }]) => ({ value, label, description }));
-  const mode = service in HOSTED ? "shared" : "dedicated";
+  const { mode } = creationOptions(service);
 
   if (!canPerformAction("service:add", session?.roles) || available.length === 0) return null;
 
@@ -73,8 +78,7 @@ export function AddServiceButton({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           serviceType: service,
-          mode,
-          options: mode === "dedicated" ? [`--preset=${size}`] : [],
+          ...creationOptions(service, size),
         }),
       });
       const data = await response.json();
