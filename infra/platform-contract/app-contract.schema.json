@@ -801,6 +801,28 @@
         }
       }
     },
+    "requires": {
+      "type": "array",
+      "description": "Services that the app cannot run without. Without variables, it receives the usual names",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["service"],
+        "properties": {
+          "service": {
+            "type": "string",
+            "enum": ["postgres", "redis", "s3", "nats", "keycloak"]
+          },
+          "variables": {
+            "type": "object",
+            "minProperties": 1,
+            "description": "Name read by the app: value of the service, or custom for a value written in env",
+            "propertyNames": { "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" },
+            "additionalProperties": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
     "attachedServices": {
       "type": "array",
       "items": {

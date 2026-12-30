@@ -2,6 +2,7 @@ package internal
 
 import (
 	"os"
+	"slices"
 	"strings"
 )
 
@@ -207,10 +208,12 @@ func parseApps(lines []string) []TopologyApp {
 							}
 						}
 					}
-					// attachedServices entries: "- service: <name>" at indent 6
+					// requires and attachedServices entries: "- service: <name>" at indent 6
 					if strings.HasPrefix(nextTrimmed, "- service:") && isIndent(nextLine, 6) {
 						svc := trimYamlValue(nextTrimmed, "- service:")
-						app.AttachedServices = append(app.AttachedServices, svc)
+						if !slices.Contains(app.AttachedServices, svc) {
+							app.AttachedServices = append(app.AttachedServices, svc)
+						}
 					}
 				}
 

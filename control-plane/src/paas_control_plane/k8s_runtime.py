@@ -25,6 +25,7 @@ def run_kubectl(
     args: list[str],
     *,
     timeout: float = 30,
+    stdin: str | None = None,
 ) -> tuple[int, str, str]:
     kube_path = kubeconfig(root)
     if kube_path == os.devnull and args[0] != "kustomize":
@@ -35,6 +36,7 @@ def run_kubectl(
             cwd=str(root),
             env=shell_env(kube_path),
             text=True,
+            input=stdin,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             check=False,

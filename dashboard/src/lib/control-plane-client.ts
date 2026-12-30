@@ -1,5 +1,5 @@
 import { controlPlaneAuthHeaders } from "./control-plane-auth";
-import type { AppHook, AppRevisionsPayload, ActionResult, BuildResult, CreateResult, AppDiffPayload, AppDoctorPayload, AppEventsPayload, AppHealthPayload, AppInfo, AppMetricsPayload, AppStatusPayload, ProjectInfo, ProjectListPayload, ProjectStatusPayload, RmResult, ServiceActionResult, ServiceInfoPayload, TopologyData } from "./types";
+import type { AppConnections, AppHook, AppRevisionsPayload, ActionResult, BuildResult, CreateResult, AppDiffPayload, AppDoctorPayload, AppEventsPayload, AppHealthPayload, AppInfo, AppMetricsPayload, AppStatusPayload, ProjectInfo, ProjectListPayload, ProjectStatusPayload, RmResult, ServiceActionResult, ServiceInfoPayload, TopologyData } from "./types";
 
 export type ControlPlaneContractKind = "app" | "project";
 
@@ -396,6 +396,10 @@ export async function getAppEventsViaControlPlane(
   );
 }
 
+export async function getAppConnectionsViaControlPlane(appName: string): Promise<AppConnections | null> {
+  return getControlPlane<AppConnections>(`/v1/apps/${encodeURIComponent(appName)}/connections`);
+}
+
 export async function getAppDoctorViaControlPlane(
   appName: string
 ): Promise<AppDoctorPayload | null> {
@@ -646,7 +650,12 @@ export async function removeServiceViaControlPlane(
 export async function attachServiceViaControlPlane(
   projectName: string,
   serviceType: string,
-  input: { appName: string; alias?: string; theme?: { login?: string } }
+  input: {
+    appName: string;
+    variables?: Record<string, string>;
+    values?: Record<string, string>;
+    theme?: { login?: string };
+  }
 ): Promise<ServiceActionResult | null> {
   const payload = await postControlPlane<OperationEnvelope<ServiceActionResult>>(
     `/v1/projects/${encodeURIComponent(projectName)}/services/${encodeURIComponent(serviceType)}/attach`,

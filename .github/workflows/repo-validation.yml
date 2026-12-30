@@ -81,6 +81,7 @@ jobs:
           python control-plane/tests/test_project_network.py
           python control-plane/tests/test_import_project.py
           python control-plane/tests/test_embedded_apps.py
+          python control-plane/tests/test_service_requirements.py
           python infra/scripts/ci/test_pod_security.py
           python infra/scripts/ci/test_observability.py
 

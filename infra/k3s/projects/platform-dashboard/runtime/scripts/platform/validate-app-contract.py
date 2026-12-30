@@ -11,6 +11,7 @@ except Exception as e:
     sys.exit(2)
 
 from contract_guardrails import app_errors
+from service_requirements import contract_errors
 
 if len(sys.argv) != 2:
     print("usage: validate-app-contract.py <app.yaml>", file=sys.stderr)
@@ -30,7 +31,7 @@ messages = []
 for err in errors:
     path = ".".join(str(x) for x in err.path) or "<root>"
     messages.append(f"- {path}: {err.message}")
-messages += app_errors(data)
+messages += app_errors(data) + contract_errors(data)
 
 if messages:
     print(f"INVALID: {app_path}")

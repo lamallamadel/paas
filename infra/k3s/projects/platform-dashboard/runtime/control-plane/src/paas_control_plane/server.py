@@ -9,6 +9,7 @@ from typing import Any, Mapping
 from urllib.parse import parse_qs, unquote, urlparse
 
 from . import auth
+from .app_connections import app_connections_json
 from .app_build import app_build_status_json
 from .app_contract import app_contract_result_dict, create_app_contract
 from . import app_hooks
@@ -337,7 +338,7 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             return None, "list"
         if len(parts) == 3 and parts[0] == "v1" and parts[1] == "apps":
             return unquote(parts[2]), "info"
-        if len(parts) == 4 and parts[0] == "v1" and parts[1] == "apps" and parts[3] in {"status", "health", "events", "doctor", "diff", "metrics", "metrics-series", "logs", "manifests", "build", "revisions", "hook"}:
+        if len(parts) == 4 and parts[0] == "v1" and parts[1] == "apps" and parts[3] in {"status", "health", "events", "doctor", "diff", "metrics", "metrics-series", "logs", "manifests", "build", "revisions", "hook", "connections"}:
             return unquote(parts[2]), parts[3]
         return None
 
@@ -536,6 +537,9 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
                 return
             if view == "events":
                 self.write_json(200, app_events_json(ROOT_DIR, app_name))
+                return
+            if view == "connections":
+                self.write_json(200, app_connections_json(ROOT_DIR, app_name))
                 return
             if view == "doctor":
                 self.write_json(200, app_doctor_json(ROOT_DIR, app_name))

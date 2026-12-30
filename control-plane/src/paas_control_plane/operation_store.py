@@ -187,6 +187,15 @@ def operation_target_name(target: dict[str, Any], params: dict[str, Any]) -> str
     return name
 
 
+def _texts(params: dict[str, Any], key: str) -> dict[str, str] | None:
+    value = params.get(key)
+    if value is None:
+        return None
+    if not isinstance(value, dict) or not all(isinstance(item, str) for item in value.values()):
+        raise ValueError(f"{key} must only contain texts")
+    return value
+
+
 def _service_type(target: dict[str, Any], params: dict[str, Any]) -> str:
     service_type = _string(target.get("serviceType")) or _string(target.get("service")) or _string(params.get("serviceType")) or _string(params.get("service"))
     if not service_type:
@@ -262,6 +271,8 @@ def _execute_operation(
             _app_name(target, params),
             alias if isinstance(alias, str) and alias else None,
             theme if isinstance(theme, dict) else None,
+            _texts(params, "variables"),
+            _texts(params, "values"),
         )
     if operation_type == "project.service.detach":
         return detach_service_json(root, operation_target_name(target, params), _service_type(target, params), _app_name(target, params))

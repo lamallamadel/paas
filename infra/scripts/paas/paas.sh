@@ -360,6 +360,7 @@ print(json.dumps({'outputDir': '$OUT_DIR', 'files': files}))
       python3 "$PROJECT_BUNDLER" "$PROJECT_ABS" "$OUT_DIR"
       KUBECONFIG="$KUBECONFIG_PATH" kubectl kustomize "$OUT_DIR" >/dev/null
       KUBECONFIG="$KUBECONFIG_PATH" python3 infra/scripts/platform/service_secrets.py "$PROJECT_ABS" "$OUT_DIR"
+      KUBECONFIG="$KUBECONFIG_PATH" python3 "$ROOT_DIR/infra/scripts/platform/service_requirements.py" "$PROJECT_ABS" "$OUT_DIR"
       KUBECONFIG="$KUBECONFIG_PATH" python3 "$ROOT_DIR/infra/scripts/platform/registry_pull_secret.py" "$OUT_DIR"
       KUBECONFIG="$KUBECONFIG_PATH" kubectl apply -k "$OUT_DIR"
       ;;
@@ -1279,6 +1280,7 @@ print(json.dumps({'outputDir': '$OUT_DIR', 'files': files}))
     OUT_DIR="$OUT_DIR_DEFAULT"
     render_bundle "$OUT_DIR"
     KUBECONFIG="$KUBECONFIG_PATH" kubectl kustomize "$OUT_DIR" >/dev/null
+    KUBECONFIG="$KUBECONFIG_PATH" python3 "$ROOT_DIR/infra/scripts/platform/service_requirements.py" "$APP_ABS" "$OUT_DIR"
     KUBECONFIG="$KUBECONFIG_PATH" python3 "$ROOT_DIR/infra/scripts/platform/registry_pull_secret.py" "$OUT_DIR"
     KUBECONFIG="$KUBECONFIG_PATH" kubectl apply -k "$OUT_DIR"
     ;;

@@ -7,6 +7,7 @@ import { appHealth, readableWarning } from "@/lib/project-health";
 import type { AppInfo } from "@/lib/types";
 import { canAccessUiAction } from "@/lib/ui-permissions";
 import { useAppAction } from "@/lib/use-app-action";
+import { AppServices } from "./app-services";
 import { Details, Issues, PodList, primaryButton, secondaryButton } from "./detail";
 import { OperationSummary } from "./operation-summary";
 import { HealthText } from "./status-text";
@@ -73,6 +74,7 @@ export function AppOverview({
 
       <div className="grid gap-10 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0 space-y-10">
+          <AppServices appName={app.name} />
           <PodList pods={app.live.pods} />
           <Details
             title="Image"

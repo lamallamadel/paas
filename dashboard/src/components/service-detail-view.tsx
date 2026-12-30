@@ -28,7 +28,7 @@ import { OperationSummary } from "./operation-summary";
 import { HealthText } from "./status-text";
 import { ErrorPanel, LoadingPanel } from "./ui-state";
 
-type Action = "attach-service" | "detach-service" | "delete-service";
+type Action = "detach-service" | "delete-service";
 
 export function ServiceDetailView({ projectName, serviceType }: { projectName: string; serviceType: string }) {
   const router = useRouter();
@@ -44,17 +44,15 @@ export function ServiceDetailView({ projectName, serviceType }: { projectName: s
 
   const [dialog, setDialog] = useState<"attach" | "detach" | "delete" | null>(null);
   const [appName, setAppName] = useState("");
-  const [alias, setAlias] = useState("");
   const [confirmation, setConfirmation] = useState("");
 
-  const [action, setAction] = useState<Action>("attach-service");
+  const [action, setAction] = useState<Action>("detach-service");
   const [requesting, setRequesting] = useState(false);
   const [operation, setOperation] = useState<OperationSummaryInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   function openDialog(next: "attach" | "detach" | "delete", app = "") {
     setAppName(app);
-    setAlias("");
     setConfirmation("");
     setDialog(next);
   }
@@ -245,7 +243,7 @@ export function ServiceDetailView({ projectName, serviceType }: { projectName: s
           className="mt-5 space-y-5"
           onSubmit={(event) => {
             event.preventDefault();
-            run("attach-service", `${url}/attach`, "POST", { appName, alias: alias.trim() || undefined });
+            router.push(`/projects/${projectName}/apps/${appName}?connect=${serviceType}`);
           }}
         >
           <div>
@@ -258,24 +256,9 @@ export function ServiceDetailView({ projectName, serviceType }: { projectName: s
               ))}
             </select>
           </div>
-          <div>
-            <label htmlFor="attach-alias" className="mb-2 block text-sm font-medium">
-              Alias (facultatif)
-            </label>
-            <input
-              id="attach-alias"
-              value={alias}
-              onChange={(event) => setAlias(event.target.value)}
-              aria-describedby="attach-alias-help"
-              className={field}
-            />
-            <p id="attach-alias-help" className="mt-2 text-sm text-[var(--color-text-muted)]">
-              Préfixe des variables d’environnement, par exemple REPORTING_DB.
-            </p>
-          </div>
           <DialogActions onCancel={() => setDialog(null)}>
             <button type="submit" className={primaryButton}>
-              Rattacher
+              Choisir les variables
             </button>
           </DialogActions>
         </form>

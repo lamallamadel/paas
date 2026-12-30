@@ -13,6 +13,9 @@ from typing import Any
 
 import yaml
 
+sys.path.append(str(Path(__file__).resolve().parents[1] / "platform"))
+from service_requirements import connected_services  # noqa: E402
+
 
 EXIT_OK = 0
 EXIT_ERROR = 1
@@ -649,6 +652,13 @@ def command_deploy(app_path: str, kubeconfig_path: str | None, root_dir: str) ->
     kustomize = run(["kubectl", "kustomize", str(out_dir)], env=shell_env())
     if kustomize.returncode != 0:
         payload["output"] = kustomize.stderr.strip() or "Kustomize build failed"
+        print_json(payload)
+        return EXIT_ERROR
+
+    needs_script = root / "infra/scripts/platform/service_requirements.py"
+    needs_run = run(["python3", str(needs_script), str(contract_path), str(out_dir)], env=shell_env(kubeconfig_path))
+    if needs_run.returncode != 0:
+        payload["output"] = needs_run.stderr.strip() or "The services of the apps could not be checked"
         print_json(payload)
         return EXIT_ERROR
 
@@ -1631,6 +1641,13 @@ def command_project_deploy(
         print_json(payload)
         return EXIT_ERROR
 
+    needs_script = root / "infra/scripts/platform/service_requirements.py"
+    needs_run = run(["python3", str(needs_script), str(contract_path), str(out_dir)], env=shell_env(kubeconfig_path))
+    if needs_run.returncode != 0:
+        payload["output"] = needs_run.stderr.strip() or "The services of the apps could not be checked"
+        print_json(payload)
+        return EXIT_ERROR
+
     apply_run = run(["kubectl", "apply", "-k", str(out_dir)], env=shell_env(kubeconfig_path))
     payload["output"] = (apply_run.stdout.strip() + "\n" + apply_run.stderr.strip()).strip()
     if apply_run.returncode != 0:
@@ -1868,11 +1885,8 @@ def command_service_info(
                 try:
                     app_doc = yaml.safe_load(ref_path.read_text())
                     if isinstance(app_doc, dict):
-                        attached = app_doc.get("attachedServices") or []
-                        for att in attached:
-                            if isinstance(att, dict) and att.get("service") == service_type:
-                                payload["attachedApps"].append(app_doc.get("name", "unknown"))
-                                break
+                        if service_type in connected_services(app_doc):
+                            payload["attachedApps"].append(app_doc.get("name", "unknown"))
                 except Exception:
                     pass
 
@@ -2061,10 +2075,8 @@ def command_service_remove(
                 try:
                     app_doc = yaml.safe_load(ref_path.read_text())
                     if isinstance(app_doc, dict):
-                        for att in (app_doc.get("attachedServices") or []):
-                            if isinstance(att, dict) and att.get("service") == service_type:
-                                attached_apps.append(app_doc.get("name", "unknown"))
-                                break
+                        if service_type in connected_services(app_doc):
+                            attached_apps.append(app_doc.get("name", "unknown"))
                 except Exception:
                     pass
 
@@ -2123,12 +2135,10 @@ def command_service_attach(
         print_json({"success": False, "error": f"App '{app_name}' not found in project '{project_name}'"})
         return EXIT_ERROR
 
+    if service_type in connected_services(app_doc):
+        print_json({"success": False, "error": f"Service '{service_type}' is already attached to '{app_name}'"})
+        return EXIT_ERROR
     attached = app_doc.setdefault("attachedServices", [])
-
-    for att in attached:
-        if isinstance(att, dict) and att.get("service") == service_type:
-            print_json({"success": False, "error": f"Service '{service_type}' is already attached to '{app_name}'"})
-            return EXIT_ERROR
 
     alias = None
     params: dict[str, Any] = {}
@@ -2191,17 +2201,14 @@ def command_service_detach(
         print_json({"success": False, "error": f"App '{app_name}' not found in project '{project_name}'"})
         return EXIT_ERROR
 
-    attached = app_doc.get("attachedServices") or []
-    new_attached = [a for a in attached if not (isinstance(a, dict) and a.get("service") == service_type)]
-
-    if len(new_attached) == len(attached):
+    if service_type not in connected_services(app_doc):
         print_json({"success": False, "error": f"Service '{service_type}' is not attached to '{app_name}'"})
         return EXIT_ERROR
 
-    if new_attached:
-        app_doc["attachedServices"] = new_attached
-    else:
-        app_doc.pop("attachedServices", None)
+    for field in ("requires", "attachedServices"):
+        kept = [a for a in app_doc.pop(field, None) or [] if a.get("service") != service_type]
+        if kept:
+            app_doc[field] = kept
 
     app_contract_path.write_text(yaml.safe_dump(app_doc, sort_keys=False, default_flow_style=False))
 

@@ -567,6 +567,22 @@ paths:
         "404":
           description: App not found
 
+  /v1/apps/{appName}/connections:
+    get:
+      summary: Get the services that an app uses, and the ones it seems to need
+      operationId: getAppConnections
+      parameters:
+        - name: appName
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Services, variables and what is missing
+        "404":
+          description: App not found
+
   /v1/apps/{appName}/doctor:
     get:
       summary: Get app doctor diagnostics
@@ -839,6 +855,25 @@ paths:
           required: true
           schema:
             type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [appName]
+              properties:
+                appName:
+                  type: string
+                variables:
+                  type: object
+                  description: "Name read by the app: value of the service (host, port, url...), or custom"
+                  additionalProperties:
+                    type: string
+                values:
+                  type: object
+                  description: Texts of the custom variables, written in the contract
+                  additionalProperties:
+                    type: string
       responses:
         "200":
           description: Project service attach result

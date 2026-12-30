@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import os
+import re
 import yaml
 from pathlib import Path
 from typing import Any
 
 from .project_contract import find_project_contract
 from .contract_registry import save_contract
+from .service_needs import rules
 
 SERVICE_CATEGORIES: dict[str, dict[str, Any]] = {
     "postgres": {
@@ -48,19 +50,11 @@ SERVICE_CATEGORIES: dict[str, dict[str, Any]] = {
 
 
 
+VARIABLE_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+
 # Services that run outside the project. All the others are dedicated to one project:
 # the databases of the platform also hold its own data, under a single account.
 HOSTED_SERVICES = ("keycloak", "s3")
-
-
-def _project_app_names(doc: dict[str, Any]) -> list[str]:
-    names: list[str] = []
-    for app_entry in doc.get("apps") or []:
-        if isinstance(app_entry, dict):
-            ref = app_entry.get("ref")
-            if isinstance(ref, str) and ref:
-                names.append(Path(ref).stem.removesuffix(".app"))
-    return names
 
 
 def _resolve_project_app_ref(root: Path, project_path: Path, ref: str) -> Path | None:
@@ -71,30 +65,40 @@ def _resolve_project_app_ref(root: Path, project_path: Path, ref: str) -> Path |
     return None
 
 
-def _service_attached_apps(root: Path, project_path: Path, doc: dict[str, Any], service_type: str) -> list[str]:
-    attached_apps: list[str] = []
-    for app_entry in doc.get("apps") or []:
-        if not isinstance(app_entry, dict) or not isinstance(app_entry.get("ref"), str):
+def _project_apps(root: Path, project_path: Path, doc: dict[str, Any]) -> list[tuple[Path | None, dict[str, Any]]]:
+    """Apps of the project, with the contract of the ones that have their own."""
+    apps: list[tuple[Path | None, dict[str, Any]]] = []
+    for entry in doc.get("apps") or []:
+        if not isinstance(entry, dict):
             continue
-
-        app_path = _resolve_project_app_ref(root, project_path, app_entry["ref"])
-        if app_path is None:
+        if not isinstance(entry.get("ref"), str):
+            if entry.get("name"):
+                apps.append((None, entry))
             continue
-
+        path = _resolve_project_app_ref(root, project_path, entry["ref"])
         try:
-            app_doc = yaml.safe_load(app_path.read_text(encoding="utf-8"))
-        except Exception:
-            continue
+            app = yaml.safe_load(path.read_text(encoding="utf-8")) if path else None
+        except (OSError, yaml.YAMLError):
+            app = None
+        if isinstance(app, dict):
+            apps.append((path, app))
+    return apps
 
-        if not isinstance(app_doc, dict):
-            continue
 
-        for attached in app_doc.get("attachedServices") or []:
-            if isinstance(attached, dict) and attached.get("service") == service_type:
-                attached_apps.append(str(app_doc.get("name") or "unknown"))
-                break
+def _service_attached_apps(root: Path, project_path: Path, doc: dict[str, Any], service_type: str) -> list[str]:
+    return [str(app.get("name") or "unknown") for _, app in _project_apps(root, project_path, doc)
+            if service_type in rules.connected_services(app)]
 
-    return attached_apps
+
+def _find_app(root: Path, project_path: Path, doc: dict[str, Any], app_name: str) -> tuple[Path | None, dict[str, Any]] | None:
+    """The contract to change: the one of the project (None) or the one of the app."""
+    return next((item for item in _project_apps(root, project_path, doc) if item[1].get("name") == app_name), None)
+
+
+def _save_app(root: Path, project_path: Path, doc: dict[str, Any], app_path: Path | None, app: dict[str, Any]) -> None:
+    kind, path, content = ("project", project_path, doc) if app_path is None else ("app", app_path, app)
+    save_contract(root, kind, str(content["name"]), path,
+                  yaml.safe_dump(content, sort_keys=False, default_flow_style=False, allow_unicode=True))
 
 
 def service_info_json(root: Path, project_name: str, service_type: str) -> dict[str, Any]:
@@ -143,7 +147,7 @@ def service_info_json(root: Path, project_name: str, service_type: str) -> dict[
         "image": None,
         "pods": [],
         "attachedApps": _service_attached_apps(root, project_path, doc, service_type),
-        "allApps": _project_app_names(doc),
+        "allApps": [str(app["name"]) for _, app in _project_apps(root, project_path, doc)],
     }
 
     if mode == "dedicated":
@@ -310,6 +314,30 @@ def remove_service_json(root: Path, project_name: str, service_type: str) -> dic
     }
 
 
+def _connect(app: dict[str, Any], service: str, variables: dict[str, str], values: dict[str, str]) -> str | None:
+    """Declares the need of the app. Returns what is wrong."""
+    others = [item for item in app.get("requires") or [] if item.get("service") != service]
+    app["requires"] = [*others, {"service": service, **({"variables": variables} if variables else {})}]
+
+    # The service replaces the values written by hand.
+    kept = [item for item in app.get("env") or [] if item["name"] not in variables or variables[item["name"]] == rules.CUSTOM]
+    own = {item["name"]: item for item in kept}
+    for name, value in variables.items():
+        if value == rules.CUSTOM and values.get(name):
+            own[name] = {"name": name, "value": str(values[name])}
+        if value == rules.CUSTOM and name not in own and not (app.get("configMapData") or {}).get(name):
+            return f"a value is required for {name}"
+    app["env"] = list(own.values())
+    if not app["env"]:
+        del app["env"]
+
+    invalid = [name for name in variables if not VARIABLE_NAME.fullmatch(name)]
+    if invalid:
+        return f"{invalid[0]!r} is not the name of a variable"
+    errors = rules.contract_errors(app)
+    return errors[0].removeprefix("- ") if errors else None
+
+
 def attach_service_json(
     root: Path,
     project_name: str,
@@ -317,66 +345,41 @@ def attach_service_json(
     app_name: str,
     alias: str | None = None,
     theme: dict[str, Any] | None = None,
+    variables: dict[str, str] | None = None,
+    values: dict[str, str] | None = None,
 ) -> dict[str, Any]:
+    """With variables, {name read by the app: value of the service}, the app declares its need."""
     project_path = find_project_contract(root, project_name)
     try:
         doc = yaml.safe_load(project_path.read_text(encoding="utf-8"))
     except Exception as e:
         return {"success": False, "error": f"Failed to load project contract: {e}"}
 
-    services = doc.get("services") or {}
-    svc_cfg = services.get(service_type)
+    svc_cfg = (doc.get("services") or {}).get(service_type)
     if not svc_cfg or svc_cfg.get("mode", "none") == "none":
         return {"success": False, "error": f"Service '{service_type}' is not configured in project '{project_name}'"}
 
-    app_contract_path: Path | None = None
-    app_doc: dict[str, Any] | None = None
-    for app_entry in (doc.get("apps") or []):
-        if not isinstance(app_entry, dict) or not isinstance(app_entry.get("ref"), str):
-            continue
-
-        ref_path = _resolve_project_app_ref(root, project_path, app_entry["ref"])
-        if ref_path is None:
-            continue
-
-        try:
-            candidate = yaml.safe_load(ref_path.read_text(encoding="utf-8"))
-        except Exception:
-            continue
-
-        if isinstance(candidate, dict) and candidate.get("name") == app_name:
-            app_contract_path = ref_path
-            app_doc = candidate
-            break
-
-    if not app_contract_path or not app_doc:
+    found = _find_app(root, project_path, doc, app_name)
+    if found is None:
         return {"success": False, "error": f"App '{app_name}' not found in project '{project_name}'"}
+    app_path, app = found
 
-    attached = app_doc.setdefault("attachedServices", [])
-    for att in attached:
-        if isinstance(att, dict) and att.get("service") == service_type:
-            return {"success": False, "error": f"Service '{service_type}' is already attached to '{app_name}'"}
+    if variables is not None:
+        error = _connect(app, service_type, variables, values or {})
+        if error:
+            return {"success": False, "error": error}
+    elif service_type in rules.connected_services(app):
+        return {"success": False, "error": f"Service '{service_type}' is already attached to '{app_name}'"}
+    else:
+        entry: dict[str, Any] = {"service": service_type}
+        if alias:
+            entry["as"] = alias
+        if theme and theme.get("login"):
+            entry["params"] = {"theme": {"login": theme["login"]}}
+        app["attachedServices"] = [*(app.get("attachedServices") or []), entry]
 
-    params: dict[str, Any] = {}
-    if theme and theme.get("login"):
-        params["theme"] = {"login": theme["login"]}
-
-    entry: dict[str, Any] = {"service": service_type}
-    if alias:
-        entry["as"] = alias
-    if params:
-        entry["params"] = params
-
-    attached.append(entry)
-    save_contract(root, "app", app_name, app_contract_path, yaml.safe_dump(app_doc, sort_keys=False, default_flow_style=False))
-
-    return {
-        "success": True,
-        "service": service_type,
-        "app": app_name,
-        "alias": alias,
-        "project": project_name,
-    }
+    _save_app(root, project_path, doc, app_path, app)
+    return {"success": True, "service": service_type, "app": app_name, "alias": alias, "project": project_name}
 
 
 def detach_service_json(
@@ -391,45 +394,18 @@ def detach_service_json(
     except Exception as e:
         return {"success": False, "error": f"Failed to load project contract: {e}"}
 
-    app_contract_path: Path | None = None
-    app_doc: dict[str, Any] | None = None
-    for app_entry in (doc.get("apps") or []):
-        if not isinstance(app_entry, dict) or not isinstance(app_entry.get("ref"), str):
-            continue
-
-        ref_path = _resolve_project_app_ref(root, project_path, app_entry["ref"])
-        if ref_path is None:
-            continue
-
-        try:
-            candidate = yaml.safe_load(ref_path.read_text(encoding="utf-8"))
-        except Exception:
-            continue
-
-        if isinstance(candidate, dict) and candidate.get("name") == app_name:
-            app_contract_path = ref_path
-            app_doc = candidate
-            break
-
-    if not app_contract_path or not app_doc:
+    found = _find_app(root, project_path, doc, app_name)
+    if found is None:
         return {"success": False, "error": f"App '{app_name}' not found in project '{project_name}'"}
-
-    attached = app_doc.get("attachedServices") or []
-    new_attached = [a for a in attached if not (isinstance(a, dict) and a.get("service") == service_type)]
-
-    if len(new_attached) == len(attached):
+    app_path, app = found
+    if service_type not in rules.connected_services(app):
         return {"success": False, "error": f"Service '{service_type}' is not attached to '{app_name}'"}
 
-    if new_attached:
-        app_doc["attachedServices"] = new_attached
-    else:
-        app_doc.pop("attachedServices", None)
+    for field in ("requires", "attachedServices"):
+        kept = [item for item in app.get(field) or [] if item.get("service") != service_type]
+        app.pop(field, None)
+        if kept:
+            app[field] = kept
 
-    save_contract(root, "app", app_name, app_contract_path, yaml.safe_dump(app_doc, sort_keys=False, default_flow_style=False))
-
-    return {
-        "success": True,
-        "service": service_type,
-        "app": app_name,
-        "project": project_name,
-    }
+    _save_app(root, project_path, doc, app_path, app)
+    return {"success": True, "service": service_type, "app": app_name, "project": project_name}

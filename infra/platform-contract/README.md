@@ -143,6 +143,34 @@ Deux modèles possibles.
 
 ---
 
+# Services nécessaires
+
+Une application déclare les services dont elle a besoin, avec les noms que son code attend :
+
+    requires:
+      - service: postgres
+        variables:
+          DB_HOST: host
+          DB_PASSWORD: password
+          PGSSLMODE: custom
+
+| Service | Valeurs |
+|---|---|
+| `postgres` | `url`, `host`, `port`, `database`, `user`, `password` |
+| `redis`, `nats` | `url`, `host`, `port` |
+| `s3` | `endpoint`, `region`, `bucket`, `accessKey`, `secretKey` |
+| `keycloak` | `url`, `realm`, `issuer`, `clientId`, `clientSecret` |
+
+- `custom` désigne une valeur que la plateforme ne connaît pas : elle s’écrit dans `env`.
+- Sans `variables`, l’application reçoit les noms habituels, comme `DATABASE_URL`.
+- Le déploiement est refusé si le projet n’a pas le service, ou si une valeur manque.
+- Une variable vide qui ressemble à un réglage, comme `PGHOST`, ne donne qu’un avertissement.
+- `attachedServices` reste accepté : il donne toujours les noms habituels.
+
+Voir [ADR-0017](../../docs/architecture/ADR-0017-service-requirements.md).
+
+---
+
 # Variables d’environnement
 
     env:

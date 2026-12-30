@@ -14,6 +14,16 @@ import {
 
 export const dynamic = "force-dynamic";
 
+function isTexts(value: unknown): boolean {
+  if (value === undefined) return true;
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.values(value).every((item) => typeof item === "string")
+  );
+}
+
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ name: string; service: string }> }
@@ -43,14 +53,22 @@ export async function POST(
   }
 
   const body = await request.json();
-  const { appName, alias, theme } = body as { appName: string; alias?: string; theme?: { login?: string } };
+  const { appName, variables, values, theme } = body as {
+    appName: string;
+    variables?: Record<string, string>;
+    values?: Record<string, string>;
+    theme?: { login?: string };
+  };
 
   if (!appName) {
     return NextResponse.json({ error: "appName is required" }, { status: 400 });
   }
+  if (!isTexts(variables) || !isTexts(values)) {
+    return NextResponse.json({ error: "variables and values must only contain texts" }, { status: 400 });
+  }
 
   try {
-    const result = await attachServiceViaControlPlane(projectName, service, { appName, alias, theme });
+    const result = await attachServiceViaControlPlane(projectName, service, { appName, variables, values, theme });
     if (!result) {
       const message = "Control-plane unavailable for attach service";
       auditAction({
