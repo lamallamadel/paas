@@ -7,6 +7,7 @@ Usage:
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -20,7 +21,7 @@ def detect_root(contract_path: Path) -> Path:
     return Path("/platform")
 
 
-def persist_registry(root: Path, contract_path: Path, doc: dict) -> None:
+def persist_registry(root: Path, contract_path: Path, doc: dict, yaml_text: str) -> None:
     control_src = root / "control-plane" / "src"
     if not control_src.exists():
         return
@@ -28,7 +29,7 @@ def persist_registry(root: Path, contract_path: Path, doc: dict) -> None:
     sys.path.insert(0, str(control_src))
 
     try:
-        from paas_control_plane.contract_registry import registry_enabled, upsert_contract_file
+        from paas_control_plane.contract_registry import registry_enabled, save_contract
     except Exception as exc:
         print(f"WARNING: contract registry import unavailable: {exc}", file=sys.stderr)
         return
@@ -37,7 +38,7 @@ def persist_registry(root: Path, contract_path: Path, doc: dict) -> None:
         return
 
     name = str(doc.get("name") or contract_path.name.removesuffix(".app.yaml"))
-    ok = upsert_contract_file(root, "app", name, contract_path)
+    ok = save_contract(root, "app", name, contract_path, yaml_text)
     if not ok:
         raise RuntimeError(f"contract registry upsert failed for app/{name}")
 
@@ -62,13 +63,14 @@ def main() -> None:
     if new_image.startswith("ghcr.io/") and not doc.get("imagePullSecretName"):
         doc["imagePullSecretName"] = "registry-pull"
 
-    contract_path.write_text(
-        yaml.safe_dump(doc, default_flow_style=False, sort_keys=False),
-        encoding="utf-8",
-    )
+    yaml_text = yaml.safe_dump(doc, default_flow_style=False, sort_keys=False)
+    # In one step: the control plane reads this file at any time.
+    temporary = contract_path.with_name(f".{contract_path.name}.{os.getpid()}.tmp")
+    temporary.write_text(yaml_text, encoding="utf-8")
+    temporary.replace(contract_path)
 
     root = detect_root(contract_path)
-    persist_registry(root, contract_path, doc)
+    persist_registry(root, contract_path, doc, yaml_text)
 
     print(f"updated contract image: {contract_path} -> {new_image}")
 

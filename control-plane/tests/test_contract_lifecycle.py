@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "control-plane" / "src"))
 os.environ.pop("DATABASE_URL", None)
 
-from paas_control_plane import app_operations, project_contract, project_operations, project_services, project_topology  # noqa: E402
+from paas_control_plane import app_operations, contract_registry, project_contract, project_operations, project_services, project_topology  # noqa: E402
 from paas_control_plane.app_contract import create_app_contract  # noqa: E402
 from paas_control_plane.project_contract import add_app_ref_to_project_contract  # noqa: E402
 from paas_control_plane.project_create import create_project_json  # noqa: E402
@@ -123,8 +123,8 @@ class SeparateDisks(unittest.TestCase):
             patch = mock.patch.object(project_contract, name, value)
             patch.start()
             self.addCleanup(patch.stop)
-        patch = mock.patch.object(project_services, "upsert_contract_file",
-                                  lambda root, kind, name, path: self.store(kind, name, str(path.relative_to(root)), yaml.safe_load(path.read_text())))
+        patch = mock.patch.object(project_services, "save_contract",
+                                  lambda root, kind, name, path, text: self.store(kind, name, str(path.relative_to(root)), yaml.safe_load(text)))
         patch.start()
         self.addCleanup(patch.stop)
 
@@ -152,6 +152,35 @@ class SeparateDisks(unittest.TestCase):
         self.store("app", "api", self.REF, {"name": "api", "image": "acme/api:2"})
         project_contract.find_project_contract(worker, "acme")
         self.assertEqual(yaml.safe_load((worker / self.REF).read_text())["image"], "acme/api:2")
+
+
+class ContractFiles(unittest.TestCase):
+    """Each listing writes the contract files again, while other requests read them."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.path = self.root / "acme.project.yaml"
+        self.path.write_text("name: acme\n")
+
+    def test_a_reader_never_sees_a_file_being_written(self):
+        with self.path.open() as reader:
+            contract_registry.materialize_contract_record(self.root, {"path": "acme.project.yaml", "yamlText": "name: new\n"})
+            self.assertEqual(reader.read(), "name: acme\n")
+        self.assertEqual(self.path.read_text(), "name: new\n")
+        self.assertEqual([item.name for item in self.root.iterdir()], ["acme.project.yaml"])
+
+    def test_a_change_is_recorded_even_if_a_listing_writes_the_old_file_back(self):
+        recorded = []
+        def record(root, kind, name, path, yaml_text):
+            self.path.write_text("name: old\n")
+            recorded.append(yaml_text)
+            return True
+        with mock.patch.object(contract_registry, "_upsert_contract_text", record):
+            self.assertTrue(contract_registry.save_contract(self.root, "project", "acme", self.path, "name: new\n"))
+        self.assertEqual(recorded, ["name: new\n"])
+        self.assertEqual(self.path.read_text(), "name: new\n")
 
 
 if __name__ == "__main__":

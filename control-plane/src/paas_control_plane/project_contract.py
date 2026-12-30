@@ -9,7 +9,7 @@ import yaml
 
 from ._runtime import safe_path_under_root
 from .contract_validation import ValidationResult, validate_contract_file
-from .contract_registry import get_contract_record, list_contract_records, materialize_contract_record, registry_enabled, upsert_contract_file
+from .contract_registry import get_contract_record, list_contract_records, materialize_contract_record, registry_enabled, save_contract
 
 
 @dataclass(frozen=True)
@@ -153,8 +153,7 @@ def add_app_ref_to_project_contract(
     )
 
     if write:
-        project_path.write_text(yaml_text, encoding="utf-8")
-        upsert_contract_file(root, "project", project_name, project_path)
+        save_contract(root, "project", project_name, project_path, yaml_text)
         validation = validate_contract_file(project_path, "project", root)
     else:
         with tempfile.TemporaryDirectory(prefix="paas-control-plane-project-") as tmp:
@@ -214,8 +213,7 @@ def remove_app_refs_for_app(root: Path, app_name: str) -> list[str]:
             allow_unicode=True,
             width=120,
         )
-        project_path.write_text(yaml_text, encoding="utf-8")
-        upsert_contract_file(root, "project", project_name, project_path)
+        save_contract(root, "project", project_name, project_path, yaml_text)
         updated_projects.append(project_name)
 
     return updated_projects

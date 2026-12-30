@@ -12,7 +12,7 @@ import yaml
 from ._runtime import safe_path_under_root
 from .app_readonly import list_app_contracts
 from .contract_validation import ValidationResult, validate_contract_file
-from .contract_registry import get_contract_record, registry_enabled, upsert_contract_file
+from .contract_registry import get_contract_record, registry_enabled, save_contract
 from .project_contract import project_contains_app, resolve_project_namespace
 from .project_readonly import list_project_contracts
 
@@ -224,8 +224,7 @@ def create_app_contract(
         elif target.exists():
             raise FileExistsError(f"app contract already exists: {target}")
 
-        target.write_text(yaml_text, encoding="utf-8")
-        upsert_contract_file(root, "app", name, target)
+        save_contract(root, "app", name, target, yaml_text)
         return AppContractCreateResult(
             success=validation.valid,
             name=name,
