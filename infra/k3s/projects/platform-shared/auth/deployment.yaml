@@ -20,7 +20,7 @@ spec:
       serviceAccountName: auth
       containers:
         - name: keycloak
-          image: ghcr.io/lamallamadel/paas-keycloak:sha-fa2ac5b
+          image: ghcr.io/lamallamadel/paas-keycloak:sha-b778264
           imagePullPolicy: Always
           args: ["start"]
           ports:
