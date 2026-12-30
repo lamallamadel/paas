@@ -3,10 +3,15 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import threading
 from pathlib import Path
 from typing import Any
 
 from ._runtime import kubeconfig, shell_env
+
+# Each kubectl takes about 50 MB, and one page asks several questions: the others wait for their turn.
+MAX_KUBECTL = 6
+_kubectl_slots = threading.BoundedSemaphore(MAX_KUBECTL)
 
 NO_CLUSTER = "No cluster selected, set KUBECONFIG to its kubeconfig file"
 
@@ -24,16 +29,17 @@ def run_kubectl(
     kube_path = kubeconfig(root)
     if kube_path == os.devnull and args[0] != "kustomize":
         return 1, "", NO_CLUSTER
-    result = subprocess.run(
-        ["kubectl", *args],
-        cwd=str(root),
-        env=shell_env(kube_path),
-        text=True,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        check=False,
-        timeout=timeout,
-    )
+    with _kubectl_slots:
+        result = subprocess.run(
+            ["kubectl", *args],
+            cwd=str(root),
+            env=shell_env(kube_path),
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            check=False,
+            timeout=timeout,
+        )
     return result.returncode, result.stdout, result.stderr
 
 

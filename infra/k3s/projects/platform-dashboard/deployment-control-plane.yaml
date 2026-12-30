@@ -221,4 +221,4 @@ spec:
               memory: "96Mi"
             limits:
               cpu: "1"
-              memory: "384Mi"
+              memory: "768Mi"
