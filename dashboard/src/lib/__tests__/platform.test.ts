@@ -76,7 +76,7 @@ describe("restartable deployments", () => {
       pod({}),
       pod({ name: "redis-2" }),
       pod({ name: "traefik-1", namespace: "kube-system", deployment: "traefik" }),
-      pod({ name: "promtail-1", namespace: "platform-observability", deployment: null }),
+      pod({ name: "alloy-1", namespace: "platform-observability", deployment: null }),
     ];
     expect(restartableDeployments(pods)).toEqual([{ name: "redis", namespace: "platform-shared" }]);
   });

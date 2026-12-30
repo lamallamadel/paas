@@ -23,7 +23,7 @@ Le repo reflète actuellement une fondation de plateforme / cluster / onboarding
   - Prometheus
   - Grafana
   - Loki
-  - Promtail
+  - Alloy
 - secrets applicatifs sortis du repo et des base kustomize
 - Infisical branché et prouvé
 - catalogue central des secrets dev disponible :
@@ -125,10 +125,10 @@ Toujours distinguer :
 
 ## platform-observability
 - status: implemented
-- components: Prometheus, Grafana, Loki, Promtail
+- components: Prometheus, Grafana, Loki, Alloy
 - validation: `bash infra/scripts/deploy/validate-project.sh platform-observability`
 - grafana datasources: `prometheus`, `loki`
-- log shipping: `Promtail` via `kubernetes_sd_configs`
+- log shipping: `Alloy` via `kubernetes_sd_configs`
 - labels available in Loki: `namespace`, `pod`, `container`, `node`, `job`, `stream`, `filename`
 
 ## Commits récents utiles

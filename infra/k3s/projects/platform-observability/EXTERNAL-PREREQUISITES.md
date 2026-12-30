@@ -7,22 +7,22 @@ Les manifests du projet matérialisent déjà dans ce dossier :
 - Prometheus
 - Grafana
 - Loki
-- Promtail
+- Alloy
 - PersistentVolumeClaims
-- RBAC cluster pour Promtail
+- RBAC cluster pour Alloy
 - NetworkPolicies dédiées
 
 ## Known external prerequisites
 
-### Cluster access for Promtail discovery
-`Promtail` dépend de l’API Kubernetes pour la découverte via `kubernetes_sd_configs`.
+### Cluster access for Alloy discovery
+`Alloy` dépend de l’API Kubernetes pour la découverte via `kubernetes_sd_configs`.
 
 Conséquence :
 - le cluster doit exposer une API Kubernetes joignable depuis le namespace `platform-observability`
-- les politiques réseau doivent autoriser `Promtail -> kube-api`
+- les politiques réseau doivent autoriser `Alloy -> kube-api`
 
 ### Node-level log availability
-`Promtail` collecte les logs des nœuds via son déploiement en `DaemonSet`.
+`Alloy` collecte les logs des nœuds via son déploiement en `DaemonSet`.
 
 Conséquence :
 - le cluster doit fournir les chemins de logs attendus par le déploiement
@@ -39,6 +39,6 @@ Conséquence :
 Projet implémenté côté repo et validé côté runtime dev.
 
 Les dépendances externes manuelles restantes sont principalement :
-- accessibilité API Kubernetes pour `Promtail`
+- accessibilité API Kubernetes pour `Alloy`
 - provisioning PVC / stockage persistant
 - compatibilité cluster avec la collecte node-level des logs

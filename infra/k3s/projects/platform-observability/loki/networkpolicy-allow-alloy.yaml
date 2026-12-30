@@ -1,19 +1,19 @@
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: promtail-allow-loki
+  name: loki-allow-alloy
   namespace: platform-observability
 spec:
   podSelector:
     matchLabels:
-      app.kubernetes.io/name: promtail
+      app.kubernetes.io/name: loki
   policyTypes:
-    - Egress
-  egress:
-    - to:
+    - Ingress
+  ingress:
+    - from:
         - podSelector:
             matchLabels:
-              app.kubernetes.io/name: loki
+              app.kubernetes.io/name: alloy
       ports:
         - protocol: TCP
           port: 3100

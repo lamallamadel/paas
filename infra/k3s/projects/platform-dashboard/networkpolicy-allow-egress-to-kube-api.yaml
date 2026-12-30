@@ -1,4 +1,4 @@
-# Same API addresses as platform-observability/promtail/networkpolicy-allow-kube-api.yaml:
+# Same API addresses as platform-observability/networkpolicy-allow-kube-api.yaml:
 # the service IP, and the control-plane node behind it.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

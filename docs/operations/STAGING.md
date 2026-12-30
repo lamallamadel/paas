@@ -108,6 +108,7 @@ image construite de chaque composant. Une image n'est reconstruite que si son co
 ```bash
 bash infra/scripts/deploy/apply-project.sh platform-shared       # PostgreSQL, sauvegarde, Keycloak
 bash infra/scripts/deploy/apply-project.sh platform-dashboard    # dashboard et control plane
+bash infra/scripts/deploy/apply-project.sh platform-observability # mesures et logs du dashboard
 kubectl get certificates -A
 ```
 
@@ -154,4 +155,6 @@ sudo systemctl start k3s
 
 - Un seul serveur de contrôle : s'il tombe, le site est coupé jusqu'à son remplacement.
 - Un volume reste lié au serveur qui l'a créé.
+- Les mesures (15 jours ou 4 Go) et les logs (7 jours) ne sont pas sauvegardés. Personne n'est prévenu d'une panne : il
+  faut ouvrir le dashboard.
 - L'alerte de dépense prévient, elle n'arrête rien.

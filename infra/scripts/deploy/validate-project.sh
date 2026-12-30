@@ -233,7 +233,10 @@ case "$PROJECT_NAME" in
     ;;
   platform-observability)
     bash infra/scripts/ci/check-platform-observability-prometheus.sh
-    bash infra/scripts/ci/check-platform-observability-grafana.sh
+    # Dev only: the dashboard is the interface of the staging.
+    if [[ "${PAAS_ENV:-}" == "dev" ]]; then
+      bash infra/scripts/ci/check-platform-observability-grafana.sh
+    fi
     bash infra/scripts/ci/check-platform-observability-loki.sh
     ;;
   platform-dashboard)

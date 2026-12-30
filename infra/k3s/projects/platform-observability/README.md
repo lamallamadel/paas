@@ -12,13 +12,13 @@ Namespace partagé pour la couche d'observabilité native de plateforme.
 - Prometheus
 - Grafana
 - Loki
-- Promtail
+- Alloy
 
 ## Cible day 1
 - Prometheus
 - Grafana
 - Loki
-- Promtail
+- Alloy
 
 ## Doctrine
 - services internes uniquement à ce stade
@@ -45,16 +45,22 @@ Namespace partagé pour la couche d'observabilité native de plateforme.
 ## Intégrations validées
 - Grafana datasource `Prometheus`
 - Grafana datasource `Loki`
-- Promtail -> Loki
-- Promtail en `kubernetes_sd_configs`
-- labels Loki disponibles : `namespace`, `pod`, `container`, `node`, `job`, `stream`, `filename`
+- Alloy -> Loki
+- Alloy en `kubernetes_sd_configs`
+- labels Loki disponibles : `namespace`, `pod`, `container`, `node`, `stream`
 
-## Notes d'implémentation Promtail
-- `Promtail` tourne en `DaemonSet`
+## Notes d'implémentation Alloy
+- `Alloy` tourne en `DaemonSet`
 - découverte Kubernetes via `kubernetes_sd_configs`
-- filtrage node-local via variable d'environnement `HOSTNAME=spec.nodeName`
-- `-config.expand-env=true` est requis pour que `regex: ${HOSTNAME}` fonctionne
+- chaque collecteur ne découvre que les pods de son nœud (`NODE_NAME=spec.nodeName`)
+- il remplace Promtail, que Grafana ne maintient plus
 - policies réseau requises :
-  - `Promtail -> kube-api` (`10.43.0.1:443` et `172.28.0.0/24:6443`)
-  - `Promtail -> Loki` (`3100/TCP`)
-  - `Loki <- Promtail` (`3100/TCP`)
+  - `Alloy -> kube-api` (`10.43.0.1:443` et `172.28.0.0/24:6443`)
+  - `Alloy -> Loki` (`3100/TCP`)
+  - `Loki <- Alloy` (`3100/TCP`)
+
+## Mesures et conservation
+- Prometheus lit la consommation des conteneurs auprès du kubelet de chaque nœud (`10250/TCP`) ; il ne garde que ce que le dashboard affiche
+- mesures : 15 jours ou 4 Go ; logs : 7 jours
+- ces données ne sont pas sauvegardées : elles se reconstruisent
+- en staging, Grafana n'est pas déployé : le dashboard est la seule interface

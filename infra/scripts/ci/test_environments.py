@@ -116,7 +116,7 @@ class DevCluster(unittest.TestCase):
         subnet = yaml.safe_load((ROOT / "infra/scripts/dev/k3d.yaml").read_text())["subnet"]
         self.assertIn(ipaddress.ip_address(settings("dev")["kubeApiAddress"]), ipaddress.ip_network(subnet))
         for path in ("platform-dashboard/networkpolicy-allow-egress-to-kube-api.yaml",
-                     "platform-observability/promtail/networkpolicy-allow-kube-api.yaml"):
+                     "platform-observability/networkpolicy-allow-kube-api.yaml"):
             self.assertIn(f"cidr: {subnet}\n", (ROOT / "infra/k3s/projects" / path).read_text())
 
     def test_private_images_come_from_the_workstation(self):

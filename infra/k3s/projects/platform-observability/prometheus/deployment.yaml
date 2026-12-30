@@ -22,16 +22,21 @@ spec:
         app.kubernetes.io/part-of: platform-observability
         platform.scope: shared
     spec:
+      serviceAccountName: prometheus
       securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        fsGroup: 65534
         seccompProfile:
           type: RuntimeDefault
       containers:
         - name: prometheus
-          image: prom/prometheus:v2.54.1
+          image: prom/prometheus:v3.13.7
           args:
             - --config.file=/etc/prometheus/prometheus.yml
             - --storage.tsdb.path=/prometheus
-            - --web.enable-lifecycle
+            - --storage.tsdb.retention.time=15d
+            - --storage.tsdb.retention.size=4GB
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
@@ -47,11 +52,11 @@ spec:
               mountPath: /prometheus
           resources:
             requests:
-              cpu: "200m"
-              memory: "512Mi"
+              cpu: "100m"
+              memory: "256Mi"
             limits:
               cpu: "1000m"
-              memory: "2Gi"
+              memory: "1Gi"
           readinessProbe:
             httpGet:
               path: /-/ready
