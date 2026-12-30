@@ -10,6 +10,7 @@ import yaml
 from ._runtime import kubeconfig, shell_env
 from .k8s_runtime import run_kubectl
 from .app_revisions import record_revision
+from .embedded_apps import find_embedded_app
 from .contract_registry import delete_contract_record
 from .project_readonly import find_project_contract
 from .rollout import failure_text, rendered_workloads, wait_for_rollout
@@ -85,9 +86,10 @@ def _create_pull_secret(root: Path, out_dir: Path) -> tuple[int, str, str]:
 
 
 def _record_apps(root: Path, project: dict[str, Any], images: dict[str, dict[str, str]], actor: str | None) -> None:
-    """Apps written in the project itself have no contract of their own to restore."""
     for app in project.get("apps") or []:
-        path = root / app["ref"] if isinstance(app, dict) and isinstance(app.get("ref"), str) else None
+        if not isinstance(app, dict):
+            continue
+        path = root / app["ref"] if isinstance(app.get("ref"), str) else find_embedded_app(root, str(app.get("name")))
         if path and path.exists():
             doc = _load_project(path)
             record_revision(root, doc, images.get(str(doc["name"]), {}), actor=actor)

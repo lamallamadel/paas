@@ -29,18 +29,17 @@ def persist_registry(root: Path, contract_path: Path, doc: dict, yaml_text: str)
     sys.path.insert(0, str(control_src))
 
     try:
-        from paas_control_plane.contract_registry import registry_enabled, save_contract
+        from paas_control_plane.contract_registry import registry_enabled
+        from paas_control_plane.embedded_apps import is_embedded, save_app_contract
     except Exception as exc:
         print(f"WARNING: contract registry import unavailable: {exc}", file=sys.stderr)
         return
 
-    if not registry_enabled():
+    if not registry_enabled() and not is_embedded(root, contract_path):
         return
 
     name = str(doc.get("name") or contract_path.name.removesuffix(".app.yaml"))
-    ok = save_contract(root, "app", name, contract_path, yaml_text)
-    if not ok:
-        raise RuntimeError(f"contract registry upsert failed for app/{name}")
+    save_app_contract(root, name, contract_path, yaml_text)
 
 
 def main() -> None:

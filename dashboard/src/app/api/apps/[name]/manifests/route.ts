@@ -21,13 +21,17 @@ export async function GET(
   const { name } = await params;
   const bad = invalidAppNameResponse(name);
   if (bad) return bad;
-  const controlPlaneResult = await getAppManifestsViaControlPlane(name);
-  if (!controlPlaneResult) {
-    return NextResponse.json(
-      { error: "Control-plane unavailable for app manifests", source: "control-plane" },
-      { status: 503 }
-    );
-  }
+  try {
+    const controlPlaneResult = await getAppManifestsViaControlPlane(name);
+    if (!controlPlaneResult) {
+      return NextResponse.json(
+        { error: "Control-plane unavailable for app manifests", source: "control-plane" },
+        { status: 503 }
+      );
+    }
 
-  return NextResponse.json(controlPlaneResult);
+    return NextResponse.json(controlPlaneResult);
+  } catch {
+    return NextResponse.json({ error: "App not found" }, { status: 404 });
+  }
 }
