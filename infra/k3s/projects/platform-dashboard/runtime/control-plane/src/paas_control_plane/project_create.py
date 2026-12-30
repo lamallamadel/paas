@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from .contract_registry import upsert_contract_file
+from .contract_registry import save_contract
 
 
 PROJECT_NAME_RE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
@@ -54,9 +54,7 @@ def create_project_json(root: Path, name: str, profile: str | None = None) -> di
     }
     
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(yaml.safe_dump(contract, sort_keys=False, default_flow_style=False), encoding="utf-8")
-    
-    registered = upsert_contract_file(root, "project", name, target)
+    registered = save_contract(root, "project", name, target, yaml.safe_dump(contract, sort_keys=False, default_flow_style=False))
     
     return {
         "success": True,

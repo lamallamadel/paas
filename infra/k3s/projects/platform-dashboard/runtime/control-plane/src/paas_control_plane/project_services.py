@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from .project_contract import find_project_contract
-from .contract_registry import upsert_contract_file
+from .contract_registry import save_contract
 
 SERVICE_CATEGORIES: dict[str, dict[str, Any]] = {
     "postgres": {
@@ -267,8 +267,7 @@ def add_service_json(
         svc_entry["dedicated"] = dedicated
 
     services[service_type] = svc_entry
-    project_path.write_text(yaml.safe_dump(doc, sort_keys=False, default_flow_style=False), encoding="utf-8")
-    upsert_contract_file(root, "project", project_name, project_path)
+    save_contract(root, "project", project_name, project_path, yaml.safe_dump(doc, sort_keys=False, default_flow_style=False))
 
     return {
         "success": True,
@@ -301,8 +300,7 @@ def remove_service_json(root: Path, project_name: str, service_type: str) -> dic
         }
 
     services[service_type] = {"mode": "none"}
-    project_path.write_text(yaml.safe_dump(doc, sort_keys=False, default_flow_style=False), encoding="utf-8")
-    upsert_contract_file(root, "project", project_name, project_path)
+    save_contract(root, "project", project_name, project_path, yaml.safe_dump(doc, sort_keys=False, default_flow_style=False))
 
     return {
         "success": True,
@@ -370,8 +368,7 @@ def attach_service_json(
         entry["params"] = params
 
     attached.append(entry)
-    app_contract_path.write_text(yaml.safe_dump(app_doc, sort_keys=False, default_flow_style=False), encoding="utf-8")
-    upsert_contract_file(root, "app", app_name, app_contract_path)
+    save_contract(root, "app", app_name, app_contract_path, yaml.safe_dump(app_doc, sort_keys=False, default_flow_style=False))
 
     return {
         "success": True,
@@ -428,8 +425,7 @@ def detach_service_json(
     else:
         app_doc.pop("attachedServices", None)
 
-    app_contract_path.write_text(yaml.safe_dump(app_doc, sort_keys=False, default_flow_style=False), encoding="utf-8")
-    upsert_contract_file(root, "app", app_name, app_contract_path)
+    save_contract(root, "app", app_name, app_contract_path, yaml.safe_dump(app_doc, sort_keys=False, default_flow_style=False))
 
     return {
         "success": True,

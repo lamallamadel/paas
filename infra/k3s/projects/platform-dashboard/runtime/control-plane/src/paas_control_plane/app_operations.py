@@ -15,7 +15,7 @@ from .project_contract import remove_app_refs_for_app
 from .k8s_runtime import run_kubectl
 from .app_revisions import delete_revisions, get_revision, record_revision
 from .hook_store import delete_hook
-from .contract_registry import delete_contract_record, upsert_contract_file
+from .contract_registry import delete_contract_record, save_contract
 from .rollout import failure_text, rendered_workloads, wait_for_rollout
 
 
@@ -207,8 +207,7 @@ def _replace_contract(root: Path, contract_path: Path, name: str, yaml_text: str
         code, stdout, stderr = _validate_app(root, candidate)
     if code != 0:
         return _combined(stdout, stderr, "Validation failed")
-    contract_path.write_text(yaml_text, encoding="utf-8")
-    upsert_contract_file(root, "app", name, contract_path)
+    save_contract(root, "app", name, contract_path, yaml_text)
     return None
 
 

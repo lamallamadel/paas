@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -298,10 +299,23 @@ def get_contract_record(kind: str, name: str) -> dict[str, Any] | None:
     }
 
 
+def _write_file(path: Path, text: str) -> None:
+    """Replaces a file in one step: other requests read these files at any time."""
+    descriptor, temporary = tempfile.mkstemp(dir=path.parent, prefix=".", suffix=".tmp")
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        os.chmod(temporary, 0o644)
+        os.replace(temporary, path)
+    except BaseException:
+        os.unlink(temporary)
+        raise
+
+
 def materialize_contract_record(root: Path, record: dict[str, Any]) -> Path:
     target = _safe_target(root, str(record["path"]))
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(str(record["yamlText"]), encoding="utf-8")
+    _write_file(target, str(record["yamlText"]))
     return target
 
 
@@ -378,9 +392,12 @@ def seed_example_contracts(root: Path) -> dict[str, Any]:
     return {"enabled": True, "seeded": seeded, "skipped": skipped, "errors": errors}
 
 
-def upsert_contract_file(root: Path, kind: str, name: str, path: Path) -> bool:
-    yaml_text = path.read_text(encoding="utf-8")
-    return _upsert_contract_text(root, kind, name, path, yaml_text)
+def save_contract(root: Path, kind: str, name: str, path: Path, yaml_text: str) -> bool:
+    """Records a contract, then writes its file. The file is never read back: a listing may
+    have just written the previous version there."""
+    registered = _upsert_contract_text(root, kind, name, path, yaml_text)
+    _write_file(path, yaml_text)
+    return registered
 
 
 def restore_contract(root: Path, kind: str, name: str) -> Path | None:
@@ -405,7 +422,7 @@ def restore_contract(root: Path, kind: str, name: str) -> Path | None:
 
     target = _safe_target(root, str(row[0]))
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(str(row[1]), encoding="utf-8")
+    _write_file(target, str(row[1]))
     return target
 
 
@@ -430,7 +447,7 @@ def restore_contracts(root: Path, kind: str | None = None) -> int:
     for path, yaml_text in rows:
         target = _safe_target(root, str(path))
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(str(yaml_text), encoding="utf-8")
+        _write_file(target, str(yaml_text))
         count += 1
     return count
 

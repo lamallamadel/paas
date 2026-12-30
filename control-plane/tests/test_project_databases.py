@@ -106,7 +106,6 @@ class Rendering(unittest.TestCase):
                     path = Path(tmp) / "acme.project.yaml"
                     settings = {"PAAS_S3_ENDPOINT": "https://s3.example.com", "PAAS_S3_REGION": "gra"}
                     with mock.patch.object(project_services, "find_project_contract", lambda *_: path), \
-                            mock.patch.object(project_services, "upsert_contract_file"), \
                             mock.patch.dict(os.environ, settings):
                         path.write_text("name: acme\n")
                         from_api = project_services.add_service_json(ROOT, "acme", name, mode)["success"]

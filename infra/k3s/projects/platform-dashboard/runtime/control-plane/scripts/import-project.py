@@ -20,7 +20,7 @@ sys.path.insert(0, str(ROOT / "control-plane/src"))
 
 import yaml
 
-from paas_control_plane.contract_registry import upsert_contract_file
+from paas_control_plane.contract_registry import save_contract
 from paas_control_plane.project_create import PROJECT_NAME_RE
 
 
@@ -44,9 +44,7 @@ def main() -> int:
         if checked.returncode != 0:
             print((checked.stdout + checked.stderr).strip(), file=sys.stderr)
             return 1
-        target = examples / candidate.name
-        candidate.replace(target)
-    print(json.dumps({"name": name, "contractRegistered": upsert_contract_file(root, "project", name, target)}))
+    print(json.dumps({"name": name, "contractRegistered": save_contract(root, "project", name, examples / f"{name}.project.yaml", text)}))
     return 0
 
 

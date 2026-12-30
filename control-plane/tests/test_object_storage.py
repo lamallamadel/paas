@@ -32,7 +32,6 @@ class ObjectStorage(unittest.TestCase):
         self.contract = Path(tmp.name) / "acme.project.yaml"
         self.write({})
         for target in (mock.patch.object(project_services, "find_project_contract", lambda *_: self.contract),
-                       mock.patch.object(project_services, "upsert_contract_file"),
                        mock.patch.dict(os.environ, SETTINGS)):
             target.start()
             self.addCleanup(target.stop)
