@@ -103,6 +103,18 @@ const OPERATION_LABELS: Record<string, string> = {
 };
 
 /** One sentence for the whole platform. `total` is the number of projects expected. */
+export function countProjects(projects: ProjectInfo[]) {
+  const states = projects.flatMap((project) => (project.apps ?? []).map((app) => appState(project, app).state));
+  const count = (state: HealthState) => states.filter((item) => item === state).length;
+  return {
+    apps: states.length,
+    running: count("running"),
+    failing: count("error"),
+    unknown: count("unknown"),
+    services: projects.flatMap((project) => Object.values(project.services ?? {})).filter((mode) => mode !== "none").length,
+  };
+}
+
 export function summarizeProjects(projects: ProjectInfo[], total: number): { tone: Tone; title: string } {
   if (total === 0) return { tone: "ok", title: "Aucun projet pour le moment" };
 

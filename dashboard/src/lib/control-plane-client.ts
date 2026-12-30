@@ -679,7 +679,7 @@ export async function getProjectTopologyViaControlPlane(
 
 
 export async function getPlatformModuleViaControlPlane(
-  module: "database" | "cache" | "auth" | "messaging" | "edge" | "observability"
+  module: "database" | "cache" | "auth" | "messaging" | "edge" | "observability" | "backups"
 ): Promise<PlatformModulePayload | null> {
   return getControlPlane<PlatformModulePayload>(
     `/v1/platform/${encodeURIComponent(module)}`

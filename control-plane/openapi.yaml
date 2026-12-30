@@ -171,6 +171,14 @@ paths:
         "200":
           description: Platform database status
 
+  /v1/platform/backups:
+    get:
+      summary: Get the state of the nightly backups
+      operationId: getPlatformBackups
+      responses:
+        "200":
+          description: State of the nightly backups
+
   /v1/platform/cache:
     get:
       summary: Get platform cache status

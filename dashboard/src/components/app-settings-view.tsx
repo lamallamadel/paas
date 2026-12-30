@@ -1,5 +1,6 @@
 "use client";
 
+import { appVariables } from "@/lib/app-variables";
 import type { AppInfo } from "@/lib/types";
 import { usePolled } from "@/lib/use-polled";
 import { DeployHookSection } from "./deploy-hook-section";
@@ -16,7 +17,7 @@ export function AppSettingsView({ appName, projectName }: { appName: string; pro
 
   if (!app) return error ? <ErrorPanel message={error} onRetry={reload} /> : <LoadingPanel />;
 
-  const env = app.env ?? [];
+  const env = appVariables(app);
   const { requests, limits } = app.resources ?? {};
   const range = (from?: string, to?: string) => [from && `${from} réservé`, to && `${to} maximum`].filter(Boolean).join(", ");
 

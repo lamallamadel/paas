@@ -1,8 +1,12 @@
+"use client";
+
 import Link from "next/link";
+import { useSession } from "next-auth/react";
 import { Plus } from "lucide-react";
-import { describeIssue, projectState } from "@/lib/project-health";
+import { canPerformAction } from "@/lib/permissions";
+import { appState, describeIssue, projectState } from "@/lib/project-health";
 import type { ProjectInfo } from "@/lib/types";
-import { HealthText } from "./status-text";
+import { HealthTag, HealthText } from "./status-text";
 
 export const panel =
   "overflow-hidden rounded-[14px] border border-[var(--color-border)] bg-[var(--color-surface)]";
@@ -14,6 +18,8 @@ function count(value: number, singular: string) {
 }
 
 export function NewProjectLink() {
+  const { data: session } = useSession();
+  if (!canPerformAction("project:create", session?.roles)) return null;
   return (
     <Link
       href="/projects/new"
@@ -64,6 +70,15 @@ function ProjectRow({ project }: { project: ProjectInfo }) {
               title={issue ?? undefined}
             >
               {issue ?? project.description}
+            </span>
+          )}
+          {(project.apps?.length ?? 0) > 0 && (
+            <span className="mt-2.5 flex flex-wrap gap-1.5">
+              {project.apps.map((app) => (
+                <HealthTag key={app} state={appState(project, app).state}>
+                  {app}
+                </HealthTag>
+              ))}
             </span>
           )}
         </span>

@@ -70,7 +70,7 @@ class Status(unittest.TestCase):
         self.assertEqual(self.module("cache")["status"], "error")
 
     def test_status_is_unknown_when_the_cluster_does_not_answer(self):
-        for name in ("database", "cache", "auth", "messaging", "edge", "observability"):
+        for name in ("database", "cache", "auth", "messaging", "edge", "observability", "backups"):
             with self.subTest(module=name):
                 result = self.module(name, error="connection refused")
                 self.assertEqual(result["status"], "unknown")

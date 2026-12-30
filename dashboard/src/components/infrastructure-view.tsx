@@ -6,6 +6,7 @@ import { extractOperationSummary, isPendingOperation, type OperationSummaryInfo 
 import { canPerformAction } from "@/lib/permissions";
 import {
   PLATFORM_MODULES,
+  countPlatform,
   describeBackup,
   restartableDeployments,
   summarizePlatform,
@@ -19,6 +20,7 @@ import { apiPost } from "@/lib/ui-api";
 import { usePlatform } from "@/lib/use-platform";
 import { dangerButton, secondaryButton } from "./detail";
 import { Dialog } from "./dialog";
+import { Figures } from "./figures";
 import { PlatformStatusText } from "./health-strip";
 import { OperationSummary } from "./operation-summary";
 import { panel } from "./project-list";
@@ -48,6 +50,7 @@ export function InfrastructureView() {
   const statuses = PLATFORM_MODULES.map(({ name }) => modules[name]?.status);
   const known = statuses.filter((status) => status !== undefined);
   const title = known.length < statuses.length ? "Vérification de la plateforme…" : summarizePlatform(known).title;
+  const counts = known.length < statuses.length ? null : countPlatform(known);
   const mayRestart = canPerformAction("platform:restart", session?.roles);
   const busy = requesting || isPendingOperation(operation);
 
@@ -83,6 +86,16 @@ export function InfrastructureView() {
         </p>
       </div>
 
+      <Figures
+        label="Composants par état"
+        items={[
+          { label: "En ligne", value: counts && counts.ok, tone: "ok" },
+          { label: "Dégradés", value: counts && counts.warn, tone: "attention" },
+          { label: "Indisponibles", value: counts && counts.error, tone: "error" },
+          { label: "Inconnus", value: counts && counts.unknown, tone: "unknown" },
+        ]}
+      />
+
       <div className="empty:hidden">
         <OperationSummary
           operation={operation}
@@ -95,18 +108,20 @@ export function InfrastructureView() {
         />
       </div>
 
-      {PLATFORM_MODULES.map(({ name, label, description }) => (
-        <section key={name} aria-label={label}>
-          <div className="flex items-start justify-between gap-4 pb-3">
-            <div>
-              <h2 className="text-base font-semibold">{label}</h2>
-              <p className={`mt-0.5 text-sm ${muted}`}>{description}</p>
+      <div className="gap-x-6 xl:columns-2">
+        {PLATFORM_MODULES.map(({ name, label, description }) => (
+          <section key={name} aria-label={label} className="mb-10 break-inside-avoid">
+            <div className="flex items-start justify-between gap-4 pb-3">
+              <div>
+                <h2 className="text-base font-semibold">{label}</h2>
+                <p className={`mt-0.5 text-sm ${muted}`}>{description}</p>
+              </div>
+              <PlatformStatusText name={name} status={modules[name]?.status} />
             </div>
-            <PlatformStatusText status={modules[name]?.status} />
-          </div>
-          <ModulePanel module={modules[name]} busy={busy} onRestart={mayRestart ? setAsked : undefined} />
-        </section>
-      ))}
+            <ModulePanel module={modules[name]} busy={busy} onRestart={mayRestart ? setAsked : undefined} />
+          </section>
+        ))}
+      </div>
 
       <Dialog open={asked !== null} title={`Redémarrer ${asked?.name} ?`} onClose={() => setAsked(null)}>
         <p className={`mt-3 text-sm ${muted}`}>
@@ -210,13 +225,13 @@ function PodLine({ pod }: { pod: PlatformPod }) {
 }
 
 function Backups({ backups }: { backups: PlatformBackup[] }) {
-  if (backups.length === 0) return <p className="px-5 py-3 text-sm">Aucune base n’est sauvegardée.</p>;
+  if (backups.length === 0) return <p className="px-5 py-3 text-sm">Aucune sauvegarde n’est prévue.</p>;
   return backups.map((backup) => {
     const { database, tone, label } = describeBackup(backup);
     return (
       <div key={`${backup.namespace}/${backup.name}`} className={line}>
         <span className="min-w-0 [overflow-wrap:anywhere]">
-          Sauvegarde <span className={muted}>· {database}</span>
+          {database}
         </span>
         <StatusText tone={tone}>{label}</StatusText>
       </div>
