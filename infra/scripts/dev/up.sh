@@ -51,7 +51,7 @@ printf ' - %s\n' "${IMAGES[@]}"
 for image in "${IMAGES[@]}"; do
   docker image inspect "$image" >/dev/null 2>&1 || docker pull "$image"
 done
-k3d image import --cluster "$CLUSTER" "${IMAGES[@]}"
+bash infra/scripts/dev/import-images.sh "$CLUSTER" "${IMAGES[@]}"
 
 echo "==> Creating missing secrets"
 for project in platform-shared platform-dashboard platform-builds; do

@@ -111,6 +111,7 @@ bash infra/scripts/ci/check-kustomize-builds.sh
 # Cluster and environment selection
 python3 infra/scripts/ci/test_cluster_selection.py
 python3 infra/scripts/ci/test_environments.py
+python3 infra/scripts/ci/test_import_images.py
 
 # Shell syntax checks
 bash -n infra/scripts/deploy/apply-project.sh
