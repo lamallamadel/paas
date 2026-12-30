@@ -23,7 +23,7 @@ Un élément listé dans une phase ne signifie pas automatiquement qu’il est d
   - Prometheus
   - Grafana
   - Loki
-  - Promtail
+  - Alloy
 - workloads :
   - `project-pilot`
   - `project-ghost-registry`

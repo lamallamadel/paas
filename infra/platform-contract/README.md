@@ -358,7 +358,7 @@ Règles vérifiées par les validateurs :
 
 # Sécurité des pods
 
-Chaque namespace généré porte `pod-security.kubernetes.io/enforce: baseline` : Kubernetes y refuse les pods privilégiés, `hostPath`, `hostNetwork` et `hostPort`. Seul `platform-observability` reste en `privileged`, car Promtail lit les logs des nœuds.
+Chaque namespace généré porte `pod-security.kubernetes.io/enforce: baseline` : Kubernetes y refuse les pods privilégiés, `hostPath`, `hostNetwork` et `hostPort`. Seul `platform-observability` reste en `privileged`, car Alloy lit les logs des nœuds.
 
 ---
 

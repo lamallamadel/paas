@@ -40,11 +40,11 @@ Statut : implémenté
 Profil : shared
 Rôle :
 - namespace mutualisé pour la couche d'observabilité
-- héberge `Prometheus`, `Grafana`, `Loki`, `Promtail`
+- héberge `Prometheus`, `Grafana`, `Loki`, `Alloy`
 
 Observation :
 - foundation namespace/quota/limits/networkpolicy matérialisée
-- workloads matérialisés : Prometheus (deployment/pvc/service/configmap), Grafana (deployment/pvc/service/configmap/secret), Loki (deployment/pvc/service/configmap/networkpolicy), Promtail (daemonset/configmap/rbac/networkpolicies)
+- workloads matérialisés : Prometheus (deployment/pvc/service/configmap), Grafana (deployment/pvc/service/configmap/secret), Loki (deployment/pvc/service/configmap/networkpolicy), Alloy (daemonset/configmap/rbac/networkpolicies)
 
 ### `platform-dashboard`
 Statut : implémenté

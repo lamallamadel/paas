@@ -73,10 +73,10 @@ Il permet de distinguer clairement :
 | auth service | implemented | Keycloak matérialisé dans `platform-shared` |
 | event bus | implemented | NATS matérialisé dans `platform-shared` |
 | platform-observability foundation | implemented | namespace/quota/limits/networkpolicy matérialisés |
-| Prometheus | implemented | Prometheus déployé dans `platform-observability` |
-| Grafana | implemented | Grafana déployé dans `platform-observability` avec datasources Prometheus et Loki |
-| Loki | implemented | Loki déployé dans `platform-observability` avec ingestion logs via Promtail |
-| Promtail | implemented | Promtail DaemonSet avec `kubernetes_sd_configs`, labels namespace/pod/container/node et envoi vers Loki |
+| Prometheus | implemented | Prometheus lit la consommation des conteneurs auprès du kubelet de chaque nœud |
+| Grafana | implemented | Grafana déployé dans `platform-observability` avec datasources Prometheus et Loki, en dev seulement |
+| Loki | implemented | Loki déployé dans `platform-observability` avec ingestion logs via Alloy |
+| Alloy | implemented | Alloy en DaemonSet, successeur de Promtail, labels namespace/pod/container/node et envoi vers Loki |
 | backup system | implemented | scripts PostgreSQL présents, lancés à la main |
 | restore testing | implemented | restore PostgreSQL vérifié en base temporaire |
 
@@ -95,7 +95,7 @@ Il permet de distinguer clairement :
 | runtime app template | partial | standard minimal désormais matérialisé dans `_template` et appliqué sur les workloads projet principaux ; convergence restante sur les workloads restants |
 | health probes standard | partial | probes déjà présentes sur les workloads projet principaux et plusieurs shared services ; convergence restante sur le reste |
 | pod security context | partial | profil minimal matérialisé dans `_template` et appliqué sur les workloads projet principaux ; reste à étendre au reste de la plateforme |
-| Pod Security Admission | implemented | labels des namespaces | niveau `baseline` partout, sauf `platform-observability` (`privileged`, pour Promtail) et `infisical-system` (non défini) |
+| Pod Security Admission | implemented | labels des namespaces | niveau `baseline` partout, sauf `platform-observability` (`privileged`, pour Alloy) et `infisical-system` (non défini) |
 | pod resource policies | partial | requests / limits déjà présentes sur les workloads projet principaux et plusieurs shared services ; reste à compléter sur certains workloads |
 | minimal alerting | planned | alertes minimales crash pods / restart loop / indisponibilité |
 | secret drift detection | planned | vérifier la synchronisation Infisical -> cluster |

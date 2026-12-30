@@ -8,6 +8,9 @@ resources:
   - networkpolicy-deny-all.yaml
   - networkpolicy-allow-dns.yaml
   - networkpolicy-allow-queries.yaml
+  - networkpolicy-allow-kube-api.yaml
+  - prometheus/rbac.yaml
+  - prometheus/networkpolicy-allow-kubelets.yaml
   - prometheus/configmap.yaml
   - prometheus/pvc.yaml
   - prometheus/service.yaml
@@ -21,11 +24,10 @@ resources:
   - loki/pvc.yaml
   - loki/service.yaml
   - loki/deployment.yaml
-  - loki/networkpolicy-allow-promtail.yaml
-  - promtail/configmap.yaml
-  - promtail/serviceaccount.yaml
-  - promtail/clusterrole.yaml
-  - promtail/clusterrolebinding.yaml
-  - promtail/networkpolicy-allow-kube-api.yaml
-  - promtail/networkpolicy-allow-loki.yaml
-  - promtail/daemonset.yaml
+  - loki/networkpolicy-allow-alloy.yaml
+  - alloy/configmap.yaml
+  - alloy/serviceaccount.yaml
+  - alloy/clusterrole.yaml
+  - alloy/clusterrolebinding.yaml
+  - alloy/networkpolicy-allow-loki.yaml
+  - alloy/daemonset.yaml

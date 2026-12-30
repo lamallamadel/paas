@@ -10,11 +10,36 @@ metadata:
 data:
   prometheus.yml: |
     global:
-      scrape_interval: 15s
-      evaluation_interval: 15s
+      scrape_interval: 30s
+      evaluation_interval: 30s
 
     scrape_configs:
       - job_name: prometheus
         static_configs:
           - targets:
               - 127.0.0.1:9090
+
+      # CPU, memory and network of every container, measured by the kubelet of its node.
+      - job_name: containers
+        scheme: https
+        metrics_path: /metrics/cadvisor
+        authorization:
+          credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+        tls_config:
+          ca_file: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+        kubernetes_sd_configs:
+          - role: node
+        metric_relabel_configs:
+          # Only what the dashboard shows: the rest would fill the disk.
+          - action: keep
+            source_labels: [__name__]
+            regex: container_cpu_usage_seconds_total|container_memory_working_set_bytes|container_network_(receive|transmit)_bytes_total
+          - action: drop
+            source_labels: [pod]
+            regex: ""
+          # The total of a pod repeats its containers.
+          - action: drop
+            source_labels: [__name__, container]
+            regex: container_(cpu_usage_seconds_total|memory_working_set_bytes);
+          - action: labeldrop
+            regex: name|image

@@ -17,7 +17,7 @@ PLATFORM = ROOT / "infra" / "scripts" / "platform"
 EXAMPLES = ROOT / "infra" / "platform-contract" / "examples"
 LABEL = "pod-security.kubernetes.io/enforce"
 
-# Promtail reads the logs of the nodes, which baseline forbids.
+# Alloy reads the logs of the nodes, which baseline forbids.
 PRIVILEGED = {"platform-observability"}
 # Runs an operator that is not in this repository.
 UNKNOWN = {"infisical-system"}

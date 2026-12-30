@@ -1,24 +1,19 @@
+# The kubelet of each node measures its containers.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: promtail-allow-kube-api
+  name: prometheus-allow-kubelets
   namespace: platform-observability
 spec:
   podSelector:
     matchLabels:
-      app.kubernetes.io/name: promtail
+      app.kubernetes.io/name: prometheus
   policyTypes:
     - Egress
   egress:
     - to:
         - ipBlock:
-            cidr: 10.43.0.1/32
-      ports:
-        - protocol: TCP
-          port: 443
-    - to:
-        - ipBlock:
             cidr: 172.28.0.0/24
       ports:
         - protocol: TCP
-          port: 6443
+          port: 10250

@@ -81,6 +81,7 @@ jobs:
           python control-plane/tests/test_import_project.py
           python control-plane/tests/test_embedded_apps.py
           python infra/scripts/ci/test_pod_security.py
+          python infra/scripts/ci/test_observability.py
 
       - name: Smoke control-plane contract validation
         run: bash control-plane/tests/smoke-contract-validation.sh

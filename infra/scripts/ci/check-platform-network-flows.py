@@ -22,7 +22,7 @@ AUTH = ("platform-shared", "auth")
 PROMETHEUS = ("platform-observability", "prometheus")
 LOKI = ("platform-observability", "loki")
 GRAFANA = ("platform-observability", "grafana")
-PROMTAIL = ("platform-observability", "promtail")
+ALLOY = ("platform-observability", "alloy")
 TRAEFIK = ("kube-system", "traefik")
 TENANT = ("project-example", "example")
 # Pods of the image builds, which run code of the projects.
@@ -37,13 +37,18 @@ REQUIRED = [
     (CONTROL_PLANE, POSTGRES, 5432),
     (CONTROL_PLANE, PROMETHEUS, 9090),
     (WORKER, POSTGRES, 5432),
-    (GRAFANA, PROMETHEUS, 9090),
-    (GRAFANA, LOKI, 3100),
-    (PROMTAIL, LOKI, 3100),
+    (ALLOY, LOKI, 3100),
     (BUILD, "140.82.121.3", 443),
     (BUILD, "151.101.2.132", 80),
 ]
+# Grafana runs in dev only: the dashboard is the interface of the staging.
+REQUIRED_DEV = [
+    (GRAFANA, PROMETHEUS, 9090),
+    (GRAFANA, LOKI, 3100),
+]
 FORBIDDEN = [
+    (ALLOY, PROMETHEUS, 9090),
+    (TENANT, ALLOY, 12345),
     (TENANT, CONTROL_PLANE, 8787),
     (TRAEFIK, CONTROL_PLANE, 8787),
     (TENANT, POSTGRES, 5432),
@@ -62,8 +67,10 @@ FORBIDDEN = [
 def api_flows(address):
     # Service IP, then the address behind it: policies may be evaluated after DNAT.
     api = (("10.43.0.1", 443), (address, 6443))
-    return ([(src, ip, port) for src in (CONTROL_PLANE, WORKER, PROMTAIL) for ip, port in api],
-            [(src, ip, port) for src in (DASHBOARD, BUILD) for ip, port in api if (src, port) != (DASHBOARD, 443)])
+    return ([(src, ip, port) for src in (CONTROL_PLANE, WORKER, ALLOY, PROMETHEUS) for ip, port in api]
+            + [(PROMETHEUS, address, 10250)],
+            [(src, ip, port) for src in (DASHBOARD, BUILD) for ip, port in api if (src, port) != (DASHBOARD, 443)]
+            + [(src, address, 10250) for src in (ALLOY, LOKI, BUILD)])
 
 
 def load(root):
@@ -138,7 +145,8 @@ def check(environment, root):
     policies, workloads = load(root)
     address = yaml.safe_load((ROOT / f"infra/environments/{environment}.yaml").read_text())["kubeApiAddress"]
     api_required, api_forbidden = api_flows(address)
-    required, forbidden = REQUIRED + api_required, FORBIDDEN + api_forbidden
+    required = REQUIRED + api_required + (REQUIRED_DEV if environment == "dev" else [])
+    forbidden = FORBIDDEN + api_forbidden
 
     def labels(endpoint):
         if endpoint in workloads:

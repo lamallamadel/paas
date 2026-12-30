@@ -12,8 +12,58 @@ labels:
 patches:
   - target:
       kind: NetworkPolicy
-      name: promtail-allow-kube-api
+      name: allow-kube-api
     patch: |
       - op: replace
         path: /spec/egress/1/to/0/ipBlock/cidr
         value: 10.30.0.10/32
+  - target:
+      kind: NetworkPolicy
+      name: prometheus-allow-kubelets
+    patch: |
+      - op: replace
+        path: /spec/egress/0/to/0/ipBlock/cidr
+        value: 10.30.0.0/24
+  # The dashboard shows the metrics and the logs: no second interface to protect.
+  - patch: |
+      $patch: delete
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: grafana-datasources
+        namespace: platform-observability
+  - patch: |
+      $patch: delete
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: grafana-admin-secret
+        namespace: platform-observability
+  - patch: |
+      $patch: delete
+      apiVersion: v1
+      kind: PersistentVolumeClaim
+      metadata:
+        name: grafana-data
+        namespace: platform-observability
+  - patch: |
+      $patch: delete
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: grafana
+        namespace: platform-observability
+  - patch: |
+      $patch: delete
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: grafana
+        namespace: platform-observability
+  - patch: |
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: grafana-allow-datasources
+        namespace: platform-observability

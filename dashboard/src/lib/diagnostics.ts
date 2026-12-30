@@ -11,7 +11,7 @@ export function podPattern(app: string): string {
   return `${app}-[a-z0-9]+-[a-z0-9]{5}`;
 }
 
-// Matched on the text, because Promtail sets no level label and many apps do not log JSON.
+// Matched on the text, because Alloy sets no level label and many apps do not log JSON.
 const LEVEL_WORDS: Record<string, string> = {
   error: "error|fatal|panic|critical",
   warn: "warn|warning",

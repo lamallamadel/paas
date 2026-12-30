@@ -15,6 +15,8 @@ data:
       http_listen_port: 3100
 
     common:
+      # A single Loki only talks to itself.
+      instance_addr: 127.0.0.1
       path_prefix: /loki
       replication_factor: 1
       ring:
@@ -41,9 +43,16 @@ data:
     limits_config:
       allow_structured_metadata: false
       volume_enabled: true
+      # The longest range that the dashboard offers.
+      retention_period: 168h
+      # One app that logs in a loop must not fill the disk that it shares with the databases.
+      ingestion_rate_mb: 1
+      per_stream_rate_limit: 512KB
 
     compactor:
       working_directory: /loki/compactor
+      retention_enabled: true
+      delete_request_store: filesystem
 
-    ruler:
-      enable_api: true
+    analytics:
+      reporting_enabled: false
