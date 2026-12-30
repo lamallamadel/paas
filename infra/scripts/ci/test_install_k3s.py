@@ -69,7 +69,21 @@ class InstallK3s(unittest.TestCase):
 
     def test_agent(self):
         self.assertEqual(self.config("worker-1"), {"node-name": "worker-1", "node-ip": "10.30.0.11", "token": TOKEN,
-                                                   "server": "https://10.30.0.10:6443"})
+                                                   "resolv-conf": "/etc/rancher/k3s/resolv.conf", "server": "https://10.30.0.10:6443"})
+
+    def test_resolvers(self):
+        # The private network of OVHcloud announces resolvers that refuse every question.
+        self.assertEqual(self.config("server-1")["resolv-conf"], "/etc/rancher/k3s/resolv.conf")
+        _, files, _ = self.run_script()
+        scripts = [text for name, text in files.items() if name.endswith(".in")]
+        self.assertEqual(len(scripts), 2)
+        for script in scripts:
+            written = re.search(r"^RESOLVERS='([^']+)'$", script, re.M).group(1).splitlines()
+            self.assertGreaterEqual(len(written), 2)
+            for line in written:
+                self.assertRegex(line, r"^nameserver \d+\.\d+\.\d+\.\d+$")
+                self.assertNotIn(" 10.", line)
+            self.assertLess(script.find("> /etc/rancher/k3s/resolv.conf"), script.find("INSTALL_K3S_VERSION="))
 
     def test_same_version_as_the_tested_one(self):
         image = yaml.safe_load((ROOT / "infra/scripts/dev/k3d.yaml").read_text())["image"].split(":")[1]

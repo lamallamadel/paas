@@ -13,6 +13,9 @@ usage() { echo "usage: install-k3s.sh <cluster.json> [--print-config <node>]" >&
 cd "$(dirname "${BASH_SOURCE[0]}")/../../.."
 # The same version as infra/scripts/dev/k3d.yaml, where the platform is tested.
 K3S_VERSION=v1.35.2+k3s1
+# The resolver of OVHcloud and a public one. The private network also announces two of its own
+# to the servers, which refuse every question: pods would fail to find names at random.
+RESOLVERS=$'nameserver 213.186.33.99\nnameserver 1.1.1.1'
 
 CLUSTER="${1:-}"
 [[ -f "$CLUSTER" ]] || usage
@@ -40,6 +43,7 @@ config() { # name, role, address
 node-name: $1
 node-ip: $3
 token: $K3S_TOKEN
+resolv-conf: /etc/rancher/k3s/resolv.conf
 YAML
   if [[ "$2" == server ]]; then
     cat <<YAML
@@ -71,6 +75,7 @@ set -euo pipefail
 VOLUME='$4' ROLE='$2' K3S_VERSION='$K3S_VERSION'
 ADDRESS='$3'
 CONFIG='$(config "$1" "$2" "$3")'
+RESOLVERS='$RESOLVERS'
 SH
   cat <<'SH'
 # K3s must not listen on a server that is open to everyone.
@@ -113,6 +118,8 @@ mkdir -p /etc/rancher/k3s /var/lib/rancher/node-identity
 [[ -e /etc/rancher/node ]] || ln -s /var/lib/rancher/node-identity /etc/rancher/node
 changed=false
 printf '%s\n' "$CONFIG" | cmp -s - /etc/rancher/k3s/config.yaml || changed=true
+printf '%s\n' "$RESOLVERS" | cmp -s - /etc/rancher/k3s/resolv.conf || changed=true
+printf '%s\n' "$RESOLVERS" > /etc/rancher/k3s/resolv.conf
 (umask 077; printf '%s\n' "$CONFIG" > /etc/rancher/k3s/config.yaml)
 
 installer="$(mktemp)"

@@ -47,6 +47,9 @@ export KUBECONFIG=$PWD/.kube/paas-staging.yaml
 
 Le script peut être relancé. Les données sont sur un disque séparé, qu'il ne formate que s'il est vide.
 
+Il fixe aussi les résolveurs DNS des pods : ceux que le réseau privé d'OVHcloud annonce refusent toutes les demandes.
+Après un changement de résolveurs, relancer CoreDNS : `kubectl -n kube-system rollout restart deploy/coredns`.
+
 ## 3. Saisir les secrets
 
 `terraform output -json infisical` donne les valeurs du stockage, sous leur nom dans Infisical (environnement
