@@ -36,6 +36,12 @@ variable "admin_cidrs" {
   }
 }
 
+variable "security_groups" {
+  description = "Also filter in the network of OVHcloud. Turn off when the project has a quota of 0 groups."
+  type        = bool
+  default     = true
+}
+
 variable "ssh_public_key" {
   description = "Public key of the operator."
   type        = string

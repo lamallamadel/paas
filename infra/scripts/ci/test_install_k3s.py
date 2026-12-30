@@ -88,6 +88,9 @@ class InstallK3s(unittest.TestCase):
             self.assertEqual(subprocess.run(["bash", "-n"], input=script, text=True).returncode, 0)
             # Otherwise pods talk through the public side, which the firewall closes.
             self.assertIn("flannel-iface", script)
+            # Refused before K3s listens on a server that is open to everyone.
+            self.assertLess(0, script.find("nft list table inet paas_firewall"))
+            self.assertLess(script.find("nft list table inet paas_firewall"), script.find("INSTALL_K3S_VERSION="))
         self.assertEqual((mode, kubeconfig.strip()), (0o600, "server: https://203.0.113.10:6443"))
         self.assertTrue([c for c in calls if "paas-environment" in c and "name=staging" in c])
 

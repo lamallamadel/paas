@@ -1,0 +1,46 @@
+#cloud-boothook
+#!/bin/sh
+# Closes the server before ssh starts, at its first boot. Then systemd loads the same rules,
+# before the network. See docs/operations/STAGING.md to change them.
+set -eu
+if [ ! -e /etc/systemd/system/paas-firewall.service ]; then
+  cat > /etc/paas-firewall.nft <<'NFT'
+table inet paas_firewall
+delete table inet paas_firewall
+table inet paas_firewall {
+  chain incoming {
+    # Before the redirections of K3s, which would hide the port that was asked.
+    type filter hook prerouting priority mangle; policy drop;
+    ct state established,related accept
+    iifname { "lo", "cni0", "flannel.1" } accept
+    # The other servers, unless the address is forged on the public side.
+    ip saddr ${private_cidr} fib saddr . iif oif exists accept
+    udp sport 67 udp dport 68 accept
+    meta l4proto ipv6-icmp accept
+%{ if server ~}
+    meta nfproto ipv4 tcp dport { 80, 443 } accept
+    ip saddr { ${join(", ", admin_cidrs)} } tcp dport { 22, 6443 } accept
+%{ endif ~}
+  }
+}
+NFT
+  cat > /etc/systemd/system/paas-firewall.service <<'UNIT'
+[Unit]
+Description=Firewall of the PaaS servers
+DefaultDependencies=no
+After=local-fs.target
+Before=network-pre.target shutdown.target
+Wants=network-pre.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/paas-firewall.nft
+
+[Install]
+WantedBy=sysinit.target
+UNIT
+  systemctl enable paas-firewall
+fi
+/usr/sbin/nft -f /etc/paas-firewall.nft

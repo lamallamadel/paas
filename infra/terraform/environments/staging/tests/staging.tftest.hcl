@@ -44,6 +44,38 @@ run "staging" {
   }
 }
 
+run "every_server_has_its_own_firewall" {
+  command = plan
+
+  assert {
+    condition = alltrue([for name, node in openstack_compute_instance_v2.node :
+    strcontains(node.user_data, "paas_firewall") && strcontains(node.user_data, "203.0.113.7/32") == (name == "server-1")])
+    error_message = "Only the entry server is open, to the administrators."
+  }
+  assert {
+    condition     = length(openstack_networking_secgroup_v2.public) == 2 && length(openstack_networking_secgroup_v2.private) == 1
+    error_message = "The groups of OVHcloud are used unless told otherwise."
+  }
+}
+
+run "works_without_security_groups" {
+  command = plan
+  variables {
+    security_groups = false
+  }
+
+  assert {
+    condition = (length(openstack_networking_secgroup_v2.public) + length(openstack_networking_secgroup_v2.private)
+      + length(openstack_networking_secgroup_rule_v2.web) + length(openstack_networking_secgroup_rule_v2.admin)
+    + length(openstack_networking_secgroup_rule_v2.between_nodes)) == 0
+    error_message = "OVHcloud refuses every group when the quota is 0."
+  }
+  assert {
+    condition     = alltrue([for node in openstack_compute_instance_v2.node : strcontains(node.user_data, "paas_firewall")])
+    error_message = "Nothing else protects the servers."
+  }
+}
+
 run "secrets_have_the_names_of_the_catalog" {
   command = apply # simulated too
 

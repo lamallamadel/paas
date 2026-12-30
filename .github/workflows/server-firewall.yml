@@ -1,0 +1,32 @@
+name: server-firewall
+
+# The firewall that the staging servers carry, in front of a real K3s.
+on:
+  pull_request:
+    paths:
+      - "infra/terraform/environments/staging/firewall.sh.tftpl"
+      - "infra/scripts/bootstrap/install-k3s.sh"
+      - "infra/scripts/ci/check-firewall-k3s.sh"
+      - "infra/scripts/ci/test_host_firewall.py"
+      - ".github/workflows/server-firewall.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  k3s:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.14.7
+          terraform_wrapper: false
+
+      - name: Check the firewall in front of K3s
+        run: bash infra/scripts/ci/check-firewall-k3s.sh
