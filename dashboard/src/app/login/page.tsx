@@ -1,7 +1,7 @@
 "use client";
 
 import { signIn } from "next-auth/react";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 
 /* Same design as the Keycloak theme: infra/platform-auth/themes/platform-default/login/login.ftl */
 
@@ -58,7 +58,15 @@ function safeCallbackUrl(value: string | null): string {
   return "/";
 }
 
+const noSubscription = () => () => {};
+
+/** False in the HTML sent by the server, true once the page can react to a click. */
+function useReady() {
+  return useSyncExternalStore(noSubscription, () => true, () => false);
+}
+
 export default function LoginPage() {
+  const ready = useReady();
   const [loading, setLoading] = useState(false);
 
   async function handleLogin() {
@@ -89,9 +97,10 @@ export default function LoginPage() {
 
           <button
             type="button"
+            aria-busy={loading}
             onClick={handleLogin}
-            disabled={loading}
-            className="min-h-12 w-full cursor-pointer rounded-lg bg-[var(--color-primary)] px-4 text-[15px] font-semibold text-[var(--color-text-inverse)] transition-colors hover:bg-[var(--color-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary-hover)] disabled:cursor-default disabled:opacity-60"
+            disabled={!ready || loading}
+            className="min-h-12 w-full cursor-pointer rounded-lg bg-[var(--color-primary)] px-4 text-[15px] font-semibold text-[var(--color-text-inverse)] transition-colors hover:bg-[var(--color-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-primary-hover)] disabled:cursor-default aria-busy:opacity-60"
           >
             {loading ? "Redirection…" : "Se connecter"}
           </button>

@@ -129,6 +129,9 @@ jobs:
       - name: Check the installation of K3s
         run: python infra/scripts/ci/test_install_k3s.py
 
+      - name: Check the copy of images to the dev cluster
+        run: python infra/scripts/ci/test_import_images.py
+
       - name: Set up Terraform
         uses: hashicorp/setup-terraform@v3
         with:

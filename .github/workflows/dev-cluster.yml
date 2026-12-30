@@ -8,6 +8,15 @@ on:
       - "control-plane/**"
       - "dashboard/**"
       - ".github/workflows/dev-cluster.yml"
+      - ".github/dev-cluster-images.hcl"
+      # Never used by this trial, and checked elsewhere: server-firewall, aether-cluster, repo-validation.
+      - "!infra/terraform/**"
+      - "!infra/scripts/bootstrap/install-k3s.sh"
+      - "!infra/scripts/ci/check-firewall-k3s.sh"
+      - "!infra/scripts/ci/check-aether-cluster.sh"
+      - "!infra/scripts/ci/test_*.py"
+      - "!infra/platform-contract/staging/**"
+      - "!**/*.md"
   workflow_dispatch:
 
 permissions:
@@ -37,7 +46,8 @@ jobs:
       - name: Install tools
         run: |
           # Kubernetes evicts pods when the disk is almost full, as it is on a new runner.
-          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          # The space is only needed later: do not wait for it.
+          nohup sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc >/dev/null 2>&1 &
           curl -fsSL -o /tmp/k3d "https://github.com/k3d-io/k3d/releases/download/${K3D_VERSION}/k3d-linux-amd64"
           echo "${K3D_SHA256}  /tmp/k3d" | sha256sum --check
           sudo install /tmp/k3d /usr/local/bin/k3d
@@ -51,16 +61,23 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build images and prepare the browser
-        run: |
-          docker build --progress=plain -t ghcr.io/lamallamadel/paas-dashboard:dev dashboard & dashboard=$!
-          docker build --progress=plain -t ghcr.io/lamallamadel/paas-control-plane:dev control-plane & control_plane=$!
-          (cd dashboard && npm ci --no-audit --no-fund && npx playwright install --with-deps chromium) & browser=$!
-          docker build --progress=plain -t ghcr.io/lamallamadel/paas-backup:dev infra/images/backup
-          wait "$dashboard"; wait "$control_plane"; wait "$browser"
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
 
+      - name: Build images
+        uses: docker/bake-action@v7
+        with:
+          source: .
+          files: .github/dev-cluster-images.hcl
+          load: true
+          provenance: false
+
+      # The browser is prepared meanwhile. The runner already has the libraries that it needs.
       - name: Start the cluster and deploy the platform
-        run: bash infra/scripts/dev/up.sh
+        run: |
+          (cd dashboard && npm ci --no-audit --no-fund && npx playwright install --only-shell chromium) > /tmp/browser.log 2>&1 & browser=$!
+          bash infra/scripts/dev/up.sh
+          wait "$browser" || { cat /tmp/browser.log; exit 1; }
 
       - name: Log in, create apps, delete one
         run: |
