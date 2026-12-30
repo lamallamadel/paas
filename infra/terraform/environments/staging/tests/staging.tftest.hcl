@@ -35,11 +35,11 @@ run "staging" {
     error_message = "The cluster must not read nor delete backups."
   }
   assert {
-    condition     = ovh_cloud_storage_object_bucket.bucket["backups"].object_lock.retention_days == 14 && ovh_cloud_storage_object_bucket.bucket["backups"].region == "SBG"
+    condition     = ovh_cloud_project_storage.bucket["backups"].object_lock.rule == { mode = "compliance", period = "P2W" } && ovh_cloud_project_storage.bucket["backups"].region_name == "SBG"
     error_message = "Backups are locked, in another region."
   }
   assert {
-    condition     = ovh_cloud_storage_object_bucket.bucket["project-acme"].name == "paas-vercite-ai-acme" && upper(yamldecode(file("../../../environments/staging.yaml")).s3Region) == ovh_cloud_storage_object_bucket.bucket["project-acme"].region
+    condition     = ovh_cloud_project_storage.bucket["project-acme"].name == "paas-vercite-ai-acme" && upper(yamldecode(file("../../../environments/staging.yaml")).s3Region) == ovh_cloud_project_storage.bucket["project-acme"].region_name
     error_message = "The platform tells apps another bucket."
   }
 }

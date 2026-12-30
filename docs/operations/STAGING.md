@@ -8,7 +8,7 @@ le code est testé hors ligne, et l'installation de K3s, les certificats et les 
 | À préparer | Pourquoi |
 |---|---|
 | Un projet Public Cloud, et ses prix du jour | les serveurs sont facturés dès leur création |
-| Clés API OVHcloud (`OVH_*`) et fichier `openrc` d'un utilisateur OpenStack (`OS_*`) | Terraform |
+| Clés API OVHcloud (`OVH_*`), avec GET, POST, PUT et DELETE sur `/cloud/project/*`, et fichier `openrc` d'un utilisateur OpenStack (`OS_*`) | Terraform |
 | Un bucket privé et versionné, avec ses clés S3 | état de Terraform, qui contient des secrets |
 | Une clé SSH et votre adresse IP publique | seules adresses admises sur les ports 22 et 6443 |
 | Une clé `age` (`docs/data/BACKUP-POLICY.md`) et un `K3S_TOKEN` (`openssl rand -hex 32`) | **à garder à deux endroits hors du cluster** : sans eux, aucune restauration |
