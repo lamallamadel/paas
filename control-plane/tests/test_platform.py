@@ -158,6 +158,14 @@ class Restart(unittest.TestCase):
                 with self.subTest(manifest=str(path.relative_to(ROOT))):
                     self.assertEqual((spec.get("strategy") or {}).get("type"), "Recreate")
 
+    def test_the_control_plane_may_read_the_consumption_of_the_pods(self):
+        import yaml
+
+        role = yaml.safe_load((ROOT / "infra/k3s/projects/platform-dashboard/clusterrole.yaml").read_text())
+        rules = [r for r in role["rules"] if "metrics.k8s.io" in r["apiGroups"]]
+        # Reading only: "kubectl top" needs nothing more.
+        self.assertEqual([(r["resources"], sorted(r["verbs"])) for r in rules], [(["pods"], ["get", "list"])])
+
 
 if __name__ == "__main__":
     unittest.main()
