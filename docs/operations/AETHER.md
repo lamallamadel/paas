@@ -27,7 +27,7 @@ Créer une application OAuth sur GitHub, avec l'adresse de retour
 | `AETHER_TOKEN_KEY` | `openssl rand -base64 32`. **À garder aussi hors du cluster** : il protège des données sauvegardées |
 | `AETHER_GITHUB_CLIENT_ID`, `AETHER_GITHUB_CLIENT_SECRET` | application OAuth de l'étape 2 |
 | `AETHER_API_KEYS` | comptes de la passerelle `/v1`, en JSON sur une ligne (`README.md` d'`aether-api`) ; `[]` pour n'en ouvrir aucun |
-| `ANTHROPIC_API_KEY` | fournisseur d'IA ; ajouter les autres de la même façon |
+| `CEREBRAS_API_KEY` | fournisseur d'IA choisi par `LLM_PROVIDER` dans le contrat ; ajouter les autres de la même façon |
 
 ```bash
 export KUBECONFIG=$PWD/.kube/paas-staging.yaml PAAS_ENV=staging
@@ -35,7 +35,7 @@ kubectl create namespace project-aether
 bash infra/scripts/secrets/sync-infisical-secret.sh project-aether aether-server-secret \
   AETHER_ALLOWED_LOGINS=AETHER_ALLOWED_LOGINS AETHER_SERVICE_TOKEN=AETHER_SERVICE_TOKEN AETHER_TOKEN_KEY=AETHER_TOKEN_KEY \
   AETHER_GITHUB_CLIENT_ID=AETHER_GITHUB_CLIENT_ID AETHER_GITHUB_CLIENT_SECRET=AETHER_GITHUB_CLIENT_SECRET \
-  ANTHROPIC_API_KEY=ANTHROPIC_API_KEY
+  CEREBRAS_API_KEY=CEREBRAS_API_KEY
 bash infra/scripts/secrets/sync-infisical-secret.sh project-aether aether-api-secret \
   AETHER_SERVICE_TOKEN=AETHER_SERVICE_TOKEN AETHER_API_KEYS=AETHER_API_KEYS
 ```
