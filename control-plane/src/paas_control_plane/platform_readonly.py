@@ -181,22 +181,23 @@ def _backup_payload(cronjob: dict[str, Any]) -> dict[str, Any]:
 
 
 def platform_database_json(root: Path) -> dict[str, Any]:
-    payload = _shared_component_json(
+    return _shared_component_json(
         root,
         component="postgres",
         service_name="postgres",
         label_name="postgres",
     )
+
+
+def platform_backups_json(root: Path) -> dict[str, Any]:
+    """The nightly copies of the databases and of the files of the apps."""
     raw, error = try_kubectl_json(
         root, ["get", "cronjobs", "-A", "-l", "app.kubernetes.io/component=backup", "-o", "json"])
     if raw is None:
-        payload["backups"] = None
-        payload.setdefault("warnings", []).append(f"backups: {error}")
-        return payload
-    payload["backups"] = [_backup_payload(item) for item in raw.get("items") or []]
-    if payload["status"] == "ok" and (not payload["backups"] or any(b["state"] == "late" for b in payload["backups"])):
-        payload["status"] = "warn"
-    return payload
+        return {"component": "backups", "status": "unknown", "backups": None, "warnings": [f"backups: {error}"]}
+    backups = [_backup_payload(item) for item in raw.get("items") or []]
+    healthy = backups and all(backup["state"] != "late" for backup in backups)
+    return {"component": "backups", "status": "ok" if healthy else "warn", "backups": backups}
 
 
 def platform_cache_json(root: Path) -> dict[str, Any]:
@@ -320,4 +321,6 @@ def platform_module_json(root: Path, module: str) -> dict[str, Any]:
         return platform_edge_json(root)
     if module == "observability":
         return platform_observability_json(root)
+    if module == "backups":
+        return platform_backups_json(root)
     raise ValueError(f"unsupported platform module: {module}")

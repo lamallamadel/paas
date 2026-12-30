@@ -38,7 +38,7 @@ export type PlatformModule = {
   pods?: PlatformPod[];
   pvc?: Array<{ name: string; status: string; storage: string | null }>;
   routes?: PlatformRoute[];
-  /** null when the cluster did not tell. Only for the databases. */
+  /** null when the cluster did not tell. Only for the backups. */
   backups?: PlatformBackup[] | null;
   warnings?: string[];
 };
@@ -50,9 +50,24 @@ export const PLATFORM_MODULES = [
   { name: "messaging", label: "Messagerie", description: "NATS de la plateforme" },
   { name: "edge", label: "Entrée réseau", description: "Traefik, qui dirige les visiteurs vers les applications" },
   { name: "observability", label: "Observabilité", description: "Collecte des logs et des mesures" },
+  { name: "backups", label: "Sauvegardes", description: "Copies chiffrées, faites chaque nuit et gardées hors du cluster" },
 ] as const;
 
 export type PlatformModuleName = (typeof PLATFORM_MODULES)[number]["name"];
+
+const STATUS_LABELS: Record<PlatformStatus, string> = { ok: "En ligne", warn: "Dégradé", error: "Indisponible", unknown: "Inconnu" };
+/** Nothing runs between two nights: the backups are not "online". */
+const BACKUP_LABELS: Partial<Record<PlatformStatus, string>> = { ok: "À jour", warn: "À vérifier" };
+
+export function moduleStatusLabel(name: PlatformModuleName, status: PlatformStatus): string {
+  return (name === "backups" && BACKUP_LABELS[status]) || STATUS_LABELS[status];
+}
+
+export function countPlatform(statuses: PlatformStatus[]): Record<PlatformStatus, number> {
+  const counts = { ok: 0, warn: 0, error: 0, unknown: 0 };
+  for (const status of statuses) counts[status] += 1;
+  return counts;
+}
 
 /** Same list as RESTARTABLE_NAMESPACES in the control plane, which has the final say. */
 const RESTARTABLE_NAMESPACES = ["platform-shared", "platform-observability"];

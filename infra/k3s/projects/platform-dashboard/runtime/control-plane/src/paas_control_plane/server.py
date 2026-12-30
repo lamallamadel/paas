@@ -327,7 +327,7 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
 
     def match_platform_readonly_path(self, path: str) -> str | None:
         parts = [part for part in path.split("/") if part]
-        if len(parts) == 3 and parts[0] == "v1" and parts[1] == "platform" and parts[2] in {"database", "cache", "auth", "messaging", "edge", "observability"}:
+        if len(parts) == 3 and parts[0] == "v1" and parts[1] == "platform" and parts[2] in {"database", "cache", "auth", "messaging", "edge", "observability", "backups"}:
             return parts[2]
         return None
 

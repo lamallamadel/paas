@@ -50,6 +50,7 @@ expected = {
     "messaging": "event-bus",
     "edge": "edge",
     "observability": "observability",
+    "backups": "backups",
 }
 
 for module, component in expected.items():

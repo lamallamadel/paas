@@ -164,7 +164,7 @@ class Storage(unittest.TestCase):
 
 
 class Status(unittest.TestCase):
-    def database(self, *cronjobs, error=None):
+    def read(self, module, *cronjobs, error=None):
         pod = {"metadata": {"name": "postgres-1", "namespace": "platform-shared"}, "spec": {"containers": [{}]},
                "status": {"phase": "Running", "containerStatuses": [{"ready": True}]}}
 
@@ -174,7 +174,7 @@ class Status(unittest.TestCase):
             return {"items": [pod] if args[1] == "pods" else []}, None
 
         with mock.patch.object(platform_readonly, "try_kubectl_json", kubectl):
-            return platform_readonly.platform_module_json(ROOT, "database")
+            return platform_readonly.platform_module_json(ROOT, module)
 
     def cronjob(self, *, created, success=None):
         at = lambda hours: (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -186,16 +186,21 @@ class Status(unittest.TestCase):
                                    (self.cronjob(created=90, success=27), "late", "warn"),
                                    (self.cronjob(created=27), "late", "warn"),
                                    (self.cronjob(created=2), "waiting", "ok")):
-            result = self.database(job)
+            result = self.read("backups", job)
             self.assertEqual((result["backups"][0]["state"], result["status"]), (state, status))
             self.assertEqual(result["backups"][0]["namespace"], "project-acme")
 
     def test_no_backup_at_all_is_a_problem(self):
-        self.assertEqual(self.database()["status"], "warn")
+        self.assertEqual(self.read("backups")["status"], "warn")
+
+    def test_a_late_backup_does_not_accuse_the_database(self):
+        result = self.read("database", self.cronjob(created=90, success=27))
+        self.assertEqual(result["status"], "ok")
+        self.assertNotIn("backups", result)
 
     def test_unknown_when_the_cluster_does_not_tell(self):
-        result = self.database(error="Forbidden")
-        self.assertEqual((result["backups"], result["status"]), (None, "ok"))
+        result = self.read("backups", error="Forbidden")
+        self.assertEqual((result["backups"], result["status"]), (None, "unknown"))
         self.assertIn("backups: Forbidden", result["warnings"])
 
 

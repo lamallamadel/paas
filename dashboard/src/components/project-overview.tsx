@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSession } from "next-auth/react";
 import type { LiveDeployment, ProjectInfo } from "@/lib/types";
 import { describeIssue, projectState, readableWarning } from "@/lib/project-health";
+import { canPerformAction } from "@/lib/permissions";
 import { extractOperationSummary, type OperationSummaryInfo } from "@/lib/operation-result";
 import { Details, Issues, PodList, primaryButton, Replicas, row, Section } from "./detail";
 import { OperationSummary } from "./operation-summary";
@@ -10,6 +12,7 @@ import { activeServices, AppRows, ServiceRows } from "./project-resources";
 import { HealthText } from "./status-text";
 
 export function ProjectOverview({ initialProject }: { initialProject: ProjectInfo }) {
+  const { data: session } = useSession();
   const [project, setProject] = useState(initialProject);
   const [deploying, setDeploying] = useState(false);
   const [lastOperation, setLastOperation] = useState<OperationSummaryInfo | null>(null);
@@ -76,14 +79,11 @@ export function ProjectOverview({ initialProject }: { initialProject: ProjectInf
             )}
           </div>
         </div>
-        <button
-          type="button"
-          onClick={deploy}
-          disabled={deploying}
-          className={primaryButton}
-        >
-          {deploying ? "Envoi…" : deployments.length === 0 ? "Déployer" : "Redéployer"}
-        </button>
+        {canPerformAction("project:deploy", session?.roles) && (
+          <button type="button" onClick={deploy} disabled={deploying} className={primaryButton}>
+            {deploying ? "Envoi…" : deployments.length === 0 ? "Déployer" : "Redéployer"}
+          </button>
+        )}
       </div>
 
       <Issues items={issues} />

@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { RefreshCw } from "lucide-react";
+import { Figures } from "@/components/figures";
 import { HealthStrip } from "@/components/health-strip";
 import { NewProjectLink, panel, ProjectList } from "@/components/project-list";
 import { RecentOperations } from "@/components/recent-operations";
-import { sortByUrgency, summarizeProjects } from "@/lib/project-health";
+import { countProjects, sortByUrgency, summarizeProjects } from "@/lib/project-health";
 import { useProjects } from "@/lib/use-projects";
 
 export function HomeDashboardClient() {
@@ -15,6 +16,12 @@ export function HomeDashboardClient() {
     : names
       ? summarizeProjects(projects, names.length).title
       : "Chargement…";
+
+  const loaded = names !== null && projects.length === names.length;
+  const counts = loaded ? countProjects(projects) : null;
+  // Without an answer from the cluster, zero would read as "nothing works".
+  const silent = counts !== null && counts.apps > 0 && counts.unknown === counts.apps;
+  const unknown = counts && counts.unknown > 0 ? `${counts.unknown} dans un état inconnu` : undefined;
 
   return (
     <div className="space-y-10">
@@ -35,6 +42,18 @@ export function HomeDashboardClient() {
           <NewProjectLink />
         </div>
       </div>
+
+      {!error && names?.length !== 0 && (
+        <Figures
+          label="Chiffres clés"
+          items={[
+            { label: "Applications", value: counts && counts.apps, hint: unknown },
+            { label: "En ligne", value: counts && !silent ? counts.running : null, tone: "ok" },
+            { label: "En erreur", value: counts && !silent ? counts.failing : null, tone: "error" },
+            { label: "Services", value: counts && counts.services },
+          ]}
+        />
+      )}
 
       <div className="grid gap-10 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <section aria-labelledby="home-projects" className="min-w-0">

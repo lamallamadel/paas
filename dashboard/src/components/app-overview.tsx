@@ -2,6 +2,7 @@
 
 import { useSession } from "next-auth/react";
 import { ExternalLink } from "lucide-react";
+import { imageRows } from "@/lib/app-images";
 import { appHealth, readableWarning } from "@/lib/project-health";
 import type { AppInfo } from "@/lib/types";
 import { canAccessUiAction } from "@/lib/ui-permissions";
@@ -75,13 +76,10 @@ export function AppOverview({
           <PodList pods={app.live.pods} />
           <Details
             title="Image"
-            rows={[
-              ["Dans le contrat", <code key="contract" className="text-[13px]">{app.image}</code>],
-              [
-                "Dans le cluster",
-                liveImage && liveImage !== app.image && <code key="live" className="text-[13px]">{liveImage}</code>,
-              ],
-            ]}
+            rows={imageRows(app.image, liveImage).map(([label, image]) => [
+              label,
+              <code key={label} className="text-[13px]">{image}</code>,
+            ])}
           />
         </div>
         <div className="grid min-w-0 content-start gap-10 md:grid-cols-2 xl:grid-cols-1">

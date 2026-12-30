@@ -1,19 +1,14 @@
 "use client";
 
-import { PLATFORM_MODULES, type PlatformStatus } from "@/lib/platform";
+import { moduleStatusLabel, PLATFORM_MODULES, type PlatformModuleName, type PlatformStatus } from "@/lib/platform";
 import { usePlatform } from "@/lib/use-platform";
 import { StatusText, type StatusTone } from "./status-text";
 
-const DISPLAY: Record<PlatformStatus, { tone: StatusTone; label: string }> = {
-  ok: { tone: "ok", label: "En ligne" },
-  warn: { tone: "attention", label: "Dégradé" },
-  error: { tone: "error", label: "Indisponible" },
-  unknown: { tone: "unknown", label: "Inconnu" },
-};
+const TONES: Record<PlatformStatus, StatusTone> = { ok: "ok", warn: "attention", error: "error", unknown: "unknown" };
 
-export function PlatformStatusText({ status }: { status?: PlatformStatus }) {
+export function PlatformStatusText({ name, status }: { name: PlatformModuleName; status?: PlatformStatus }) {
   if (!status) return <StatusText tone="unknown">Vérification…</StatusText>;
-  return <StatusText tone={DISPLAY[status].tone}>{DISPLAY[status].label}</StatusText>;
+  return <StatusText tone={TONES[status]}>{moduleStatusLabel(name, status)}</StatusText>;
 }
 
 export function HealthStrip() {
@@ -23,7 +18,7 @@ export function HealthStrip() {
       {PLATFORM_MODULES.map(({ name, label }) => (
         <li key={name} className="flex items-center justify-between gap-4 py-3">
           <span className="text-sm">{label}</span>
-          <PlatformStatusText status={modules[name]?.status} />
+          <PlatformStatusText name={name} status={modules[name]?.status} />
         </li>
       ))}
     </ul>
