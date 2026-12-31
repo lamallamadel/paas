@@ -50,7 +50,7 @@ quand un composant change, corriger ce fichier dans la même pull request.
 |---|---|---|
 | Consommation et logs | ✅ | Prometheus 15 jours, Loki 7 jours, collecte par Alloy |
 | Métriques propres aux applications | ❌ | seuls le CPU et la mémoire des conteneurs sont lus |
-| Alertes | 🟡 | écrites et testées ; actives en staging une fois la clé d’envoi enregistrée (`docs/operations/ALERTS.md`) |
+| Alertes | ✅ | par e-mail, alerte et résolution reçues depuis le staging (`docs/operations/ALERTS.md`) |
 | Sauvegarde des bases et des fichiers | ✅ | chaque nuit, chiffrée, restauration vérifiée |
 | Sauvegarde de l’état du cluster | 🟡 | envoyée chez OVHcloud, restauration jamais essayée |
 | Remplacement du serveur de contrôle | ✅ | fait le 2026-12-31, disque de données conservé |
