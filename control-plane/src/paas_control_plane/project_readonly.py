@@ -7,7 +7,7 @@ from typing import Any
 import yaml
 
 from ._runtime import shell_env
-from .k8s_runtime import run_kubectl, try_kubectl_json
+from .k8s_runtime import run_kubectl, shared_kubectl_json
 from .contract_registry import get_contract_record, list_contract_records, materialize_contract_record, registry_enabled
 from .project_contract import find_project_contract
 
@@ -285,7 +285,7 @@ def _direct_project_status(root: Path, project_path: Path) -> dict[str, Any]:
         "status": "unknown",
     }
 
-    result, error = try_kubectl_json(
+    result, error = shared_kubectl_json(
         root,
         ["-n", namespace, "get", "deploy,pods,svc,ingress,pvc", "-o", "json"],
     )
@@ -358,7 +358,7 @@ def _direct_project_events(root: Path, project_path: Path) -> dict[str, Any]:
         "events": [],
     }
 
-    result, error = try_kubectl_json(
+    result, error = shared_kubectl_json(
         root,
         ["-n", namespace, "get", "events", "--sort-by=.lastTimestamp", "-o", "json"],
     )
@@ -440,7 +440,7 @@ def _direct_project_list(root: Path) -> dict[str, Any]:
         "warnings": [],
     }
 
-    result, error = try_kubectl_json(
+    result, error = shared_kubectl_json(
         root,
         ["get", "namespaces", "-l", "platform.scope", "-o", "json"],
     )

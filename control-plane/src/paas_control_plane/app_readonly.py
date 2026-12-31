@@ -10,7 +10,7 @@ import yaml
 
 from ._runtime import shell_env
 from .embedded_apps import bundle_options, find_embedded_app, list_embedded_apps
-from .k8s_runtime import run_kubectl, try_kubectl_json
+from .k8s_runtime import run_kubectl, shared_kubectl_json
 from .contract_registry import get_contract_record, list_contract_records, materialize_contract_record, registry_enabled
 
 
@@ -311,7 +311,7 @@ def _direct_app_status(root: Path, contract_path: Path) -> dict[str, Any]:
         return payload
 
     label = f"app.kubernetes.io/name={name}"
-    result, error = try_kubectl_json(
+    result, error = shared_kubectl_json(
         root,
         ["-n", namespace, "get", "deploy,pods,svc,ingress,pvc", "-l", label, "-o", "json"],
     )
@@ -367,7 +367,7 @@ def _direct_app_health(root: Path, contract_path: Path) -> dict[str, Any]:
         return payload
 
     label = f"app.kubernetes.io/name={name}"
-    pods_result, pods_error = try_kubectl_json(
+    pods_result, pods_error = shared_kubectl_json(
         root,
         ["-n", namespace, "get", "pods", "-l", label, "-o", "json"],
     )
@@ -489,7 +489,7 @@ def _direct_app_events(root: Path, contract_path: Path) -> dict[str, Any]:
         payload["warnings"].append("app namespace is not defined in contract")
         return payload
 
-    result, error = try_kubectl_json(
+    result, error = shared_kubectl_json(
         root,
         ["-n", namespace, "get", "events", "--sort-by=.lastTimestamp", "-o", "json"],
     )
@@ -852,7 +852,7 @@ def _direct_app_metrics(root: Path, contract_path: Path) -> dict[str, Any]:
         msg = stderr.strip() or stdout.strip() or "metrics-server may not be available"
         payload["warnings"].append(f"kubectl top: {msg}")
 
-    pods_result, pods_error = try_kubectl_json(
+    pods_result, pods_error = shared_kubectl_json(
         root,
         ["-n", namespace, "get", "pods", "-l", label, "-o", "json"],
     )
@@ -882,7 +882,7 @@ def _direct_app_metrics(root: Path, contract_path: Path) -> dict[str, Any]:
         if oldest_start:
             payload["uptime"] = _format_app_uptime(oldest_start)
 
-    deploy_result, deploy_error = try_kubectl_json(
+    deploy_result, deploy_error = shared_kubectl_json(
         root,
         ["-n", namespace, "get", "deploy", "-l", label, "-o", "json"],
     )
