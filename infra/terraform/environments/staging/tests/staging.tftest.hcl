@@ -8,7 +8,6 @@ mock_provider "openstack" {}
 
 variables {
   service_name        = "test"
-  admin_cidrs         = ["203.0.113.7/32"]
   ssh_public_key      = "ssh-ed25519 test"
   alert_email         = "alerts@example.com"
   monthly_alert_eur   = 150
@@ -19,12 +18,8 @@ run "staging" {
   command = plan
 
   assert {
-    condition     = toset([for r in openstack_networking_secgroup_rule_v2.web : r.port_range_min]) == toset([80, 443])
-    error_message = "Only 80 and 443 are public."
-  }
-  assert {
-    condition     = alltrue([for r in openstack_networking_secgroup_rule_v2.admin : r.remote_ip_prefix == "203.0.113.7/32"]) && length(openstack_networking_secgroup_rule_v2.admin) == 2
-    error_message = "SSH and the Kubernetes API are for the administrators only."
+    condition     = toset([for r in openstack_networking_secgroup_rule_v2.public : r.port_range_min]) == toset([22, 80, 443])
+    error_message = "Only SSH, 80 and 443 are public: the Kubernetes API goes through SSH."
   }
   assert {
     condition     = one(openstack_networking_port_v2.private["server-1"].fixed_ip).ip_address == yamldecode(file("../../../environments/staging.yaml")).kubeApiAddress
@@ -49,8 +44,8 @@ run "every_server_has_its_own_firewall" {
 
   assert {
     condition = alltrue([for name, node in openstack_compute_instance_v2.node :
-    strcontains(node.user_data, "paas_firewall") && strcontains(node.user_data, "203.0.113.7/32") == (name == "server-1")])
-    error_message = "Only the entry server is open, to the administrators."
+    strcontains(node.user_data, "paas_firewall") && strcontains(node.user_data, "tcp dport { 22, 80, 443 } accept") == (name == "server-1")])
+    error_message = "Only the entry server is open."
   }
   assert {
     condition     = length(openstack_networking_secgroup_v2.public) == 2 && length(openstack_networking_secgroup_v2.private) == 1
@@ -66,7 +61,7 @@ run "works_without_security_groups" {
 
   assert {
     condition = (length(openstack_networking_secgroup_v2.public) + length(openstack_networking_secgroup_v2.private)
-      + length(openstack_networking_secgroup_rule_v2.web) + length(openstack_networking_secgroup_rule_v2.admin)
+      + length(openstack_networking_secgroup_rule_v2.public)
     + length(openstack_networking_secgroup_rule_v2.between_nodes)) == 0
     error_message = "OVHcloud refuses every group when the quota is 0."
   }
@@ -85,14 +80,6 @@ run "secrets_have_the_names_of_the_catalog" {
     ]))) == 0
     error_message = "The cluster would not read these secrets."
   }
-}
-
-run "servers_are_not_open_to_everyone" {
-  command = plan
-  variables {
-    admin_cidrs = ["0.0.0.0/0"]
-  }
-  expect_failures = [var.admin_cidrs]
 }
 
 run "backups_leave_the_region" {

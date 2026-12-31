@@ -170,6 +170,7 @@ jobs:
       - name: Check bootstrap scripts syntax
         run: |
           bash -n infra/scripts/bootstrap/install-k3s.sh
+          bash -n infra/scripts/bootstrap/tunnel.sh
           bash -n infra/scripts/bootstrap/install-cert-manager.sh
           bash -n infra/scripts/ci/check-tls-cluster.sh
           bash -n infra/scripts/ci/check-aether-cluster.sh

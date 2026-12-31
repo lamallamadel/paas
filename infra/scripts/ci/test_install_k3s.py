@@ -29,7 +29,7 @@ class InstallK3s(unittest.TestCase):
     def run_script(self, *args, cluster=CLUSTER, **env):
         with tempfile.TemporaryDirectory() as tmp:
             # A copy: the script writes the kubeconfig in the repository.
-            for name in ("infra/scripts/bootstrap/install-k3s.sh", "infra/environments/staging.yaml"):
+            for name in ("infra/scripts/bootstrap/install-k3s.sh", "infra/scripts/bootstrap/tunnel.sh", "infra/environments/staging.yaml"):
                 target = Path(tmp, "repo", name)
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes((ROOT / name).read_bytes())
@@ -105,7 +105,9 @@ class InstallK3s(unittest.TestCase):
             # Refused before K3s listens on a server that is open to everyone.
             self.assertLess(0, script.find("nft list table inet paas_firewall"))
             self.assertLess(script.find("nft list table inet paas_firewall"), script.find("INSTALL_K3S_VERSION="))
-        self.assertEqual((mode, kubeconfig.strip()), (0o600, "server: https://203.0.113.10:6443"))
+        self.assertEqual((mode, kubeconfig.strip()), (0o600, "server: https://127.0.0.1:16443"))
+        # The API is not public: kubectl goes through SSH.
+        self.assertTrue([c for c in calls if "-L 127.0.0.1:16443:127.0.0.1:6443 ubuntu@203.0.113.10" in c], calls)
         self.assertTrue([c for c in calls if "paas-environment" in c and "name=staging" in c])
 
     def test_refuses_the_wrong_cluster(self):
