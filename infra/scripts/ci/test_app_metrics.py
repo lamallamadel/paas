@@ -200,7 +200,8 @@ class RealPrometheus(unittest.TestCase):
         self.assertEqual([(m["metric"]["namespace"], m["metric"]["app"], m["value"][1]) for m in found],
                          [("project-acme", "api", "60")])
         names = {m["metric"]["__name__"] for m in self.query('{job="%s"}' % app_metrics.job(APP))}
-        self.assertEqual({n for n in names if not n.startswith(("up", "scrape_"))},
+        # Prometheus adds its own series, and ALERTS as soon as the threshold is passed.
+        self.assertEqual({n for n in names if not n.startswith(("up", "scrape_", "ALERTS"))},
                          {"app:jobs", "app:http_requests_total", "app:http_seconds_bucket"})
         self.assertEqual(self.query("paas_free_buckets"), [])
 
