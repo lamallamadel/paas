@@ -32,7 +32,7 @@ quand un composant change, corriger ce fichier dans la même pull request.
 |---|---|---|
 | Services de la plateforme | ✅ | PostgreSQL, Redis, NATS, Keycloak dans `platform-shared` |
 | Services des projets | ✅ | PostgreSQL, Redis, NATS dédiés (ADR-0016), déclarés et connectés (ADR-0017) |
-| Stockage objet des projets | 🟡 | service `s3` externe ; buckets et clés créés à la main |
+| Stockage objet des projets | 🟡 | service `s3` externe ; bucket et clés attribués depuis une réserve (ADR-0015), pas encore créée en staging |
 
 ## Déploiement
 

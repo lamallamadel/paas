@@ -28,6 +28,16 @@ spec:
         - protocol: TCP
           port: 9402
     - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: platform-dashboard
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: paas-control-plane
+      ports:
+        - protocol: TCP
+          port: 8787
+    - to:
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: alertmanager

@@ -68,6 +68,17 @@ variable "data_volume_gb" {
   default     = 50
 }
 
+variable "files_pool_size" {
+  type        = number
+  default     = 0
+  description = "Buckets prepared for the projects. The platform gives them out. Never reduce it: a bucket may hold files."
+
+  validation {
+    condition     = var.files_pool_size >= 0 && var.files_pool_size <= 99 && floor(var.files_pool_size) == var.files_pool_size
+    error_message = "Use a whole number from 0 to 99."
+  }
+}
+
 variable "projects_with_files" {
   description = "Projects that use the s3 service: each gets its bucket and its keys."
   type        = set(string)

@@ -187,3 +187,38 @@ test("a signed call from a CI deploys a new image, once", async ({ page, request
   expect((await operation()).type).toBe("app.release");
   expect(image()).toBe(announced);
 });
+
+// Uses the project and the app that the previous tests leave behind. The keys are fake: nothing reaches a provider.
+test("a project receives a prepared bucket, and its app the keys", async ({ page }) => {
+  test.setTimeout(300_000);
+  await login(page);
+  const platform = (...args: string[]) => execFileSync("kubectl", ["-n", "platform-dashboard", ...args], { encoding: "utf8" });
+  const pool = Object.fromEntries(
+    ["files-01", "files-02"].map((name) => [name, { access_key_id: `id-${name}`, secret_access_key: `key-${name}` }])
+  );
+  platform("create", "secret", "generic", "paas-files-pool", `--from-literal=pool.json=${JSON.stringify(pool)}`);
+  platform("rollout", "restart", "deployment/paas-control-plane-operations-worker");
+  platform("rollout", "status", "deployment/paas-control-plane-operations-worker", "--timeout=120s");
+
+  const service = async () => (await page.request.get(`/api/projects/${project}/services/s3`)).json();
+  const added = await page.request.post(`/api/projects/${project}/services`, { data: { serviceType: "s3", mode: "shared" } });
+  expect(added.ok(), await added.text()).toBe(true);
+  await expect.poll(async () => (await service()).connection?.bucket, { timeout: 60_000 }).toBe("files-01");
+  const attached = await page.request.post(`/api/projects/${project}/services/s3/attach`, { data: { appName: "e2e-two" } });
+  expect(attached.ok(), await attached.text()).toBe(true);
+  await expect.poll(async () => (await service()).attachedApps, { timeout: 60_000 }).toEqual(["e2e-two"]);
+
+  const deployed = await page.request.post(`/api/projects/${project}/deploy`, { data: {} });
+  expect(deployed.ok(), await deployed.text()).toBe(true);
+  const received = () => {
+    try {
+      return kubectl("exec", "deployment/e2e-two", "--", "sh", "-c", 'echo "$S3_BUCKET $S3_ACCESS_KEY $S3_SECRET_KEY"').trim();
+    } catch {
+      return "";
+    }
+  };
+  await expect.poll(received, { timeout: 120_000 }).toBe("files-01 id-files-01 key-files-01");
+
+  const read = "import urllib.request as r; print(r.urlopen('http://127.0.0.1:8787/metrics').read().decode())";
+  expect(platform("exec", "deployment/paas-control-plane", "--", "python3", "-c", read)).toContain("paas_free_buckets 1");
+});

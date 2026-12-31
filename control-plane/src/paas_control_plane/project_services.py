@@ -6,6 +6,7 @@ import yaml
 from pathlib import Path
 from typing import Any
 
+from . import file_buckets
 from .project_contract import find_project_contract
 from .contract_registry import save_contract
 from .service_needs import rules
@@ -241,7 +242,13 @@ def add_service_json(
     if mode == "shared":
         shared: dict[str, str] = {}
         if service_type == "s3":
-            shared = {key: extra_cfg.get(key, value) for key, value in object_storage_defaults(project_name).items()}
+            defaults = object_storage_defaults(project_name)
+            if "bucket" not in extra_cfg and file_buckets.pool():
+                bucket = file_buckets.assign(root, project_name)
+                if not bucket:
+                    return {"success": False, "error": "no bucket is free: an administrator must add some to the pool"}
+                defaults.update(bucket=bucket, secretName=file_buckets.SECRET)
+            shared = {key: extra_cfg.get(key, value) for key, value in defaults.items()}
         elif service_type == "keycloak":
             shared["host"] = extra_cfg.get("host", "auth.platform-shared.svc")
             shared["secretName"] = extra_cfg.get("secretName", f"{project_name}-keycloak-credentials")

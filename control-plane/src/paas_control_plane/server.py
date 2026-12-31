@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, Mapping
 from urllib.parse import parse_qs, unquote, urlparse
 
+from . import file_buckets
 from . import app_secrets, audit_log, auth
 from .app_connections import app_connections_json
 from .app_build import app_build_status_json
@@ -55,6 +56,17 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
 
         if path == "/health":
             self.write_json(200, {"status": "ok", "service": "paas-control-plane"})
+            return
+
+        # Read by Prometheus, which has no account. Only numbers go here.
+        if path == "/metrics":
+            free = file_buckets.free_count(ROOT_DIR)
+            text = "" if free is None else f"# TYPE paas_free_buckets gauge\npaas_free_buckets {free}\n"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; version=0.0.4")
+            self.send_header("Content-Length", str(len(text)))
+            self.end_headers()
+            self.wfile.write(text.encode())
             return
 
         if not self.authorize(self.read_permission(path)):

@@ -12,6 +12,7 @@ variables {
   alert_email         = "alerts@example.com"
   monthly_alert_eur   = 150
   projects_with_files = ["acme"]
+  files_pool_size     = 2
 }
 
 run "staging" {
@@ -36,6 +37,12 @@ run "staging" {
   assert {
     condition     = ovh_cloud_project_storage.bucket["project-acme"].name == "paas-vercite-ai-acme" && upper(yamldecode(file("../../../environments/staging.yaml")).s3Region) == ovh_cloud_project_storage.bucket["project-acme"].region_name
     error_message = "The platform tells apps another bucket."
+  }
+  assert {
+    condition = alltrue([for key in ["files-01", "files-02"] :
+      jsondecode(ovh_cloud_project_user_s3_policy.account[key].policy).Statement[0].Resource == ["arn:aws:s3:::platform-paas-vercite-ai-${key}", "arn:aws:s3:::platform-paas-vercite-ai-${key}/*"]
+    ])
+    error_message = "The keys of a prepared bucket open this bucket only."
   }
 }
 
@@ -79,6 +86,10 @@ run "secrets_have_the_names_of_the_catalog" {
       for s in yamldecode(file("../../../secrets/catalog.staging.yaml")).secrets : values(s.mappings)
     ]))) == 0
     error_message = "The cluster would not read these secrets."
+  }
+  assert {
+    condition     = keys(jsondecode(output.infisical.PLATFORM_FILES_POOL)) == ["platform-paas-vercite-ai-files-01", "platform-paas-vercite-ai-files-02"]
+    error_message = "The platform would not find the prepared buckets."
   }
 }
 

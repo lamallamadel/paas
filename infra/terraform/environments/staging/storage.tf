@@ -1,10 +1,14 @@
 locals {
   # The names of the platform cannot be taken by a project, whose buckets start with the prefix.
+  # Neutral names: the project that receives a bucket is not known yet.
+  pool = [for number in range(1, var.files_pool_size + 1) : format("files-%02d", number)]
+
   buckets = merge(
     {
       backups = { name = "platform-${local.prefix}-backups", region = var.backup_region }
       etcd    = { name = "platform-${local.prefix}-etcd", region = var.backup_region }
     },
+    { for key in local.pool : key => { name = "platform-${local.prefix}-${key}", region = var.files_region } },
     { for project in var.projects_with_files : "project-${project}" => { name = "${local.prefix}-${project}", region = var.files_region } },
   )
 
@@ -20,6 +24,7 @@ locals {
       backup-reader = { bucket = "backups", actions = ["s3:GetObject", "s3:ListBucket", "s3:GetBucketLocation"] }
       etcd          = { bucket = "etcd", actions = local.read_write }
     },
+    { for key in local.pool : key => { bucket = key, actions = local.read_write } },
     { for project in var.projects_with_files : "project-${project}" => { bucket = "project-${project}", actions = local.read_write } },
   )
 }

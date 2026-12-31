@@ -76,6 +76,7 @@ jobs:
           python control-plane/tests/test_platform.py
           python control-plane/tests/test_kubectl_limit.py
           python control-plane/tests/test_object_storage.py
+          python control-plane/tests/test_file_buckets.py
           python control-plane/tests/test_project_databases.py
           python control-plane/tests/test_deployments.py
           python control-plane/tests/test_deploy_hooks.py

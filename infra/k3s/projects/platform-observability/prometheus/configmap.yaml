@@ -49,6 +49,12 @@ data:
             source_labels: [__name__]
             regex: certmanager_certificate_expiration_timestamp_seconds
 
+      # Buckets still free for the projects.
+      - job_name: control-plane
+        static_configs:
+          - targets:
+              - paas-control-plane.platform-dashboard.svc.cluster.local:8787
+
       # CPU, memory and network of every container, measured by the kubelet of its node.
       - job_name: containers
         scheme: https
@@ -126,6 +132,12 @@ data:
             for: 1h
             annotations:
               summary: Le certificat {{ $labels.name }} ({{ $labels.namespace }}) expire dans moins de 14 jours.
+
+          - alert: ReserveDeBucketsPresqueVide
+            expr: min(paas_free_buckets) <= 1
+            for: 10m
+            annotations:
+              summary: "Buckets libres pour les projets : {{ $value }}. Rechargez la réserve (docs/operations/STAGING.md)."
 
           - alert: MesureEnPanne
             expr: up == 0
