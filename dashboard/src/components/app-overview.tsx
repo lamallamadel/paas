@@ -1,11 +1,10 @@
 "use client";
 
-import { useSession } from "next-auth/react";
 import { ExternalLink } from "lucide-react";
 import { imageRows } from "@/lib/app-images";
 import { appHealth, readableWarning } from "@/lib/project-health";
 import type { AppInfo } from "@/lib/types";
-import { canAccessUiAction } from "@/lib/ui-permissions";
+import { useAccess } from "@/lib/use-access";
 import { useAppAction } from "@/lib/use-app-action";
 import { AppServices } from "./app-services";
 import { Details, Issues, PodList, primaryButton, secondaryButton } from "./detail";
@@ -21,7 +20,7 @@ export function AppOverview({
   stale: boolean;
   onChanged: () => void;
 }) {
-  const { data: session } = useSession();
+  const { can } = useAccess({ app: app.name });
   const { run, requesting, summary } = useAppAction(app.name, onChanged);
 
   const health = appHealth(app);
@@ -55,12 +54,12 @@ export function AppOverview({
           </div>
         </div>
         <div className="flex flex-wrap gap-3">
-          {deployed && canAccessUiAction("restart", session?.roles) && (
+          {deployed && can("restart") && (
             <button type="button" onClick={() => run("restart")} disabled={requesting} className={secondaryButton}>
               Redémarrer
             </button>
           )}
-          {canAccessUiAction("deploy", session?.roles) && (
+          {can("deploy") && (
             <button type="button" onClick={() => run("deploy")} disabled={requesting} className={primaryButton}>
               {deployed ? "Redéployer" : "Déployer"}
             </button>

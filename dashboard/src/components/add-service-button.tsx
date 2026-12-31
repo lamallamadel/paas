@@ -1,9 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useSession } from "next-auth/react";
 import { Plus } from "lucide-react";
-import { canPerformAction } from "@/lib/permissions";
+import { useAccess } from "@/lib/use-access";
 import {
   extractOperationSummary,
   isPendingOperation,
@@ -39,7 +38,7 @@ export function AddServiceButton({
   existingServices: string[];
   onAdded: () => void;
 }) {
-  const { data: session } = useSession();
+  const { can } = useAccess({ project: projectName });
   const [open, setOpen] = useState(false);
   const [service, setService] = useState("");
   const [size, setSize] = useState("small");
@@ -52,7 +51,7 @@ export function AddServiceButton({
     .map(([value, { label, description }]) => ({ value, label, description }));
   const { mode } = creationOptions(service);
 
-  if (!canPerformAction("service:add", session?.roles) || available.length === 0) return null;
+  if (!can("service:add") || available.length === 0) return null;
 
   function close() {
     setOpen(false);

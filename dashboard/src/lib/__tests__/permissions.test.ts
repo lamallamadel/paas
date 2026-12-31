@@ -18,13 +18,8 @@ describe("ROLE_PERMISSIONS matrix", () => {
     expect(adminPerms).toContain("operations:read");
   });
 
-  it("operator lacks critical delete/restart permissions", () => {
-    const operatorPerms = ROLE_PERMISSIONS["operator"];
-    expect(operatorPerms).toContain("apps:deploy");
-    expect(operatorPerms).toContain("projects:create");
-    expect(operatorPerms).not.toContain("apps:delete");
-    expect(operatorPerms).not.toContain("projects:delete");
-    expect(operatorPerms).not.toContain("platform:restart");
+  it("operator only creates projects, outside of their own", () => {
+    expect(ROLE_PERMISSIONS["operator"]).toEqual(["projects:create"]);
   });
 
   it("auditor has diagnose but no write permissions", () => {
@@ -36,14 +31,8 @@ describe("ROLE_PERMISSIONS matrix", () => {
     expect(auditorPerms).not.toContain("apps:deploy");
   });
 
-  it("viewer only has read permissions", () => {
-    const viewerPerms = ROLE_PERMISSIONS["viewer"];
-    expect(viewerPerms).toContain("apps:read");
-    expect(viewerPerms).toContain("projects:read");
-    expect(viewerPerms).toContain("platform:read");
-    expect(viewerPerms).toContain("operations:read");
-    expect(viewerPerms).not.toContain("apps:diagnose");
-    expect(viewerPerms).not.toContain("apps:create");
+  it("viewer has nothing outside of their projects", () => {
+    expect(ROLE_PERMISSIONS["viewer"]).toEqual([]);
   });
 });
 
@@ -55,7 +44,7 @@ describe("getPermissionsForRoles", () => {
   });
 
   it("deduplicates permissions", () => {
-    const perms = getPermissionsForRoles(["viewer", "viewer"]);
+    const perms = getPermissionsForRoles(["auditor", "auditor"]);
     const count = perms.filter(p => p === "apps:read").length;
     expect(count).toBe(1);
   });

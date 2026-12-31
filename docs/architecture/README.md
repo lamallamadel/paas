@@ -7,7 +7,7 @@ L’état des composants est dans [PLATFORM-STATE.md](./PLATFORM-STATE.md), la s
 | [0001](./ADR-0001-platform-foundation.md) | Fondation de la plateforme | appliqué ; fournisseur remplacé par 0014, stockage objet par 0015 |
 | [0002](./ADR-0002-paas-dashboard-plan.md) | Premier dashboard | remplacé par 0013 |
 | [0003](./ADR-0003-federal-identity-keycloak.md) | Identité avec Keycloak | appliqué |
-| [0004](./ADR-0004-platform-rbac-and-action-governance.md) | Rôles et droits | en partie : pas de droits par projet |
+| [0004](./ADR-0004-platform-rbac-and-action-governance.md) | Rôles et droits | appliqué, précisé par l’ADR-0019 |
 | [0005](./ADR-0005-console-ux-dashboard.md) | Style de la console | en partie |
 | [0006](./ADR-0006-dev-local-hostnames-and-operator-interface-exposure.md) | Adresses `*.dev.local` | appliqué en dev |
 | [0007](./ADR-0007-federated-operator-control-plane-and-governed-actions.md) | Actions contrôlées et tracées | en partie : audit gardé 7 jours |
@@ -20,6 +20,7 @@ L’état des composants est dans [PLATFORM-STATE.md](./PLATFORM-STATE.md), la s
 | [0016](./ADR-0016-dedicated-services.md) | Services dédiés à chaque projet | appliqué |
 | [0017](./ADR-0017-service-requirements.md) | Services déclarés par les applications | appliqué |
 | [0018](./ADR-0018-app-secrets.md) | Secrets saisis dans le dashboard | appliqué |
+| [0019](./ADR-0019-project-members.md) | Membres et rôles des projets | appliqué |
 
 Les numéros 0009 et 0010 n’ont jamais été utilisés dans ce dépôt.
 Un nouvel ADR va dans `docs/architecture/` et s’ajoute à ce tableau.

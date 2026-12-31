@@ -9,7 +9,7 @@ from unittest import mock
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from test_deploy_hooks import ROOT, HttpHooks  # noqa: E402
+from test_deploy_hooks import ROOT, HttpCase  # noqa: E402
 
 from paas_control_plane import app_operations, app_revisions, app_secrets  # noqa: E402
 from paas_control_plane.contract_validation import validate_contract_yaml  # noqa: E402
@@ -48,7 +48,7 @@ class Cluster:
         return 0, " ".join(self.stores[namespace]), ""
 
 
-class Secrets(HttpHooks):
+class Secrets(HttpCase):
     def setUp(self):
         super().setUp()
         self.cluster = Cluster()
@@ -205,7 +205,7 @@ class Rights(unittest.TestCase):
         self.assertIn("clusterrole-app-secrets.yaml", (folder / "kustomization.yaml").read_text())
 
 
-del HttpHooks  # its own tests run in test_deploy_hooks.py
+del HttpCase  # its own tests run in test_deploy_hooks.py
 
 if __name__ == "__main__":
     unittest.main()

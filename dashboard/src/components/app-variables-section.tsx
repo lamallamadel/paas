@@ -1,10 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { useSession } from "next-auth/react";
 import { appVariables, savedSecretDate } from "@/lib/app-variables";
 import { formatDate } from "@/lib/operations";
-import { canPerformAction } from "@/lib/permissions";
+import { useAccess } from "@/lib/use-access";
 import type { AppInfo, EnvVar } from "@/lib/types";
 import { useAppAction } from "@/lib/use-app-action";
 import { dangerButton, field, primaryButton, row, secondaryButton, Section } from "./detail";
@@ -25,8 +24,8 @@ function Value({ item }: { item: EnvVar }) {
 }
 
 export function AppVariablesSection({ app, onChanged }: { app: AppInfo; onChanged: () => Promise<unknown> | void }) {
-  const { data: session } = useSession();
-  const allowed = canPerformAction("secret", session?.roles);
+  const { can } = useAccess({ app: app.name });
+  const allowed = can("secret");
   // The name of the secret to replace, or "" for a new one.
   const [editing, setEditing] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);

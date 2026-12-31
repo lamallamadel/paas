@@ -14,6 +14,8 @@ export interface IdentityContext {
     name: string | null;
     email: string | null;
     sub: string | null;
+    /** Name used to sign in. */
+    login?: string | null;
   } | null;
   roles: PlatformRole[];
   permissions: PlatformPermission[];
@@ -140,6 +142,7 @@ export async function requireIdentity(
           name: token.name ?? null,
           email: token.email ?? null,
           sub: token.sub ?? null,
+          login: typeof token.login === "string" ? token.login : null,
         },
         roles,
         permissions,

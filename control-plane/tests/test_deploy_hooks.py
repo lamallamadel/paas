@@ -23,7 +23,7 @@ sys.path.insert(0, str(ROOT / "control-plane" / "src"))
 for name in ("DATABASE_URL", "PAAS_OPERATION_STORE_BACKEND", "PAAS_CONTRACT_STORE_BACKEND"):
     os.environ.pop(name, None)
 
-from paas_control_plane import app_hooks, app_operations, auth, operation_store, server  # noqa: E402
+from paas_control_plane import app_hooks, app_operations, auth, operation_store, project_access, server  # noqa: E402
 
 KEY = auth.derive_key("test-only")
 OLD, NEW = ("ghcr.io/acme/api@sha256:" + letter * 64 for letter in "ab")
@@ -60,9 +60,15 @@ class HookCase(unittest.TestCase):
         return yaml.safe_load((self.examples / f"{name}.app.yaml").read_text())["image"]
 
 
-class HttpHooks(HookCase):
+class HttpCase(HookCase):
+    """The accounts "operator" and "viewer" are a developer and a reader of the project acme."""
+
     def setUp(self):
         super().setUp()
+        (self.examples / "acme.project.yaml").write_text(yaml.safe_dump({"name": "acme", "scope": "project", "apps": []}))
+        for person, role in (("operator", "developer"), ("viewer", "reader")):
+            project_access.remember(self.root, {"sub": person, "login": person, "name": "Ada"})
+            project_access.add_member(self.root, "acme", person, role)
         for target, name, value in ((server, "ROOT_DIR", self.root), (QuietHandler, "auth_key", KEY)):
             patch = mock.patch.object(target, name, value)
             patch.start()
@@ -77,7 +83,7 @@ class HttpHooks(HookCase):
         request = urllib.request.Request(f"http://127.0.0.1:{self.http.server_port}{path}", method=method,
                                          data=data if method == "POST" else None, headers=headers or {})
         if role:
-            request.add_header("Authorization", "Bearer " + auth.issue_token(KEY, sub="u", name="Ada", roles=[role]))
+            request.add_header("Authorization", "Bearer " + auth.issue_token(KEY, sub=role, name="Ada", roles=[role]))
         try:
             with urllib.request.urlopen(request, timeout=20) as response:
                 return response.status, json.load(response)
@@ -102,6 +108,8 @@ class HttpHooks(HookCase):
     def operations(self):
         return operation_store.list_operations_json(self.root)["operations"]
 
+
+class HttpHooks(HttpCase):
     # --- who manages the address
 
     def test_only_a_person_who_deploys_can_create_or_remove_it(self):

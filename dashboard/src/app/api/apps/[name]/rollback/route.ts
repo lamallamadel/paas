@@ -8,6 +8,7 @@ import {
 } from "@/lib/action-guard";
 import { operationHttpStatus, rollbackAppViaControlPlane } from "@/lib/control-plane-client";
 import { requireIdentity } from "@/lib/require-identity";
+import { controlPlaneRefusal } from "@/lib/control-plane-error";
 import { DASHBOARD_APP_NAME, selfDeployErrorResponse } from "@/lib/self-deploy-guard";
 import { invalidAppNameResponse } from "@/lib/validate-name";
 
@@ -55,6 +56,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     audit(result.success ? "success" : "error", `revision ${revision}`);
     return NextResponse.json(result, { status: result.success ? operationHttpStatus(result) : 500 });
   } catch (error) {
+    const refused = controlPlaneRefusal(error);
+    if (refused) return refused;
     const message = error instanceof Error ? error.message : "Rollback failed";
     audit("error", message);
     return NextResponse.json({ error: message }, { status: 500 });

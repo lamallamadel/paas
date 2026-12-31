@@ -7,7 +7,7 @@ import socket
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from .app_operations import (
     build_app_json,
@@ -18,6 +18,7 @@ from .app_operations import (
     restart_app_json,
     rollback_app_json,
 )
+from . import project_access
 from .platform_actions import platform_restart_json
 from .project_create import create_project_json
 from .project_operations import delete_project_json, deploy_project_json
@@ -220,7 +221,8 @@ def _options(params: dict[str, Any]) -> list[str]:
 
 
 def _execute_operation(
-    root: Path, operation_type: str, target: dict[str, Any], params: dict[str, Any], actor: str | None = None
+    root: Path, operation_type: str, target: dict[str, Any], params: dict[str, Any], actor: str | None = None,
+    actor_id: str | None = None,
 ) -> dict[str, Any]:
     if operation_type == "platform.restart":
         name = operation_target_name(target, params)
@@ -248,7 +250,9 @@ def _execute_operation(
     if operation_type == "project.create":
         name = operation_target_name(target, params)
         profile = params.get("profile")
-        return create_project_json(root, name, profile if isinstance(profile, str) else None)
+        result = create_project_json(root, name, profile if isinstance(profile, str) else None)
+        project_access.project_created(root, name, actor_id)
+        return result
     if operation_type == "project.deploy":
         return deploy_project_json(root, operation_target_name(target, params), actor=actor)
     if operation_type == "project.delete":
@@ -292,6 +296,7 @@ def _new_operation_record(operation_id: str, operation_type: str, target: dict[s
         "type": operation_type,
         "actor": (actor or {}).get("sub"),
         "actorName": (actor or {}).get("name"),
+        "project": (actor or {}).get("project"),
         "status": "accepted",
         "execution": execution,
         "target": target,
@@ -336,7 +341,8 @@ def run_operation_json(root: Path, operation_id: str, worker_id: str | None = No
                 raise ValueError("operation params must be an object")
 
             result = _execute_operation(
-                root, str(operation["type"]), target, params, operation.get("actorName") or operation.get("actor"))
+                root, str(operation["type"]), target, params, operation.get("actorName") or operation.get("actor"),
+                operation.get("actor"))
             failed = isinstance(result, dict) and (result.get("success") is False or bool(result.get("error")))
             operation["status"] = "failed" if failed else "succeeded"
             operation["result"] = result
@@ -404,7 +410,9 @@ def create_operation_json(root: Path, body: dict[str, Any], actor: dict[str, Any
 
     return operation
 
-def list_operations_json(root: Path, limit: int = 50, status: str | None = None) -> dict[str, Any]:
+def list_operations_json(
+    root: Path, limit: int = 50, status: str | None = None, visible: Callable[[dict[str, Any]], bool] | None = None
+) -> dict[str, Any]:
     if limit < 1:
         limit = 1
     if limit > 200:
@@ -423,7 +431,8 @@ def list_operations_json(root: Path, limit: int = 50, status: str | None = None)
         if status and payload.get("status") != status:
             continue
 
-        operations.append(payload)
+        if visible is None or visible(payload):
+            operations.append(payload)
 
     operations.sort(
         key=lambda item: str(item.get("createdAt") or item.get("updatedAt") or ""),
@@ -641,23 +650,27 @@ def _pg_create_operation_json(root: Path, body: dict[str, Any], actor: dict[str,
     return operation
 
 
-def _pg_list_operations_json(root: Path, limit: int = 50, status: str | None = None) -> dict[str, Any]:
+def _pg_list_operations_json(
+    root: Path, limit: int = 50, status: str | None = None, visible: Callable[[dict[str, Any]], bool] | None = None
+) -> dict[str, Any]:
     if limit < 1:
         limit = 1
     if limit > 200:
         limit = 200
 
+    # Those of a person are found among the most recent ones.
+    searched = limit if visible is None else 5000
     table = _pg_table_name()
     conn = _pg_connect()
     try:
         _pg_ensure_schema(conn)
         cursor = conn.cursor()
         if status:
-            cursor.execute(f"SELECT payload FROM {table} WHERE status = %s ORDER BY created_at DESC LIMIT {limit}", (status,))
+            cursor.execute(f"SELECT payload FROM {table} WHERE status = %s ORDER BY created_at DESC LIMIT {searched}", (status,))
             total_cursor = conn.cursor()
             total_cursor.execute(f"SELECT count(*) FROM {table} WHERE status = %s", (status,))
         else:
-            cursor.execute(f"SELECT payload FROM {table} ORDER BY created_at DESC LIMIT {limit}")
+            cursor.execute(f"SELECT payload FROM {table} ORDER BY created_at DESC LIMIT {searched}")
             total_cursor = conn.cursor()
             total_cursor.execute(f"SELECT count(*) FROM {table}")
 
@@ -669,6 +682,9 @@ def _pg_list_operations_json(root: Path, limit: int = 50, status: str | None = N
 
         total_row = total_cursor.fetchone()
         total = int(total_row[0]) if total_row else len(operations)
+        if visible is not None:
+            operations = [operation for operation in operations if visible(operation)]
+            total, operations = len(operations), operations[:limit]
 
         return {
             "operations": operations,
@@ -756,7 +772,8 @@ def _pg_finish_operation(root: Path, operation: dict[str, Any]) -> dict[str, Any
             raise ValueError("operation params must be an object")
 
         result = _execute_operation(
-                root, str(operation["type"]), target, params, operation.get("actorName") or operation.get("actor"))
+                root, str(operation["type"]), target, params, operation.get("actorName") or operation.get("actor"),
+                operation.get("actor"))
         failed = isinstance(result, dict) and (result.get("success") is False or bool(result.get("error")))
         operation["status"] = "failed" if failed else "succeeded"
         operation["result"] = result
@@ -867,10 +884,12 @@ def create_operation_json(root: Path, body: dict[str, Any], actor: dict[str, Any
     return _file_create_operation_json(root, body, actor)
 
 
-def list_operations_json(root: Path, limit: int = 50, status: str | None = None) -> dict[str, Any]:
+def list_operations_json(
+    root: Path, limit: int = 50, status: str | None = None, visible: Callable[[dict[str, Any]], bool] | None = None
+) -> dict[str, Any]:
     if _operation_store_backend() == "postgres":
-        return _pg_list_operations_json(root, limit=limit, status=status)
-    return _file_list_operations_json(root, limit=limit, status=status)
+        return _pg_list_operations_json(root, limit=limit, status=status, visible=visible)
+    return _file_list_operations_json(root, limit=limit, status=status, visible=visible)
 
 
 def run_operation_json(root: Path, operation_id: str, worker_id: str | None = None) -> dict[str, Any]:

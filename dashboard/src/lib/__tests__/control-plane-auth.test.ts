@@ -23,6 +23,7 @@ describe("controlPlaneAuthHeaders", () => {
       loginAt: Math.floor(Date.now() / 1000),
       name: "Test User",
       sub: "user-1",
+      login: "ada",
       roles: ["operator", "not-a-platform-role"],
     } as never);
 
@@ -38,6 +39,7 @@ describe("controlPlaneAuthHeaders", () => {
       aud: "paas-control-plane",
       sub: "user-1",
       name: "Test User",
+      login: "ada",
       roles: ["operator"],
     });
     expect(payload.exp - payload.iat).toBe(60);

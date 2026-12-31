@@ -3,10 +3,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useSession } from "next-auth/react";
 import { KeycloakThemePreview } from "@/components/keycloak-theme-preview";
 import { extractOperationSummary, isPendingOperation, type OperationSummaryInfo } from "@/lib/operation-result";
-import { canPerformAction } from "@/lib/permissions";
+import { useAccess } from "@/lib/use-access";
 import { servicePods, serviceState } from "@/lib/project-health";
 import type { ProjectInfo, ServiceInfoPayload } from "@/lib/types";
 import { usePolled } from "@/lib/use-polled";
@@ -32,7 +31,7 @@ type Action = "detach-service" | "delete-service";
 
 export function ServiceDetailView({ projectName, serviceType }: { projectName: string; serviceType: string }) {
   const router = useRouter();
-  const { data: session } = useSession();
+  const { can } = useAccess({ project: projectName });
   const url = `/api/projects/${projectName}/services/${serviceType}`;
   const { data: info, error: loadError, reload } = usePolled<ServiceInfoPayload>(
     url,
@@ -92,7 +91,7 @@ export function ServiceDetailView({ projectName, serviceType }: { projectName: s
   const label = SERVICES[serviceType]?.label ?? info.label;
   const attached = info.attachedApps ?? [];
   const free = (info.allApps ?? []).filter((app) => !attached.includes(app));
-  const canManage = canPerformAction("service:remove", session?.roles);
+  const canManage = can("service:remove");
   const state = project && serviceState(project, serviceType);
   const connection = info.connection;
   const code = (value?: string | null) => value && <code className="text-[13px]">{value}</code>;

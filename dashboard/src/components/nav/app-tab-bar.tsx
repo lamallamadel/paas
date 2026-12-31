@@ -3,13 +3,15 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { appTabs, getAppTabHref, getProjectAppTabHref } from "@/lib/navigation";
+import { useAccess } from "@/lib/use-access";
 
 export function AppTabBar({ appName, projectName }: { appName: string; projectName?: string }) {
   const pathname = usePathname();
+  const { access, can } = useAccess({ app: appName });
 
   return (
     <nav aria-label="Application" className="mb-6 flex gap-1 overflow-x-auto border-b border-[var(--color-border)]">
-      {appTabs.map((tab) => {
+      {appTabs.filter((tab) => !tab.needs || !access || can(tab.needs)).map((tab) => {
         const href = projectName
           ? getProjectAppTabHref(projectName, appName, tab)
           : getAppTabHref(appName, tab);

@@ -14,7 +14,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "control-plane" / "src"))
 
-from paas_control_plane import audit_log, auth, server  # noqa: E402
+from paas_control_plane import audit_log, auth, project_access, server  # noqa: E402
 
 
 class Handler(server.ControlPlaneHandler):
@@ -29,6 +29,13 @@ class Audit(unittest.TestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
+        examples = self.root / "infra/platform-contract/examples"
+        examples.mkdir(parents=True)
+        (examples / "shop.project.yaml").write_text("name: shop\napps: []\n")
+        (examples / "shop.app.yaml").write_text("name: shop\nnamespace: project-shop\n")
+        for person, role in (("operator", "developer"), ("viewer", "reader")):
+            project_access.remember(self.root, {"sub": person, "login": person})
+            project_access.add_member(self.root, "shop", person, role)
         patch = mock.patch.object(server, "ROOT_DIR", self.root)
         patch.start()
         self.addCleanup(patch.stop)
@@ -42,7 +49,7 @@ class Audit(unittest.TestCase):
                                          data=json.dumps(body or {}).encode() if method == "POST" else None)
         if role:
             request.add_header("Authorization", "Bearer " + auth.issue_token(
-                Handler.auth_key, sub="u-1", name="Ada", roles=[role]))
+                Handler.auth_key, sub=role, name="Ada", roles=[role]))
         try:
             with urllib.request.urlopen(request, timeout=20) as response:
                 return response.status, json.load(response)
@@ -57,11 +64,11 @@ class Audit(unittest.TestCase):
     def test_a_refusal_is_kept_with_its_author(self):
         self.assertEqual(self.call("POST", "/v1/apps/shop/delete", "viewer")[0], 403)
         [entry] = self.entries()
-        self.assertEqual((entry["actorId"], entry["actorName"], entry["roles"]), ("u-1", "Ada", ["viewer"]))
+        self.assertEqual((entry["actorId"], entry["actorName"], entry["roles"]), ("viewer", "Ada", ["viewer"]))
         self.assertEqual((entry["action"], entry["target"], entry["outcome"]), ("app.delete", "shop", "refused"))
 
     def test_a_change_that_fails_is_kept(self):
-        self.assertEqual(self.call("POST", "/v1/apps/absent/hook", "operator")[0], 404)
+        self.assertEqual(self.call("POST", "/v1/apps/absent/hook", "platform-admin")[0], 404)
         [entry] = self.entries()
         self.assertEqual((entry["action"], entry["target"], entry["outcome"]), ("app.hook.create", "absent", "failed"))
 
@@ -86,6 +93,10 @@ class Audit(unittest.TestCase):
     def test_a_storage_failure_does_not_hide_the_answer(self):
         with mock.patch.object(audit_log, "_write", side_effect=OSError("disk full")):
             self.assertEqual(self.call("POST", "/v1/apps/shop/delete", "viewer")[0], 403)
+
+    def test_an_attempt_on_the_project_of_others_is_a_refusal(self):
+        self.assertEqual(self.call("POST", "/v1/apps/absent/delete", "operator")[0], 404)
+        self.assertEqual(self.entries()[0]["outcome"], "refused")
 
     def test_most_recent_first_and_limited(self):
         for name in ("a", "b", "c"):

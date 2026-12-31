@@ -4,6 +4,7 @@ import { authEnabled } from "./auth-enabled";
 import { SESSION_MAX_AGE } from "./session-age";
 
 type KeycloakToken = {
+  preferred_username?: string;
   realm_access?: {
     roles?: string[];
   };
@@ -12,6 +13,7 @@ type KeycloakToken = {
 
 type RoleJWT = JWT & {
   roles?: string[];
+  login?: string;
   idToken?: string;
   loginAt?: number;
 };
@@ -117,6 +119,7 @@ export const authOptions: NextAuthOptions = {
         roleToken.loginAt = Math.floor(Date.now() / 1000);
         // Try profile (userinfo) first, then fall back to decoded ID token
         const kc = profile as KeycloakToken | undefined;
+        roleToken.login = kc?.preferred_username;
         let realmRoles = kc?.realm_access?.roles ?? [];
         let resourceRoles = Object.values(kc?.resource_access ?? {}).flatMap(
           (r) => r.roles ?? []

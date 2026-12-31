@@ -814,6 +814,37 @@ export async function getOperationViaControlPlane(
 }
 
 
+export type ProjectMember = { id: string; login: string | null; name: string | null; role: string };
+
+export async function getAccessViaControlPlane(input: {
+  app?: string;
+  project?: string;
+}): Promise<{ project: string | null; role: string | null; permissions: string[] } | null> {
+  const query = new URLSearchParams();
+  if (input.app) query.set("app", input.app);
+  if (input.project) query.set("project", input.project);
+  return getControlPlane(`/v1/access?${query}`);
+}
+
+export async function listMembersViaControlPlane(project: string): Promise<{ members: ProjectMember[] } | null> {
+  return getControlPlane(`/v1/projects/${encodeURIComponent(project)}/members`);
+}
+
+export async function setMemberViaControlPlane(
+  project: string,
+  login: unknown,
+  role: unknown
+): Promise<{ members: ProjectMember[] } | null> {
+  return postControlPlane(`/v1/projects/${encodeURIComponent(project)}/members`, { login, role });
+}
+
+export async function removeMemberViaControlPlane(
+  project: string,
+  id: unknown
+): Promise<{ members: ProjectMember[] } | null> {
+  return postControlPlane(`/v1/projects/${encodeURIComponent(project)}/members/delete`, { id });
+}
+
 export async function listAuditViaControlPlane(limit: number): Promise<{ entries: AuditEntry[] } | null> {
   return getControlPlane<{ entries: AuditEntry[] }>(`/v1/audit?limit=${limit}`);
 }

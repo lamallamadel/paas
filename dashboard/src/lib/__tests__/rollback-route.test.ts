@@ -40,8 +40,11 @@ describe("rollback route", () => {
     expect(rollbackAppViaControlPlane).not.toHaveBeenCalled();
   });
 
-  it("refuses a viewer, who can still read the list", async () => {
+  it("gives the refusal of the control plane to a reader, who can still read the list", async () => {
     as("viewer");
+    vi.mocked(rollbackAppViaControlPlane).mockRejectedValue(
+      new Error('control-plane request failed with HTTP 403: {"error": "forbidden"}')
+    );
     vi.mocked(listRevisionsViaControlPlane).mockResolvedValue({ name: "web", revisions: [] });
     expect((await rollback('{"revision": 3}')).status).toBe(403);
     const listed = await GET(new NextRequest("http://localhost"), { params: Promise.resolve({ name: "web" }) });

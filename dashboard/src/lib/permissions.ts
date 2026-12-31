@@ -17,6 +17,7 @@ export type PlatformPermission =
   | "projects:create"
   | "projects:deploy"
   | "projects:delete"
+  | "members:manage"
   // Service-level
   | "services:manage"
   // Platform-level
@@ -26,6 +27,10 @@ export type PlatformPermission =
   | "operations:read"
   | "audit:read";
 
+/**
+ * What an account may do everywhere. The rest comes from the projects where the person is a member:
+ * the control plane knows them (lib/use-access.ts, ADR-0019).
+ */
 export const ROLE_PERMISSIONS: Record<PlatformRole, PlatformPermission[]> = {
   "platform-admin": [
     "apps:read",
@@ -38,26 +43,14 @@ export const ROLE_PERMISSIONS: Record<PlatformRole, PlatformPermission[]> = {
     "projects:create",
     "projects:deploy",
     "projects:delete",
+    "members:manage",
     "services:manage",
     "platform:read",
     "platform:restart",
     "operations:read",
     "audit:read",
   ],
-  operator: [
-    "apps:read",
-    "apps:diagnose",
-    "apps:create",
-    "apps:deploy",
-    "apps:restart",
-    "projects:read",
-    "projects:create",
-    "projects:deploy",
-    "services:manage",
-    "platform:read",
-    "operations:read",
-    "audit:read",
-  ],
+  operator: ["projects:create"],
   auditor: [
     "apps:read",
     "apps:diagnose",
@@ -66,12 +59,7 @@ export const ROLE_PERMISSIONS: Record<PlatformRole, PlatformPermission[]> = {
     "operations:read",
     "audit:read",
   ],
-  viewer: [
-    "apps:read",
-    "projects:read",
-    "platform:read",
-    "operations:read",
-  ],
+  viewer: [],
 };
 
 export const ACTION_PERMISSIONS: Record<string, PlatformPermission> = {
@@ -105,6 +93,7 @@ export const ACTION_PERMISSIONS: Record<string, PlatformPermission> = {
   "project:diff": "apps:diagnose",
   "project:doctor": "apps:diagnose",
   "project:topology": "projects:read",
+  "members:manage": "members:manage",
 
   // Service actions
   "service:get": "services:manage",

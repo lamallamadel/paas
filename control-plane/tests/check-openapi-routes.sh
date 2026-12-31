@@ -88,6 +88,8 @@ server_paths.add("/v1/projects/{projectName}/services/{serviceType}")
 server_paths.add("/v1/projects/{projectName}/services/{serviceType}/attach")
 server_paths.add("/v1/projects/{projectName}/services/{serviceType}/detach")
 server_paths.add("/v1/projects/{projectName}/apps")
+server_paths.add("/v1/projects/{projectName}/members")
+server_paths.add("/v1/projects/{projectName}/members/delete")
 
 only_server = sorted(server_paths - openapi_paths)
 only_openapi = sorted(openapi_paths - server_paths)

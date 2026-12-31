@@ -28,8 +28,8 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("secrets of an app", () => {
-  it("are changed by those who deploy", async () => {
-    as("auditor");
+  it("are changed by an account with a role, if the control plane agrees", async () => {
+    vi.mocked(requireIdentity).mockResolvedValue({ authenticated: true, roles: [] } as never);
     expect((await PUT(request("PUT", body), params)).status).toBe(403);
     expect((await DELETE(request("DELETE", body), params)).status).toBe(403);
     expect(setSecretViaControlPlane).not.toHaveBeenCalled();

@@ -1,8 +1,8 @@
 # ADR-0004 — RBAC plateforme et gouvernance des actions du PaaS
 
 ## Statut
-Accepté, appliqué en partie. Les quatre rôles sont contrôlés par le dashboard et par le control plane,
-mais ils valent pour tous les projets : le « périmètre autorisé » de l’opérateur n’existe pas encore.
+Accepté, appliqué. Le « périmètre autorisé » de chacun est défini par l’[ADR-0019](./ADR-0019-project-members.md),
+qui remplace la répartition des droits décrite plus bas.
 
 ## Contexte
 Le PaaS expose déjà un ensemble d’actions opératoires via la CLI et le dashboard :

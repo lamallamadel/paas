@@ -31,6 +31,18 @@ async function nextCode(page: Page, device: Device): Promise<string> {
   return code(device.key, device.lastPeriod);
 }
 
+/** Log in with an account that needs no second factor. */
+export async function loginAs(page: Page, account: "operator" | "viewer") {
+  const password = process.env[`PAAS_${account.toUpperCase()}_PASSWORD`];
+  if (!password) throw new Error(`PAAS_${account.toUpperCase()}_PASSWORD is required`);
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await page.fill("#username", `paas-${account}`);
+  await page.fill("#password", password);
+  await page.click("#kc-login");
+  await expect(page).toHaveURL((url) => url.pathname === "/", { timeout: 20_000 });
+}
+
 /** Log in through Keycloak as paas-admin. The password never belongs in the repository. */
 export async function login(page: Page) {
   const password = process.env.PAAS_ADMIN_PASSWORD;

@@ -105,6 +105,7 @@ configMapGenerator:
       - validator_runtime.py=runtime/control-plane/src/paas_control_plane/validator_runtime.py
       - auth.py=runtime/control-plane/src/paas_control_plane/auth.py
       - file_buckets.py=runtime/control-plane/src/paas_control_plane/file_buckets.py
+      - project_access.py=runtime/control-plane/src/paas_control_plane/project_access.py
       - app_build.py=runtime/control-plane/src/paas_control_plane/app_build.py
       - app_connections.py=runtime/control-plane/src/paas_control_plane/app_connections.py
       - app_contract.py=runtime/control-plane/src/paas_control_plane/app_contract.py

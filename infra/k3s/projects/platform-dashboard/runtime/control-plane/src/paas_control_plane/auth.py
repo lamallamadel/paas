@@ -24,17 +24,19 @@ CLOCK_SKEW_SECONDS = 30
 ADMIN_ROLE = "platform-admin"
 
 # Keep in sync with dashboard/src/lib/permissions.ts (checked by tests/test_auth.py).
-_VIEWER = {"apps:read", "projects:read", "platform:read", "operations:read"}
-_AUDITOR = _VIEWER | {"apps:diagnose", "audit:read"}
-_OPERATOR = _AUDITOR | {
-    "apps:create", "apps:deploy", "apps:restart",
-    "projects:create", "projects:deploy", "services:manage",
+_READER = {"apps:read", "projects:read", "operations:read"}
+_DEVELOPER = _READER | {
+    "apps:diagnose", "apps:create", "apps:deploy", "apps:restart", "projects:deploy", "services:manage",
 }
+_OWNER = _DEVELOPER | {"apps:delete", "projects:delete", "members:manage", "audit:read"}
+# What a member may do in their project.
+PROJECT_ROLE_PERMISSIONS = {"reader": _READER, "developer": _DEVELOPER, "owner": _OWNER}
+# What an account may do everywhere. Without a project, an operator or a viewer sees nothing.
 ROLE_PERMISSIONS = {
-    ADMIN_ROLE: _OPERATOR | {"apps:delete", "projects:delete", "platform:restart"},
-    "operator": _OPERATOR,
-    "auditor": _AUDITOR,
-    "viewer": _VIEWER,
+    ADMIN_ROLE: _OWNER | {"projects:create", "platform:read", "platform:restart"},
+    "operator": {"projects:create"},
+    "auditor": _READER | {"apps:diagnose", "audit:read", "platform:read"},
+    "viewer": set(),
 }
 
 OPERATION_PERMISSIONS = {
@@ -91,12 +93,12 @@ def _sign(key: bytes, signing_input: str) -> str:
 
 
 def issue_token(
-    key: bytes, *, sub: str, name: str | None, roles: list[str],
+    key: bytes, *, sub: str, name: str | None, roles: list[str], login: str | None = None,
     ttl: int = DEFAULT_TTL_SECONDS, now: int | None = None,
 ) -> str:
     issued_at = int(time.time()) if now is None else now
     claims = {
-        "iss": ISSUER, "aud": AUDIENCE, "sub": sub, "name": name,
+        "iss": ISSUER, "aud": AUDIENCE, "sub": sub, "name": name, "login": login,
         "roles": roles, "iat": issued_at, "exp": issued_at + ttl,
     }
     signing_input = ".".join(
@@ -125,10 +127,11 @@ def verify_token(key: bytes, authorization: str | None) -> dict[str, Any]:
         raise AuthError("invalid token claims")
     if expires_at <= now or issued_at > now + CLOCK_SKEW_SECONDS:
         raise AuthError("token expired or not yet valid")
-    name = payload.get("name")
+    name, login = payload.get("name"), payload.get("login")
     return {
         "sub": subject,
         "name": name if isinstance(name, str) else None,
+        "login": login if isinstance(login, str) else None,
         "roles": [role for role in roles if isinstance(role, str) and role in ROLE_PERMISSIONS],
     }
 

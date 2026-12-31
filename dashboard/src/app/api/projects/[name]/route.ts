@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
+import { controlPlaneRefusal } from "@/lib/control-plane-error";
 import {
   deleteProjectViaControlPlane,
   getProjectInfoViaControlPlane,
@@ -42,6 +43,8 @@ export async function GET(
     }
     return NextResponse.json(controlPlaneResult);
   } catch (error) {
+    const refused = controlPlaneRefusal(error);
+    if (refused) return refused;
     if (error instanceof Error && error.message.includes("HTTP 404")) {
       return NextResponse.json({ error: "Project not found" }, { status: 404 });
     }
@@ -124,6 +127,8 @@ export async function DELETE(
     }
     return NextResponse.json(result, { status: operationHttpStatus(result) });
   } catch (error) {
+    const refused = controlPlaneRefusal(error);
+    if (refused) return refused;
     const message = error instanceof Error ? error.message : "Delete failed";
     auditAction({
       action: "project:delete",

@@ -61,6 +61,6 @@ quand un composant change, corriger ce fichier dans la même pull request.
 | Élément | État | Détail |
 |---|---|---|
 | Connexion | ✅ | second facteur obligatoire pour les administrateurs, blocage des essais répétés (`docs/operations/LOGIN.md`). Le journal des demandes est gardé un an en base ; les refus prononcés par le dashboard lui-même restent 7 jours dans Loki |
-| Droits | 🟡 | quatre rôles, valables pour tous les projets |
+| Droits | ✅ | membres et rôles par projet (ADR-0019). Les comptes se créent encore dans Keycloak ; pas encore déployé en staging |
 | Audit | 🟡 | auteur gardé avec chaque opération ; demandes gardées un an, refus du dashboard limités à 7 jours |
 | Secrets | 🟡 | plateforme : Infisical, copiés par script ; applications : saisis dans le dashboard (ADR-0018). Ni rotation, ni détection des écarts |

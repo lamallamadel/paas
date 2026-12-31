@@ -39,6 +39,7 @@ export async function controlPlaneAuthHeaders(): Promise<Record<string, string>>
       aud: "paas-control-plane",
       sub: subject,
       name: identity.user?.name ?? null,
+      login: identity.user?.login ?? null,
       roles: identity.roles,
       iat: issuedAt,
       exp: issuedAt + TTL_SECONDS,

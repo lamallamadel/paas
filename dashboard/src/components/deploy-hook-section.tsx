@@ -1,9 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useSession } from "next-auth/react";
 import { formatDate } from "@/lib/operations";
-import { canPerformAction } from "@/lib/permissions";
+import { useAccess } from "@/lib/use-access";
 import type { AppHook } from "@/lib/types";
 import { usePolled } from "@/lib/use-polled";
 import { dangerButton, primaryButton, secondaryButton } from "./detail";
@@ -46,7 +45,7 @@ curl --fail-with-body "${url}" \\
   -d "$body"`;
 
 export function DeployHookSection({ appName }: { appName: string }) {
-  const { data: session } = useSession();
+  const { can } = useAccess({ app: appName });
   const api = `/api/apps/${appName}/hook`;
   const { data: hook, error: loadError, reload } = usePolled<AppHook>(
     api,
@@ -58,7 +57,7 @@ export function DeployHookSection({ appName }: { appName: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const allowed = canPerformAction("hook", session?.roles);
+  const allowed = can("hook");
   const url = typeof window === "undefined" ? "" : `${window.location.origin}/api/hooks/apps/${appName}`;
 
   async function change(method: "POST" | "DELETE") {

@@ -2,11 +2,10 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useSession } from "next-auth/react";
 import { buildMessage, canStartDeploy } from "@/lib/diagnostics";
 import { appHealth, readableWarning } from "@/lib/project-health";
 import type { AppBuildStatusPayload, AppInfo, AppRevisionsPayload } from "@/lib/types";
-import { canAccessUiAction } from "@/lib/ui-permissions";
+import { useAccess } from "@/lib/use-access";
 import { useAppAction } from "@/lib/use-app-action";
 import { usePolled } from "@/lib/use-polled";
 import { DeploymentPipeline } from "./deployment-pipeline";
@@ -16,7 +15,7 @@ import { RevisionList } from "./revision-list";
 import { ErrorPanel, LoadingPanel } from "./ui-state";
 
 export function DeploymentsView({ projectName, appName }: { projectName: string; appName: string }) {
-  const { data: session } = useSession();
+  const { can } = useAccess({ app: appName });
   const { data: app, error, reload } = usePolled<AppInfo>(
     `/api/apps/${appName}`,
     "L’application n’a pas pu être chargée."
@@ -46,7 +45,7 @@ export function DeploymentsView({ projectName, appName }: { projectName: string;
   const ready = deployments.reduce((sum, item) => sum + (item.readyReplicas ?? 0), 0);
   const replicas = deployments.reduce((sum, item) => sum + (item.replicas ?? 0), 0);
   const blocked = !canStartDeploy(build);
-  const canDeploy = canAccessUiAction("deploy", session?.roles);
+  const canDeploy = can("deploy");
   const issues = [...app.warnings, ...(build?.status === "unknown" ? (build.warnings ?? []) : [])].map(readableWarning);
   if (error) issues.push("La dernière actualisation a échoué : ces informations peuvent être périmées.");
 
@@ -58,7 +57,7 @@ export function DeploymentsView({ projectName, appName }: { projectName: string;
           {build && <p className="mt-1.5 text-sm text-[var(--color-text-muted)]">{buildMessage(build)}</p>}
         </div>
         <div className="flex flex-wrap gap-3">
-          {deployments.length > 0 && canAccessUiAction("restart", session?.roles) && (
+          {deployments.length > 0 && can("restart") && (
             <button type="button" onClick={() => run("restart")} disabled={requesting} className={secondaryButton}>
               Redémarrer
             </button>
