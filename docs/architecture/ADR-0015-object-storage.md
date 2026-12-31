@@ -19,7 +19,8 @@ Sur un nouveau cluster, ni le stockage partagé ni les instances dédiées ne d�
 - Une application rattachée reçoit `S3_ENDPOINT`, `S3_REGION` et `S3_BUCKET`, puis `S3_ACCESS_KEY`
   et `S3_SECRET_KEY` depuis le secret `<projet>-s3-credentials`.
 - Terraform prépare une réserve de buckets aux noms neutres, chacun avec ses clés (complété le 2026-12-31). Le worker en
-  attribue un au projet qui ajoute le service, et dépose les clés dans son Secret `paas-file-storage` au déploiement.
+  attribue un au projet qui ajoute le service, et dépose les clés dans son Secret `<projet>-s3-credentials` au premier déploiement.
+  Pour changer ces clés, supprimer ce Secret puis redéployer le projet.
   Le cluster n’a donc aucun accès au compte OVHcloud, dont un jeton pourrait ouvrir aussi les sauvegardes.
 - Un bucket attribué ne change jamais de projet, même après la suppression du projet : ses fichiers y restent.
 - Un contrat qui nomme le bucket d’un autre projet est refusé au déploiement.

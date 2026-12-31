@@ -247,7 +247,7 @@ def add_service_json(
                 bucket = file_buckets.assign(root, project_name)
                 if not bucket:
                     return {"success": False, "error": "no bucket is free: an administrator must add some to the pool"}
-                defaults.update(bucket=bucket, secretName=file_buckets.SECRET)
+                defaults["bucket"] = bucket
             shared = {key: extra_cfg.get(key, value) for key, value in defaults.items()}
         elif service_type == "keycloak":
             shared["host"] = extra_cfg.get("host", "auth.platform-shared.svc")

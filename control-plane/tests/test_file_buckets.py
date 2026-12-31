@@ -15,10 +15,12 @@ from unittest import mock
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "control-plane/src"))
+sys.path[:0] = [str(ROOT / "control-plane/src"), str(ROOT / "infra/scripts/platform")]
 os.environ.pop("DATABASE_URL", None)
 
 from paas_control_plane import file_buckets, project_operations, project_services, server  # noqa: E402
+
+import service_requirements as rules  # noqa: E402
 
 SETTINGS = {"PAAS_DOMAIN": "paas.vercite.ai", "PAAS_S3_ENDPOINT": "https://s3.gra.io.cloud.ovh.net", "PAAS_S3_REGION": "gra"}
 
@@ -72,7 +74,7 @@ class Pool(unittest.TestCase):
         self.assertTrue(self.add("acme")["success"])
         self.assertTrue(self.add("other")["success"])
         self.assertEqual(self.shared("acme"), {"endpoint": SETTINGS["PAAS_S3_ENDPOINT"], "region": "gra",
-                                               "bucket": "files-01", "secretName": "paas-file-storage"})
+                                               "bucket": "files-01", "secretName": "acme-s3-credentials"})
         self.assertEqual(self.shared("other")["bucket"], "files-02")
 
     def test_an_empty_pool_is_explained_and_changes_nothing(self):
@@ -103,11 +105,21 @@ class Pool(unittest.TestCase):
         error, calls = self.provide("acme")
         self.assertIsNone(error)
         secret = json.loads(calls[-1][1])
-        self.assertEqual(secret["metadata"], {"name": "paas-file-storage", "namespace": "project-acme"})
+        self.assertEqual(secret["metadata"], {"name": "acme-s3-credentials", "namespace": "project-acme"})
         self.assertEqual(secret["stringData"], {"S3_ACCESS_KEY": "id-files-01", "S3_SECRET_KEY": "key-files-01"})
+        # An app reads its keys there, whichever way it is connected.
+        for app in ({"requires": [{"service": "s3"}]}, {"attachedServices": [{"service": "s3"}]}):
+            app = {"name": "web", "namespace": "project-acme", **app}
+            self.assertEqual(rules.object_name(app, "s3", rules.SECRET), secret["metadata"]["name"])
+            self.assertEqual(rules.problems(app, None, lambda kind, _: set(secret["stringData"]) if kind == rules.SECRET
+                                            else {"S3_ENDPOINT", "S3_REGION", "S3_BUCKET"}), [])
         self.assertNotIn("key-files-01", json.dumps([args for args, _ in calls]))
         # The namespace comes first: a new project has none.
         self.assertIn("namespace.yaml", " ".join(calls[0][0]))
+
+    def test_deploying_again_keeps_the_keys_in_place(self):
+        self.add("acme")
+        self.assertIsNone(self.provide("acme", (1, "", 'secrets "acme-s3-credentials" already exists (AlreadyExists)'))[0])
 
     def test_a_contract_cannot_name_the_bucket_of_another_project(self):
         self.add("acme")
@@ -178,10 +190,6 @@ class Wiring(unittest.TestCase):
     def test_only_the_worker_holds_the_keys(self):
         self.assertIn("paas-files-pool", (json.dumps(self.docs("deployment-operations-worker.yaml"))))
         self.assertNotIn("paas-files-pool", (json.dumps(self.docs("deployment-control-plane.yaml"))))
-
-    def test_the_worker_may_replace_the_secret_of_the_projects(self):
-        rule = next(r for r in self.docs("clusterrole-build-secrets.yaml")[0]["rules"] if r.get("resourceNames"))
-        self.assertIn(file_buckets.SECRET, rule["resourceNames"])
 
     def test_deploying_and_deleting_use_the_pool(self):
         source = Path(project_operations.__file__).read_text()
