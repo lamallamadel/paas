@@ -17,6 +17,15 @@ func Dispatch(positional []string, flags Flags) int {
 	cmd := positional[0]
 	args := positional[1:]
 
+	switch cmd {
+	case "login":
+		return authLoginPlatform(args)
+	case "logout":
+		return authLogout()
+	case "whoami":
+		return authWhoami()
+	}
+
 	// Top-level aliases
 	switch cmd {
 	case "info":
@@ -32,6 +41,12 @@ func Dispatch(positional []string, flags Flags) int {
 	}
 
 	topic, action, _ := strings.Cut(cmd, ":")
+
+	if topic != "auth" && topic != "context" && topic != "help" {
+		if remote := currentRemote(flags); remote != nil {
+			return remote.dispatch(topic, action, args, flags)
+		}
+	}
 
 	switch topic {
 	case "apps":

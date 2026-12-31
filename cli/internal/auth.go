@@ -1,6 +1,9 @@
 package internal
 
 import (
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -170,6 +173,7 @@ func authLoginAPIToken(args []string) int {
 type oidcDiscovery struct {
 	DeviceAuthorizationEndpoint string `json:"device_authorization_endpoint"`
 	TokenEndpoint               string `json:"token_endpoint"`
+	EndSessionEndpoint          string `json:"end_session_endpoint"`
 }
 
 type deviceAuthorizationResponse struct {
@@ -256,7 +260,15 @@ func authLoginOIDC(args []string) int {
 		return 1
 	}
 
-	device, err := requestDeviceAuthorization(client, discovery.DeviceAuthorizationEndpoint, clientID)
+	// PKCE: only the program that started the login can finish it. Keycloak requires it.
+	random := make([]byte, 32)
+	if _, err := rand.Read(random); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	verifier := base64.RawURLEncoding.EncodeToString(random)
+
+	device, err := requestDeviceAuthorization(client, discovery.DeviceAuthorizationEndpoint, clientID, verifier)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to start device authorization: %v\n", err)
 		return 1
@@ -271,7 +283,7 @@ func authLoginOIDC(args []string) int {
 	}
 	fmt.Println("Waiting for authorization...")
 
-	token, err := pollDeviceToken(client, discovery.TokenEndpoint, clientID, device)
+	token, err := pollDeviceToken(client, discovery.TokenEndpoint, clientID, verifier, device)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "OIDC login failed: %v\n", err)
 		return 1
@@ -325,11 +337,14 @@ func fetchOIDCDiscovery(client *http.Client, issuer string) (oidcDiscovery, erro
 	return discovery, nil
 }
 
-func requestDeviceAuthorization(client *http.Client, endpoint, clientID string) (deviceAuthorizationResponse, error) {
+func requestDeviceAuthorization(client *http.Client, endpoint, clientID, verifier string) (deviceAuthorizationResponse, error) {
 	var device deviceAuthorizationResponse
 	form := url.Values{}
 	form.Set("client_id", clientID)
 	form.Set("scope", "openid profile email")
+	challenge := sha256.Sum256([]byte(verifier))
+	form.Set("code_challenge", base64.RawURLEncoding.EncodeToString(challenge[:]))
+	form.Set("code_challenge_method", "S256")
 
 	req, err := http.NewRequest(http.MethodPost, endpoint, strings.NewReader(form.Encode()))
 	if err != nil {
@@ -357,7 +372,7 @@ func requestDeviceAuthorization(client *http.Client, endpoint, clientID string) 
 	return device, nil
 }
 
-func pollDeviceToken(client *http.Client, endpoint, clientID string, device deviceAuthorizationResponse) (tokenResponse, error) {
+func pollDeviceToken(client *http.Client, endpoint, clientID, verifier string, device deviceAuthorizationResponse) (tokenResponse, error) {
 	interval := device.Interval
 	if interval <= 0 {
 		interval = 5
@@ -377,6 +392,7 @@ func pollDeviceToken(client *http.Client, endpoint, clientID string, device devi
 		form := url.Values{}
 		form.Set("grant_type", "urn:ietf:params:oauth:grant-type:device_code")
 		form.Set("device_code", device.DeviceCode)
+		form.Set("code_verifier", verifier)
 		form.Set("client_id", clientID)
 
 		req, err := http.NewRequest(http.MethodPost, endpoint, strings.NewReader(form.Encode()))
@@ -415,7 +431,7 @@ func pollDeviceToken(client *http.Client, endpoint, clientID string, device devi
 			if token.ErrorDescription != "" {
 				return tokenResponse{}, fmt.Errorf("%s: %s", token.Error, token.ErrorDescription)
 			}
-			return tokenResponse{}, fmt.Errorf(token.Error)
+			return tokenResponse{}, fmt.Errorf("%s", token.Error)
 		}
 	}
 }
@@ -477,6 +493,9 @@ func authLocal() int {
 }
 
 func authLogout() int {
+	if auth, err := LoadAuth(); err == nil {
+		endSession(auth)
+	}
 	if err := DeleteAuth(); err != nil {
 		fmt.Fprintf(os.Stderr, "Failed to remove auth context: %v\n", err)
 		return 1
@@ -509,11 +528,15 @@ func authWhoami() int {
 	}
 	if auth.APIURL == "" || auth.Token == "" {
 		fmt.Fprintln(os.Stderr, "Not logged in to an API token context.")
-		fmt.Fprintln(os.Stderr, "Use: paas auth login --api-url <url> --token <token>")
+		fmt.Fprintln(os.Stderr, "Use: paas login <address of the dashboard>")
 		return 1
 	}
 
 	endpoint := strings.TrimRight(auth.APIURL, "/") + "/api/me"
+	if auth, err = freshAuth(auth); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
 	request, err := http.NewRequest(http.MethodGet, endpoint, nil)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "Invalid API endpoint: %v\n", err)

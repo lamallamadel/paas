@@ -42,7 +42,7 @@ quand un composant change, corriger ce fichier dans la même pull request.
 | Attente du résultat, retour arrière | ✅ | 20 versions gardées ; ne rétablit pas les données |
 | Construction et déploiement au push | ✅ | dans `platform-builds`, webhook signé |
 | Images sans `latest` | 🟡 | contrôlé en CI pour la plateforme ; un contrat créé dans le dashboard n’est pas contrôlé |
-| CLI | 🟡 | passe par `paas.sh` et demande un accès au cluster (ADR-0013) |
+| CLI | 🟡 | après `paas login`, consulter, déployer, redémarrer, revenir en arrière et supprimer passent par la plateforme, sans accès au cluster (ADR-0013) ; pas encore essayé en staging. Configuration, services et création demandent encore le mode local |
 
 ## Exploitation
 

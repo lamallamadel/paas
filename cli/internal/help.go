@@ -30,6 +30,14 @@ func showTopics() {
 
 Usage: paas <topic[:command]> [flags]
 
+Start:
+  paas login <address>   sign in to a platform with your account, in the browser
+  paas logout            close the session
+  paas whoami            show the account and its rights
+
+After "paas login", every command goes through the platform, with your own rights.
+No access to the cluster is needed.
+
 Topics:
   apps        manage apps (list, info, create, deploy, destroy)
   projects    manage projects (list, info, create, deploy, destroy)
@@ -37,7 +45,8 @@ Topics:
   config      manage app environment variables
   context     manage CLI defaults (kubeconfig, project)
   auth        manage API authentication context
-  logs        stream app logs
+  logs        show app logs (--follow to stream them)
+  operations  list the last operations (after paas login)
   ps          list running deployments
   run         execute a command in an app container
 
@@ -71,7 +80,9 @@ Commands:
   paas apps:info <name>          show app details
   paas apps:create <name>        create a new app contract
   paas apps:deploy <name>        deploy app to cluster
-  paas apps:destroy <name>       delete app and purge contract
+  paas apps:destroy <name>       delete app (after paas login: --confirm <name>, data kept unless --purge)
+  paas apps:releases <name>      list the versions (after paas login)
+  paas apps:rollback <name> v3   go back to a version (after paas login)
   paas apps:status <name>        show deployment status
   paas apps:restart <name>       restart app pods
   paas apps:diff <name>          show pending changes

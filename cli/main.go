@@ -36,6 +36,12 @@ func main() {
 		return
 	}
 
+	// The scripts are only for the local mode: a platform needs neither Python nor kubectl.
+	positional, flags := internal.ParseFlags(os.Args[1:])
+	if internal.WithoutScripts(positional, flags) {
+		os.Exit(internal.Dispatch(positional, flags))
+	}
+
 	// Ensure bootstrapped before any command
 	if err := internal.EnsureBootstrapped(version); err != nil {
 		fmt.Fprintf(os.Stderr, "Bootstrap failed: %v\n", err)
@@ -73,9 +79,6 @@ func main() {
 		os.Exit(internal.RunPaas(os.Args[1:]))
 		return
 	}
-
-	// Parse global flags
-	positional, flags := internal.ParseFlags(os.Args[1:])
 
 	// Dispatch topic:command
 	os.Exit(internal.Dispatch(positional, flags))

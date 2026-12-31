@@ -7,6 +7,7 @@ on:
       - "infra/**"
       - "control-plane/**"
       - "dashboard/**"
+      - "cli/**"
       - ".github/workflows/dev-cluster.yml"
       - ".github/dev-cluster-images.hcl"
       # Never used by this trial, and checked elsewhere: server-firewall, aether-cluster, repo-validation.
@@ -91,6 +92,15 @@ jobs:
             export "PAAS_${account}_PASSWORD=$password"
           done
           cd dashboard && npx playwright test auth.spec.ts platform.spec.ts --workers=1 --max-failures=1 --reporter=line
+
+      - name: Use the CLI without any access to the cluster
+        run: |
+          export KUBECONFIG="$PWD/.kube/paas-dev.yaml"
+          PAAS_OPERATOR_PASSWORD="$(kubectl -n platform-shared get secret auth-secret -o jsonpath='{.data.PAAS_OPERATOR_PASSWORD}' | base64 -d)"
+          echo "::add-mask::$PAAS_OPERATOR_PASSWORD"
+          export PAAS_OPERATOR_PASSWORD
+          make -C cli build
+          cd dashboard && npx playwright test cli.spec.ts --workers=1 --reporter=line
 
       - name: Save the databases, lose data, restore it
         run: |
