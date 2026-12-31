@@ -49,7 +49,7 @@ quand un composant change, corriger ce fichier dans la même pull request.
 | Élément | État | Détail |
 |---|---|---|
 | Consommation et logs | ✅ | Prometheus 15 jours, Loki 7 jours, collecte par Alloy |
-| Métriques propres aux applications | 🟡 | déclarées dans le contrat, avec courbes et seuils (ADR-0020) ; pas encore déployé en staging |
+| Métriques propres aux applications | 🟡 | déclarées dans le contrat, avec courbes et seuils (ADR-0020). En staging, aucune application n’en déclare encore |
 | Alertes | ✅ | par e-mail, alerte et résolution reçues depuis le staging (`docs/operations/ALERTS.md`) |
 | Sauvegarde des bases et des fichiers | ✅ | chaque nuit, chiffrée, restauration vérifiée |
 | Sauvegarde de l’état du cluster | 🟡 | envoyée chez OVHcloud, restauration jamais essayée |
