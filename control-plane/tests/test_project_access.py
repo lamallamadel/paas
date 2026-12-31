@@ -74,6 +74,7 @@ class Access(HttpCase):
     WRITES = {
         "/v1/apps/api/build": "developer", "/v1/apps/api/deploy": "developer", "/v1/apps/api/rollback": "developer",
         "/v1/apps/api/restart": "developer", "/v1/apps/api/refresh": "developer", "/v1/apps/api/delete": "owner",
+        "/v1/apps/api/settings": "developer",
         "/v1/apps/api/secrets": "developer", "/v1/apps/api/secrets/delete": "developer",
         "/v1/apps/api/hook": "developer", "/v1/apps/api/hook/delete": "developer",
         "/v1/projects/acme/deploy": "developer", "/v1/projects/acme/delete": "owner",

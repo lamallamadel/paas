@@ -101,6 +101,7 @@ const OPERATION_LABELS: Record<string, string> = {
   "project.service.detach": "Détachement d’un service",
   "project.app.addRef": "Ajout d’une application",
   "app.contract": "Création d’un contrat",
+  "app.settings": "Modification d’une application",
   "app.secret.set": "Enregistrement d’un secret",
   "app.secret.remove": "Suppression d’un secret",
   "app.hook.create": "Création de l’adresse de déploiement",

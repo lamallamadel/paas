@@ -372,6 +372,45 @@ paths:
         "400":
           description: Invalid revision
 
+  /v1/apps/{appName}/settings:
+    post:
+      summary: Change the image, the instances, the address or the variables of an app, from its next deployment
+      operationId: changeAppSettings
+      parameters:
+        - name: appName
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              minProperties: 1
+              properties:
+                image:
+                  type: string
+                replicas:
+                  type: integer
+                  minimum: 1
+                  maximum: 10
+                host:
+                  type: string
+                variables:
+                  type: object
+                  description: New values. null removes a variable
+                  additionalProperties:
+                    type: string
+                    nullable: true
+      responses:
+        "200":
+          description: Names of the settings that really changed
+        "400":
+          description: Refused, with a code that says why. Nothing changed
+
   /v1/apps/{appName}/secrets:
     post:
       summary: Save a secret variable of an app, used from its next deployment

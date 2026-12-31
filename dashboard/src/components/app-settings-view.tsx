@@ -1,11 +1,16 @@
 "use client";
 
+import { useState } from "react";
 import type { AppInfo } from "@/lib/types";
+import { useAccess } from "@/lib/use-access";
+import { useAppAction } from "@/lib/use-app-action";
 import { usePolled } from "@/lib/use-polled";
 import { AppVariablesSection } from "./app-variables-section";
 import { DeployHookSection } from "./deploy-hook-section";
 import { DeleteSection } from "./delete-section";
-import { Details } from "./detail";
+import { Details, primaryButton, secondaryButton } from "./detail";
+import { EditAppDialog } from "./edit-app-dialog";
+import { OperationSummary } from "./operation-summary";
 import { ErrorPanel, LoadingPanel } from "./ui-state";
 
 export function AppSettingsView({ appName, projectName }: { appName: string; projectName: string }) {
@@ -14,6 +19,17 @@ export function AppSettingsView({ appName, projectName }: { appName: string; pro
     "Les paramètres n’ont pas pu être chargés.",
     0
   );
+  const { can } = useAccess({ app: appName });
+  const [editing, setEditing] = useState(false);
+  const [changed, setChanged] = useState(false);
+  const { run, requesting, summary } = useAppAction(appName, () => {
+    setChanged(false);
+    void reload();
+  });
+  const saved = () => {
+    setChanged(true);
+    return reload();
+  };
 
   if (!app) return error ? <ErrorPanel message={error} onRetry={reload} /> : <LoadingPanel />;
 
@@ -22,13 +38,32 @@ export function AppSettingsView({ appName, projectName }: { appName: string; pro
 
   return (
     <div className="space-y-10">
-      <div>
-        <h1 className="text-[28px] font-semibold leading-tight">Paramètres</h1>
-        <p className="mt-1.5 text-sm text-[var(--color-text-muted)]">
-          Définis dans <code className="font-mono text-[13px]">{app.contract.split("/").pop()}</code>. Seuls les
-          secrets se modifient ici.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-[28px] font-semibold leading-tight">Paramètres</h1>
+          <p className="mt-1.5 text-sm text-[var(--color-text-muted)]">
+            Une modification s’applique au prochain déploiement.
+          </p>
+        </div>
+        {can("settings") && (
+          <button type="button" onClick={() => setEditing(true)} className={secondaryButton}>
+            Modifier
+          </button>
+        )}
       </div>
+
+      <div className="space-y-4 empty:hidden">
+        {changed && (
+          <div role="status" className="flex flex-wrap items-center justify-between gap-3 text-sm">
+            <p>Enregistré. L’application l’utilisera après son prochain déploiement.</p>
+            <button type="button" disabled={requesting} onClick={() => run("deploy")} className={primaryButton}>
+              Déployer maintenant
+            </button>
+          </div>
+        )}
+        <OperationSummary {...summary} />
+      </div>
+      <EditAppDialog app={app} open={editing} onClose={() => setEditing(false)} onSaved={saved} />
 
       <Details
         title="Application"
@@ -43,7 +78,7 @@ export function AppSettingsView({ appName, projectName }: { appName: string; pro
         ]}
       />
 
-      <AppVariablesSection app={app} onChanged={reload} />
+      <AppVariablesSection app={app} onSaved={saved} />
 
       <DeployHookSection appName={appName} />
 

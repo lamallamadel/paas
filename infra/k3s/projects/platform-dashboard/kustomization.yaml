@@ -117,6 +117,7 @@ configMapGenerator:
       - app_operations.py=runtime/control-plane/src/paas_control_plane/app_operations.py
       - app_revisions.py=runtime/control-plane/src/paas_control_plane/app_revisions.py
       - app_secrets.py=runtime/control-plane/src/paas_control_plane/app_secrets.py
+      - app_settings.py=runtime/control-plane/src/paas_control_plane/app_settings.py
       - audit_log.py=runtime/control-plane/src/paas_control_plane/audit_log.py
       - app_hooks.py=runtime/control-plane/src/paas_control_plane/app_hooks.py
       - hook_store.py=runtime/control-plane/src/paas_control_plane/hook_store.py
