@@ -1,0 +1,40 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: alertmanager-config
+  namespace: platform-observability
+  labels:
+    app.kubernetes.io/name: alertmanager
+    app.kubernetes.io/part-of: platform-observability
+    platform.scope: shared
+data:
+  # __EMAIL__ comes from the secret when the pod starts: this repository is public.
+  alertmanager.yml: |
+    global:
+      # Without a domain of our own, Resend only writes to the owner of the account.
+      smtp_smarthost: smtp.resend.com:587
+      smtp_from: PaaS staging <onboarding@resend.dev>
+      smtp_auth_username: resend
+      smtp_auth_password_file: /etc/alertmanager/secret/ALERT_EMAIL_PASSWORD
+
+    route:
+      receiver: email
+      # One e-mail per kind of alert, even when ten services stop together.
+      group_by: [alertname]
+      group_wait: 1m
+      group_interval: 10m
+      repeat_interval: 12h
+
+    receivers:
+      - name: email
+        email_configs:
+          - to: __EMAIL__
+            send_resolved: true
+            headers:
+              Subject: '[PaaS staging] {{ if eq .Status "firing" }}Alerte{{ else }}Résolu{{ end }} : {{ .GroupLabels.alertname }}'
+            html: ""
+            text: |
+              {{ range .Alerts.Firing }}En cours : {{ .Annotations.summary }}
+              {{ end }}{{ range .Alerts.Resolved }}Résolu : {{ .Annotations.summary }}
+              {{ end }}
+              Détails : https://dashboard.paas.vercite.ai/infrastructure

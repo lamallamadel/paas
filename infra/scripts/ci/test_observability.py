@@ -55,12 +55,12 @@ class Observability(unittest.TestCase):
         for doc in self.docs:
             if doc["kind"] not in ("Deployment", "DaemonSet"):
                 continue
-            volumes = {v["name"]: v["hostPath"]["path"] for v in doc["spec"]["template"]["spec"]["volumes"] if "hostPath" in v}
+            volumes = {v["name"]: v["hostPath"]["path"] for v in doc["spec"]["template"]["spec"].get("volumes", []) if "hostPath" in v}
             self.assertEqual(sorted(volumes.values()),
                              ["/var/lib/alloy", "/var/log/pods"] if doc["metadata"]["name"] == "alloy" else [])
             for container in doc["spec"]["template"]["spec"]["containers"]:
                 self.assertIn("limits", container["resources"], doc["metadata"]["name"])
-                for mount in container["volumeMounts"]:
+                for mount in container.get("volumeMounts", []):
                     if volumes.get(mount["name"]) == "/var/log/pods":
                         self.assertTrue(mount.get("readOnly"))
 

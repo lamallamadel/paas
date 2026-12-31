@@ -121,6 +121,9 @@ jobs:
       - name: Check kustomize builds
         run: bash infra/scripts/ci/check-kustomize-builds.sh
 
+      - name: Check the alerts
+        run: python infra/scripts/ci/test_alerts.py
+
       - name: Check image tags
         run: |
           python infra/scripts/ci/test_image_tags.py

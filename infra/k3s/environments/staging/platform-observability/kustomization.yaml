@@ -3,6 +3,7 @@ kind: Kustomization
 
 resources:
   - ../../../projects/platform-observability
+  - alertmanager
 
 labels:
   - pairs:

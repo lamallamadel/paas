@@ -203,6 +203,7 @@ class Secrets(unittest.TestCase):
         # The dev cluster is thrown away: nothing is saved outside of it.
         needed |= {(namespace, "paas-backup-storage") for namespace in ("platform-shared", "platform-dashboard")}
         needed.add(("kube-system", "k3s-etcd-snapshot-s3-config"))
+        needed.add(("platform-observability", "alertmanager-email"))
         self.assertEqual({(i["namespace"], i["secretName"]) for i in catalog["secrets"]}, needed)
 
 

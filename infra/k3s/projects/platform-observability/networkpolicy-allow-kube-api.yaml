@@ -10,6 +10,7 @@ spec:
         operator: In
         values:
           - alloy
+          - kube-state-metrics
           - prometheus
   policyTypes:
     - Egress
