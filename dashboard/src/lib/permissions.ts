@@ -23,7 +23,8 @@ export type PlatformPermission =
   | "platform:read"
   | "platform:restart"
   // Operations
-  | "operations:read";
+  | "operations:read"
+  | "audit:read";
 
 export const ROLE_PERMISSIONS: Record<PlatformRole, PlatformPermission[]> = {
   "platform-admin": [
@@ -41,6 +42,7 @@ export const ROLE_PERMISSIONS: Record<PlatformRole, PlatformPermission[]> = {
     "platform:read",
     "platform:restart",
     "operations:read",
+    "audit:read",
   ],
   operator: [
     "apps:read",
@@ -54,6 +56,7 @@ export const ROLE_PERMISSIONS: Record<PlatformRole, PlatformPermission[]> = {
     "services:manage",
     "platform:read",
     "operations:read",
+    "audit:read",
   ],
   auditor: [
     "apps:read",
@@ -61,6 +64,7 @@ export const ROLE_PERMISSIONS: Record<PlatformRole, PlatformPermission[]> = {
     "projects:read",
     "platform:read",
     "operations:read",
+    "audit:read",
   ],
   viewer: [
     "apps:read",
@@ -114,6 +118,7 @@ export const ACTION_PERMISSIONS: Record<string, PlatformPermission> = {
 
   // Operations
   "operations:read": "operations:read",
+  "audit:read": "audit:read",
 };
 
 export function normalizeRoles(input: unknown): PlatformRole[] {

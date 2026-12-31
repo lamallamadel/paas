@@ -31,6 +31,17 @@ export type AppManifestsPayload = {
 
 export type AppBuildStatusPayload = Record<string, unknown>;
 
+export type AuditEntry = {
+  at: string;
+  actorId: string;
+  actorName?: string | null;
+  roles: string[];
+  action: string;
+  target?: string | null;
+  status: number;
+  outcome: "accepted" | "refused" | "failed";
+};
+
 export type OperationsListPayload = {
   operations: Array<OperationEnvelope<Record<string, unknown>>>;
   count: number;
@@ -792,6 +803,10 @@ export async function getOperationViaControlPlane(
   );
 }
 
+
+export async function listAuditViaControlPlane(limit: number): Promise<{ entries: AuditEntry[] } | null> {
+  return getControlPlane<{ entries: AuditEntry[] }>(`/v1/audit?limit=${limit}`);
+}
 
 export async function listOperationsViaControlPlane(input: {
   limit?: number;

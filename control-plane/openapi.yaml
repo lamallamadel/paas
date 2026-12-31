@@ -78,6 +78,26 @@ paths:
         "500":
           description: Operation execution failed
 
+  /v1/audit:
+    get:
+      summary: List who tried to change what, most recent first
+      operationId: listAudit
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 50
+            maximum: 200
+      responses:
+        "200":
+          description: Recent entries, kept for one year
+        "400":
+          description: Invalid query
+        "403":
+          description: The role does not include audit:read
+
   /v1/operations/reconcile:
     post:
       summary: Reconcile accepted async operations
