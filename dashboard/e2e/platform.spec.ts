@@ -115,6 +115,32 @@ test("a secret typed in the dashboard reaches the app, and only the app", async 
   const shown = await (await page.request.get("/api/apps/e2e-two")).text();
   expect(shown).toContain("E2E_TOKEN");
   expect(shown).not.toContain("second-value");
+
+  // Its other settings, from the same page.
+  await page.goto(settings);
+  await page.getByRole("button", { name: "Modifier", exact: true }).click();
+  await page.getByLabel("Instances").fill("2");
+  await page.getByLabel("Adresse").fill("e2e-moved.dev.local");
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await page.getByRole("button", { name: "Déployer maintenant" }).waitFor();
+  await page.getByRole("button", { name: "Ajouter une variable" }).click();
+  await page.getByLabel("Nom de la variable").fill("E2E_MODE");
+  await page.getByLabel("Valeur", { exact: true }).fill("moved");
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(page.locator("code", { hasText: "E2E_MODE" })).toBeVisible();
+  await page.getByRole("button", { name: "Déployer maintenant" }).click();
+  const live = () => {
+    try {
+      return [
+        kubectl("get", "deployment/e2e-two", "-o", "jsonpath={.status.readyReplicas}"),
+        kubectl("get", "ingress/e2e-two", "-o", "jsonpath={.spec.rules[*].host}"),
+        kubectl("exec", "deployment/e2e-two", "--", "printenv", "E2E_MODE").trim(),
+      ];
+    } catch {
+      return [];
+    }
+  };
+  await expect.poll(live, { timeout: 90_000 }).toEqual(["2", "e2e-moved.dev.local", "moved"]);
 });
 
 // Uses the project and the app that the previous tests leave behind.

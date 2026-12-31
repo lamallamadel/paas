@@ -9,7 +9,7 @@ from typing import Any, Callable, Mapping
 from urllib.parse import parse_qs, unquote, urlparse
 
 from . import file_buckets
-from . import app_secrets, audit_log, auth, project_access
+from . import app_secrets, app_settings, audit_log, auth, project_access
 from .app_connections import app_connections_json
 from .app_build import app_build_status_json
 from .app_contract import app_contract_result_dict, build_app_contract_dict, create_app_contract
@@ -165,6 +165,8 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             return "app.contract", target
         if path == "/v1/platform/actions/restart":
             return "platform.restart", None
+        if self.match_app_settings_path(path):
+            return "app.settings", target
         secret = self.match_app_secret_path(path)
         if secret:
             return "app.secret.remove" if secret[1] else "app.secret.set", target
@@ -238,6 +240,11 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
         members_match = self.match_project_members_path(path)
         if members_match:
             self.handle_change_members(*members_match)
+            return
+
+        settings_match = self.match_app_settings_path(path)
+        if settings_match:
+            self.handle_app_settings(settings_match)
             return
 
         secret_match = self.match_app_secret_path(path)
@@ -461,6 +468,9 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
         if path == "/v1/projects":
             return "projects:create", None, name.strip() if name else None
 
+        settings_match = self.match_app_settings_path(path)
+        if settings_match:
+            return "apps:deploy", settings_match, None
         hook_match = self.match_app_secret_path(path) or self.match_app_hook_path(path)
         if hook_match:
             return "apps:deploy", hook_match[0], None
@@ -554,6 +564,10 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
         if parts[:2] == ["v1", "apps"] and parts[3:] in (["hook"], ["hook", "delete"]):
             return unquote(parts[2]), len(parts) == 5
         return None
+
+    def match_app_settings_path(self, path: str) -> str | None:
+        parts = [part for part in path.split("/") if part]
+        return unquote(parts[2]) if parts[:2] == ["v1", "apps"] and parts[3:] == ["settings"] else None
 
     def match_app_secret_path(self, path: str) -> tuple[str, bool] | None:
         """App name, and whether the secret is removed."""
@@ -853,6 +867,17 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             self.write_json(404, {"success": False, "error": str(exc)})
         except Exception as exc:
             self.write_json(500, {"success": False, "error": str(exc)})
+
+    def handle_app_settings(self, app_name: str) -> None:
+        try:
+            self.write_json(200, {"success": True, **app_settings.change_settings(ROOT_DIR, app_name, self.read_json())})
+        except app_settings.SettingsError as exc:
+            self.write_json(400, {"success": False, "code": exc.code, "error": str(exc)})
+        except FileNotFoundError as exc:
+            self.write_json(404, {"success": False, "error": str(exc)})
+        except Exception as exc:
+            self.log_message("settings not saved app=%r error=%r", app_name, type(exc).__name__)
+            self.write_json(500, {"success": False, "error": "the settings could not be saved"})
 
     def handle_app_secret(self, app_name: str, remove: bool) -> None:
         try:

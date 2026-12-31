@@ -541,6 +541,13 @@ export async function deleteHookViaControlPlane(appName: string): Promise<AppHoo
   return postControlPlane<AppHook>(`${hookPath(appName)}/delete`, {});
 }
 
+export async function changeSettingsViaControlPlane(
+  appName: string,
+  changes: object
+): Promise<{ name: string; changed: string[] } | null> {
+  return postControlPlane(`/v1/apps/${encodeURIComponent(appName)}/settings`, changes);
+}
+
 type AppSecrets = { name: string; secrets: string[] };
 
 export async function setSecretViaControlPlane(appName: string, variable: unknown, value: unknown): Promise<AppSecrets | null> {

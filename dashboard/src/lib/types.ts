@@ -69,6 +69,8 @@ export interface AppInfo extends AppContract {
   status: AppStatus;
   warnings: string[];
   url: string | null;
+  /** The image comes from the repository of the app. */
+  built?: boolean;
   profile: "default" | "nginx";
   contract: string;
   live: LiveResources;

@@ -117,6 +117,7 @@ def _direct_app_info(root: Path, contract_path: Path) -> dict[str, Any]:
         "name": name,
         "namespace": doc.get("namespace", "unknown"),
         "image": doc.get("image", "unknown"),
+        "built": (doc.get("source") or {}).get("type") == "git",
         "replicas": doc.get("replicas", 1),
         "port": doc.get("port"),
         "host": host,

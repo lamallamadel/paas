@@ -51,6 +51,7 @@ quand un composant change, corriger ce fichier dans la même pull request.
 | Consommation et logs | ✅ | Prometheus 15 jours, Loki 7 jours, collecte par Alloy |
 | Métriques propres aux applications | 🟡 | déclarées dans le contrat, avec courbes et seuils (ADR-0020). En staging, aucune application n’en déclare encore |
 | Alertes | ✅ | par e-mail, alerte et résolution reçues depuis le staging (`docs/operations/ALERTS.md`) |
+| Modification d’une application | 🟡 | image, instances, adresse et variables depuis le dashboard ; CPU, mémoire, port et sonde seulement dans le contrat |
 | Sauvegarde des bases et des fichiers | ✅ | chaque nuit, chiffrée, restauration vérifiée |
 | Sauvegarde de l’état du cluster | ✅ | toutes les 6 h chez OVHcloud ; restaurée le 2026-12-31 dans un K3s isolé : 196 objets identiques, dont 32 secrets |
 | Reconstruction après la perte d’un disque | 🟡 | état et données restaurés séparément, jamais ensemble |
