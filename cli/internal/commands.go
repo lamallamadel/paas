@@ -38,6 +38,8 @@ func Dispatch(positional []string, flags Flags) int {
 		cmd = "apps:create"
 	case "destroy":
 		cmd = "apps:destroy"
+	case "restart", "rollback", "releases", "events", "doctor", "diff":
+		cmd = "apps:" + cmd
 	}
 
 	topic, action, _ := strings.Cut(cmd, ":")

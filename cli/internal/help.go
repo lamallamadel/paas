@@ -56,6 +56,8 @@ Shortcuts:
   paas status <app>     → paas apps:status <app>
   paas create <app>     → paas apps:create <app>
   paas destroy <app>    → paas apps:destroy <app>
+  paas restart <app>    → paas apps:restart <app>
+  (also: rollback, releases, events, doctor, diff)
 
 Global flags:
   -a, --app NAME        target app
