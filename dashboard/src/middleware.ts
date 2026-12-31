@@ -29,6 +29,11 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // The CLI has no cookie: each API route checks its Keycloak token (see cli-access.test.ts).
+  if (request.nextUrl.pathname.startsWith("/api/") && /^bearer /i.test(request.headers.get("authorization") ?? "")) {
+    return NextResponse.next();
+  }
+
   const token = await getToken({
     req: request,
     secret: process.env.NEXTAUTH_SECRET,

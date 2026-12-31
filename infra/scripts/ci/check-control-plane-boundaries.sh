@@ -350,6 +350,14 @@ while IFS= read -r f; do
         continue
       fi
       ;;
+    "dashboard/src/app/api/auth/cli/route.ts")
+      # Read by the CLI before the login: it may only tell the public address of Keycloak.
+      if ! grep -q "ViaControlPlane\|fetch(" "$f" \
+        && [[ "$(grep -o 'process\.env\.[A-Z_]*' "$f" | sort -u)" == "process.env.KEYCLOAK_ISSUER" ]]; then
+        echo "OK public login address: $f"
+        continue
+      fi
+      ;;
     "dashboard/src/app/api/hooks/apps/[name]/route.ts")
       # Called by GitHub and other CIs, not by a person. It may only pass the call on to the
       # control plane, which must refuse it before anything else when the signature is wrong.

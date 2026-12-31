@@ -14,7 +14,7 @@ L’état des composants est dans [PLATFORM-STATE.md](./PLATFORM-STATE.md), la s
 | [0008](./ADR-0008-auth-hostname-contract-and-infisical-secret-authority.md) | Adresse de connexion et autorité des secrets | appliqué |
 | [0011](../adr/ADR-0011-auth-secrets-and-keycloak-hardening.md) | Secrets et cycle de vie de Keycloak | en partie |
 | [0012](../adr/ADR-0012-zero-deployment-contract-auth-dashboard.md) | Déploiement depuis zéro | appliqué |
-| [0013](../adr/ADR-0013-control-plane-refoundation-and-legacy-cli-containment.md) | Control plane | en partie : la CLI ne l’utilise pas |
+| [0013](../adr/ADR-0013-control-plane-refoundation-and-legacy-cli-containment.md) | Control plane | en partie : la CLI l’utilise après `paas login`, sauf pour la configuration, les services et la création |
 | [0014](./ADR-0014-ovhcloud-and-environments.md) | OVHcloud et environnements | appliqué |
 | [0015](./ADR-0015-object-storage.md) | Stockage objet | appliqué |
 | [0016](./ADR-0016-dedicated-services.md) | Services dédiés à chaque projet | appliqué |

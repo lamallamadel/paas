@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted — Partially Implemented. The dashboard only uses the control plane; the CLI still runs `paas.sh`.
+Accepted — Partially Implemented. The dashboard only uses the control plane. After `paas login`, the CLI calls the API of the dashboard with the account of the person; `config`, `services`, `create` and `run` still need the local mode, which runs `paas.sh`.
 
 ## Context
 

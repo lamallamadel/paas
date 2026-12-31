@@ -9,6 +9,15 @@ Les comptes sont dans le realm `paas` de Keycloak, décrit par `infra/k3s/projec
 - **Journal** : Keycloak garde 90 jours les connexions, les échecs et les changements de second facteur.
 - **Administration de Keycloak** : `/admin/` n’est pas accessible depuis Internet.
 
+## Depuis un terminal
+```bash
+paas login dashboard.paas.vercite.ai   # ouvre une page de connexion, avec le second facteur
+paas ps
+paas deploy <application>              # attend le résultat
+paas logout
+```
+La CLI a les droits du compte, ni plus ni moins, et n’a besoin ni de `kubectl` ni d’un accès au cluster. La session est gardée dans `~/.paas/auth.json`, lisible par vous seul. `paas auth local` revient au mode local, avec un kubeconfig.
+
 ## Téléphone perdu
 Vérifiez d’abord que la demande vient bien de la personne : tant qu’elle n’a pas réenregistré un téléphone, le mot de passe suffit pour en enregistrer un.
 ```bash
