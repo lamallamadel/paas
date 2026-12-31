@@ -15,6 +15,11 @@ data:
 
     rule_files:
       - /etc/prometheus/rules.yml
+      - /etc/prometheus-apps/*.rules.yml
+
+    # Metrics published by the apps: infra/scripts/platform/app_metrics.py.
+    scrape_config_files:
+      - /etc/prometheus-apps/*.scrape.yml
 
     # Staging only: in dev this name does not exist, and nothing is sent.
     alerting:
@@ -144,3 +149,21 @@ data:
             for: 10m
             annotations:
               summary: Prometheus ne lit plus {{ $labels.job }} ({{ $labels.instance }}) ; d’autres alertes peuvent manquer.
+
+          # The previous configuration stays: new metrics and alerts of the apps would be missing.
+          - alert: ConfigurationPrometheusRefusee
+            expr: prometheus_config_last_reload_successful == 0
+            for: 10m
+            annotations:
+              summary: Prometheus refuse sa nouvelle configuration ; les mesures et alertes récentes des applications manquent.
+---
+# Filled by the operations worker at each deployment. Without data here, applying this file erases nothing.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-apps
+  namespace: platform-observability
+  labels:
+    app.kubernetes.io/name: prometheus
+    app.kubernetes.io/part-of: platform-observability
+    platform.scope: shared

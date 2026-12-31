@@ -10,7 +10,7 @@ export function Breadcrumb({ segments }: { segments: BreadcrumbSegment[] }) {
   return (
     <div className="flex items-center gap-1.5 text-sm text-[var(--color-text-muted)] mb-4">
       {segments.map((segment, index) => (
-        <span key={segment.label} className="flex items-center gap-1.5">
+        <span key={index} className="flex items-center gap-1.5">
           {index > 0 && <ChevronRight size={14} className="text-[var(--color-text-faint)]" />}
           {segment.href ? (
             <Link

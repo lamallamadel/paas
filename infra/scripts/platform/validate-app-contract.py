@@ -10,6 +10,7 @@ except Exception as e:
     print(f"Missing dependency: {e}", file=sys.stderr)
     sys.exit(2)
 
+import app_metrics
 from contract_guardrails import app_errors
 from service_requirements import contract_errors
 
@@ -31,7 +32,7 @@ messages = []
 for err in errors:
     path = ".".join(str(x) for x in err.path) or "<root>"
     messages.append(f"- {path}: {err.message}")
-messages += app_errors(data) + contract_errors(data)
+messages += app_errors(data) + contract_errors(data) + app_metrics.contract_errors(data)
 
 if messages:
     print(f"INVALID: {app_path}")

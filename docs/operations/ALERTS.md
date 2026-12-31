@@ -10,7 +10,9 @@ Prometheus vérifie les règles, Alertmanager envoie un e-mail en staging. En de
 | `DisquePresquePlein` | disque d’un serveur rempli à plus de 85 % |
 | `SauvegardeEnRetard` | aucune sauvegarde réussie depuis 26 heures |
 | `CertificatBientotExpire` | moins de 14 jours, alors qu’il est renouvelé à 30 |
-| `MesureEnPanne` | Prometheus ne peut plus lire une source |
+| `MesureEnPanne` | Prometheus ne peut plus lire une source, ou les mesures d’une application |
+| `ConfigurationPrometheusRefusee` | Prometheus garde une ancienne configuration depuis 10 minutes |
+| `SeuilDepasse` | un seuil déclaré par une application est dépassé (`metrics` de son contrat) |
 
 Un e-mail regroupe les alertes du même type. Il est répété toutes les 12 heures, puis un dernier annonce la fin.
 
@@ -25,7 +27,7 @@ après 60 jours sans activité dans le dépôt public.
 - Envoi : Resend. Sans domaine vérifié, il n’écrit qu’à l’adresse du compte. L’adresse et la clé, limitée à l’envoi,
   sont dans Infisical : `PLATFORM_ALERT_EMAIL` et `PLATFORM_ALERT_EMAIL_PASSWORD`.
 - OVHcloud bloque les ports 25, 465 et 587 en sortie : l’envoi passe par le port 2587 de Resend, chiffré lui aussi.
-- Après un changement de règle : `apply-project.sh platform-observability`, puis redémarrer Prometheus.
+- Après un changement de règle : `apply-project.sh platform-observability`. Prometheus la recharge seul en deux minutes environ.
 
 ## Essayer l’envoi
 ```bash

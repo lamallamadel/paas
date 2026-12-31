@@ -114,3 +114,15 @@ tests:
         exp_alerts:
           - exp_labels: {job: kube-state-metrics, instance: k}
             exp_annotations: {summary: Prometheus ne lit plus kube-state-metrics (k) ; d’autres alertes peuvent manquer.}
+
+  - name: a contract breaks the configuration of Prometheus
+    interval: 1m
+    input_series:
+      - {series: 'prometheus_config_last_reload_successful{job="prometheus"}', values: '1x5 0x20'}
+    alert_rule_test:
+      - {eval_time: 5m, alertname: ConfigurationPrometheusRefusee, exp_alerts: []}
+      - eval_time: 20m
+        alertname: ConfigurationPrometheusRefusee
+        exp_alerts:
+          - exp_labels: {job: prometheus}
+            exp_annotations: {summary: Prometheus refuse sa nouvelle configuration ; les mesures et alertes récentes des applications manquent.}

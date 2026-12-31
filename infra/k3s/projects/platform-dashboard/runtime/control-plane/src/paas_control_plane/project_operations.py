@@ -3,11 +3,11 @@ from __future__ import annotations
 import shutil
 import subprocess
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import yaml
 
-from . import file_buckets, project_access
+from . import app_charts, file_buckets, project_access
 from ._runtime import kubeconfig, shell_env
 from .k8s_runtime import run_kubectl
 from .app_revisions import record_revision
@@ -102,6 +102,14 @@ def _record_apps(root: Path, project: dict[str, Any], images: dict[str, dict[str
                 print(f"WARNING: old secrets of {doc['name']} not erased: {type(exc).__name__}", flush=True)
 
 
+def _metrics_quietly(payload: dict[str, Any], step: Callable[[], None]) -> None:
+    """The project is in place, or gone: its metrics do not make the operation a failure."""
+    try:
+        step()
+    except Exception as exc:
+        payload["output"] = _combined(str(payload["output"]), f"WARNING: {exc}")
+
+
 def deploy_project_json(root: Path, project_name: str, *, actor: str | None = None) -> dict[str, Any]:
     project_path = find_project_contract(root, project_name)
     doc = _load_project(project_path)
@@ -160,6 +168,7 @@ def deploy_project_json(root: Path, project_name: str, *, actor: str | None = No
         return payload
 
     _record_apps(root, doc, result.images, actor)
+    _metrics_quietly(payload, lambda: app_charts.publish(root, apps))
     payload["success"] = True
     return payload
 
@@ -191,6 +200,8 @@ def delete_project_json(root: Path, project_name: str, *, purge: bool = False) -
     if delete_code != 0:
         payload["output"] = payload["output"] or "Delete failed"
         return payload
+
+    _metrics_quietly(payload, lambda: app_charts.withdraw_project(root, str(payload["namespace"])))
 
     if purge:
         project_name_value = str(doc.get("name") or project_name)

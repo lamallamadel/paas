@@ -593,6 +593,27 @@ paths:
         "404":
           description: App not found
 
+  /v1/apps/{appName}/charts:
+    get:
+      summary: Get the charts of the metrics that the app publishes
+      operationId: getAppCharts
+      parameters:
+        - name: appName
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: range
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Charts of the app, and whether Prometheus can read its metrics
+        "404":
+          description: App not found
+
   /v1/apps/{appName}/metrics-series:
     get:
       summary: Get app metrics series

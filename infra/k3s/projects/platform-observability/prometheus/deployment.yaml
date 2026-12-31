@@ -37,6 +37,8 @@ spec:
             - --storage.tsdb.path=/prometheus
             - --storage.tsdb.retention.time=15d
             - --storage.tsdb.retention.size=4GB
+            # The metrics of the apps change while it runs. A mistake keeps the previous configuration.
+            - --config.auto-reload
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
@@ -48,6 +50,8 @@ spec:
           volumeMounts:
             - name: config
               mountPath: /etc/prometheus
+            - name: apps
+              mountPath: /etc/prometheus-apps
             - name: data
               mountPath: /prometheus
           resources:
@@ -73,6 +77,10 @@ spec:
         - name: config
           configMap:
             name: prometheus-config
+        - name: apps
+          configMap:
+            name: prometheus-apps
+            optional: true
         - name: data
           persistentVolumeClaim:
             claimName: prometheus-data

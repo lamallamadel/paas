@@ -1,4 +1,5 @@
 import { controlPlaneAuthHeaders } from "./control-plane-auth";
+import type { AppCharts } from "./app-charts";
 import type { AppConnections, AppHook, AppRevisionsPayload, ActionResult, BuildResult, CreateResult, AppDiffPayload, AppDoctorPayload, AppEventsPayload, AppHealthPayload, AppInfo, AppMetricsPayload, AppStatusPayload, ProjectInfo, ProjectListPayload, ProjectStatusPayload, RmResult, ServiceActionResult, ServiceInfoPayload, TopologyData } from "./types";
 
 export type ControlPlaneContractKind = "app" | "project";
@@ -616,6 +617,10 @@ export async function getAppLogsViaControlPlane(
   );
 }
 
+
+export async function getAppChartsViaControlPlane(appName: string, range: string): Promise<AppCharts | null> {
+  return getControlPlane<AppCharts>(`/v1/apps/${encodeURIComponent(appName)}/charts?range=${encodeURIComponent(range)}`);
+}
 
 export async function getAppMetricsSeriesViaControlPlane(
   appName: string,

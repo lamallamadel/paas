@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { valueTicks, type Curve } from "@/lib/app-charts";
 import { axisTicks, formatQuantity, splitAtGaps, type Metric, type Point } from "@/lib/diagnostics";
 
 const HEIGHT = 200;
@@ -12,17 +13,43 @@ const day = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short" })
 const full = new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short" });
 const at = (seconds: number) => new Date(seconds * 1000);
 
-/** One metric over time, on its own scale, with the limit of the app when it is in sight. */
-export function MetricsChart({
-  metric,
+const color = (curves: Curve[], index: number) =>
+  curves.length > 1 ? `var(--color-chart-${index + 1})` : "var(--color-primary)";
+
+/** CPU or memory over time, with the limit of the app when it is in sight. */
+export function MetricsChart({ metric, title, points, limit }: { metric: Metric; title: string; points: Point[]; limit: number | null }) {
+  return (
+    <TimeChart
+      title={title}
+      curves={[{ label: title, points }]}
+      format={(value) => formatQuantity(metric, value)}
+      ticks={(_, highest) => axisTicks(metric, highest)}
+      limit={limit}
+      limitName="Limite"
+      note={limit === null ? "Sans limite" : `Limite ${formatQuantity(metric, limit)}`}
+    />
+  );
+}
+
+/** Up to five curves on one scale. Their points share the same dates. */
+export function TimeChart({
   title,
-  points,
+  curves,
+  format,
+  formatTick = format,
+  ticks: chooseTicks = valueTicks,
   limit,
+  limitName,
+  note,
 }: {
-  metric: Metric;
   title: string;
-  points: Point[];
+  curves: Curve[];
+  format: (value: number) => string;
+  formatTick?: (value: number) => string;
+  ticks?: (lowest: number, highest: number) => number[];
   limit: number | null;
+  limitName: string;
+  note: string;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(600);
@@ -35,27 +62,35 @@ export function MetricsChart({
     return () => observer.disconnect();
   }, []);
 
-  const highest = Math.max(...points.map((point) => point.value));
+  const times = [...new Set(curves.flatMap((curve) => curve.points.map((point) => point.time)))].sort((a, b) => a - b);
+  const byTime = curves.map((curve) => new Map(curve.points.map((point) => [point.time, point.value])));
+  const all = curves.flatMap((curve) => curve.points.map((point) => point.value));
+  const highest = Math.max(...all);
   // A limit far above the usage would flatten the line: it is then only written in the caption.
   const showLimit = limit !== null && highest > limit / 4;
-  const ticks = axisTicks(metric, showLimit ? Math.max(highest, limit) : highest);
+  const ticks = chooseTicks(Math.min(...all), showLimit ? Math.max(highest, limit) : highest);
+  const bottom = ticks[0];
   const top = ticks[ticks.length - 1];
-  const start = points[0].time;
-  const span = points[points.length - 1].time - start || 1;
+  const start = times[0];
+  const span = times[times.length - 1] - start || 1;
   const plotWidth = width - PAD.left - PAD.right;
   const plotHeight = HEIGHT - PAD.top - PAD.bottom;
   const x = (time: number) => PAD.left + ((time - start) / span) * plotWidth;
-  const y = (value: number) => PAD.top + plotHeight * (1 - value / top);
+  const y = (value: number) => PAD.top + plotHeight * (1 - (value - bottom) / (top - bottom));
   const labels = width < 480 ? 3 : 5;
-  const shown = active === null ? null : points[Math.min(active, points.length - 1)];
-  const last = points[points.length - 1];
+  const shown = active === null ? null : times[Math.min(active, times.length - 1)];
+  const single = curves.length === 1;
+  const valueAt = (index: number, time: number) => {
+    const value = byTime[index].get(time);
+    return value === undefined ? "—" : format(value);
+  };
 
   function follow(event: React.PointerEvent<SVGSVGElement>) {
     const left = event.clientX - event.currentTarget.getBoundingClientRect().left;
     const time = start + ((left - PAD.left) / plotWidth) * span;
     let nearest = 0;
-    points.forEach((point, index) => {
-      if (Math.abs(point.time - time) < Math.abs(points[nearest].time - time)) nearest = index;
+    times.forEach((candidate, index) => {
+      if (Math.abs(candidate - time) < Math.abs(times[nearest] - time)) nearest = index;
     });
     setActive(nearest);
   }
@@ -64,7 +99,7 @@ export function MetricsChart({
     const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
     if (!step) return;
     event.preventDefault();
-    setActive((current) => Math.min(Math.max((current ?? points.length - 1) + step, 0), points.length - 1));
+    setActive((current) => Math.min(Math.max((current ?? times.length - 1) + step, 0), times.length - 1));
   }
 
   return (
@@ -72,24 +107,36 @@ export function MetricsChart({
       <figcaption className="flex flex-wrap items-baseline justify-between gap-x-4 text-sm">
         <span className="font-semibold">{title}</span>
         <span className="text-[var(--color-text-muted)]" aria-live="polite">
-          {shown ? (
+          {shown === null ? (
+            note
+          ) : single ? (
             <>
-              <strong className="text-[var(--color-text)]">{formatQuantity(metric, shown.value)}</strong> le{" "}
-              {full.format(at(shown.time))}
+              <strong className="text-[var(--color-text)]">{valueAt(0, shown)}</strong> le {full.format(at(shown))}
             </>
-          ) : limit !== null ? (
-            `Limite ${formatQuantity(metric, limit)}`
           ) : (
-            "Sans limite"
+            `Le ${full.format(at(shown))}`
           )}
         </span>
       </figcaption>
+      {!single && (
+        <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm" aria-label={`Courbes de ${title}`}>
+          {curves.map((curve, index) => (
+            <li key={curve.label} className="flex min-w-0 items-center gap-2">
+              <span aria-hidden="true" className="h-0.5 w-4 shrink-0 rounded" style={{ background: color(curves, index) }} />
+              <span className="text-[var(--color-text-muted)] [overflow-wrap:anywhere]">{curve.label || "Sans nom"}</span>
+              <strong className="whitespace-nowrap tabular-nums">{valueAt(index, shown ?? times[times.length - 1])}</strong>
+            </li>
+          ))}
+        </ul>
+      )}
       <div ref={box} className="mt-3">
         <svg
           width={width}
           height={HEIGHT}
           role="img"
-          aria-label={`${title}, dernière valeur ${formatQuantity(metric, last.value)}, maximum ${formatQuantity(metric, highest)}. Flèches gauche et droite pour lire les valeurs.`}
+          aria-label={`${title}, ${
+            single ? `dernière valeur ${format(curves[0].points[curves[0].points.length - 1].value)}` : `${curves.length} courbes`
+          }, maximum ${format(highest)}. Flèches gauche et droite pour lire les valeurs.`}
           tabIndex={0}
           onPointerMove={follow}
           onPointerDown={follow}
@@ -102,7 +149,7 @@ export function MetricsChart({
             <g key={tick}>
               <line x1={PAD.left} x2={width - PAD.right} y1={y(tick)} y2={y(tick)} stroke="var(--color-border)" />
               <text x={PAD.left - 10} y={y(tick) + 4} textAnchor="end" fontSize={12} fill="var(--color-text-muted)">
-                {formatQuantity(metric, tick)}
+                {formatTick(tick)}
               </text>
             </g>
           ))}
@@ -133,53 +180,77 @@ export function MetricsChart({
                 strokeDasharray="6 4"
               />
               <text x={width - PAD.right} y={y(limit) - 5} textAnchor="end" fontSize={12} fill="var(--color-text-muted)">
-                Limite {formatQuantity(metric, limit)}
+                {limitName} {format(limit)}
               </text>
             </g>
           )}
-          {splitAtGaps(points).map((part) =>
-            part.length === 1 ? (
-              <circle key={part[0].time} cx={x(part[0].time)} cy={y(part[0].value)} r={2} fill="var(--color-primary)" />
-            ) : (
-              <polyline
-                key={part[0].time}
-                points={part.map((point) => `${x(point.time).toFixed(1)},${y(point.value).toFixed(1)}`).join(" ")}
-                fill="none"
-                stroke="var(--color-primary)"
-                strokeWidth={2}
-                strokeLinejoin="round"
-                strokeLinecap="round"
-              />
+          {curves.map((curve, index) =>
+            splitAtGaps(curve.points).map((part) =>
+              part.length === 1 ? (
+                <circle
+                  key={`${curve.label} ${part[0].time}`}
+                  cx={x(part[0].time)}
+                  cy={y(part[0].value)}
+                  r={2}
+                  fill={color(curves, index)}
+                />
+              ) : (
+                <polyline
+                  key={`${curve.label} ${part[0].time}`}
+                  points={part.map((point) => `${x(point.time).toFixed(1)},${y(point.value).toFixed(1)}`).join(" ")}
+                  fill="none"
+                  stroke={color(curves, index)}
+                  strokeWidth={2}
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
+                />
+              )
             )
           )}
-          {shown && (
-            <line x1={x(shown.time)} x2={x(shown.time)} y1={PAD.top} y2={HEIGHT - PAD.bottom} stroke="var(--color-text-muted)" />
+          {shown !== null && (
+            <line x1={x(shown)} x2={x(shown)} y1={PAD.top} y2={HEIGHT - PAD.bottom} stroke="var(--color-text-muted)" />
           )}
-          <circle
-            cx={x((shown ?? last).time)}
-            cy={y((shown ?? last).value)}
-            r={4}
-            fill="var(--color-primary)"
-            stroke="var(--color-surface)"
-            strokeWidth={2}
-          />
+          {curves.map((curve, index) => {
+            const last = curve.points[curve.points.length - 1];
+            const time = shown ?? last.time;
+            const value = byTime[index].get(time);
+            return value === undefined ? null : (
+              <circle
+                key={curve.label}
+                cx={x(time)}
+                cy={y(value)}
+                r={4}
+                fill={color(curves, index)}
+                stroke="var(--color-surface)"
+                strokeWidth={2}
+              />
+            );
+          })}
         </svg>
       </div>
       <details className="mt-2 text-sm">
         <summary className="cursor-pointer text-[var(--color-text-muted)]">Voir les valeurs</summary>
-        <div className="mt-2 max-h-60 overflow-y-auto">
+        <div className="mt-2 max-h-60 overflow-auto">
           <table className="w-full tabular-nums">
             <thead className="text-left text-[var(--color-text-muted)]">
               <tr>
                 <th className="py-1.5 font-medium">Date</th>
-                <th className="py-1.5 text-right font-medium">{title}</th>
+                {curves.map((curve) => (
+                  <th key={curve.label} className="py-1.5 pl-4 text-right font-medium">
+                    {curve.label || "Sans nom"}
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>
-              {[...points].reverse().map((point) => (
-                <tr key={point.time} className="border-t border-[var(--color-border)]">
-                  <td className="py-1.5">{full.format(at(point.time))}</td>
-                  <td className="py-1.5 text-right">{formatQuantity(metric, point.value)}</td>
+              {[...times].reverse().map((time) => (
+                <tr key={time} className="border-t border-[var(--color-border)]">
+                  <td className="whitespace-nowrap py-1.5">{full.format(at(time))}</td>
+                  {curves.map((curve, index) => (
+                    <td key={curve.label} className="whitespace-nowrap py-1.5 pl-4 text-right">
+                      {valueAt(index, time)}
+                    </td>
+                  ))}
                 </tr>
               ))}
             </tbody>

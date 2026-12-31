@@ -21,6 +21,7 @@ L’état des composants est dans [PLATFORM-STATE.md](./PLATFORM-STATE.md), la s
 | [0017](./ADR-0017-service-requirements.md) | Services déclarés par les applications | appliqué |
 | [0018](./ADR-0018-app-secrets.md) | Secrets saisis dans le dashboard | appliqué |
 | [0019](./ADR-0019-project-members.md) | Membres et rôles des projets | appliqué |
+| [0020](./ADR-0020-app-metrics.md) | Mesures publiées par les applications | appliqué dans le code, pas encore en staging |
 
 Les numéros 0009 et 0010 n’ont jamais été utilisés dans ce dépôt.
 Un nouvel ADR va dans `docs/architecture/` et s’ajoute à ce tableau.

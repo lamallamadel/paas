@@ -44,6 +44,7 @@ REQUIRED = [
     (PROMETHEUS, KUBE_STATE, 8080),
     (PROMETHEUS, CERT_MANAGER, 9402),
     (PROMETHEUS, CONTROL_PLANE, 8787),
+    (PROMETHEUS, TENANT, 9100),
     (BUILD, "140.82.121.3", 443),
     (BUILD, "151.101.2.132", 80),
 ]
@@ -58,6 +59,8 @@ REQUIRED_STAGING = [
     (ALERTMANAGER, "44.208.1.1", 2587),
 ]
 FORBIDDEN = [
+    (PROMETHEUS, POSTGRES, 5432),
+    (PROMETHEUS, "140.82.121.3", 443),
     (TENANT, ALERTMANAGER, 9093),
     (TENANT, KUBE_STATE, 8080),
     (ALERTMANAGER, "10.30.0.10", 6443),
@@ -127,7 +130,8 @@ def peer_matches(peer, endpoint, labels, policy_ns):
         return False
     namespace = endpoint[0]
     if "namespaceSelector" in peer:
-        if not selects(peer["namespaceSelector"], {"kubernetes.io/metadata.name": namespace}):
+        scope = "project" if namespace.startswith("project-") else "shared"
+        if not selects(peer["namespaceSelector"], {"kubernetes.io/metadata.name": namespace, "platform.scope": scope}):
             return False
     elif namespace != policy_ns:
         return False

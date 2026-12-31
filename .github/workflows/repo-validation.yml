@@ -87,6 +87,7 @@ jobs:
           python control-plane/tests/test_import_project.py
           python control-plane/tests/test_embedded_apps.py
           python control-plane/tests/test_service_requirements.py
+          python control-plane/tests/test_app_charts.py
           python infra/scripts/ci/test_pod_security.py
           python infra/scripts/ci/test_observability.py
           python infra/scripts/ci/test_login_security.py
@@ -128,7 +129,7 @@ jobs:
         run: bash infra/scripts/ci/check-kustomize-builds.sh
 
       - name: Check the alerts
-        run: python infra/scripts/ci/test_alerts.py
+        run: python infra/scripts/ci/test_alerts.py && python infra/scripts/ci/test_app_metrics.py
 
       - name: Check image tags
         run: |
