@@ -5,4 +5,6 @@ alert_email       = "<address that receives the spending alerts>"
 monthly_alert_eur = 150
 
 # security_groups     = false # when OVHcloud grants no security group: the servers keep their own firewall
-# projects_with_files = ["acme"]
+files_pool_size   = 5
+
+# projects_with_files = ["acme"] # buckets with a chosen name, whose secret is created by hand

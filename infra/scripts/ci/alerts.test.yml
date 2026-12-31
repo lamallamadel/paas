@@ -92,6 +92,17 @@ tests:
           - exp_labels: {namespace: project-a, name: web-tls}
             exp_annotations: {summary: Le certificat web-tls (project-a) expire dans moins de 14 jours.}
 
+  - name: the pool of buckets runs out
+    interval: 1m
+    input_series:
+      - {series: 'paas_free_buckets{job="control-plane"}', values: '2x20 1x20'}
+    alert_rule_test:
+      - {eval_time: 20m, alertname: ReserveDeBucketsPresqueVide, exp_alerts: []}
+      - eval_time: 35m
+        alertname: ReserveDeBucketsPresqueVide
+        exp_alerts:
+          - exp_annotations: {summary: "Buckets libres pour les projets : 1. Rechargez la réserve (docs/operations/STAGING.md)."}
+
   - name: the measures themselves stop
     interval: 1m
     input_series:

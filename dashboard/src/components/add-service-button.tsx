@@ -22,7 +22,7 @@ const SIZES = [
 /** Services that run outside the project, and what it gets there. The others get their own instance. */
 export const HOSTED: Record<string, string> = {
   keycloak: "Le projet reçoit son propre realm sur le Keycloak de la plateforme.",
-  s3: "Le projet utilise son propre bucket chez OVHcloud. Le bucket et ses clés d’accès doivent être créés séparément.",
+  s3: "Le projet reçoit son propre bucket chez OVHcloud, avec ses clés d’accès. Les autres projets n’y ont pas accès. Ces fichiers ne sont pas dans les sauvegardes : OVHcloud garde 30 jours ceux qui sont supprimés ou remplacés.",
 };
 
 /** What the project asks for, with the mode that the service allows. */

@@ -60,6 +60,15 @@ kubectl apply -f infra/k3s/projects/platform-shared/namespace.yaml -f infra/k3s/
 bash infra/scripts/secrets/sync-all-from-catalog.sh
 ```
 
+### Réserve de buckets des projets
+`files_pool_size` prépare des buckets que la plateforme attribue elle-même (ADR-0015). Une alerte prévient quand il en
+reste un. Pour recharger : augmenter ce nombre, sans jamais le réduire, puis `terraform apply`, remplacer
+`PLATFORM_FILES_POOL` dans Infisical par la nouvelle valeur de `terraform output -json infisical`, et la copier :
+```bash
+bash infra/scripts/secrets/sync-infisical-secret.sh platform-dashboard paas-files-pool pool.json=PLATFORM_FILES_POOL
+```
+La plateforme la voit en une à deux minutes, sans redémarrage.
+
 Pour les constructions d'images, trois jetons GitHub distincts :
 
 | Nom dans Infisical | Droit | Forme |

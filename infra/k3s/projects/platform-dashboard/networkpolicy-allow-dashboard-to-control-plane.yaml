@@ -34,6 +34,13 @@ spec:
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: paas-dashboard
+        # Only /metrics answers without the identity of a user.
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: platform-observability
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
       ports:
         - protocol: TCP
           port: 8787

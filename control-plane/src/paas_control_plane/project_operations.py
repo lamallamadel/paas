@@ -7,6 +7,7 @@ from typing import Any
 
 import yaml
 
+from . import file_buckets
 from ._runtime import kubeconfig, shell_env
 from .k8s_runtime import run_kubectl
 from .app_revisions import record_revision
@@ -132,6 +133,11 @@ def deploy_project_json(root: Path, project_name: str, *, actor: str | None = No
         payload["output"] = _combined(secrets_stdout, secrets_stderr, "Service secrets could not be created")
         return payload
 
+    bucket_error = file_buckets.provide(root, doc, str(payload["namespace"]), out_dir)
+    if bucket_error:
+        payload["output"] = bucket_error
+        return payload
+
     # Now that the passwords exist: what is still missing must be created by a person.
     live = cluster_keys(root, str(payload["namespace"]), run_kubectl)
     if refuse(payload, apps, services, rules.with_rendered(rules.rendered_keys(kustomize_stdout), live)):
@@ -190,6 +196,7 @@ def delete_project_json(root: Path, project_name: str, *, purge: bool = False) -
         project_name_value = str(doc.get("name") or project_name)
         delete_contract_record("project", project_name_value)
         project_path.unlink(missing_ok=True)
+        file_buckets.retire(root, project_name_value)
         payload["purged"] = True
         payload["output"] = (payload["output"] + "\nremoved: " + str(project_path)).strip()
 

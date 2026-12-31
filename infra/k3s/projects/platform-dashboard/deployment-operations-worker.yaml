@@ -41,6 +41,11 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       volumes:
+        # Keys of the buckets given to the projects. Only the worker reads them.
+        - name: files-pool
+          secret:
+            secretName: paas-files-pool
+            optional: true
         - name: platform-repo
           emptyDir: {}
         - name: runtime-paas
@@ -200,6 +205,9 @@ spec:
           volumeMounts:
             - name: platform-repo
               mountPath: /platform
+            - name: files-pool
+              mountPath: /etc/paas/files-pool
+              readOnly: true
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:

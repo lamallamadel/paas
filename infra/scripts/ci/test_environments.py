@@ -204,6 +204,7 @@ class Secrets(unittest.TestCase):
         needed |= {(namespace, "paas-backup-storage") for namespace in ("platform-shared", "platform-dashboard")}
         needed.add(("kube-system", "k3s-etcd-snapshot-s3-config"))
         needed.add(("platform-observability", "alertmanager-email"))
+        needed.add(("platform-dashboard", "paas-files-pool"))
         self.assertEqual({(i["namespace"], i["secretName"]) for i in catalog["secrets"]}, needed)
 
 

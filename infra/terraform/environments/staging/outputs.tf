@@ -38,6 +38,11 @@ output "infisical" {
     PLATFORM_ETCD_S3_BUCKET     = local.buckets.etcd.name
     PLATFORM_ETCD_S3_ACCESS_KEY = local.keys["etcd"].access_key_id
     PLATFORM_ETCD_S3_SECRET_KEY = local.keys["etcd"].secret_access_key
+    # Prepared buckets and their keys. The platform notices new ones by itself.
+    PLATFORM_FILES_POOL = jsonencode({ for key in local.pool : local.buckets[key].name => {
+      access_key_id     = local.keys[key].access_key_id
+      secret_access_key = local.keys[key].secret_access_key
+    } })
   }
 }
 
