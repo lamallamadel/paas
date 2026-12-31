@@ -1,7 +1,7 @@
 # The images of the platform, built together by dev-cluster.yml.
 # Each reads the cache that its own workflow fills on master.
 group "default" {
-  targets = ["dashboard", "control-plane", "backup"]
+  targets = ["dashboard", "control-plane", "backup", "keycloak"]
 }
 
 target "dashboard" {
@@ -20,4 +20,11 @@ target "backup" {
   context    = "infra/images/backup"
   tags       = ["ghcr.io/lamallamadel/paas-backup:dev"]
   cache-from = ["type=gha,scope=paas-backup"]
+}
+
+target "keycloak" {
+  context    = "infra/platform-auth"
+  dockerfile = "keycloak-image/Dockerfile"
+  tags       = ["ghcr.io/lamallamadel/paas-keycloak:dev"]
+  cache-from = ["type=gha,scope=paas-keycloak"]
 }

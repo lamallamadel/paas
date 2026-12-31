@@ -50,7 +50,7 @@ export async function login(page: Page) {
     await page.fill("#otp", await nextCode(page, JSON.parse(readFileSync(DEVICE, "utf8"))));
     await page.click("#kc-login");
   } else {
-    const key = (await page.locator("#kc-totp-secret-key").textContent()) ?? "";
+    const key = (await page.locator("#kc-totp-secret-key").textContent({ timeout: 10_000 })) ?? "";
     await page.fill("#totp", await nextCode(page, { key, lastPeriod: 0 }));
     await page.click("#saveTOTPBtn");
   }
