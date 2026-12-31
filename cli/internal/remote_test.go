@@ -227,3 +227,18 @@ func TestLogoutClosesTheSession(t *testing.T) {
 		t.Fatalf("%d %+v %v", code, auth, p.calls)
 	}
 }
+
+func TestShortCommands(t *testing.T) {
+	p := startPlatform(t)
+	p.signIn(t, "fresh", time.Now().Add(time.Hour))
+	for _, args := range [][]string{{"restart", "web"}, {"rollback", "web", "v3"}} {
+		if code, _, errs := cli(t, args...); code != 0 {
+			t.Errorf("%v: %s", args, errs)
+		}
+	}
+	for _, name := range []string{"releases", "events", "doctor", "diff"} {
+		if _, _, errs := cli(t, name, "web"); strings.Contains(errs, "not available") {
+			t.Errorf("%s: %s", name, errs)
+		}
+	}
+}
