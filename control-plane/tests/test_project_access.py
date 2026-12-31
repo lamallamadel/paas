@@ -62,7 +62,7 @@ class Access(HttpCase):
 
     READS = {  # route: who may read it in the project acme
         "/v1/apps/api": "reader", "/v1/apps/api/status": "reader", "/v1/apps/api/health": "reader",
-        "/v1/apps/api/metrics": "reader", "/v1/apps/api/metrics-series": "reader", "/v1/apps/api/revisions": "reader",
+        "/v1/apps/api/metrics": "reader", "/v1/apps/api/metrics-series": "reader", "/v1/apps/api/charts": "reader", "/v1/apps/api/revisions": "reader",
         "/v1/apps/api/hook": "reader", "/v1/apps/api/connections": "reader", "/v1/apps/api/manifests": "reader",
         "/v1/apps/api/events": "developer", "/v1/apps/api/doctor": "developer", "/v1/apps/api/diff": "developer",
         "/v1/apps/api/logs": "developer", "/v1/apps/api/build": "developer",

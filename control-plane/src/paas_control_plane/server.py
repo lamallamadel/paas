@@ -19,6 +19,7 @@ from .app_readonly import app_diff_json, app_doctor_json, app_events_json, app_h
 from .app_logs import app_logs_follow_process, app_logs_json
 from .contract_registry import seed_example_contracts
 from .app_manifests import app_manifests_json
+from .app_charts import app_charts_json
 from .app_metrics_series import app_metrics_series_json
 from .project_contract import add_app_ref_to_project_contract, find_project_contract, project_app_ref_result_dict
 from .project_create import create_project_json
@@ -537,7 +538,7 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             return None, "list"
         if len(parts) == 3 and parts[0] == "v1" and parts[1] == "apps":
             return unquote(parts[2]), "info"
-        if len(parts) == 4 and parts[0] == "v1" and parts[1] == "apps" and parts[3] in {"status", "health", "events", "doctor", "diff", "metrics", "metrics-series", "logs", "manifests", "build", "revisions", "hook", "connections"}:
+        if len(parts) == 4 and parts[0] == "v1" and parts[1] == "apps" and parts[3] in {"status", "health", "events", "doctor", "diff", "metrics", "metrics-series", "charts", "logs", "manifests", "build", "revisions", "hook", "connections"}:
             return unquote(parts[2]), parts[3]
         return None
 
@@ -768,6 +769,10 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
                 return
             if view == "metrics":
                 self.write_json(200, app_metrics_json(ROOT_DIR, app_name))
+                return
+            if view == "charts":
+                range_name = parse_qs(urlparse(self.path).query).get("range", ["1h"])[0]
+                self.write_json(200, app_charts_json(ROOT_DIR, app_name, range_name=range_name))
                 return
             if view == "metrics-series":
                 query = parse_qs(urlparse(self.path).query)

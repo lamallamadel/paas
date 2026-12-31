@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Open the network of an app: to the apps of its project it depends on, and to the Internet.
+"""Open the network of an app: to the apps of its project, to the Internet, and to the collection of its metrics.
 
 A policy exists as soon as the contract has the field, even empty or false: applying a
 contract never deletes anything, so this is how an access is taken back.
@@ -8,6 +8,8 @@ import sys
 from pathlib import Path
 
 import yaml
+
+import app_metrics
 
 app = yaml.safe_load(Path(sys.argv[1]).read_text())
 name, namespace = app["name"], app["namespace"]
@@ -39,5 +41,8 @@ if app.get("scope", "project") == "project":
             ]}}],
             "ports": [{"protocol": "TCP", "port": 443}],
         }] if app["internetAccess"] else [])
+
+    if app.get("metrics"):
+        docs += app_metrics.resources(app)
 
 print(yaml.safe_dump_all(docs, sort_keys=False) if docs else "# no traffic to open")

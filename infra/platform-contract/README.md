@@ -171,6 +171,35 @@ Voir [ADR-0017](../../docs/architecture/ADR-0017-service-requirements.md).
 
 ---
 
+# Mesures de l’application
+
+Une application peut publier ses propres mesures, au format Prometheus. Le dashboard en trace les courbes dans
+« Observabilité », et un e-mail prévient quand un seuil est dépassé :
+
+    metrics:
+      port: 9100            # port du conteneur ; celui de l’application par défaut
+      path: /metrics        # par défaut
+      charts:               # 12 au plus
+        - title: Requêtes
+          metric: http_requests_total
+          show: rate        # par seconde, pour un compteur ; ou value (par défaut), ou p95
+          by: status        # une courbe par valeur de ce label
+        - title: Temps de réponse
+          metric: http_request_duration_seconds   # histogramme, sans _bucket
+          show: p95
+          unit: s
+          alert: {above: 0.5, for: 10m}
+
+- Seules les mesures déclarées sont gardées, 15 jours au plus. Au-delà de 1000 valeurs par instance, tout est refusé.
+- Les instances de l’application sont additionnées.
+- Avec une adresse publique, choisir un `port` à part : sinon, les mesures sont aussi lisibles depuis Internet.
+- Chaque application avec `metrics` compte un Service de plus dans le quota du projet.
+- Les courbes arrivent environ deux minutes après le déploiement.
+
+Voir [ADR-0020](../../docs/architecture/ADR-0020-app-metrics.md).
+
+---
+
 # Variables d’environnement
 
     env:

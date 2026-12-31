@@ -55,6 +55,7 @@ configMapGenerator:
       - render-project-bundle.py=runtime/scripts/platform/render-project-bundle.py
       - render-build-job.py=runtime/scripts/platform/render-build-job.py
       - registry_pull_secret.py=runtime/scripts/platform/registry_pull_secret.py
+      - app_metrics.py=runtime/scripts/platform/app_metrics.py
       - service_requirements.py=runtime/scripts/platform/service_requirements.py
       - service_secrets.py=runtime/scripts/platform/service_secrets.py
       - render-app-namespace.py=runtime/scripts/platform/render-app-namespace.py
@@ -107,6 +108,7 @@ configMapGenerator:
       - file_buckets.py=runtime/control-plane/src/paas_control_plane/file_buckets.py
       - project_access.py=runtime/control-plane/src/paas_control_plane/project_access.py
       - app_build.py=runtime/control-plane/src/paas_control_plane/app_build.py
+      - app_charts.py=runtime/control-plane/src/paas_control_plane/app_charts.py
       - app_connections.py=runtime/control-plane/src/paas_control_plane/app_connections.py
       - app_contract.py=runtime/control-plane/src/paas_control_plane/app_contract.py
       - app_logs.py=runtime/control-plane/src/paas_control_plane/app_logs.py

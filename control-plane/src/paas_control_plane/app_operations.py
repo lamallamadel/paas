@@ -9,6 +9,7 @@ from typing import Any, Callable
 
 import yaml
 
+from . import app_charts
 from ._runtime import kubeconfig, shell_env
 from .app_readonly import find_app_contract
 from .project_contract import remove_app_refs_for_app
@@ -190,16 +191,17 @@ def _rollout_app(
     images = _wait_for_app(root, payload, rendered_workloads(manifests))
     if payload["success"]:
         record_revision(root, doc, images.get(str(doc["name"]), {}), actor=actor, restored_from=restored_from)
+        _finish_quietly(payload, lambda: app_charts.publish(root, [doc]))
         # Not after a rollback: the version that was left may be wanted again.
         if restored_from is None:
-            _erase_quietly(payload, lambda: forget_unused(root, app_name))
+            _finish_quietly(payload, lambda: forget_unused(root, app_name))
     return payload
 
 
-def _erase_quietly(payload: dict[str, Any], erase: Callable[[], None]) -> None:
-    """The deployment is done: values that stay a little longer do not make it a failure."""
+def _finish_quietly(payload: dict[str, Any], step: Callable[[], None]) -> None:
+    """The deployment is done: old values that stay, or missing metrics, do not make it a failure."""
     try:
-        erase()
+        step()
     except Exception as exc:
         payload["output"] = _combined(str(payload["output"]), f"WARNING: {exc}")
 
@@ -321,7 +323,8 @@ def delete_app_json(root: Path, app_name: str, *, purge: bool = False) -> dict[s
     # Otherwise the next push would bring the app back.
     delete_hook(root, str(doc.get("name") or app_name))
 
-    _erase_quietly(payload, lambda: forget_app(root, str(doc["name"]), str(doc["namespace"])))
+    _finish_quietly(payload, lambda: app_charts.withdraw(root, str(doc["namespace"]), str(doc["name"])))
+    _finish_quietly(payload, lambda: forget_app(root, str(doc["name"]), str(doc["namespace"])))
 
     if purge:
         contract_name = str(doc.get("name") or app_name)

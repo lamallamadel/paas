@@ -10,6 +10,7 @@ except Exception as e:
     print(f"Missing dependency: {e}", file=sys.stderr)
     sys.exit(2)
 
+import app_metrics
 from contract_guardrails import project_errors
 from service_requirements import contract_errors
 
@@ -69,7 +70,7 @@ apps = data.get("apps") or []
 for i, app in enumerate(apps):
     if not isinstance(app, dict):
         continue
-    messages += contract_errors(app, f"apps.{i}.")
+    messages += contract_errors(app, f"apps.{i}.") + app_metrics.contract_errors(app, f"apps.{i}.")
     attached = app.get("attachedServices") or []
     for j, att in enumerate(attached):
         if not isinstance(att, dict) or att.get("service") != "keycloak":

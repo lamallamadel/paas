@@ -102,6 +102,11 @@ jobs:
           export KUBECONFIG="$PWD/.kube/paas-dev.yaml" PAAS_ENV=dev
           bash infra/scripts/ci/check-build-cluster.sh
 
+      - name: Show the metrics that an app publishes
+        run: |
+          export KUBECONFIG="$PWD/.kube/paas-dev.yaml" PAAS_ENV=dev
+          bash infra/scripts/ci/check-metrics-cluster.sh
+
       - name: Run again on the existing cluster
         run: bash infra/scripts/dev/up.sh
 

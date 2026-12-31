@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import { chartNote, chartsMessage, formatAxis, formatValue, toCurves, type AppCharts } from "@/lib/app-charts";
 import { formatQuantity, parseQuantity, type Metric, type Point } from "@/lib/diagnostics";
 import { readableWarning } from "@/lib/project-health";
 import { METRICS_TIME_RANGES } from "@/lib/time-ranges";
 import type { AppHealthPayload, AppMetricsPayload } from "@/lib/types";
 import { usePolled } from "@/lib/use-polled";
 import { Details, field, Issues, row, Section } from "./detail";
-import { MetricsChart } from "./metrics-chart";
+import { MetricsChart, TimeChart } from "./metrics-chart";
 import { panel } from "./project-list";
 import { RANGE_LABELS } from "./range-labels";
 import { StatusText } from "./status-text";
@@ -34,6 +35,7 @@ export function ObservabilityView({ appName }: { appName: string }) {
     "L’historique n’a pas pu être chargé.",
     60_000
   );
+  const { data: own, error: ownError } = usePolled<AppCharts>(`${base}/charts?range=${range}`, "", 60_000);
 
   if (!metrics) return error ? <ErrorPanel message={error} onRetry={reload} /> : <LoadingPanel />;
 
@@ -106,6 +108,8 @@ export function ObservabilityView({ appName }: { appName: string }) {
         </div>
       </section>
 
+      <OwnMeasures answer={own} failed={Boolean(ownError)} loading={own !== null && own.range !== range} />
+
       {health && (
         <div className="grid gap-10 xl:grid-cols-[minmax(0,1fr)_20rem]">
           <Section
@@ -135,6 +139,47 @@ export function ObservabilityView({ appName }: { appName: string }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** What the app measures itself, for the period chosen above. */
+function OwnMeasures({ answer, failed, loading }: { answer: AppCharts | null; failed: boolean; loading: boolean }) {
+  const message = answer ? chartsMessage(answer) : failed ? "Ces mesures n’ont pas pu être chargées." : "Chargement…";
+  return (
+    <section aria-label="Mesures de l’application" className="space-y-4">
+      <h2 className="text-base font-semibold">Mesures de l’application</h2>
+      {answer?.public && (
+        <Issues items={["Ces mesures sont aussi lisibles depuis Internet. Publiez-les sur un autre port que celui du site."]} />
+      )}
+      {message && (
+        <p className={`p-5 text-sm text-[var(--color-text-muted)] [overflow-wrap:anywhere] ${panel}`}>{message}</p>
+      )}
+      <div className={`grid gap-6 transition-opacity xl:grid-cols-2 ${loading ? "opacity-60" : ""}`}>
+        {answer?.charts.map((chart) => {
+          const curves = toCurves(chart.series);
+          if (curves.length === 0) {
+            return message ? null : (
+              <p key={chart.title} className={`p-5 text-sm ${panel}`}>
+                <span className="block font-semibold">{chart.title}</span>
+                <span className="mt-1 block text-[var(--color-text-muted)]">Aucune mesure sur cette période.</span>
+              </p>
+            );
+          }
+          return (
+            <TimeChart
+              key={chart.title}
+              title={chart.title}
+              curves={curves.length === 1 && !chart.by ? [{ ...curves[0], label: chart.title }] : curves}
+              format={(value) => formatValue(value, chart.unit, chart.show)}
+              formatTick={formatAxis}
+              limit={chart.above}
+              limitName="Alerte"
+              note={chartNote(chart)}
+            />
+          );
+        })}
+      </div>
+    </section>
   );
 }
 
