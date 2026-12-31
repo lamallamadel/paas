@@ -3,9 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useSession } from "next-auth/react";
 import { extractOperationSummary, isPendingOperation, type OperationSummaryInfo } from "@/lib/operation-result";
-import { canPerformAction } from "@/lib/permissions";
+import { useAccess } from "@/lib/use-access";
 import { problemTexts, suggestionText, VALUE_LABELS } from "@/lib/service-connections";
 import { serviceLabel } from "@/lib/services";
 import type { AppConnections, ServiceConnection } from "@/lib/types";
@@ -23,7 +22,7 @@ const linkButton =
 
 /** Services that the app uses, the ones it seems to need, and the window that connects them. */
 export function AppServices({ appName }: { appName: string }) {
-  const { data: session } = useSession();
+  const { can } = useAccess({ app: appName });
   const router = useRouter();
   const pathname = usePathname();
   // The page of a service opens the window with ?connect=postgres.
@@ -43,7 +42,7 @@ export function AppServices({ appName }: { appName: string }) {
   const [failure, setFailure] = useState<string | null>(null);
   const [notice, setNotice] = useState<React.ReactNode>(null);
 
-  const canConnect = canPerformAction("service:attach", session?.roles) && Boolean(data?.project);
+  const canConnect = can("service:attach") && Boolean(data?.project);
   const services = data?.services ?? [];
   const connected = services.filter((item) => item.connected);
   const suggested = services.filter((item) => item.suggested);
@@ -211,7 +210,7 @@ export function AppServices({ appName }: { appName: string }) {
           open={opened !== null}
           services={services}
           initial={opened ?? ""}
-          canCreate={canPerformAction("service:add", session?.roles)}
+          canCreate={can("service:add")}
           onClose={close}
           onSubmit={connect}
         />

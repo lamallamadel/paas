@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
+import { controlPlaneRefusal } from "@/lib/control-plane-error";
 import {
   detachServiceViaControlPlane,
   operationHttpStatus,
@@ -82,6 +83,8 @@ export async function POST(
 
     return NextResponse.json(result, { status: operationHttpStatus(result) });
   } catch (err) {
+    const refused = controlPlaneRefusal(err);
+    if (refused) return refused;
     const errorMessage = err instanceof Error ? err.message : "Failed to detach service";
     auditAction({
       action: "project:detach-service",

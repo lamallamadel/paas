@@ -12,6 +12,7 @@ import {
   GitCompare,
   Stethoscope,
   Settings,
+  Users,
   Box,
   Database,
   Network,
@@ -22,24 +23,26 @@ export type NavItem = {
   label: string;
   href: string;
   icon?: LucideIcon;
+  /** Action without which the entry is hidden. */
+  needs?: string;
 };
 
 export const globalNav: NavItem[] = [
   { label: "Accueil", href: "/", icon: Home },
   { label: "Projets", href: "/projects", icon: FolderKanban },
   { label: "Opérations", href: "/operations", icon: History },
-  { label: "Infrastructure", href: "/infrastructure", icon: Server },
+  { label: "Infrastructure", href: "/infrastructure", icon: Server, needs: "platform:read" },
 ];
 
 export const appTabs: NavItem[] = [
   { label: "Vue d’ensemble", href: "", icon: Eye },
   { label: "Déploiements", href: "/deployments", icon: Rocket },
-  { label: "Logs", href: "/logs", icon: ScrollText },
+  { label: "Logs", href: "/logs", icon: ScrollText, needs: "logs" },
   { label: "Observabilité", href: "/observability", icon: Activity },
-  { label: "Événements", href: "/events", icon: CalendarDays },
+  { label: "Événements", href: "/events", icon: CalendarDays, needs: "events" },
   { label: "Manifestes", href: "/manifests", icon: FileCode },
-  { label: "Différences", href: "/diff", icon: GitCompare },
-  { label: "Diagnostic", href: "/doctor", icon: Stethoscope },
+  { label: "Différences", href: "/diff", icon: GitCompare, needs: "diff" },
+  { label: "Diagnostic", href: "/doctor", icon: Stethoscope, needs: "doctor" },
   { label: "Paramètres", href: "/settings", icon: Settings },
 ];
 
@@ -56,8 +59,9 @@ export const projectTabs: NavItem[] = [
   { label: "Services", href: "/services", icon: Database },
   { label: "État", href: "/status", icon: Activity },
   { label: "Événements", href: "/events", icon: CalendarDays },
-  { label: "Différences", href: "/diff", icon: GitCompare },
-  { label: "Diagnostic", href: "/doctor", icon: Stethoscope },
+  { label: "Différences", href: "/diff", icon: GitCompare, needs: "diff" },
+  { label: "Diagnostic", href: "/doctor", icon: Stethoscope, needs: "doctor" },
+  { label: "Membres", href: "/members", icon: Users },
   { label: "Paramètres", href: "/settings", icon: Settings },
 ];
 

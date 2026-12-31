@@ -78,6 +78,27 @@ paths:
         "500":
           description: Operation execution failed
 
+  /v1/access:
+    get:
+      summary: Tell what the person may do, everywhere or with one app or one project
+      operationId: getAccess
+      parameters:
+        - name: app
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: project
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Project, role in this project, and permissions. No permission when it is unknown or hidden
+        "403":
+          description: The account has no role
+
   /v1/audit:
     get:
       summary: List who tried to change what, most recent first
@@ -742,6 +763,79 @@ paths:
           description: Project info
         "404":
           description: Project not found
+
+  /v1/projects/{projectName}/members:
+    get:
+      summary: List the members of a project
+      operationId: listProjectMembers
+      parameters:
+        - name: projectName
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Members, with their role
+        "404":
+          description: Unknown project, or the person is not a member
+    post:
+      summary: Add a member, or change their role
+      operationId: setProjectMember
+      parameters:
+        - name: projectName
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [login, role]
+              properties:
+                login:
+                  type: string
+                role:
+                  type: string
+                  enum: [reader, developer, owner]
+      responses:
+        "200":
+          description: Members after the change
+        "404":
+          description: Unknown project, or account that never signed in
+        "409":
+          description: The project would have no owner
+
+  /v1/projects/{projectName}/members/delete:
+    post:
+      summary: Remove a member
+      operationId: removeProjectMember
+      parameters:
+        - name: projectName
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id]
+              properties:
+                id:
+                  type: string
+      responses:
+        "200":
+          description: Members after the change
+        "404":
+          description: Unknown project or member
+        "409":
+          description: The project would have no owner
 
   /v1/projects/{projectName}/status:
     get:

@@ -8,6 +8,7 @@ import {
   projectTabs,
   type NavItem,
 } from "@/lib/navigation";
+import { useAccess } from "@/lib/use-access";
 
 type Entry = { item: NavItem; href: string; active: boolean };
 
@@ -54,7 +55,9 @@ export function ShellNav({
   collapsed?: boolean;
   onNavigate?: () => void;
 }) {
-  const { kind, name, entries } = resolve(pathname);
+  const { kind, name, entries: all } = resolve(pathname);
+  const { access, can } = useAccess(kind === "Projet" ? { project: name } : {});
+  const entries = all.filter(({ item }) => !item.needs || !access || can(item.needs));
   const row = `flex min-h-11 items-center rounded-lg px-3 text-sm transition-colors ${
     collapsed ? "justify-center" : "gap-3"
   }`;

@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { createHmac } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { login } from "./login";
+import { login, loginAs } from "./login";
 
 // Runs against a real cluster: KUBECONFIG must point to a throwaway one.
 const project = "e2e";
@@ -221,4 +221,44 @@ test("a project receives a prepared bucket, and its app the keys", async ({ page
 
   const read = "import urllib.request as r; print(r.urlopen('http://127.0.0.1:8787/metrics').read().decode())";
   expect(platform("exec", "deployment/paas-control-plane", "--", "python3", "-c", read)).toContain("paas_free_buckets 1");
+});
+
+// Uses the project and the app that the first tests leave behind.
+test("each person only reaches the projects they are a member of", async ({ page, browser }) => {
+  test.setTimeout(240_000);
+  await login(page);
+  const operator = await (await browser.newContext()).newPage();
+  const viewer = await (await browser.newContext()).newPage();
+  await Promise.all([loginAs(operator, "operator"), loginAs(viewer, "viewer")]);
+  const projects = async (person: typeof page) =>
+    ((await (await person.request.get("/api/projects")).json()).items as { projectName: string }[]).map((p) => p.projectName);
+
+  // Whoever creates a project owns it, and sees nothing else.
+  expect(await projects(operator)).toEqual([]);
+  const created = await operator.request.post("/api/projects", { data: { name: "e2e-own" } });
+  expect(created.ok(), await created.text()).toBe(true);
+  await expect.poll(() => projects(operator), { timeout: 60_000 }).toEqual(["e2e-own"]);
+  for (const url of [`/api/projects/${project}`, "/api/apps/e2e-two", "/api/apps/e2e-two/logs-search"]) {
+    expect([403, 404], url).toContain((await operator.request.get(url)).status());
+  }
+  expect((await operator.request.post("/api/apps/e2e-two/restart")).status()).toBe(404);
+
+  // Added by the administrator, on the screen.
+  expect(await projects(viewer)).toEqual([]);
+  await page.goto(`/projects/${project}/members`);
+  await page.getByLabel("Nom d’utilisateur").fill("paas-viewer");
+  await page.getByLabel("Rôle", { exact: true }).selectOption("reader");
+  await page.getByRole("button", { name: "Ajouter" }).click();
+  await expect(page.getByRole("list", { name: "Membres" })).toContainText("paas-viewer");
+  expect(await projects(viewer)).toEqual([project]);
+  expect((await viewer.request.get("/api/apps/e2e-two")).status()).toBe(200);
+  expect((await viewer.request.post("/api/apps/e2e-two/restart")).status()).toBe(403);
+
+  await page.getByLabel("Rôle de paas-viewer").selectOption("developer");
+  await expect.poll(async () => (await viewer.request.post("/api/apps/e2e-two/restart")).status(), { timeout: 20_000 }).toBe(202);
+
+  await page.getByRole("button", { name: "Retirer paas-viewer" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Retirer" }).click();
+  await expect(page.getByText("Ce projet n’a pas encore de membre.")).toBeVisible();
+  expect((await viewer.request.get("/api/apps/e2e-two")).status()).toBe(404);
 });

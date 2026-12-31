@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useSession } from "next-auth/react";
 import { useState } from "react";
 import {
   duration,
@@ -12,7 +11,7 @@ import {
   type Operation,
   type OperationsPage,
 } from "@/lib/operations";
-import { canPerformAction } from "@/lib/permissions";
+import { useAccess } from "@/lib/use-access";
 import { operationLabel } from "@/lib/project-health";
 import { usePolled } from "@/lib/use-polled";
 import { field, Issues, secondaryButton } from "./detail";
@@ -32,7 +31,7 @@ const FILTERS = [
 ] as const;
 
 export function OperationsHistoryView() {
-  const { data: session } = useSession();
+  const { can } = useAccess();
   const [status, setStatus] = useState("");
   const [limit, setLimit] = useState(50);
   const { data, error, loading, reload } = usePolled<OperationsPage & { status?: string | null }>(
@@ -52,7 +51,7 @@ export function OperationsHistoryView() {
           <p className="mt-1.5 text-sm text-[var(--color-text-muted)]">
             Tout ce que la plateforme a exécuté, du plus récent au plus ancien.
           </p>
-          {canPerformAction("audit:read", session?.roles) && (
+          {can("audit:read") && (
             <Link href="/operations/audit" className="mt-2 inline-block text-sm text-[var(--color-primary)] hover:underline">
               Journal des demandes
             </Link>

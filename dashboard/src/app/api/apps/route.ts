@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
+import { controlPlaneRefusal } from "@/lib/control-plane-error";
 import { createAppContractViaControlPlane, deployAppViaControlPlane, listAppsViaControlPlane } from "@/lib/control-plane-client";
 import {
   auditAction,
@@ -27,6 +28,8 @@ export async function GET(request: NextRequest) {
     }
     return NextResponse.json(controlPlaneApps);
   } catch (error) {
+    const refused = controlPlaneRefusal(error);
+    if (refused) return refused;
     const message = error instanceof Error ? error.message : "Failed to list applications";
     return NextResponse.json({ error: message }, { status: 500 });
   }
@@ -198,6 +201,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: message, source: "control-plane" }, { status: 503 });
     }
   } catch (error) {
+    const refused = controlPlaneRefusal(error);
+    if (refused) return refused;
     const errorMessage =
       error instanceof Error ? error.message : "Failed to create app";
     auditAction({

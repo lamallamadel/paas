@@ -7,10 +7,12 @@ import { HealthStrip } from "@/components/health-strip";
 import { NewProjectLink, panel, ProjectList } from "@/components/project-list";
 import { RecentOperations } from "@/components/recent-operations";
 import { countProjects, sortByUrgency, summarizeProjects } from "@/lib/project-health";
+import { useAccess } from "@/lib/use-access";
 import { useProjects } from "@/lib/use-projects";
 
 export function HomeDashboardClient() {
   const { names, projects, error, loading, reload } = useProjects();
+  const { can } = useAccess();
   const title = error
     ? "Projets indisponibles"
     : names
@@ -66,7 +68,9 @@ export function HomeDashboardClient() {
             </p>
           ) : names?.length === 0 ? (
             <p className={`p-6 text-sm text-[var(--color-text-muted)] ${panel}`}>
-              Créez un premier projet pour déployer une application et ses services.
+              {can("project:create")
+                ? "Créez un premier projet pour déployer une application et ses services."
+                : "Vous n’êtes encore membre d’aucun projet. Demandez à un propriétaire de vous ajouter."}
             </p>
           ) : (
             <ProjectList projects={sortByUrgency(projects)} waiting={names && names.slice(projects.length)} />
@@ -75,17 +79,19 @@ export function HomeDashboardClient() {
 
         <div className="grid min-w-0 content-start gap-10 md:grid-cols-2 xl:grid-cols-1">
           <RecentOperations />
-          <section aria-labelledby="platform-health">
-            <div className="flex items-baseline justify-between gap-4 pb-2">
-              <h2 id="platform-health" className="text-base font-semibold">
-                Plateforme
-              </h2>
-              <Link href="/infrastructure" className="text-sm text-[var(--color-primary)] hover:underline">
-                Détails
-              </Link>
-            </div>
-            <HealthStrip />
-          </section>
+          {can("platform:read") && (
+            <section aria-labelledby="platform-health">
+              <div className="flex items-baseline justify-between gap-4 pb-2">
+                <h2 id="platform-health" className="text-base font-semibold">
+                  Plateforme
+                </h2>
+                <Link href="/infrastructure" className="text-sm text-[var(--color-primary)] hover:underline">
+                  Détails
+                </Link>
+              </div>
+              <HealthStrip />
+            </section>
+          )}
         </div>
       </div>
     </div>

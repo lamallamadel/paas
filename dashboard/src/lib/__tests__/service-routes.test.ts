@@ -40,10 +40,16 @@ describe.each(cases)("$name service route", (route) => {
     expect(route.call).toHaveBeenCalledOnce();
   });
 
-  it.each(["auditor", "viewer"])("refuses %s", async (role) => {
-    vi.mocked(requireIdentity).mockResolvedValue({ authenticated: true, roles: [role] } as never);
+  it("refuses an account without a role", async () => {
+    vi.mocked(requireIdentity).mockResolvedValue({ authenticated: true, roles: [] } as never);
     expect((await send(route)).status).toBe(403);
     expect(route.call).not.toHaveBeenCalled();
+  });
+
+  it("gives the refusal of the control plane, which knows the members", async () => {
+    vi.mocked(requireIdentity).mockResolvedValue({ authenticated: true, roles: ["viewer"] } as never);
+    vi.mocked(route.call).mockRejectedValue(new Error('control-plane request failed with HTTP 403: {"error":"forbidden"}'));
+    expect((await send(route)).status).toBe(403);
   });
 });
 

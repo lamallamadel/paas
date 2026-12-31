@@ -29,13 +29,14 @@ beforeEach(() => {
 });
 
 describe("deployment address of an app", () => {
-  it("is readable by a viewer, and changed by an operator only", async () => {
+  it("is readable by a reader, and changed only if the control plane agrees", async () => {
     as("viewer");
+    const refused = new Error('control-plane request failed with HTTP 403: {"error": "forbidden"}');
+    vi.mocked(createHookViaControlPlane).mockRejectedValueOnce(refused);
+    vi.mocked(deleteHookViaControlPlane).mockRejectedValueOnce(refused);
     expect((await GET(request("GET"), params())).status).toBe(200);
     expect((await POST(request("POST"), params())).status).toBe(403);
     expect((await DELETE(request("DELETE"), params())).status).toBe(403);
-    expect(createHookViaControlPlane).not.toHaveBeenCalled();
-    expect(deleteHookViaControlPlane).not.toHaveBeenCalled();
 
     as("operator");
     const created = await POST(request("POST"), params());

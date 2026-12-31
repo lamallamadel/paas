@@ -1,9 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useSession } from "next-auth/react";
 import { Plus } from "lucide-react";
-import { canPerformAction } from "@/lib/permissions";
+import { useAccess } from "@/lib/use-access";
 import { appState, describeIssue, projectState } from "@/lib/project-health";
 import type { ProjectInfo } from "@/lib/types";
 import { HealthTag, HealthText } from "./status-text";
@@ -18,8 +17,8 @@ function count(value: number, singular: string) {
 }
 
 export function NewProjectLink() {
-  const { data: session } = useSession();
-  if (!canPerformAction("project:create", session?.roles)) return null;
+  const { can } = useAccess();
+  if (!can("project:create")) return null;
   return (
     <Link
       href="/projects/new"

@@ -19,6 +19,7 @@ from .hook_store import delete_hook
 from .contract_registry import delete_contract_record
 from .embedded_apps import bundle_options, save_app_contract
 from .rollout import failure_text, rendered_workloads, wait_for_rollout
+from .project_access import build_refusal
 from .service_needs import cluster_keys, project_of, refuse
 
 
@@ -79,6 +80,10 @@ def build_app_json(root: Path, app_name: str) -> dict[str, Any]:
 
     payload = _payload(doc)
     payload["image"] = None
+    refusal = build_refusal(root, app_name, doc)
+    if refusal:
+        payload["error"] = payload["output"] = refusal
+        return payload
 
     returncode, stdout, stderr = _run_local(
         root,

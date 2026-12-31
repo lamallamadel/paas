@@ -9,6 +9,10 @@ export async function GET(request: NextRequest) {
   if (!identity.authenticated) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  // The token of the platform sees private repositories.
+  if (!identity.roles.includes("platform-admin")) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
 
   if (!isGitHubConfigured()) {
     return NextResponse.json({ repos: [], configured: false });

@@ -196,6 +196,7 @@ export async function getKeycloakBearerIdentity(header: string | null) {
       name: payload.name ?? payload.preferred_username ?? null,
       email: payload.email ?? null,
       sub: payload.sub ?? null,
+      login: payload.preferred_username ?? null,
     },
     roles,
     permissions,

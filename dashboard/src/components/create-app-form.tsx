@@ -2,9 +2,8 @@
 
 import { useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useSession } from "next-auth/react";
 import { draftErrors, emptyDraft, NAME_HELP, sourceReady, type AppDraft } from "@/lib/app-draft";
-import { canPerformAction } from "@/lib/permissions";
+import { useAccess } from "@/lib/use-access";
 import { field, primaryButton, secondaryButton } from "./detail";
 import { panel } from "./project-list";
 import { StatusText } from "./status-text";
@@ -19,7 +18,7 @@ const SOURCES = [
 
 export function CreateAppForm({ projectName, domain }: { projectName: string; domain: string }) {
   const router = useRouter();
-  const { data: session } = useSession();
+  const { access, can } = useAccess({ project: projectName });
   const [draft, setDraft] = useState<AppDraft>(emptyDraft);
   const [repos, setRepos] = useState<Repo[]>([]);
   const [check, setCheck] = useState<Check | null>(null);
@@ -30,7 +29,8 @@ export function CreateAppForm({ projectName, domain }: { projectName: string; do
 
   const errors = draftErrors(draft);
   const complete = draft.name !== "" && sourceReady(draft) && Object.keys(errors).length === 0;
-  const allowed = !session || canPerformAction("create", session.roles);
+  const allowed = access === null || can("create");
+  const admin = can("platform:restart");
 
   function set<K extends keyof AppDraft>(key: K, value: AppDraft[K]) {
     setDraft((current) => ({ ...current, [key]: value }));
@@ -39,17 +39,18 @@ export function CreateAppForm({ projectName, domain }: { projectName: string; do
   // Suggestions only: without a GitHub token, the address is typed by hand.
   const git = draft.sourceType === "git";
   useEffect(() => {
-    if (!git) return;
+    if (!git || !admin) return;
     fetch("/api/github/repos")
       .then((response) => (response.ok ? response.json() : { repos: [] }))
       .then((data) => setRepos(data.repos ?? []))
       .catch(() => setRepos([]));
-  }, [git]);
+  }, [git, admin]);
 
   async function findBranch() {
     const repo = draft.repo.trim();
     if (!repo) return;
     const known = repos.find((item) => item.html_url === repo)?.default_branch;
+    if (!known && !admin) return;
     const branch =
       known ??
       (await fetch(`/api/github/branch?repo=${encodeURIComponent(repo)}`)
@@ -179,6 +180,11 @@ export function CreateAppForm({ projectName, domain }: { projectName: string; do
 
           {git ? (
             <>
+              {access && !admin && (
+                <p className="max-w-prose text-sm text-[var(--color-text-muted)]">
+                  La première construction d’un dépôt doit être lancée par un administrateur de la plateforme.
+                </p>
+              )}
               {input("repo", "Adresse du dépôt", {
                 help: "Par exemple https://github.com/mon-org/mon-app",
                 required: true,

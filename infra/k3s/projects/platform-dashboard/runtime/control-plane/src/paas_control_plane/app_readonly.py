@@ -532,9 +532,11 @@ def app_status_json(root: Path, app_name: str) -> dict[str, Any]:
     return _direct_app_status(root, contract_path)
 
 
-def list_apps_json(root: Path) -> dict[str, Any]:
+def list_apps_json(root: Path, only: set[str] | None = None) -> dict[str, Any]:
     items: list[dict[str, Any]] = []
     for name, contract_path in list_app_contracts(root):
+        if only is not None and name not in only:
+            continue
         try:
             items.append(_direct_app_info(root, contract_path))
         except Exception:

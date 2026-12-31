@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { auditAction, canPerformAction, checkRateLimit, forbiddenActionResponse, getRequesterId } from "@/lib/action-guard";
 import { createHookViaControlPlane, deleteHookViaControlPlane, getHookViaControlPlane } from "@/lib/control-plane-client";
 import { requireIdentity } from "@/lib/require-identity";
+import { controlPlaneRefusal } from "@/lib/control-plane-error";
 import { invalidAppNameResponse } from "@/lib/validate-name";
 
 export const dynamic = "force-dynamic";
@@ -50,6 +51,8 @@ async function change(request: NextRequest, { params }: Context, kind: "create" 
       headers: { "Cache-Control": "no-store" },
     });
   } catch (error) {
+    const refused = controlPlaneRefusal(error);
+    if (refused) return refused;
     audit("error");
     return NextResponse.json({ error: error instanceof Error ? error.message : "Request failed" }, { status: 500 });
   }

@@ -5,14 +5,14 @@ import os
 import subprocess
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping
 from urllib.parse import parse_qs, unquote, urlparse
 
 from . import file_buckets
-from . import app_secrets, audit_log, auth
+from . import app_secrets, audit_log, auth, project_access
 from .app_connections import app_connections_json
 from .app_build import app_build_status_json
-from .app_contract import app_contract_result_dict, create_app_contract
+from .app_contract import app_contract_result_dict, build_app_contract_dict, create_app_contract
 from . import app_hooks
 from .app_revisions import list_revisions_json
 from .app_readonly import app_diff_json, app_doctor_json, app_events_json, app_health_json, app_info_json, app_metrics_json, app_status_json, list_apps_json
@@ -20,7 +20,7 @@ from .app_logs import app_logs_follow_process, app_logs_json
 from .contract_registry import seed_example_contracts
 from .app_manifests import app_manifests_json
 from .app_metrics_series import app_metrics_series_json
-from .project_contract import add_app_ref_to_project_contract, project_app_ref_result_dict
+from .project_contract import add_app_ref_to_project_contract, find_project_contract, project_app_ref_result_dict
 from .project_create import create_project_json
 from .project_readonly import list_projects_json, project_diff_json, project_doctor_json, project_events_json, project_info_json, project_status_json
 from .project_services import service_info_json
@@ -49,6 +49,9 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
     auth_disabled = False
     identity: dict[str, Any] | None = None
     _audited = False
+    _project: str | None = None  # the one that the request is about
+    _refused = False
+    _roles: dict[str, str] | None = None
     _body: dict[str, Any] | None = None  # one handler instance serves one HTTP/1.0 request
 
     def do_GET(self) -> None:
@@ -69,7 +72,17 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             self.wfile.write(text.encode())
             return
 
-        if not self.authorize(self.read_permission(path)):
+        if self.authorize_read(path):
+            self.answer_read(path)
+
+    def answer_read(self, path: str) -> None:
+        if path == "/v1/access":
+            self.handle_access()
+            return
+
+        members_match = self.match_project_members_path(path)
+        if members_match:
+            self.write_json(200, {"success": True, "members": project_access.members(ROOT_DIR, members_match[0])})
             return
 
         if path == "/v1/operations":
@@ -133,8 +146,8 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             action, target = self.audited_action(path, self._body or {})
             audit_log.record(ROOT_DIR, {
                 "actorId": self.identity["sub"], "actorName": self.identity.get("name"), "roles": self.identity["roles"],
-                "action": action, "target": target, "status": status,
-                "outcome": "refused" if status == 403 else "accepted" if 200 <= status < 300 else "failed",
+                "action": action, "target": target, "project": self._project, "status": status,
+                "outcome": "refused" if status == 403 or self._refused else "accepted" if 200 <= status < 300 else "failed",
             })
         except Exception as exc:
             # The change is already answered: say loudly that its trace is missing.
@@ -154,6 +167,9 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
         secret = self.match_app_secret_path(path)
         if secret:
             return "app.secret.remove" if secret[1] else "app.secret.set", target
+        member = self.match_project_members_path(path)
+        if member:
+            return "project.member.remove" if member[1] else "project.member.set", target
         hook = self.match_app_hook_path(path)
         if hook:
             return "app.hook.remove" if hook[1] else "app.hook.create", target
@@ -173,7 +189,7 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
         except ValueError:
             self.write_json(400, {"success": False, "error": "limit must be an integer"})
             return
-        entries = audit_log.recent(ROOT_DIR, max(1, min(limit, audit_log.MAX_LIMIT)))
+        entries = audit_log.recent(ROOT_DIR, max(1, min(limit, audit_log.MAX_LIMIT)), self.only_mine("audit:read", "at"))
         self.write_json(200, {"success": True, "entries": entries})
 
     def handle_post(self) -> None:
@@ -185,9 +201,10 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             self.handle_hook_call(called_app)
             return
 
-        if not self.authorize_mutation(path):
-            return
+        if self.authorize_mutation(path):
+            self.answer_post(path)
 
+    def answer_post(self, path: str) -> None:
         if path == "/v1/operations/reconcile":
             self.handle_reconcile_operations()
             return
@@ -215,6 +232,11 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
 
         if path == "/v1/projects":
             self.handle_create_project()
+            return
+
+        members_match = self.match_project_members_path(path)
+        if members_match:
+            self.handle_change_members(*members_match)
             return
 
         secret_match = self.match_app_secret_path(path)
@@ -269,44 +291,82 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             if self.auth_key is None:
                 raise auth.AuthError("authentication is not configured")
             self.identity = auth.verify_token(self.auth_key, self.headers.get("authorization"))
-            return True
         except auth.AuthError as exc:
             self.write_json(401, {"success": False, "error": str(exc)})
             return False
+        if self.identity["roles"]:
+            project_access.remember(ROOT_DIR, self.identity)
+        return True
 
-    def authorize(self, permission: str | None) -> bool:
-        if not self.authenticate():
-            return False
-        if permission is None:
-            self.write_json(404, {"success": False, "error": "not found"})
-            return False
-        if not auth.has_permission(self.identity, permission):
+    def my_projects(self, permission: str) -> set[str]:
+        """The projects where the person has this permission as a member."""
+        if self._roles is None:
+            self._roles = project_access.roles_of(ROOT_DIR, self.identity["sub"]) if self.identity["roles"] else {}
+        return {name for name, role in self._roles.items() if permission in auth.PROJECT_ROLE_PERMISSIONS[role]}
+
+    def only_mine(self, permission: str, date: str) -> Callable[[dict[str, Any]], bool] | None:
+        """Filter for what happened in the projects of the person. None: everything is visible."""
+        if auth.has_permission(self.identity, permission):
+            return None
+        projects, created = self.my_projects(permission), project_access.since(ROOT_DIR)
+        me = self.identity["sub"]
+
+        def visible(item: dict[str, Any]) -> bool:
+            # A project has no member before its creation ends, nor after its deletion.
+            if item.get("type") in ("project.create", "project.delete") and item.get("actor") == me:
+                return True
+            return item.get("project") in projects and str(item.get(date)) >= created.get(item["project"], "")
+        return visible
+
+    def authorize(self, permission: str, app_name: str | None = None, project_name: str | None = None) -> bool:
+        """The permission comes from the account, or from the project that the request is about."""
+        if auth.has_permission(self.identity, permission):
+            return True
+        project = project_name or (project_access.project_of_app(ROOT_DIR, app_name) if app_name else None)
+        reads = auth.has_permission(self.identity, "projects:read") or project in self.my_projects("projects:read")
+        if (app_name or project_name) and not reads:
+            return self.hide()
+        if project is None or project not in self.my_projects(permission):
             return self.forbid(permission)
         return True
+
+    def hide(self) -> bool:
+        """The person must not learn that this exists."""
+        self.log_message("hidden actor=%r path=%r", self.identity["sub"], self.path)
+        self._refused = True
+        self.write_json(404, {"success": False, "error": "not found"})
+        return False
 
     def forbid(self, reason: str) -> bool:
         self.log_message("forbidden actor=%r path=%r reason=%r", self.identity["sub"], self.path, reason)
         self.write_json(403, {"success": False, "error": "forbidden", "required": reason})
         return False
 
-    def read_permission(self, path: str) -> str | None:
-        """Permission for a GET route, or None when the route does not exist."""
-        if path == "/v1/operations" or self.match_operation_path(path):
-            return "operations:read"
+    def authorize_read(self, path: str) -> bool:
+        if not self.authenticate():
+            return False
+        app_match, project_match = self.match_app_readonly_path(path), self.match_project_readonly_path(path)
+        # Their answer only holds what the person may see.
+        if path in ("/v1/operations", "/v1/access") or self.match_operation_path(path) \
+                or "list" in ((app_match or project_match or ("", ""))[1],):
+            return bool(self.identity["roles"]) or self.forbid("a role")
         if path == "/v1/audit":
-            return "audit:read"
+            return bool(self.my_projects("audit:read")) or self.authorize("audit:read")
         if self.match_platform_readonly_path(path):
-            return "platform:read"
-        app_match = self.match_app_readonly_path(path)
+            return self.authorize("platform:read")
         if app_match:
-            return "apps:diagnose" if app_match[1] in {"events", "doctor", "diff", "logs", "build"} else "apps:read"
-        project_match = self.match_project_readonly_path(path)
+            diagnosis = app_match[1] in {"events", "doctor", "diff", "logs", "build"}
+            return self.authorize("apps:diagnose" if diagnosis else "apps:read", app_name=app_match[0])
         if project_match:
-            return "apps:diagnose" if project_match[1] in {"doctor", "diff"} else "projects:read"
-        service_match = self.match_project_service_path(path)
+            diagnosis = project_match[1] in {"doctor", "diff"}
+            return self.authorize("apps:diagnose" if diagnosis else "projects:read", project_name=project_match[0])
+        service_match, members_match = self.match_project_service_path(path), self.match_project_members_path(path)
         if service_match and service_match[2] == "info":
-            return "projects:read"
-        return None
+            return self.authorize("projects:read", project_name=service_match[0])
+        if members_match and not members_match[1]:
+            return self.authorize("projects:read", project_name=members_match[0])
+        self.write_json(404, {"success": False, "error": "not found"})
+        return False
 
     def authorize_mutation(self, path: str) -> bool:
         if not self.authenticate():
@@ -324,16 +384,56 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
         if permission is None and path == "/v1/operations":
             self.write_json(400, {"success": False, "error": "a supported operation type is required"})
             return False
-        if not self.authorize(permission):
+        if permission is None:
+            self.write_json(404, {"success": False, "error": "not found"})
+            return False
+        params = body.get("params") if isinstance(body.get("params"), dict) else {}
+        if path == "/v1/contracts/validate":
+            allowed = bool(self.identity["roles"]) or self.forbid("a role")
+        elif permission == "projects:create":
+            allowed = self.authorize(permission) and self.new_project_is_free(project_name)
+        elif path == "/v1/apps/contract":
+            self._project = self.project_of_new_app(body)
+            allowed = self.authorize(permission, project_name=self._project)
+        else:
+            self._project = project_name or (project_access.project_of_app(ROOT_DIR, app_name) if app_name else None)
+            allowed = self.authorize(permission, app_name=app_name, project_name=self._project)
+            if allowed and (self.match_project_apps_path(path) or body.get("type") == "project.app.addRef"):
+                allowed = self.may_reference(body.get("appRef") or params.get("appRef"))
+        if not allowed:
             return False
 
-        params = body.get("params")
         overrides_path = any(
             isinstance(source, dict) and source.get(key)
-            for source in (body, params) for key in ("outputPath", "projectPath"))
+            for source in (body, params) for key in ("outputPath", "projectPath")) \
+            or (path == "/v1/contracts/validate" and body.get("path"))
         if overrides_path or app_name in auth.PLATFORM_APPS or project_name in auth.PLATFORM_PROJECTS:
             return auth.is_admin(self.identity) or self.forbid(auth.ADMIN_ROLE)
         return True
+
+    def new_project_is_free(self, name: str | None) -> bool:
+        if auth.is_admin(self.identity) or not name or not project_access.namespace_used(ROOT_DIR, f"project-{name}"):
+            return True
+        self.write_json(409, {"success": False, "error": "this name is already used"})
+        return False
+
+    def project_of_new_app(self, body: dict[str, Any]) -> str | None:
+        """The project of the namespace where the app would run, whatever else the request says."""
+        try:
+            namespace = build_app_contract_dict({**body, "_root": str(ROOT_DIR)})["namespace"]
+        except (ValueError, FileNotFoundError):
+            return None
+        return project_access.projects_by_namespace(ROOT_DIR).get(namespace)
+
+    def may_reference(self, ref: Any) -> bool:
+        """A project only takes the apps of its own namespace."""
+        if ref is None or auth.is_admin(self.identity):
+            return True
+        name = Path(ref).name if isinstance(ref, str) else ""
+        if name.endswith(".app.yaml") and ".." not in Path(ref).parts \
+                and project_access.project_of_app(ROOT_DIR, name.removesuffix(".app.yaml")) == self._project:
+            return True
+        return self.hide()
 
     def mutation_scope(self, path: str, body: dict[str, Any]) -> tuple[str | None, str | None, str | None]:
         """Permission, app name and project name for a POST route."""
@@ -347,6 +447,8 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
                 target_name = operation_target_name(target, params)
             except ValueError:
                 target_name = None
+            if str(operation_type).startswith("platform."):
+                return permission, None, None
             is_project = str(operation_type).startswith("project.")
             return permission, None if is_project else target_name, target_name if is_project else None
         if path == "/v1/contracts/validate":
@@ -367,8 +469,12 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
         project_match = self.match_project_operation_path(path)
         if project_match:
             return auth.OPERATION_PERMISSIONS[f"project.{project_match[1]}"], None, project_match[0]
-        if self.match_project_theme_preview_path(path):
-            return "projects:read", None, None
+        theme_match = self.match_project_theme_preview_path(path)
+        if theme_match:
+            return "projects:read", None, theme_match
+        members_match = self.match_project_members_path(path)
+        if members_match:
+            return "members:manage", None, members_match[0]
         service_match = self.match_project_service_path(path)
         if service_match:
             return "services:manage", None, service_match[0]
@@ -378,7 +484,10 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
         return None, None, None
 
     def create_operation(self, body: dict[str, Any]) -> dict[str, Any]:
-        operation = create_operation_json(ROOT_DIR, body, actor=self.identity)
+        name = body.get("target", {}).get("name") if isinstance(body.get("target"), dict) else None
+        if body.get("type") in ("app.build", "app.deploy") and auth.is_admin(self.identity) and isinstance(name, str):
+            project_access.approve_build(ROOT_DIR, name)
+        operation = create_operation_json(ROOT_DIR, body, actor={**self.identity, "project": self._project})
         self.log_message(
             "operation accepted id=%s type=%r actor=%r",
             operation["operationId"], operation["type"], self.identity["sub"])
@@ -480,6 +589,13 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             return unquote(parts[2])
         return None
 
+    def match_project_members_path(self, path: str) -> tuple[str, bool] | None:
+        """Project, and whether the request removes a member."""
+        parts = [part for part in path.split("/") if part]
+        if parts[:2] == ["v1", "projects"] and parts[3:] in (["members"], ["members", "delete"]):
+            return unquote(parts[2]), len(parts) == 5
+        return None
+
     def match_project_service_path(self, path: str) -> tuple[str, str | None, str] | None:
         parts = [part for part in path.split("/") if part]
         if len(parts) == 4 and parts[0] == "v1" and parts[1] == "projects" and parts[3] == "services":
@@ -507,7 +623,8 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
                 self.write_json(400, {"success": False, "error": "limit must be an integer"})
                 return
             status = raw_status if raw_status in {"accepted", "running", "succeeded", "failed"} else None
-            self.write_json(200, list_operations_json(ROOT_DIR, limit=limit, status=status))
+            self.write_json(200, list_operations_json(
+                ROOT_DIR, limit=limit, status=status, visible=self.only_mine("operations:read", "createdAt")))
         except Exception as exc:
             self.write_json(500, {"success": False, "error": str(exc)})
 
@@ -545,7 +662,10 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
 
     def handle_get_operation(self, operation_id: str) -> None:
         try:
-            self.write_json(200, get_operation_json(ROOT_DIR, operation_id))
+            operation, visible = get_operation_json(ROOT_DIR, operation_id), self.only_mine("operations:read", "createdAt")
+            if visible is not None and not visible(operation):
+                raise OperationNotFound(operation_id)
+            self.write_json(200, operation)
         except OperationNotFound:
             self.write_json(404, {"success": False, "error": "operation not found"})
         except Exception as exc:
@@ -618,7 +738,9 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
     def handle_app_readonly(self, app_name: str | None, view: str) -> None:
         try:
             if view == "list":
-                self.write_json(200, list_apps_json(ROOT_DIR))
+                everything = auth.has_permission(self.identity, "apps:read")
+                self.write_json(200, list_apps_json(
+                    ROOT_DIR, None if everything else project_access.apps_of(ROOT_DIR, self.my_projects("apps:read"))))
                 return
             if not app_name:
                 self.write_json(400, {"success": False, "error": "app name is required"})
@@ -687,6 +809,43 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             self.write_json(404, {"success": False, "error": str(exc)})
         except subprocess.TimeoutExpired:
             self.write_json(504, {"success": False, "error": "control-plane runtime command timed out"})
+        except Exception as exc:
+            self.write_json(500, {"success": False, "error": str(exc)})
+
+    def handle_access(self) -> None:
+        """What the person may do: everywhere, or with one app or project."""
+        query = parse_qs(urlparse(self.path).query)
+        app_name, project = query.get("app", [None])[0], query.get("project", [None])[0]
+        everywhere = {p for role in self.identity["roles"] for p in auth.ROLE_PERMISSIONS[role]}
+        if app_name is None and project is None:
+            if self.my_projects("audit:read"):
+                everywhere.add("audit:read")
+            self.write_json(200, {"success": True, "project": None, "role": None, "permissions": sorted(everywhere)})
+            return
+        if app_name is not None:
+            project = project_access.project_of_app(ROOT_DIR, app_name)
+        self.my_projects("projects:read")
+        role = (self._roles or {}).get(project or "")
+        seen = role or "projects:read" in everywhere
+        permissions = everywhere | auth.PROJECT_ROLE_PERMISSIONS.get(role or "", set()) if seen else set()
+        self.write_json(200, {"success": True, "project": project if seen else None, "role": role,
+                              "permissions": sorted(permissions)})
+
+    def handle_change_members(self, project_name: str, remove: bool) -> None:
+        try:
+            body = self.read_json()
+            find_project_contract(ROOT_DIR, project_name)
+            if project_name in auth.PLATFORM_PROJECTS:
+                raise project_access.AccessError(403, "the projects of the platform have no member")
+            if remove:
+                project_access.remove_member(ROOT_DIR, project_name, body.get("id"))
+            else:
+                project_access.add_member(ROOT_DIR, project_name, body.get("login"), body.get("role"))
+            self.write_json(200, {"success": True, "members": project_access.members(ROOT_DIR, project_name)})
+        except project_access.AccessError as exc:
+            self.write_json(exc.status, {"success": False, "error": str(exc)})
+        except FileNotFoundError as exc:
+            self.write_json(404, {"success": False, "error": str(exc)})
         except Exception as exc:
             self.write_json(500, {"success": False, "error": str(exc)})
 
@@ -803,7 +962,11 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
     def handle_project_readonly(self, project_name: str | None, view: str) -> None:
         try:
             if view == "list":
-                self.write_json(200, list_projects_json(ROOT_DIR))
+                payload = list_projects_json(ROOT_DIR)
+                if not auth.has_permission(self.identity, "projects:read"):
+                    mine = self.my_projects("projects:read")
+                    payload = {"items": [item for item in payload["items"] if item["projectName"] in mine], "warnings": []}
+                self.write_json(200, payload)
                 return
             if not project_name:
                 self.write_json(400, {"success": False, "error": "project name is required"})

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { NewProjectLink, panel, ProjectList } from "@/components/project-list";
 import type { ProjectInfo } from "@/lib/types";
+import { useAccess } from "@/lib/use-access";
 import { useProjects } from "@/lib/use-projects";
 
 function matches(query: string, ...values: Array<string | null | undefined>) {
@@ -11,6 +12,7 @@ function matches(query: string, ...values: Array<string | null | undefined>) {
 
 export function ProjectsListClient() {
   const { names, projects, error, reload } = useProjects();
+  const { can } = useAccess();
   const [search, setSearch] = useState("");
   const query = search.trim().toLowerCase();
 
@@ -39,7 +41,9 @@ export function ProjectsListClient() {
         </div>
       ) : names?.length === 0 ? (
         <p className={`p-6 text-sm text-[var(--color-text-muted)] ${panel}`}>
-          Créez un premier projet pour déployer une application et ses services.
+          {can("project:create")
+            ? "Créez un premier projet pour déployer une application et ses services."
+            : "Vous n’êtes encore membre d’aucun projet. Demandez à un propriétaire de vous ajouter."}
         </p>
       ) : (
         <>

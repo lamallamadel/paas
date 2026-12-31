@@ -10,8 +10,8 @@ export async function GET(request: NextRequest) {
   if (!identity.authenticated) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (!canPerformAction("get", identity.roles)) {
-    return NextResponse.json(forbiddenActionResponse("get", identity.roles), { status: 403 });
+  if (!canPerformAction("platform:read", identity.roles)) {
+    return NextResponse.json(forbiddenActionResponse("platform:read", identity.roles), { status: 403 });
   }
 
   const controlPlaneResult = await getPlatformModuleViaControlPlane("messaging").catch(() => null);

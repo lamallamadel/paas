@@ -1,9 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useSession } from "next-auth/react";
 import { extractOperationSummary, isPendingOperation, type OperationSummaryInfo } from "@/lib/operation-result";
-import { canPerformAction } from "@/lib/permissions";
+import { useAccess } from "@/lib/use-access";
 import {
   PLATFORM_MODULES,
   countPlatform,
@@ -39,7 +38,7 @@ const CONSEQUENCES: Record<string, string> = {
 };
 
 export function InfrastructureView() {
-  const { data: session } = useSession();
+  const { access, can } = useAccess();
   const { modules, reload } = usePlatform();
   const [asked, setAsked] = useState<Deployment | null>(null);
   const [target, setTarget] = useState("");
@@ -51,7 +50,7 @@ export function InfrastructureView() {
   const known = statuses.filter((status) => status !== undefined);
   const title = known.length < statuses.length ? "Vérification de la plateforme…" : summarizePlatform(known).title;
   const counts = known.length < statuses.length ? null : countPlatform(known);
-  const mayRestart = canPerformAction("platform:restart", session?.roles);
+  const mayRestart = can("platform:restart");
   const busy = requesting || isPendingOperation(operation);
 
   async function restart({ name, namespace }: Deployment) {
@@ -75,6 +74,10 @@ export function InfrastructureView() {
   function finished(result: OperationSummaryInfo) {
     setOperation(result);
     reload();
+  }
+
+  if (access && !can("platform:read")) {
+    return <p className={`px-5 py-4 text-sm ${panel}`}>Votre rôle ne permet pas de voir l’infrastructure.</p>;
   }
 
   return (

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
+import { controlPlaneRefusal } from "@/lib/control-plane-error";
 import {
   getServiceInfoViaControlPlane,
   removeServiceViaControlPlane,
@@ -35,6 +36,8 @@ export async function GET(
     }
     return NextResponse.json(info);
   } catch (err) {
+    const refused = controlPlaneRefusal(err);
+    if (refused) return refused;
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Failed to get service info" },
       { status: 500 }
@@ -103,6 +106,8 @@ export async function DELETE(
 
     return NextResponse.json(result, { status: operationHttpStatus(result) });
   } catch (err) {
+    const refused = controlPlaneRefusal(err);
+    if (refused) return refused;
     const errorMessage = err instanceof Error ? err.message : "Failed to remove service";
     auditAction({
       action: "project:remove-service",

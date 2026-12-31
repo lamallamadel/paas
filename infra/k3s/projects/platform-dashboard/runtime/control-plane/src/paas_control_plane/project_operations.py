@@ -7,7 +7,7 @@ from typing import Any
 
 import yaml
 
-from . import file_buckets
+from . import file_buckets, project_access
 from ._runtime import kubeconfig, shell_env
 from .k8s_runtime import run_kubectl
 from .app_revisions import record_revision
@@ -197,6 +197,7 @@ def delete_project_json(root: Path, project_name: str, *, purge: bool = False) -
         delete_contract_record("project", project_name_value)
         project_path.unlink(missing_ok=True)
         file_buckets.retire(root, project_name_value)
+        project_access.project_deleted(root, project_name_value)
         payload["purged"] = True
         payload["output"] = (payload["output"] + "\nremoved: " + str(project_path)).strip()
 

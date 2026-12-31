@@ -2,9 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useSession } from "next-auth/react";
 import { extractOperationSummary, isPendingOperation, type OperationSummaryInfo } from "@/lib/operation-result";
-import { canPerformAction } from "@/lib/permissions";
+import { useAccess } from "@/lib/use-access";
 import { dangerButton, field, secondaryButton } from "./detail";
 import { Dialog } from "./dialog";
 import { OperationSummary } from "./operation-summary";
@@ -27,14 +26,14 @@ export function DeleteSection({
   after: string;
 }) {
   const router = useRouter();
-  const { data: session } = useSession();
+  const { can } = useAccess(kind === "app" ? { app: name } : { project: name });
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
   const [requesting, setRequesting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [operation, setOperation] = useState<OperationSummaryInfo | null>(null);
 
-  if (!canPerformAction(kind === "app" ? "delete" : "project:delete", session?.roles)) return null;
+  if (!can(kind === "app" ? "delete" : "project:delete")) return null;
 
   const title = kind === "app" ? "Supprimer l’application" : "Supprimer le projet";
 

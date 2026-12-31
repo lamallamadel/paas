@@ -6,12 +6,13 @@ import json
 import threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from .contract_registry import _now, _pg_connect, _table_name, registry_enabled
 
 KEEP_DAYS = 365
 MAX_LIMIT = 200
+SEARCHED = 5000  # entries read to find those of a person
 _lock = threading.Lock()
 
 
@@ -60,15 +61,16 @@ def record(root: Path, entry: dict[str, Any], now: str | None = None) -> None:
     _write(root, {"at": now or _now(), **entry})
 
 
-def recent(root: Path, limit: int) -> list[dict[str, Any]]:
+def recent(root: Path, limit: int, visible: Callable[[dict[str, Any]], bool] | None = None) -> list[dict[str, Any]]:
     """Most recent first."""
     if not registry_enabled():
-        return _read_file(root)[::-1][:limit]
+        return [entry for entry in _read_file(root)[::-1] if visible is None or visible(entry)][:limit]
     conn = _pg_connect()
     try:
         table = _ensure_schema(conn)
         cursor = conn.cursor()
-        cursor.execute(f"SELECT entry FROM {table} ORDER BY id DESC LIMIT %s", (limit,))
-        return [json.loads(row[0]) for row in cursor.fetchall()]
+        cursor.execute(f"SELECT entry FROM {table} ORDER BY id DESC LIMIT %s", (SEARCHED if visible else limit,))
+        entries = [json.loads(row[0]) for row in cursor.fetchall()]
+        return [entry for entry in entries if visible is None or visible(entry)][:limit]
     finally:
         conn.close()

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
+import { controlPlaneRefusal } from "@/lib/control-plane-error";
 import {
   addProjectAppRefViaControlPlane,
   createAppContractViaControlPlane,
@@ -153,6 +154,8 @@ export async function POST(
       return NextResponse.json({ error: message, source: "control-plane" }, { status: 503 });
     }
   } catch (error) {
+    const refused = controlPlaneRefusal(error);
+    if (refused) return refused;
     const errorMessage =
       error instanceof Error ? error.message : "Failed to create app contract";
     auditAction({

@@ -1,5 +1,6 @@
+import { canPerformAction as canEverywhere, getRequiredPermission, normalizeRoles } from "./permissions";
+
 export {
-  canPerformAction,
   forbiddenActionResponse,
   getPermissionsForRoles,
   getRequiredPermission,
@@ -7,6 +8,18 @@ export {
   type PlatformPermission,
   type PlatformRole,
 } from "./permissions";
+
+const PLATFORM_ONLY = new Set(["projects:create", "platform:read", "platform:restart"]);
+
+/**
+ * First check of a route. What concerns a project also depends on its members:
+ * the control plane knows them and refuses the others.
+ */
+export function canPerformAction(action: string, roles: unknown): boolean {
+  const permission = getRequiredPermission(action);
+  if (!permission) return false;
+  return PLATFORM_ONLY.has(permission) ? canEverywhere(action, roles) : normalizeRoles(roles).length > 0;
+}
 
 const WINDOW_MS = 60_000;
 const MAX_ACTIONS_PER_WINDOW = 10;

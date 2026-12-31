@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
 import { canPerformAction, forbiddenActionResponse } from "@/lib/action-guard";
-import { getAppInfoViaControlPlane } from "@/lib/control-plane-client";
+import { getAccessViaControlPlane, getAppInfoViaControlPlane } from "@/lib/control-plane-client";
 import { invalidAppNameResponse } from "@/lib/validate-name";
 import { logQuery } from "@/lib/diagnostics";
 import { RANGE_SECONDS } from "@/lib/time-ranges";
@@ -48,6 +48,13 @@ export async function GET(
     Number(request.nextUrl.searchParams.get("limit")) || 500,
     2000
   );
+
+  // Loki answers to the dashboard for every app: the rights are checked here.
+  const access = await getAccessViaControlPlane({ app: name }).catch(() => null);
+  if (!access) return NextResponse.json({ error: "control-plane unavailable" }, { status: 503 });
+  if (!access.permissions.includes("apps:diagnose")) {
+    return NextResponse.json(forbiddenActionResponse("logs", identity.roles), { status: 403 });
+  }
 
   let namespace: string;
   try {

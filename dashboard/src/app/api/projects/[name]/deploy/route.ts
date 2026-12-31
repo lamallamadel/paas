@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
+import { controlPlaneRefusal } from "@/lib/control-plane-error";
 import {
   deployProjectViaControlPlane,
   operationHttpStatus,
@@ -78,6 +79,8 @@ export async function POST(
     }
     return NextResponse.json(result, { status: operationHttpStatus(result) });
   } catch (error) {
+    const refused = controlPlaneRefusal(error);
+    if (refused) return refused;
     const message = error instanceof Error ? error.message : "Deploy failed";
     auditAction({
       action: "project:deploy",

@@ -10,13 +10,14 @@ import time
 import unittest
 import urllib.error
 import urllib.request
+from unittest import mock
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "control-plane" / "src"))
 
-from paas_control_plane import auth  # noqa: E402
+from paas_control_plane import auth, project_access, server as server_module  # noqa: E402
 from paas_control_plane.server import ControlPlaneHandler, configure_auth  # noqa: E402
 
 SECRET = "test-secret"
@@ -32,6 +33,17 @@ class HttpAuthTest(unittest.TestCase):
     def setUpClass(cls):
         cls.tmp = tempfile.TemporaryDirectory()
         os.environ["PAAS_OPERATIONS_DIR"] = cls.tmp.name
+        root = Path(cls.tmp.name) / "root"
+        examples = root / "infra/platform-contract/examples"
+        examples.mkdir(parents=True)
+        (examples / "demo.project.yaml").write_text("name: demo\napps: []\n")
+        (examples / "demo.app.yaml").write_text("name: demo\nnamespace: project-demo\n")
+        cls.root = mock.patch.object(server_module, "ROOT_DIR", root)
+        cls.root.start()
+        # The accounts "operator" and "viewer" are a developer and a reader of the project demo.
+        for person, role in (("operator", "developer"), ("viewer", "reader")):
+            project_access.remember(root, {"sub": person, "login": person})
+            project_access.add_member(root, "demo", person, role)
         os.environ.pop("PAAS_OPERATION_STORE_BACKEND", None)
         QuietHandler.auth_key = auth.derive_key(SECRET)
         cls.server = ThreadingHTTPServer(("127.0.0.1", 0), QuietHandler)
@@ -39,13 +51,14 @@ class HttpAuthTest(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
+        cls.root.stop()
         cls.server.shutdown()
         cls.server.server_close()
         cls.tmp.cleanup()
 
     def request(self, method, path, roles=None, body=None, token=None):
         if roles is not None:
-            token = auth.issue_token(auth.derive_key(SECRET), sub="user-1", name="Test User", roles=roles)
+            token = auth.issue_token(auth.derive_key(SECRET), sub=(roles or ["none"])[0], name="Test User", roles=roles)
         request = urllib.request.Request(
             f"http://127.0.0.1:{self.server.server_port}{path}", method=method,
             data=json.dumps(body or {}).encode() if method == "POST" else None)
@@ -110,7 +123,7 @@ class HttpAuthTest(unittest.TestCase):
                 self.assert_status(400, "POST", path, roles=["operator"], body={"revision": revision})
         created = self.assert_status(202, "POST", path, roles=["operator"], body={"revision": 1})
         self.assertEqual((created["type"], created["params"]), ("app.rollback", {"revision": 1}))
-        self.assert_status(403, "POST", "/v1/apps/redis/rollback", roles=["operator"], body={"revision": 1})
+        self.assert_status(404, "POST", "/v1/apps/redis/rollback", roles=["operator"], body={"revision": 1})
 
     def test_viewer_lists_the_revisions(self):
         listed = self.assert_status(200, "GET", "/v1/apps/demo/revisions", roles=["viewer"])
@@ -143,15 +156,15 @@ class HttpAuthTest(unittest.TestCase):
         ]
         for path, body in cases:
             with self.subTest(path=path, body=body):
-                self.assert_status(403, "POST", path, roles=["operator"], body=body)
+                self.assertIn(self.request("POST", path, roles=["operator"], body=body)[0], (403, 404))
         self.assert_status(202, "POST", "/v1/apps/redis/deploy", roles=["platform-admin"])
 
     def test_file_path_overrides_are_admin_only(self):
         cases = [
             ("/v1/apps/contract", {"name": "demo", "outputPath": "x.yaml"}),
-            ("/v1/projects/demo/apps", {"appRef": "a", "projectPath": "x.yaml"}),
+            ("/v1/projects/demo/apps", {"appRef": "demo.app.yaml", "projectPath": "x.yaml"}),
             ("/v1/operations", {"type": "project.app.addRef", "target": {"name": "demo"},
-                                "params": {"projectPath": "x.yaml"}}),
+                                "params": {"appRef": "demo.app.yaml", "projectPath": "x.yaml"}}),
         ]
         for path, body in cases:
             with self.subTest(path):
@@ -160,9 +173,9 @@ class HttpAuthTest(unittest.TestCase):
     def test_operation_records_the_verified_actor(self):
         created = self.assert_status(
             202, "POST", "/v1/apps/demo/deploy", roles=["operator"], body={"actor": "forged"})
-        self.assertEqual(created["actor"], "user-1")
+        self.assertEqual(created["actor"], "operator")
         stored = self.assert_status(200, "GET", f"/v1/operations/{created['operationId']}", roles=["viewer"])
-        self.assertEqual((stored["actor"], stored["actorName"]), ("user-1", "Test User"))
+        self.assertEqual((stored["actor"], stored["actorName"]), ("operator", "Test User"))
 
     def test_unknown_route_is_not_found(self):
         self.assert_status(404, "GET", "/v1/nope", roles=["platform-admin"])
