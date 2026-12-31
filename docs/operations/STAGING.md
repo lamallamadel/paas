@@ -156,14 +156,29 @@ données des volumes**. Sur le serveur de contrôle, après y avoir copié le fi
 
 ```bash
 sudo systemctl stop k3s
-sudo k3s server --cluster-reset --cluster-reset-restore-path=<fichier>   # K3S_TOKEN d'origine exigé
+sudo k3s server --cluster-reset --etcd-s3=false --cluster-reset-restore-path=<fichier>   # K3S_TOKEN d'origine exigé
 sudo systemctl start k3s
 ```
+
+Sans `--etcd-s3=false`, K3s cherche le fichier dans le bucket. Si un serveur n'existe plus, le retirer ensuite avec
+`kubectl delete node <nom>`.
+
+**À essayer chaque mois**, sans toucher au staging : `cluster-restore-drill.sh` restaure le dernier instantané dans un
+K3s local coupé du réseau et sans aucun pod, puis compare les objets et les secrets avec le vrai cluster.
+
+```bash
+export K3S_TOKEN=… BACKUP_S3_ENDPOINT=… BACKUP_S3_REGION=… BACKUP_S3_BUCKET=…-etcd   # PLATFORM_ETCD_S3_* d'Infisical
+export BACKUP_READ_ACCESS_KEY_ID=… BACKUP_READ_SECRET_ACCESS_KEY=…
+KUBECONFIG=.kube/paas-staging.yaml bash infra/scripts/backup/cluster-restore-drill.sh
+```
+
+Si le disque d'un serveur est perdu lui aussi : restaurer l'état, supprimer les volumes de ce serveur et leurs
+demandes (PV et PVC), redéployer, puis restaurer chaque base et chaque dossier (`docs/data/BACKUP-POLICY.md`).
+Cet enchaînement complet n'a pas encore été essayé.
 
 ## Limites
 
 - Un seul serveur de contrôle : s'il tombe, le site est coupé jusqu'à son remplacement.
 - Un volume reste lié au serveur qui l'a créé.
-- Les mesures (15 jours ou 4 Go) et les logs (7 jours) ne sont pas sauvegardés. Personne n'est prévenu d'une panne : il
-  faut ouvrir le dashboard.
+- Les mesures (15 jours ou 4 Go) et les logs (7 jours) ne sont pas sauvegardés.
 - L'alerte de dépense prévient, elle n'arrête rien.
