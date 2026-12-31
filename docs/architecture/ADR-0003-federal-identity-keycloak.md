@@ -1,7 +1,7 @@
 # ADR-0003 — Intégration de l’identité fédérale (Keycloak) dans le PaaS
 
 ## Statut
-Proposé — cadrage validé, implémentation planifiée
+Accepté et appliqué : Keycloak est la seule connexion du dashboard. La double authentification n’est pas activée.
 
 ## Contexte
 Le repo `paas` est une plateforme PaaS self-hosted structurée autour de :

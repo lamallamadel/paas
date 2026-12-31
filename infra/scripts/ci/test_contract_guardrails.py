@@ -106,6 +106,10 @@ class AppContractTest(GuardrailTest):
 
 
 class ProjectContractTest(GuardrailTest):
+    def test_rejects_fields_that_would_do_nothing(self):
+        for field, value in (("monitoring", {"alerts": []}), ("audit", {"enabled": True})):
+            self.assert_rejected("project", {"name": "demo", field: value}, field)
+
     def test_rejects_platform_host_in_inline_app(self):
         self.assert_rejected(
             "project", {"name": "demo", "apps": [{**INLINE_APP, "ingress": {"host": "auth.dev.local"}}]},

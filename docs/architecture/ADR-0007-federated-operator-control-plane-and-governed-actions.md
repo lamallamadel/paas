@@ -1,7 +1,8 @@
 # ADR-0007 — Federated operator control plane, governed actions, and authentication alignment
 
 ## Status
-Accepted
+Accepted, partially implemented. Actions are governed and logged, but the audit log only lives in Loki,
+which keeps 7 days on staging.
 
 ## Context
 

@@ -128,15 +128,12 @@ Project contracts can contain nested app definitions and service configurations 
 
 ### Dashboard (`dashboard/`)
 
-- Next.js 15 App Router with ~30 API routes that call `paas.sh` via `spawnSync`
+- Next.js 15 App Router; its API routes only call the control plane (`control-plane/`, ADR-0013), never a shell or `kubectl`
 - Auth: NextAuth 4.24 + Keycloak OIDC (required mode)
-- `src/lib/paas-cli.ts` — server-side wrapper: calls `paas.sh` with `--output json` and parses results into typed payloads
-- `src/lib/runtime-config.ts` — resolves paths via env vars: `PAAS_REPO_ROOT`, `PAAS_SCRIPT_PATH`, `PAAS_CONTRACTS_DIR`, `PAAS_K8S_AUTH_MODE`, `PAAS_KUBECONFIG_PATH`
-- `src/lib/contracts.ts` — scans contract files on disk, resolves by name
-- `src/lib/kubectl.ts` — `kubectlJson` wrapper for direct cluster queries
+- `src/lib/control-plane-client.ts` — server-side HTTP client of the control plane, with the signed identity of the user
 - Pages: app list, app detail (overview, deployments, observability, events, manifests, diff, doctor, settings), project views (overview, topology, apps, services, status, events, diff, doctor, settings), create wizard
 - Observability: first-party UX querying Prometheus/Loki internally via server-side API routes (no Grafana exposure)
-- Dockerized: Alpine Node 22 multi-stage build with kubectl + Python bundled
+- Dockerized: Alpine Node 22 multi-stage build, without kubectl or Python
 - Its own app contract: `dashboard/app-contract.yaml`
 
 ### Go CLI (`cli/`)
@@ -166,14 +163,14 @@ Staging uses `*.paas.vercite.ai` (ADR-0014): never hardcode a domain, read `PAAS
 - `PAAS_ENV` (`dev` or `staging`) is mandatory for the scripts that apply manifests or secrets, and must match the `kube-system/paas-environment` ConfigMap of the cluster
 - `install-k3s.sh` takes the servers from `terraform output -json cluster`; that file stays untracked (see `docs/operations/STAGING.md`)
 - The Go CLI has no yaml library — it parses YAML line-by-line. When modifying contract structure, verify both the Python validators/renderers and the Go CLI parser handle the changes
-- Dashboard API routes run server-side and call `paas.sh` via `spawnSync` — the dashboard container must have bash, python3, kubectl, and the infra scripts available
+- Contracts, revisions and operations are stored in PostgreSQL by the control plane; after editing `control-plane/`, `infra/scripts` or the schemas, run `infra/k3s/projects/platform-dashboard/sync-runtime-assets.sh`
 - Dashboard docs may lag behind code — use source tree as ground truth
 
 ## Key References
 
 - `AGENTS.md` — validation workflows, fast-path by repo area, full CI checklist
 - `docs/architecture/ADR-*.md` — Architecture Decision Records
-- `docs/architecture/PLATFORM-STATE.md` — implementation status matrix
+- `docs/architecture/PLATFORM-STATE.md` — what exists; update it in the same PR as the change
 - `docs/architecture/PLATFORM-BLUEPRINT.md` — architecture principles
-- `docs/architecture/PLATFORM-ROADMAP.md` — 5-phase delivery plan
+- `docs/architecture/PLATFORM-ROADMAP.md` — next steps
 - `infra/platform-contract/README.md` — app contract specification

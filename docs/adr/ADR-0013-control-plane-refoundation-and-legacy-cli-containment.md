@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted — Partially Implemented
+Accepted — Partially Implemented. The dashboard only uses the control plane; the CLI still runs `paas.sh`.
 
 ## Context
 

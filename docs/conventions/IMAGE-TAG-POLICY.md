@@ -18,18 +18,13 @@
 
 ## Enforcement
 
-- CI does not currently enforce this policy automatically.
-- Future work: add a CI check that rejects `:latest` tags in non-example deployment manifests.
+`infra/scripts/ci/check-image-tags.py` runs in CI:
 
-## Current state
+- everywhere under `infra/k3s`: a tag is required, and `:latest` is refused;
+- in the built staging manifests and `infra/platform-contract/staging`: our images need `sha-<commit>`,
+  `vX.Y.Z` or a digest, and the images of others need a version.
 
-First-party images using `:dev` (acceptable for dev environment):
+Not checked: the contracts created from the dashboard. Each deployment still records the digest that
+really runs, so a rollback finds the same image.
 
-- `ghcr.io/lamallamadel/paas-dashboard:dev`
-- `ghcr.io/lamallamadel/paas-control-plane:dev`
-- `ghcr.io/lamallamadel/ghost-registry:dev`
-- `ghcr.io/lamallamadel/ghost-marketplace:dev`
-
-First-party image using immutable tag (target state):
-
-- `ghcr.io/lamallamadel/paas-keycloak:sha-db03743`
+The base manifests use `:dev`; `infra/k3s/environments/staging` replaces it.

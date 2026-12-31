@@ -1,6 +1,6 @@
 # ADR-0012: Zero-deployment contract for shared auth and dashboard OIDC
 
-- Status: Proposed
+- Status: Accepted. The `dev.local` addresses below are those of dev: each environment sets its own (ADR-0014)
 - Date: 2026-03-22
 - Deciders: Platform / PaaS
 - Technical Story: Make auth + dashboard bootstrap deterministic from repo, secret authority, and cluster manifests only

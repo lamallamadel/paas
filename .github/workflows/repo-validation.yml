@@ -121,6 +121,11 @@ jobs:
       - name: Check kustomize builds
         run: bash infra/scripts/ci/check-kustomize-builds.sh
 
+      - name: Check image tags
+        run: |
+          python infra/scripts/ci/test_image_tags.py
+          python infra/scripts/ci/check-image-tags.py
+
       - name: Check that no command guesses its cluster
         run: python infra/scripts/ci/test_cluster_selection.py
 

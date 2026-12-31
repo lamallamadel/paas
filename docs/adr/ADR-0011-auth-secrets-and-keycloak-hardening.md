@@ -1,6 +1,6 @@
 # ADR-0011: Hardening auth, secrets invariants, and Keycloak lifecycle
 
-- Status: Proposed
+- Status: Accepted, partially implemented (the sync checks the invariants, but shows no summary of the changes)
 - Date: 2026-03-22
 - Deciders: Platform / PaaS
 - Technical Story: Stabilize auth and secrets behavior after runtime drift observed on Keycloak/Postgres integration
