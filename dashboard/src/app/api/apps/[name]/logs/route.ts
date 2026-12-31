@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireIdentity } from "@/lib/require-identity";
+import { controlPlaneRefusal } from "@/lib/control-plane-error";
 import { canPerformAction, forbiddenActionResponse } from "@/lib/action-guard";
 import { getAppLogsStreamViaControlPlane, getAppLogsViaControlPlane } from "@/lib/control-plane-client";
 import { invalidAppNameResponse } from "@/lib/validate-name";
@@ -28,7 +29,8 @@ export async function GET(
   const previous = url.searchParams.get("previous") === "true";
 
   if (!follow) {
-    const controlPlaneResult = await getAppLogsViaControlPlane(name, { previous }).catch(() => null);
+    const controlPlaneResult = await getAppLogsViaControlPlane(name, { previous }).catch(controlPlaneRefusal);
+    if (controlPlaneResult instanceof Response) return controlPlaneResult;
     if (!controlPlaneResult) {
       return NextResponse.json({ error: "control-plane unavailable" }, { status: 502 });
     }
@@ -43,7 +45,8 @@ export async function GET(
     });
   }
 
-  const controlPlaneStream = await getAppLogsStreamViaControlPlane(name, { previous }).catch(() => null);
+  const controlPlaneStream = await getAppLogsStreamViaControlPlane(name, { previous }).catch(controlPlaneRefusal);
+  if (controlPlaneStream instanceof Response) return controlPlaneStream;
   if (!controlPlaneStream) {
     return NextResponse.json({ error: "control-plane unavailable" }, { status: 502 });
   }

@@ -8,7 +8,7 @@ import { loginAs } from "./login";
 // The CLI gets no kubeconfig and no script: only the address of the platform.
 const paas = join(process.cwd(), "../cli/paas");
 const address = process.env.BASE_URL ?? "";
-const env = { PATH: "/nowhere", PAAS_HOME: mkdtempSync(join(tmpdir(), "paas-cli-")) };
+const env = { PATH: "/nowhere", PAAS_HOME: mkdtempSync(join(tmpdir(), "paas-cli-")) } as unknown as NodeJS.ProcessEnv;
 const run = (...args: string[]) => execFileSync(paas, args, { env, encoding: "utf8", timeout: 180_000 });
 const refused = (...args: string[]) => {
   try {
@@ -44,6 +44,7 @@ test("the CLI works with the account of the person only", async ({ page }) => {
   expect(await ended, output).toBe(0);
 
   await expect.poll(() => run("ps"), { timeout: 60_000 }).toContain("e2e-term");
+  expect(run("ps")).toMatch(/^NAME +NAMESPACE +READY/);
   // Belongs to paas-admin: neither listed nor reachable.
   expect(run("ps")).not.toContain("e2e-two");
   expect(refused("status", "e2e-two")).toContain("not found");
