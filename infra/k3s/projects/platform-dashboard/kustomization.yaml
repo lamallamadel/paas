@@ -30,6 +30,8 @@ resources:
   - clusterrolebinding.yaml
   - clusterrole-deployer.yaml
   - clusterrole-build-secrets.yaml
+  - clusterrole-app-secrets.yaml
+  - clusterrolebinding-app-secrets.yaml
   - clusterrolebinding-build-secrets.yaml
   - clusterrolebinding-deployer.yaml
 
@@ -110,6 +112,7 @@ configMapGenerator:
       - app_metrics_series.py=runtime/control-plane/src/paas_control_plane/app_metrics_series.py
       - app_operations.py=runtime/control-plane/src/paas_control_plane/app_operations.py
       - app_revisions.py=runtime/control-plane/src/paas_control_plane/app_revisions.py
+      - app_secrets.py=runtime/control-plane/src/paas_control_plane/app_secrets.py
       - audit_log.py=runtime/control-plane/src/paas_control_plane/audit_log.py
       - app_hooks.py=runtime/control-plane/src/paas_control_plane/app_hooks.py
       - hook_store.py=runtime/control-plane/src/paas_control_plane/hook_store.py

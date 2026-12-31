@@ -540,6 +540,16 @@ export async function deleteHookViaControlPlane(appName: string): Promise<AppHoo
   return postControlPlane<AppHook>(`${hookPath(appName)}/delete`, {});
 }
 
+type AppSecrets = { name: string; secrets: string[] };
+
+export async function setSecretViaControlPlane(appName: string, variable: unknown, value: unknown): Promise<AppSecrets | null> {
+  return postControlPlane<AppSecrets>(`/v1/apps/${encodeURIComponent(appName)}/secrets`, { variable, value });
+}
+
+export async function removeSecretViaControlPlane(appName: string, variable: unknown): Promise<AppSecrets | null> {
+  return postControlPlane<AppSecrets>(`/v1/apps/${encodeURIComponent(appName)}/secrets/delete`, { variable });
+}
+
 /** Passes on a call from outside. Its signature covers the exact bytes, and no person is involved. */
 export async function forwardHookCall(
   appName: string,

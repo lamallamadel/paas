@@ -73,6 +73,8 @@ for operation in extract_set_from_function(server_text, "match_project_operation
 
 server_paths.add("/v1/apps/{appName}/hook/delete")
 server_paths.add("/v1/hooks/apps/{appName}")
+server_paths.add("/v1/apps/{appName}/secrets")
+server_paths.add("/v1/apps/{appName}/secrets/delete")
 
 project_readonly = extract_set_from_function(server_text, "match_project_readonly_path")
 server_paths.add("/v1/projects")

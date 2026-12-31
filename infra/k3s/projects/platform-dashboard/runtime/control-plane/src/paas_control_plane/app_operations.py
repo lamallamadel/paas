@@ -5,7 +5,7 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import yaml
 
@@ -13,6 +13,7 @@ from ._runtime import kubeconfig, shell_env
 from .app_readonly import find_app_contract
 from .project_contract import remove_app_refs_for_app
 from .k8s_runtime import run_kubectl
+from .app_secrets import forget_app, forget_unused
 from .app_revisions import delete_revisions, get_revision, record_revision
 from .hook_store import delete_hook
 from .contract_registry import delete_contract_record
@@ -184,7 +185,18 @@ def _rollout_app(
     images = _wait_for_app(root, payload, rendered_workloads(manifests))
     if payload["success"]:
         record_revision(root, doc, images.get(str(doc["name"]), {}), actor=actor, restored_from=restored_from)
+        # Not after a rollback: the version that was left may be wanted again.
+        if restored_from is None:
+            _erase_quietly(payload, lambda: forget_unused(root, app_name))
     return payload
+
+
+def _erase_quietly(payload: dict[str, Any], erase: Callable[[], None]) -> None:
+    """The deployment is done: values that stay a little longer do not make it a failure."""
+    try:
+        erase()
+    except Exception as exc:
+        payload["output"] = _combined(str(payload["output"]), f"WARNING: {exc}")
 
 
 def deploy_app_json(root: Path, app_name: str, *, actor: str | None = None) -> dict[str, Any]:
@@ -303,6 +315,8 @@ def delete_app_json(root: Path, app_name: str, *, purge: bool = False) -> dict[s
 
     # Otherwise the next push would bring the app back.
     delete_hook(root, str(doc.get("name") or app_name))
+
+    _erase_quietly(payload, lambda: forget_app(root, str(doc["name"]), str(doc["namespace"])))
 
     if purge:
         contract_name = str(doc.get("name") or app_name)

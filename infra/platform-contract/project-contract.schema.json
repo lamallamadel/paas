@@ -682,9 +682,9 @@
                 "type": "array",
                 "items": {
                   "type": "object",
+                  "additionalProperties": false,
                   "required": [
-                    "name",
-                    "value"
+                    "name"
                   ],
                   "properties": {
                     "name": {
@@ -693,9 +693,47 @@
                     },
                     "value": {
                       "type": "string"
+                    },
+                    "valueFrom": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "secretKeyRef"
+                      ],
+                      "properties": {
+                        "secretKeyRef": {
+                          "type": "object",
+                          "additionalProperties": false,
+                          "required": [
+                            "name",
+                            "key"
+                          ],
+                          "properties": {
+                            "name": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "key": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          }
+                        }
+                      }
                     }
                   },
-                  "additionalProperties": false
+                  "oneOf": [
+                    {
+                      "required": [
+                        "value"
+                      ]
+                    },
+                    {
+                      "required": [
+                        "valueFrom"
+                      ]
+                    }
+                  ]
                 }
               },
               "ports": {
@@ -991,18 +1029,31 @@
                 "items": {
                   "type": "object",
                   "additionalProperties": false,
-                  "required": ["service"],
+                  "required": [
+                    "service"
+                  ],
                   "properties": {
                     "service": {
                       "type": "string",
-                      "enum": ["postgres", "redis", "s3", "nats", "keycloak"]
+                      "enum": [
+                        "postgres",
+                        "redis",
+                        "s3",
+                        "nats",
+                        "keycloak"
+                      ]
                     },
                     "variables": {
                       "type": "object",
                       "minProperties": 1,
                       "description": "Name read by the app: value of the service, or custom for a value written in env",
-                      "propertyNames": { "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" },
-                      "additionalProperties": { "type": "string", "minLength": 1 }
+                      "propertyNames": {
+                        "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                      },
+                      "additionalProperties": {
+                        "type": "string",
+                        "minLength": 1
+                      }
                     }
                   }
                 }

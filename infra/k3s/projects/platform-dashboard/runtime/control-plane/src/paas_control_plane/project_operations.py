@@ -10,6 +10,7 @@ import yaml
 from ._runtime import kubeconfig, shell_env
 from .k8s_runtime import run_kubectl
 from .app_revisions import record_revision
+from .app_secrets import forget_unused
 from .embedded_apps import find_embedded_app
 from .contract_registry import delete_contract_record
 from .project_readonly import find_project_contract
@@ -94,6 +95,10 @@ def _record_apps(root: Path, project: dict[str, Any], images: dict[str, dict[str
         if path and path.exists():
             doc = _load_project(path)
             record_revision(root, doc, images.get(str(doc["name"]), {}), actor=actor)
+            try:
+                forget_unused(root, str(doc["name"]))
+            except Exception as exc:
+                print(f"WARNING: old secrets of {doc['name']} not erased: {type(exc).__name__}", flush=True)
 
 
 def deploy_project_json(root: Path, project_name: str, *, actor: str | None = None) -> dict[str, Any]:

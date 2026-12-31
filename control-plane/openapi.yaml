@@ -351,6 +351,63 @@ paths:
         "400":
           description: Invalid revision
 
+  /v1/apps/{appName}/secrets:
+    post:
+      summary: Save a secret variable of an app, used from its next deployment
+      operationId: setAppSecret
+      parameters:
+        - name: appName
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [variable, value]
+              properties:
+                variable:
+                  type: string
+                value:
+                  type: string
+                  writeOnly: true
+      responses:
+        "200":
+          description: Names of the secrets of the app, never their values
+        "409":
+          description: The project was never deployed
+        "502":
+          description: The cluster refused the secret
+
+  /v1/apps/{appName}/secrets/delete:
+    post:
+      summary: Remove a secret variable of an app, from its next deployment
+      operationId: removeAppSecret
+      parameters:
+        - name: appName
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [variable]
+              properties:
+                variable:
+                  type: string
+      responses:
+        "200":
+          description: Names of the secrets of the app, never their values
+        "404":
+          description: The app has no such secret
+
   /v1/apps/{appName}/hook:
     get:
       summary: Tell whether an app has a deployment address, and what it accepts
