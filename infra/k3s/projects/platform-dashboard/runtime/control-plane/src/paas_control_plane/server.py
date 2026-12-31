@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any, Mapping
 from urllib.parse import parse_qs, unquote, urlparse
 
-from . import audit_log, auth
+from . import app_secrets, audit_log, auth
 from .app_connections import app_connections_json
 from .app_build import app_build_status_json
 from .app_contract import app_contract_result_dict, create_app_contract
@@ -139,6 +139,9 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             return "app.contract", target
         if path == "/v1/platform/actions/restart":
             return "platform.restart", None
+        secret = self.match_app_secret_path(path)
+        if secret:
+            return "app.secret.remove" if secret[1] else "app.secret.set", target
         hook = self.match_app_hook_path(path)
         if hook:
             return "app.hook.remove" if hook[1] else "app.hook.create", target
@@ -200,6 +203,11 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
 
         if path == "/v1/projects":
             self.handle_create_project()
+            return
+
+        secret_match = self.match_app_secret_path(path)
+        if secret_match:
+            self.handle_app_secret(*secret_match)
             return
 
         hook_match = self.match_app_hook_path(path)
@@ -338,7 +346,7 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
         if path == "/v1/projects":
             return "projects:create", None, name.strip() if name else None
 
-        hook_match = self.match_app_hook_path(path)
+        hook_match = self.match_app_secret_path(path) or self.match_app_hook_path(path)
         if hook_match:
             return "apps:deploy", hook_match[0], None
         app_match = self.match_app_operation_path(path)
@@ -422,6 +430,13 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
         """App name, and whether its deployment address is removed."""
         parts = [part for part in path.split("/") if part]
         if parts[:2] == ["v1", "apps"] and parts[3:] in (["hook"], ["hook", "delete"]):
+            return unquote(parts[2]), len(parts) == 5
+        return None
+
+    def match_app_secret_path(self, path: str) -> tuple[str, bool] | None:
+        """App name, and whether the secret is removed."""
+        parts = [part for part in path.split("/") if part]
+        if parts[:2] == ["v1", "apps"] and parts[3:] in (["secrets"], ["secrets", "delete"]):
             return unquote(parts[2]), len(parts) == 5
         return None
 
@@ -662,6 +677,23 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
             self.write_json(504, {"success": False, "error": "control-plane runtime command timed out"})
         except Exception as exc:
             self.write_json(500, {"success": False, "error": str(exc)})
+
+    def handle_app_secret(self, app_name: str, remove: bool) -> None:
+        try:
+            body = self.read_json()
+            if remove:
+                result = app_secrets.remove_secret(ROOT_DIR, app_name, body.get("variable"))
+            else:
+                result = app_secrets.set_secret(ROOT_DIR, app_name, body.get("variable"), body.get("value"))
+            self.write_json(200, {"success": True, **result})
+        except app_secrets.SecretError as exc:
+            self.write_json(exc.status, {"success": False, "error": str(exc)})
+        except FileNotFoundError as exc:
+            self.write_json(404, {"success": False, "error": str(exc)})
+        except Exception as exc:
+            # The text of an unexpected error may quote the request.
+            self.log_message("secret not saved app=%r error=%r", app_name, type(exc).__name__)
+            self.write_json(500, {"success": False, "error": "the secret could not be saved"})
 
     def handle_app_hook(self, app_name: str, remove: bool) -> None:
         try:

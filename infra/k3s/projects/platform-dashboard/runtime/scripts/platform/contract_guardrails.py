@@ -49,6 +49,10 @@ ALLOWED_VOLUME_SOURCES = {"configMap", "emptyDir", "persistentVolumeClaim", "sec
 BACKUP_SECRET = "paas-backup-storage"
 
 
+# Holds the secrets typed in the dashboard, for all the apps of a namespace: control-plane/.../app_secrets.py.
+APP_SECRETS = "paas-app-secrets"
+
+
 def _uses(value, name):
     if isinstance(value, dict):
         return any(_uses(item, name) for item in value.values())
@@ -58,7 +62,18 @@ def _uses(value, name):
 
 
 def _secret_errors(app, prefix=""):
-    return [f"- {prefix or 'app: '}{BACKUP_SECRET} is reserved by the platform"] if _uses(app, BACKUP_SECRET) else []
+    path = f"- {prefix or 'app: '}"
+    messages = [f"{path}{BACKUP_SECRET} is reserved by the platform"] if _uses(app, BACKUP_SECRET) else []
+
+    def own(item):
+        reference = (item.get("valueFrom") or {}).get("secretKeyRef") if isinstance(item, dict) else None
+        return (isinstance(reference, dict) and reference.get("name") == APP_SECRETS
+                and str(reference.get("key")).startswith(f"{app.get('name')}."))
+
+    env = app.get("env") if isinstance(app.get("env"), list) else []
+    if _uses({**app, "env": [item for item in env if not own(item)]}, APP_SECRETS):
+        messages.append(f"{path}{APP_SECRETS} only gives an app its own secrets, as variables")
+    return messages
 
 
 def _namespace_errors(name, namespace, platform_names, path):

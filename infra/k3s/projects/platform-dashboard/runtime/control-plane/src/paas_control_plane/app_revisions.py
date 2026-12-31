@@ -107,6 +107,10 @@ def get_revision(root: Path, app_name: str, revision: int) -> dict[str, Any] | N
     return next((item for item in _read(root, app_name) if item["revision"] == revision), None)
 
 
+def revision_contracts(root: Path, app_name: str) -> list[str]:
+    return [item["yamlText"] for item in _read(root, app_name)]
+
+
 def list_revisions_json(root: Path, app_name: str) -> dict[str, Any]:
     """Without the contracts: they may hold settings that a viewer should not read."""
     return {

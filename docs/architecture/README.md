@@ -19,6 +19,7 @@ L’état des composants est dans [PLATFORM-STATE.md](./PLATFORM-STATE.md), la s
 | [0015](./ADR-0015-object-storage.md) | Stockage objet | en partie : buckets des projets créés à la main |
 | [0016](./ADR-0016-dedicated-services.md) | Services dédiés à chaque projet | appliqué |
 | [0017](./ADR-0017-service-requirements.md) | Services déclarés par les applications | appliqué |
+| [0018](./ADR-0018-app-secrets.md) | Secrets saisis dans le dashboard | appliqué |
 
 Les numéros 0009 et 0010 n’ont jamais été utilisés dans ce dépôt.
 Un nouvel ADR va dans `docs/architecture/` et s’ajoute à ce tableau.

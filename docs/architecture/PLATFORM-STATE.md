@@ -63,4 +63,4 @@ quand un composant change, corriger ce fichier dans la même pull request.
 | Connexion | 🟡 | second facteur obligatoire pour les administrateurs, blocage des essais répétés (`docs/operations/LOGIN.md`) ; écrits, pas encore en staging. Le journal des demandes est gardé un an en base ; les refus prononcés par le dashboard lui-même restent 7 jours dans Loki |
 | Droits | 🟡 | quatre rôles, valables pour tous les projets |
 | Audit | 🟡 | auteur gardé avec chaque opération ; journal du dashboard limité à 7 jours |
-| Secrets | 🟡 | Infisical, copiés par script ; ni rotation, ni détection des écarts, ni saisie dans le dashboard |
+| Secrets | 🟡 | plateforme : Infisical, copiés par script ; applications : saisis dans le dashboard (ADR-0018), pas encore en staging. Ni rotation, ni détection des écarts |

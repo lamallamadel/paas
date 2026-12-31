@@ -83,6 +83,40 @@ test("an app can use the dedicated database of its project", async ({ page }) =>
   expect(answer.trim()).toBe("42");
 });
 
+// Uses the app that the previous tests leave behind.
+test("a secret typed in the dashboard reaches the app, and only the app", async ({ page }) => {
+  test.setTimeout(240_000);
+  await login(page);
+  const value = () => kubectl("exec", "deployment/e2e-two", "--", "printenv", "E2E_TOKEN").trim();
+  const settings = `/projects/${project}/apps/e2e-two/settings`;
+
+  await page.goto(settings);
+  await page.getByRole("button", { name: "Ajouter un secret" }).click();
+  await page.getByLabel("Nom de la variable").fill("E2E_TOKEN");
+  await page.getByLabel("Valeur", { exact: true }).fill("first-value");
+  await page.getByRole("button", { name: "Enregistrer" }).click();
+  await page.getByRole("button", { name: "Déployer maintenant" }).click();
+  const read = () => {
+    try {
+      return value();
+    } catch {
+      return "";
+    }
+  };
+  await expect.poll(read, { timeout: 90_000 }).toBe("first-value");
+
+  // A new value replaces the pods, although nothing else changed.
+  const replaced = await page.request.put("/api/apps/e2e-two/secrets", { data: { variable: "E2E_TOKEN", value: "second-value" } });
+  expect(replaced.ok(), await replaced.text()).toBe(true);
+  const deployed = await page.request.post("/api/apps/e2e-two/deploy");
+  expect(deployed.ok(), await deployed.text()).toBe(true);
+  await expect.poll(read, { timeout: 90_000 }).toBe("second-value");
+
+  const shown = await (await page.request.get("/api/apps/e2e-two")).text();
+  expect(shown).toContain("E2E_TOKEN");
+  expect(shown).not.toContain("second-value");
+});
+
 // Uses the project and the app that the previous tests leave behind.
 test("a deployment that does not start fails with its cause, and a past version can be restored", async ({ page }) => {
   test.setTimeout(300_000);

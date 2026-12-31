@@ -1,11 +1,11 @@
 "use client";
 
-import { appVariables } from "@/lib/app-variables";
 import type { AppInfo } from "@/lib/types";
 import { usePolled } from "@/lib/use-polled";
+import { AppVariablesSection } from "./app-variables-section";
 import { DeployHookSection } from "./deploy-hook-section";
 import { DeleteSection } from "./delete-section";
-import { Details, row, Section } from "./detail";
+import { Details } from "./detail";
 import { ErrorPanel, LoadingPanel } from "./ui-state";
 
 export function AppSettingsView({ appName, projectName }: { appName: string; projectName: string }) {
@@ -17,7 +17,6 @@ export function AppSettingsView({ appName, projectName }: { appName: string; pro
 
   if (!app) return error ? <ErrorPanel message={error} onRetry={reload} /> : <LoadingPanel />;
 
-  const env = appVariables(app);
   const { requests, limits } = app.resources ?? {};
   const range = (from?: string, to?: string) => [from && `${from} réservé`, to && `${to} maximum`].filter(Boolean).join(", ");
 
@@ -26,8 +25,8 @@ export function AppSettingsView({ appName, projectName }: { appName: string; pro
       <div>
         <h1 className="text-[28px] font-semibold leading-tight">Paramètres</h1>
         <p className="mt-1.5 text-sm text-[var(--color-text-muted)]">
-          Définis dans <code className="font-mono text-[13px]">{app.contract.split("/").pop()}</code>. Ils ne se
-          modifient pas encore depuis le dashboard.
+          Définis dans <code className="font-mono text-[13px]">{app.contract.split("/").pop()}</code>. Seuls les
+          secrets se modifient ici.
         </p>
       </div>
 
@@ -44,22 +43,7 @@ export function AppSettingsView({ appName, projectName }: { appName: string; pro
         ]}
       />
 
-      <Section title="Variables d’environnement" empty={env.length === 0 && "Aucune variable."}>
-        {env.map((item) => (
-          <li key={item.name} className={`${row} flex-wrap gap-y-1`}>
-            <code className="min-w-0 text-[13px] [overflow-wrap:anywhere]">{item.name}</code>
-            <span className="min-w-0 text-[var(--color-text-muted)] [overflow-wrap:anywhere]">
-              {item.valueFrom ? (
-                `Secret ${item.valueFrom.secretKeyRef.name}, clé ${item.valueFrom.secretKeyRef.key}`
-              ) : item.value ? (
-                <code className="text-[13px]">{item.value}</code>
-              ) : (
-                "Vide"
-              )}
-            </span>
-          </li>
-        ))}
-      </Section>
+      <AppVariablesSection app={app} onChanged={reload} />
 
       <DeployHookSection appName={appName} />
 
