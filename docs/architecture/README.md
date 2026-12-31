@@ -16,7 +16,7 @@ L’état des composants est dans [PLATFORM-STATE.md](./PLATFORM-STATE.md), la s
 | [0012](../adr/ADR-0012-zero-deployment-contract-auth-dashboard.md) | Déploiement depuis zéro | appliqué |
 | [0013](../adr/ADR-0013-control-plane-refoundation-and-legacy-cli-containment.md) | Control plane | en partie : la CLI ne l’utilise pas |
 | [0014](./ADR-0014-ovhcloud-and-environments.md) | OVHcloud et environnements | appliqué |
-| [0015](./ADR-0015-object-storage.md) | Stockage objet | en partie : buckets des projets créés à la main |
+| [0015](./ADR-0015-object-storage.md) | Stockage objet | appliqué |
 | [0016](./ADR-0016-dedicated-services.md) | Services dédiés à chaque projet | appliqué |
 | [0017](./ADR-0017-service-requirements.md) | Services déclarés par les applications | appliqué |
 | [0018](./ADR-0018-app-secrets.md) | Secrets saisis dans le dashboard | appliqué |
