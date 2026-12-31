@@ -259,6 +259,9 @@ test("each person only reaches the projects they are a member of", async ({ page
 
   await page.getByRole("button", { name: "Retirer paas-viewer" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Retirer" }).click();
-  await expect(page.getByText("Ce projet n’a pas encore de membre.")).toBeVisible();
+  // Whoever created the project stays its owner.
+  const members = page.getByRole("list", { name: "Membres" });
+  await expect(members).not.toContainText("paas-viewer");
+  await expect(members).toContainText("paas-admin");
   expect((await viewer.request.get("/api/apps/e2e-two")).status()).toBe(404);
 });
