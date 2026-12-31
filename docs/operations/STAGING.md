@@ -160,7 +160,7 @@ sudo k3s server --cluster-reset --etcd-s3=false --cluster-reset-restore-path=<fi
 sudo systemctl start k3s
 ```
 
-Sans `--etcd-s3=false`, K3s cherche le fichier dans le bucket. Si un serveur n'existe plus, le retirer ensuite avec
+Sans `--etcd-s3=false`, K3s cherche le fichier dans le bucket. Si un worker n'existe plus, le retirer ensuite avec
 `kubectl delete node <nom>`.
 
 **À essayer chaque mois**, sans toucher au staging : `cluster-restore-drill.sh` restaure le dernier instantané dans un
@@ -172,9 +172,25 @@ export BACKUP_READ_ACCESS_KEY_ID=… BACKUP_READ_SECRET_ACCESS_KEY=…
 KUBECONFIG=.kube/paas-staging.yaml bash infra/scripts/backup/cluster-restore-drill.sh
 ```
 
-Si le disque d'un serveur est perdu lui aussi : restaurer l'état, supprimer les volumes de ce serveur et leurs
-demandes (PV et PVC), redéployer, puis restaurer chaque base et chaque dossier (`docs/data/BACKUP-POLICY.md`).
-Cet enchaînement complet n'a pas encore été essayé.
+## Reconstruire après la perte d'un serveur et de son disque
+
+1. **Recréer le serveur** et son disque avec Terraform, puis relancer `install-k3s.sh`. Si c'est un worker, passer
+   l'étape 2 et retirer l'ancien nœud **avant** l'installation : `kubectl delete node <serveur>`.
+2. **Restaurer l'état** (ci-dessus), puis oublier l'ancien mot de passe du nœud, sinon K3s refuse le nouveau serveur du
+   même nom : `kubectl -n kube-system delete secret server-1.node-password.k3s`. Ne jamais supprimer le nœud `server-1`
+   lui-même : il porte la seule copie de la base de K3s, et la suppression ne finirait pas. Redémarrer enfin K3s sur chaque worker : `sudo systemctl restart k3s-agent`.
+3. **Remplacer les volumes perdus** par des volumes vides. Sans `--confirm`, la commande montre seulement ce qui changera :
+
+   ```bash
+   python3 infra/scripts/backup/replace-lost-volumes.py server-1
+   python3 infra/scripts/backup/replace-lost-volumes.py server-1 --confirm server-1
+   ```
+
+4. **Restaurer les données** (`docs/data/BACKUP-POLICY.md`) : la base `platform` d'abord, puis chaque base et chaque
+   application listées à l'étape 3. Redis, Prometheus et Loki repartent vides.
+
+Ne pas lancer l'étape 3 si le disque existe encore : le rattacher suffit. `check-server-loss.sh` rejoue la perte du
+serveur de contrôle sur des serveurs jetables, à chaque modification des sauvegardes (`server-loss.yml`).
 
 ## Limites
 

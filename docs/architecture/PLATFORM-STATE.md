@@ -54,7 +54,7 @@ quand un composant change, corriger ce fichier dans la même pull request.
 | Modification d’une application | 🟡 | image, instances, adresse et variables depuis le dashboard ; CPU, mémoire, port et sonde seulement dans le contrat |
 | Sauvegarde des bases et des fichiers | ✅ | chaque nuit, chiffrée, restauration vérifiée |
 | Sauvegarde de l’état du cluster | ✅ | toutes les 6 h chez OVHcloud ; restaurée le 2026-12-31 dans un K3s isolé : 196 objets identiques, dont 32 secrets |
-| Reconstruction après la perte d’un disque | 🟡 | état et données restaurés séparément, jamais ensemble |
+| Reconstruction après la perte d’un disque | ✅ | serveur de contrôle et disque détruits puis reconstruits, données comprises, sur des serveurs jetables (`check-server-loss.sh`) ; jamais fait sur le staging, ni pour un worker |
 | Remplacement du serveur de contrôle | ✅ | fait le 2026-12-31, disque de données conservé |
 | Perte d’un worker | ❌ | jamais essayée |
 
