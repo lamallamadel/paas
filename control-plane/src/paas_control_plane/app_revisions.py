@@ -7,13 +7,14 @@ from typing import Any
 
 import yaml
 
-from .contract_registry import _now, _pg_connect, _table_name, registry_enabled
+from .contract_registry import _now, _pg_connect, _table_name, registry_enabled, create_once
 from .rollout import pinned_image
 
 KEEP = 20
 COLUMNS = ("revision", "yamlText", "image", "actor", "createdAt", "restoredFrom")
 
 
+@create_once
 def _ensure_schema(conn: Any) -> str:
     table = f"{_table_name()}_revisions"
     cursor = conn.cursor()
