@@ -74,7 +74,7 @@ func startPlatform(t *testing.T) *platform {
 		p.bodies = append(p.bodies, string(body))
 		switch {
 		case r.URL.Path == "/api/apps":
-			io.WriteString(w, `{"items":[{"name":"web","namespace":"project-acme","replicas":2,"status":"ready","image":"acme/web:1","live":{"deployments":[{"readyReplicas":2,"replicas":2}]}}]}`)
+			io.WriteString(w, `[{"name":"web","namespace":"project-acme","replicas":2,"status":"ready","image":"acme/web:1","live":{"deployments":[{"readyReplicas":2,"replicas":2}]}}]`)
 		case strings.HasSuffix(r.URL.Path, "/deploy"), strings.HasSuffix(r.URL.Path, "/restart"), strings.HasSuffix(r.URL.Path, "/rollback"), r.Method == "DELETE":
 			w.WriteHeader(202)
 			io.WriteString(w, `{"success":true,"operationId":"op_1","status":"queued"}`)

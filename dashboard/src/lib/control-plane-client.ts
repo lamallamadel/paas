@@ -802,8 +802,8 @@ export async function getAppLogsStreamViaControlPlane(
     { cache: "no-store", headers: await controlPlaneAuthHeaders() }
   );
 
-  if (!response.ok || !response.body) {
-    return null;
+  if (!response.ok) {
+    throw new Error(`control-plane request failed with HTTP ${response.status}: ${await response.text()}`);
   }
 
   return response.body;

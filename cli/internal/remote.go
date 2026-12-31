@@ -410,18 +410,19 @@ func notRemote(topic, action string) int {
 }
 
 func formatRemoteApps(data []byte) string {
-	var payload struct {
-		Items []struct {
-			Name, Namespace, Status, Image string
-			Replicas                       int
-			Live                           struct{ Deployments []struct{ ReadyReplicas int } }
-		}
+	var apps []struct {
+		Name, Namespace, Status, Image string
+		Replicas                       int
+		Live                           struct{ Deployments []struct{ ReadyReplicas int } }
 	}
-	if err := json.Unmarshal(data, &payload); err != nil {
+	if err := json.Unmarshal(data, &apps); err != nil {
 		return string(data)
 	}
+	if len(apps) == 0 {
+		return "No app in your projects.\n"
+	}
 	var rows [][]string
-	for _, app := range payload.Items {
+	for _, app := range apps {
 		ready := 0
 		for _, deployment := range app.Live.Deployments {
 			ready += deployment.ReadyReplicas
