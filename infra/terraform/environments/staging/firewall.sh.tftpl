@@ -3,6 +3,13 @@
 # Closes the server before ssh starts, at its first boot. Then systemd loads the same rules,
 # before the network. See docs/operations/STAGING.md to change them.
 set -eu
+# SSH answers to everyone, but only opens with the key of the operator.
+mkdir -p /etc/ssh/sshd_config.d
+cat > /etc/ssh/sshd_config.d/00-paas.conf <<'SSHD'
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin no
+SSHD
 if [ ! -e /etc/systemd/system/paas-firewall.service ]; then
   cat > /etc/paas-firewall.nft <<'NFT'
 table inet paas_firewall
@@ -18,8 +25,7 @@ table inet paas_firewall {
     udp sport 67 udp dport 68 accept
     meta l4proto ipv6-icmp accept
 %{ if server ~}
-    meta nfproto ipv4 tcp dport { 80, 443 } accept
-    ip saddr { ${join(", ", admin_cidrs)} } tcp dport { 22, 6443 } accept
+    meta nfproto ipv4 tcp dport { 22, 80, 443 } accept
 %{ endif ~}
   }
 }

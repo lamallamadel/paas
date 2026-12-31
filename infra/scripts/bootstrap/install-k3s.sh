@@ -147,7 +147,8 @@ done < <(nodes)
 export KUBECONFIG="$PWD/.kube/paas-$PAAS_ENV.yaml"
 mkdir -p .kube
 (umask 077; ssh "${SSH_OPTS[@]}" "$SSH_USER@$ENTRY" sudo cat /etc/rancher/k3s/k3s.yaml < /dev/null \
-  | sed "s#https://127.0.0.1:6443#https://$ENTRY:6443#" > "$KUBECONFIG")
+  | sed "s#https://127.0.0.1:6443#https://127.0.0.1:16443#" > "$KUBECONFIG")
+bash infra/scripts/bootstrap/tunnel.sh "$CLUSTER"
 kubectl wait --for=condition=Ready node --all --timeout=180s
 kubectl -n kube-system create configmap paas-environment --from-literal=name="$PAAS_ENV" --dry-run=client -o yaml | kubectl apply -f -
 echo "Ready: export KUBECONFIG=$KUBECONFIG PAAS_ENV=$PAAS_ENV"

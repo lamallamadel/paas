@@ -12,12 +12,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 TEMPLATE = ROOT / "infra/terraform/environments/staging/firewall.sh.tftpl"
-NODE, VISITOR, ADMIN = "198.51.100.10", "198.51.100.20", "203.0.113.7"
+NODE, VISITOR = "198.51.100.10", "198.51.100.20"
 PRIVATE, WORKER, POD = "10.30.0.10", "10.30.0.11", "10.42.0.5"
 
 
 def render(server):
-    variables = json.dumps({"server": server, "admin_cidrs": [f"{ADMIN}/32"], "private_cidr": "10.30.0.0/24"})
+    variables = json.dumps({"server": server, "private_cidr": "10.30.0.0/24"})
     with tempfile.TemporaryDirectory() as tmp:
         out = subprocess.run(["terraform", "console"], cwd=tmp, capture_output=True, text=True, check=True,
                              input=f"jsonencode(templatefile({json.dumps(str(TEMPLATE))}, {variables}))\n")
@@ -40,7 +40,6 @@ ip -n node addr add {PRIVATE}/24 dev ens4
 ip -n node addr add 10.42.0.1/24 dev cni0
 ip -n node route add default via {VISITOR}
 ip -n visitor addr add {VISITOR}/24 dev eth0
-ip -n visitor addr add {ADMIN}/32 dev eth0
 ip -n visitor addr add {WORKER}/32 dev eth0  # pretends to be another server
 ip -n worker addr add {WORKER}/24 dev eth0
 ip -n pod addr add {POD}/24 dev eth0
@@ -80,7 +79,6 @@ def inside(files):
                  (("node", ("22", "6443", "10250")), ("pod", ("80",)), ("visitor", ("443",)))]
     attempts = {
         **{f"visitor {p}": ("visitor", VISITOR, NODE, p) for p in (22, 80, 443, 6443, 10250, 30080)},
-        **{f"admin {p}": ("visitor", ADMIN, NODE, p) for p in (22, 6443, 10250)},
         **{f"worker {p}": ("worker", "", PRIVATE, p) for p in (22, 6443, 10250)},
         "pod to node": ("pod", "", PRIVATE, 6443), "pod to internet": ("pod", "", VISITOR, 443),
         "node to internet": ("node", "", VISITOR, 443), "node to itself": ("node", "", NODE, 6443),
@@ -135,7 +133,7 @@ class HostFirewall(unittest.TestCase):
         self.assertLessEqual({"visitor 22", "visitor 80", "visitor 6443", "visitor 10250", "visitor 30080"}, set(self.results["none"]))
 
     def test_server(self):
-        self.assertEqual(set(self.results["server"]), self.CLUSTER | {"visitor 80", "visitor 443", "admin 22", "admin 6443"})
+        self.assertEqual(set(self.results["server"]), self.CLUSTER | {"visitor 22", "visitor 80", "visitor 443"})
 
     def test_agent(self):
         self.assertEqual(set(self.results["agent"]), self.CLUSTER)
@@ -143,6 +141,13 @@ class HostFirewall(unittest.TestCase):
     def test_only_the_private_network_reaches_the_pod_network(self):
         for role in ("server", "agent"):
             self.assertEqual([self.results[f"{role} vxlan after {s}"] for s in ("visitor", "worker")], [0, 1])
+
+    def test_ssh_only_accepts_keys(self):
+        for script in self.scripts.values():
+            path, settings = re.search(r"cat > (/etc/ssh/sshd_config\.d/\S+) <<'SSHD'\n(.*?)^SSHD$", script, re.S | re.M).groups()
+            # The first value wins, and cloud images have their own files.
+            self.assertTrue(Path(path).name.startswith("00-"))
+            self.assertEqual(set(settings.split("\n")) - {""}, {"PasswordAuthentication no", "KbdInteractiveAuthentication no", "PermitRootLogin no"})
 
     def test_runs_before_ssh_and_at_each_boot(self):
         for script in self.scripts.values():

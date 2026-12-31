@@ -123,6 +123,7 @@ bash -n infra/scripts/deploy/run-ghost-registry-seed.sh
 bash -n infra/scripts/deploy/reconcile-dev.sh
 bash -n infra/scripts/paas/paas.sh
 bash -n infra/scripts/bootstrap/install-k3s.sh
+bash -n infra/scripts/bootstrap/tunnel.sh
 bash -n infra/scripts/bootstrap/install-cert-manager.sh
 bash -n infra/scripts/ci/check-tls-cluster.sh
 python3 infra/scripts/ci/test_tls.py

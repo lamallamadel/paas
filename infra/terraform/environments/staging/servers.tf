@@ -11,7 +11,6 @@ resource "openstack_compute_instance_v2" "node" {
   key_pair    = openstack_compute_keypair_v2.operator.name
   user_data = templatefile("${path.module}/firewall.sh.tftpl", {
     server       = each.value.role == "server"
-    admin_cidrs  = var.admin_cidrs
     private_cidr = local.cidr
   })
 
@@ -25,7 +24,7 @@ resource "openstack_compute_instance_v2" "node" {
   }
 
   lifecycle {
-    # Neither a newer image under the same name nor another administrator address
+    # Neither a newer image under the same name nor a change of the firewall
     # may replace a running server. A server replaced on purpose takes the new values.
     ignore_changes = [image_name, image_id, user_data]
   }

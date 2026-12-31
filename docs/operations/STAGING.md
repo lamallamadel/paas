@@ -10,7 +10,7 @@ le code est testé hors ligne, et l'installation de K3s, les certificats et les 
 | Un projet Public Cloud, et ses prix du jour | les serveurs sont facturés dès leur création |
 | Clés API OVHcloud (`OVH_*`), avec GET, POST, PUT et DELETE sur `/cloud/project/*`, et fichier `openrc` d'un utilisateur OpenStack (`OS_*`) | Terraform |
 | Un bucket privé et versionné, avec ses clés S3 | état de Terraform, qui contient des secrets |
-| Une clé SSH et votre adresse IP publique | seules adresses admises sur les ports 22 et 6443 |
+| Une clé SSH | seul moyen d'entrer sur les serveurs, depuis n'importe quelle adresse |
 | Une clé `age` (`docs/data/BACKUP-POLICY.md`) et un `K3S_TOKEN` (`openssl rand -hex 32`) | **à garder dans le dossier `/recovery` d'Infisical et hors ligne** : sans eux, aucune restauration |
 
 Vérifier dans la console que la région, le modèle de serveur et l'image de `variables.tf` existent.
@@ -116,24 +116,24 @@ Ensuite, avant d'y mettre de vraies données :
 1. lancer les scripts `infra/scripts/ci/check-platform-dashboard-*.sh` ;
 2. créer, puis supprimer une application jetable depuis le dashboard ;
 3. lancer une sauvegarde et la restaurer ailleurs avec `restore-drill.sh` ;
-4. vérifier de l'extérieur que seuls les ports 80 et 443 répondent.
+4. vérifier de l'extérieur que seuls les ports 22, 80 et 443 répondent.
 
-## Pare-feu et adresse d'administration
+## Pare-feu et accès d'administration
 
-Seuls 80 et 443 sont publics, sur le serveur d'entrée. Les ports 22 et 6443 n'acceptent que `admin_cidrs`. Ces règles
-existent à deux endroits :
+Seuls 22, 80 et 443 sont publics, sur le serveur d'entrée. SSH n'accepte que votre clé, jamais de mot de passe.
+L'API de K3s n'est pas publique. Avant d'utiliser `kubectl`, par exemple après un redémarrage de votre poste :
+
+```bash
+bash infra/scripts/bootstrap/tunnel.sh infra/bootstrap/staging.json
+```
+
+Ces règles existent à deux endroits :
 - **dans chaque serveur** (`firewall.sh.tftpl`), dès son premier démarrage et avant SSH. `install-k3s.sh` refuse un
   serveur qui ne les a pas ;
 - **dans le réseau d'OVHcloud** (groupes de sécurité), sauf avec `security_groups = false`, nécessaire quand le quota
   du projet est de 0 groupe. Repasser à `true` ne remplace pas les serveurs.
 
-Quand votre adresse change, mettre à jour `admin_cidrs`, puis :
-- **si vous avez encore accès au serveur**, corriger l'adresse dans `/etc/paas-firewall.nft` et lancer
-  `sudo systemctl restart paas-firewall` ;
-- **sinon**, remplacer `server-1` comme ci-dessous : il démarre avec la nouvelle adresse. Le site est coupé pendant
-  l'opération, les données sont conservées.
-
-Avec les groupes de sécurité, lancer aussi `terraform apply`.
+Un changement de ces règles ne touche pas un serveur en marche : le remplacer comme ci-dessous.
 
 ## Remplacer un serveur
 

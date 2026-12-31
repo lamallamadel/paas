@@ -39,8 +39,8 @@ resource "openstack_networking_secgroup_v2" "public" {
   description = "Public side of the ${each.key} nodes"
 }
 
-resource "openstack_networking_secgroup_rule_v2" "web" {
-  for_each          = toset(var.security_groups ? ["80", "443"] : [])
+resource "openstack_networking_secgroup_rule_v2" "public" {
+  for_each          = toset(var.security_groups ? ["22", "80", "443"] : [])
   security_group_id = openstack_networking_secgroup_v2.public["server"].id
   direction         = "ingress"
   ethertype         = "IPv4"
@@ -48,17 +48,6 @@ resource "openstack_networking_secgroup_rule_v2" "web" {
   port_range_min    = tonumber(each.key)
   port_range_max    = tonumber(each.key)
   remote_ip_prefix  = "0.0.0.0/0"
-}
-
-resource "openstack_networking_secgroup_rule_v2" "admin" {
-  for_each          = { for pair in setproduct(["22", "6443"], var.admin_cidrs) : join(" ", pair) => pair if var.security_groups }
-  security_group_id = openstack_networking_secgroup_v2.public["server"].id
-  direction         = "ingress"
-  ethertype         = "IPv4"
-  protocol          = "tcp"
-  port_range_min    = tonumber(each.value[0])
-  port_range_max    = tonumber(each.value[0])
-  remote_ip_prefix  = each.value[1]
 }
 
 resource "openstack_networking_secgroup_v2" "private" {

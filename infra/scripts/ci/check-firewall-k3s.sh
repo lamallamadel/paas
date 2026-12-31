@@ -7,7 +7,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../../.."
 [[ "${GITHUB_ACTIONS:-}" == true ]] || { echo "ERROR: only for a throwaway GitHub runner" >&2; exit 1; }
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
-NODE=198.51.100.10 VISITOR=198.51.100.20 ADMIN=203.0.113.7
+NODE=198.51.100.10 VISITOR=198.51.100.20
 VERSION="$(sed -n 's/^K3S_VERSION=//p' infra/scripts/bootstrap/install-k3s.sh)"
 
 echo "==> Firewall, as at the first boot"
@@ -27,10 +27,8 @@ sudo ip netns add visitor
 sudo ip link add public0 type veth peer name eth0 netns visitor
 sudo ip addr add "$NODE/24" dev public0
 sudo ip link set public0 up
-sudo ip route add "$ADMIN/32" dev public0
 sudo ip -n visitor link set eth0 up
 sudo ip -n visitor addr add "$VISITOR/24" dev eth0
-sudo ip -n visitor addr add "$ADMIN/32" dev eth0
 
 echo "==> K3s $VERSION"
 curl -fsSL -o "$WORK/install.sh" "https://raw.githubusercontent.com/k3s-io/k3s/${VERSION/+/%2B}/install.sh"
@@ -54,12 +52,12 @@ sudo systemctl stop paas-firewall
 sudo nft delete table inet paas_firewall
 for port in 80 443 6443 10250 "$NODE_PORT"; do knock open "$VISITOR" "$port"; done
 
+sudo ss -ltn | grep -q ":22 " || (sudo python3 -m http.server 22 >/dev/null 2>&1 &)
+
 echo "==> With it"
 sudo systemctl start paas-firewall
-for port in 80 443; do knock open "$VISITOR" "$port"; done
-for port in 22 6443 10250 "$NODE_PORT"; do knock closed "$VISITOR" "$port"; done
-knock open "$ADMIN" 6443
-for port in 10250 "$NODE_PORT"; do knock closed "$ADMIN" "$port"; done
+for port in 22 80 443; do knock open "$VISITOR" "$port"; done
+for port in 6443 10250 "$NODE_PORT"; do knock closed "$VISITOR" "$port"; done
 
 echo "==> Pods keep DNS, the API and the Internet"
 k run trial --image=curlimages/curl:8.17.0 --restart=Never --command -- sh -ec '

@@ -26,16 +26,6 @@ variable "backup_region" {
   }
 }
 
-variable "admin_cidrs" {
-  description = "Addresses allowed to reach SSH and the Kubernetes API."
-  type        = set(string)
-
-  validation {
-    condition     = length(var.admin_cidrs) > 0 && alltrue([for c in var.admin_cidrs : can(cidrhost(c, 0)) && tonumber(split("/", c)[1]) >= 24])
-    error_message = "Give precise IPv4 ranges, /24 at most, such as 203.0.113.7/32."
-  }
-}
-
 variable "security_groups" {
   description = "Also filter in the network of OVHcloud. Turn off when the project has a quota of 0 groups."
   type        = bool
