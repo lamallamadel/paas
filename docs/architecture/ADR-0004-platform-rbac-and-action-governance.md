@@ -1,7 +1,8 @@
 # ADR-0004 — RBAC plateforme et gouvernance des actions du PaaS
 
 ## Statut
-Proposé — dépend de l’ADR-0003
+Accepté, appliqué en partie. Les quatre rôles sont contrôlés par le dashboard et par le control plane,
+mais ils valent pour tous les projets : le « périmètre autorisé » de l’opérateur n’existe pas encore.
 
 ## Contexte
 Le PaaS expose déjà un ensemble d’actions opératoires via la CLI et le dashboard :

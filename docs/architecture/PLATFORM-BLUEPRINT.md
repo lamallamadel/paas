@@ -40,7 +40,7 @@ Responsabilités :
 Composants :
 - PostgreSQL
 - Redis
-- MinIO
+- stockage objet OVHcloud (ADR-0015)
 - Loki
 - Prometheus
 - Grafana
@@ -91,11 +91,10 @@ Chaque projet reçoit :
 - Traefik
 - PostgreSQL
 - Redis
-- MinIO
+- stockage objet OVHcloud (ADR-0015)
 - Prometheus
 - Grafana
 - Loki
-- WireGuard
 - Terraform
 - PaaS / Runner / Zero-Trust customs
 

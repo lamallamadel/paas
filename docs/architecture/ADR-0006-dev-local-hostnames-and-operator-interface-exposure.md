@@ -2,7 +2,7 @@
 
 ## Statut
 
-Proposée
+Accepté pour dev. Le domaine dépend de l’environnement depuis ADR-0014. Grafana et Headlamp ne sont pas exposés en staging.
 
 ## Contexte
 

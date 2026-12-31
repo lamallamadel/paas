@@ -107,6 +107,8 @@ bash infra/scripts/ci/check-app-contracts.sh
 python3 infra/scripts/ci/check-projects-structure.py
 python3 infra/scripts/ci/check-secret-governance.py
 bash infra/scripts/ci/check-kustomize-builds.sh
+python3 infra/scripts/ci/test_image_tags.py
+python3 infra/scripts/ci/check-image-tags.py
 
 # Cluster and environment selection
 python3 infra/scripts/ci/test_cluster_selection.py

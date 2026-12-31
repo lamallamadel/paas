@@ -1098,6 +1098,7 @@
       }
     },
     "telemetry": {
+      "description": "Has no effect: the metrics and logs of every container are always collected, and there is no tracing.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -1112,34 +1113,6 @@
         "tracing": {
           "type": "boolean",
           "default": false
-        }
-      }
-    },
-    "audit": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "enabled": {
-          "type": "boolean",
-          "default": true
-        }
-      }
-    },
-    "monitoring": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "alerts": {
-          "type": "array",
-          "items": {
-            "type": "object"
-          }
-        },
-        "dashboards": {
-          "type": "array",
-          "items": {
-            "type": "object"
-          }
         }
       }
     }

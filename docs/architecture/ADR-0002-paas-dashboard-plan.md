@@ -1,7 +1,7 @@
 # ADR-0002 — Dashboard PaaS UI/UX (style Heroku)
 
 ## Statut
-Accepté — plan validé, en attente d'implémentation
+Remplacé par ADR-0013. Le dashboard décrit ici a été livré, mais il passe maintenant par le control plane et non plus par la CLI.
 
 ## Contexte
 

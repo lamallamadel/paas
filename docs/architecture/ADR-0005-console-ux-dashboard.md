@@ -2,7 +2,7 @@
 
 ## Statut
 
-Proposée
+Accepté, appliqué en partie. L’affichage a été simplifié depuis : le code fait foi pour les écrans.
 
 ## Contexte
 
