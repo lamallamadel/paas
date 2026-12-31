@@ -40,4 +40,4 @@ spec:
               - 169.254.0.0/16
       ports:
         - protocol: TCP
-          port: 587
+          port: 2587
