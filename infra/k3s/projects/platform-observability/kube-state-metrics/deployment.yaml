@@ -28,7 +28,9 @@ spec:
           type: RuntimeDefault
       containers:
         - name: kube-state-metrics
-          image: registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.21.0
+          # registry.k8s.io refuses the address of our OVHcloud server. This copy by Rancher
+          # has the same digest for amd64 as the original.
+          image: docker.io/rancher/mirrored-kube-state-metrics-kube-state-metrics:v2.17.0@sha256:12d340f106edf923db88bd637666c864cb9d02b53b66a3976b535750cd2ef74d
           args:
             # Only what the alerts use. Each resource needs its line in rbac.yaml.
             - --resources=cronjobs,deployments,nodes,pods,statefulsets
