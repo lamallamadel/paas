@@ -158,7 +158,9 @@ jobs:
       - name: Check the restore exercise of the cluster
         run: |
           python infra/scripts/ci/test_compare_clusters.py
+          python infra/scripts/ci/test_replace_lost_volumes.py
           bash -n infra/scripts/backup/cluster-restore-drill.sh
+          bash -n infra/scripts/ci/check-server-loss.sh
 
       - name: Check the installation of K3s
         run: python infra/scripts/ci/test_install_k3s.py

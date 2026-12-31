@@ -10,11 +10,13 @@ on:
       - "cli/**"
       - ".github/workflows/dev-cluster.yml"
       - ".github/dev-cluster-images.hcl"
-      # Never used by this trial, and checked elsewhere: server-firewall, aether-cluster, repo-validation.
+      # Never used by this trial, and checked elsewhere: server-firewall, aether-cluster, server-loss, repo-validation.
       - "!infra/terraform/**"
       - "!infra/scripts/bootstrap/install-k3s.sh"
       - "!infra/scripts/ci/check-firewall-k3s.sh"
       - "!infra/scripts/ci/check-aether-cluster.sh"
+      - "!infra/scripts/ci/check-server-loss.sh"
+      - "!infra/scripts/backup/replace-lost-volumes.py"
       - "!infra/scripts/ci/test_*.py"
       - "!infra/platform-contract/staging/**"
       - "!**/*.md"
