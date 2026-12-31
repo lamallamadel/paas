@@ -115,6 +115,7 @@ python3 infra/scripts/ci/test_cluster_selection.py
 python3 infra/scripts/ci/test_environments.py
 python3 infra/scripts/ci/test_import_images.py
 python3 infra/scripts/ci/test_observability.py
+python3 infra/scripts/ci/test_login_security.py
 python3 infra/scripts/ci/test_alerts.py   # needs Docker
 
 # Shell syntax checks

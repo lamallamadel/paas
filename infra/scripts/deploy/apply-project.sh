@@ -91,6 +91,11 @@ else
   echo "==> Preflight render $PROJECT_NAME"
   KUBECONFIG="$KUBECONFIG_PATH" kubectl kustomize "$PROJECT_DIR" >/dev/null
 
+  if [[ "$PROJECT_NAME" == platform-shared ]]; then
+    # A Job cannot be modified, and this one must run again when the realm changes.
+    KUBECONFIG="$KUBECONFIG_PATH" kubectl -n platform-shared delete job provision-paas-realm --ignore-not-found
+  fi
+
   echo
   echo "==> Applying $PROJECT_NAME with kubeconfig $KUBECONFIG_PATH"
   KUBECONFIG="$KUBECONFIG_PATH" kubectl apply -k "$PROJECT_DIR" --server-side --force-conflicts

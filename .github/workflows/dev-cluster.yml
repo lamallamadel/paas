@@ -100,6 +100,18 @@ jobs:
       - name: Run again on the existing cluster
         run: bash infra/scripts/dev/up.sh
 
+      - name: Log in with the same second factor, then forget it
+        run: |
+          export KUBECONFIG="$PWD/.kube/paas-dev.yaml" PAAS_ENV=dev
+          PAAS_ADMIN_PASSWORD="$(kubectl -n platform-shared get secret auth-secret -o jsonpath='{.data.PAAS_ADMIN_PASSWORD}' | base64 -d)"
+          echo "::add-mask::$PAAS_ADMIN_PASSWORD"
+          export PAAS_ADMIN_PASSWORD
+          (cd dashboard && npx playwright test auth.spec.ts --workers=1 --reporter=line)
+          bash infra/scripts/auth/reset-second-factor.sh paas-admin | tee /tmp/reset.log
+          grep -q '^OK: 1 ' /tmp/reset.log
+          rm /tmp/paas-e2e-device.json
+          (cd dashboard && npx playwright test auth.spec.ts --workers=1 --reporter=line)
+
       # Last: it moves the entry of the cluster to HTTPS.
       - name: Get a certificate and visit an app in HTTPS
         run: |

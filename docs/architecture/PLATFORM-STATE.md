@@ -60,7 +60,7 @@ quand un composant change, corriger ce fichier dans la même pull request.
 
 | Élément | État | Détail |
 |---|---|---|
-| Connexion | 🟡 | Keycloak obligatoire ; ni double authentification, ni blocage des essais répétés |
+| Connexion | 🟡 | second facteur obligatoire pour les administrateurs, blocage des essais répétés (`docs/operations/LOGIN.md`) ; écrits, pas encore en staging. Les actions du dashboard ne sont gardées que 7 jours |
 | Droits | 🟡 | quatre rôles, valables pour tous les projets |
 | Audit | 🟡 | auteur gardé avec chaque opération ; journal du dashboard limité à 7 jours |
 | Secrets | 🟡 | Infisical, copiés par script ; ni rotation, ni détection des écarts, ni saisie dans le dashboard |

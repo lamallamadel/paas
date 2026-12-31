@@ -6,6 +6,7 @@ import {
   authMisconfigured,
   getAuthMisconfigurationMessage,
 } from "@/lib/auth-enabled";
+import { sessionExpired } from "@/lib/session-age";
 
 const PUBLIC_PREFIXES = ["/api/health", "/api/me", "/api/auth", "/api/hooks/", "/_next", "/favicon.ico", "/login"];
 
@@ -33,7 +34,7 @@ export async function middleware(request: NextRequest) {
     secret: process.env.NEXTAUTH_SECRET,
   });
 
-  if (token) {
+  if (token && !sessionExpired(token)) {
     return NextResponse.next();
   }
 
