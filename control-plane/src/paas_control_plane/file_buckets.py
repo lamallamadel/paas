@@ -14,7 +14,6 @@ from typing import Any
 from .contract_registry import _now, _pg_connect, _table_name, registry_enabled
 from .k8s_runtime import run_kubectl
 
-SECRET = "paas-file-storage"
 _lock = threading.Lock()
 _synced: tuple[Path, set[str]] | None = None
 
@@ -161,10 +160,10 @@ def provide(root: Path, project: dict[str, Any], namespace: str, rendered: Path)
         return stderr.strip() or "The namespace could not be created"
     manifest = {
         "apiVersion": "v1", "kind": "Secret", "type": "Opaque",
-        "metadata": {"name": SECRET, "namespace": namespace},
+        "metadata": {"name": f"{project['name']}-s3-credentials", "namespace": namespace},
         "stringData": keys[bucket],
     }
     # Through standard input: other processes can read the arguments of a command.
-    # Applied each time, so that new keys replace the old ones.
-    code, _, _ = run_kubectl(root, ["apply", "-f", "-"], stdin=json.dumps(manifest))
-    return None if code == 0 else "The cluster refused the keys of the bucket"
+    # Created once: replacing it would need the right to change every secret of the cluster.
+    code, _, stderr = run_kubectl(root, ["create", "-f", "-"], stdin=json.dumps(manifest))
+    return None if code == 0 or "(AlreadyExists)" in stderr else "The cluster refused the keys of the bucket"
