@@ -13,7 +13,7 @@ import yaml
 
 from .app_readonly import find_app_contract, list_app_contracts
 from .auth import PROJECT_ROLE_PERMISSIONS
-from .contract_registry import _now, _pg_connect, _table_name, registry_enabled
+from .contract_registry import _now, _pg_connect, _table_name, registry_enabled, create_once
 from .project_readonly import _resolve_project_namespace, list_project_contracts
 
 MEMBER, PERSON, SINCE, BUILD = "member", "person", "since", "build"
@@ -46,6 +46,7 @@ def _write_file(root: Path, entries: dict[tuple[str, str, str], str]) -> None:
     path.write_text(json.dumps([[*key, value] for key, value in entries.items()], indent=1) + "\n", encoding="utf-8")
 
 
+@create_once
 def _ensure_schema(conn: Any) -> str:
     table = f"{_table_name()}_access"
     cursor = conn.cursor()

@@ -12,11 +12,12 @@ import time
 from pathlib import Path
 from typing import Any
 
-from .contract_registry import _pg_connect, _table_name, registry_enabled
+from .contract_registry import _pg_connect, _table_name, registry_enabled, create_once
 
 COLUMNS = ("nonce", "createdBy", "createdAt", "lastCallAt")
 
 
+@create_once
 def _ensure_schema(conn: Any) -> tuple[str, str]:
     hooks, calls = f"{_table_name()}_hooks", f"{_table_name()}_hook_calls"
     cursor = conn.cursor()

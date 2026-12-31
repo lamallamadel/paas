@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-from .contract_registry import _now, _pg_connect, _table_name, registry_enabled
+from .contract_registry import _now, _pg_connect, _table_name, registry_enabled, create_once
 
 KEEP_DAYS = 365
 MAX_LIMIT = 200
@@ -29,6 +29,7 @@ def _read_file(root: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()] if path.exists() else []
 
 
+@create_once
 def _ensure_schema(conn: Any) -> str:
     table = f"{_table_name()}_audit"
     cursor = conn.cursor()

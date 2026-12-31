@@ -11,7 +11,7 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from .contract_registry import _now, _pg_connect, _table_name, registry_enabled
+from .contract_registry import _now, _pg_connect, _table_name, registry_enabled, create_once
 from .k8s_runtime import run_kubectl
 
 _lock = threading.Lock()
@@ -46,6 +46,7 @@ def _write(root: Path, buckets: dict[str, dict[str, Any]]) -> None:
     path.write_text(json.dumps(buckets, indent=2) + "\n", encoding="utf-8")
 
 
+@create_once
 def _ensure_schema(conn: Any) -> str:
     table = f"{_table_name()}_file_buckets"
     cursor = conn.cursor()

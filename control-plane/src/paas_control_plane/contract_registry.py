@@ -4,10 +4,13 @@ import json
 import os
 import tempfile
 from datetime import datetime, timezone
+from functools import wraps
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable, TypeVar
 
 import yaml
+
+T = TypeVar("T")
 
 
 def _now() -> str:
@@ -95,6 +98,23 @@ def _pg_connect():
     )
 
 
+def create_once(ensure: Callable[[Any], T]) -> Callable[[Any], T]:
+    """"IF NOT EXISTS" still fails when another session creates the same table: it is then there, so try again."""
+    @wraps(ensure)
+    def wrapper(conn: Any) -> T:
+        for _ in range(9):
+            try:
+                return ensure(conn)
+            except Exception as exc:
+                details = exc.args[0] if exc.args else None
+                if not isinstance(details, dict) or details.get("C") not in ("23505", "42P07", "42710"):
+                    raise
+                conn.rollback()
+        return ensure(conn)
+    return wrapper
+
+
+@create_once
 def _ensure_schema(conn: Any) -> None:
     table = _table_name()
     cursor = conn.cursor()

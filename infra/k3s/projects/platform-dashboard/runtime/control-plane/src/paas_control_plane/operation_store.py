@@ -19,6 +19,7 @@ from .app_operations import (
     rollback_app_json,
 )
 from . import project_access
+from .contract_registry import create_once
 from .platform_actions import platform_restart_json
 from .project_create import create_project_json
 from .project_operations import delete_project_json, deploy_project_json
@@ -513,6 +514,7 @@ def _pg_connect():
     )
 
 
+@create_once
 def _pg_ensure_schema(conn: Any) -> None:
     table = _pg_table_name()
     cursor = conn.cursor()
