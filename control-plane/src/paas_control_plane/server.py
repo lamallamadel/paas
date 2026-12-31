@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any, Mapping
 from urllib.parse import parse_qs, unquote, urlparse
 
-from . import auth
+from . import audit_log, auth
 from .app_connections import app_connections_json
 from .app_build import app_build_status_json
 from .app_contract import app_contract_result_dict, create_app_contract
@@ -46,6 +46,8 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
     # Set by configure_auth(). Without a key, every request except /health is refused.
     auth_key: bytes | None = None
     auth_disabled = False
+    identity: dict[str, Any] | None = None
+    _audited = False
     _body: dict[str, Any] | None = None  # one handler instance serves one HTTP/1.0 request
 
     def do_GET(self) -> None:
@@ -60,6 +62,10 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
 
         if path == "/v1/operations":
             self.handle_list_operations()
+            return
+
+        if path == "/v1/audit":
+            self.handle_audit()
             return
 
         operation_match = self.match_operation_path(path)
@@ -94,6 +100,68 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
         self.write_json(404, {"success": False, "error": "not found"})
 
     def do_POST(self) -> None:
+        try:
+            self.handle_post()
+        finally:
+            self.record_audit(500)  # only when nothing was answered
+
+    def send_response(self, code: int, message: str | None = None) -> None:
+        # Before the answer: a change that is announced always has its trace.
+        if self.command == "POST":
+            self.record_audit(int(code))
+        super().send_response(code, message)
+
+    def record_audit(self, status: int) -> None:
+        """Keep who tried to change what. The calls of a CI are kept as operations."""
+        path = urlparse(self.path).path
+        if self._audited or self.identity is None or path == "/v1/contracts/validate" or self.match_project_theme_preview_path(path):
+            return
+        self._audited = True
+        try:
+            action, target = self.audited_action(path, self._body or {})
+            audit_log.record(ROOT_DIR, {
+                "actorId": self.identity["sub"], "actorName": self.identity.get("name"), "roles": self.identity["roles"],
+                "action": action, "target": target, "status": status,
+                "outcome": "refused" if status == 403 else "accepted" if 200 <= status < 300 else "failed",
+            })
+        except Exception as exc:
+            # The change is already answered: say loudly that its trace is missing.
+            self.log_message("ERROR audit not recorded path=%r error=%r", path, str(exc))
+
+    def audited_action(self, path: str, body: dict[str, Any]) -> tuple[str, str | None]:
+        _, app_name, project_name = self.mutation_scope(path, body)
+        target = app_name or project_name
+        if path == "/v1/operations":
+            return str(body.get("type"))[:80], target
+        if path == "/v1/projects":
+            return "project.create", target
+        if path == "/v1/apps/contract":
+            return "app.contract", target
+        if path == "/v1/platform/actions/restart":
+            return "platform.restart", None
+        hook = self.match_app_hook_path(path)
+        if hook:
+            return "app.hook.remove" if hook[1] else "app.hook.create", target
+        for prefix, match in (("app", self.match_app_operation_path(path)), ("project", self.match_project_operation_path(path))):
+            if match:
+                return f"{prefix}.{match[1]}", target
+        service = self.match_project_service_path(path)
+        if service:
+            return f"project.service.{'remove' if service[2] == 'info' else service[2]}", target
+        if self.match_project_apps_path(path):
+            return "project.app.addRef", target
+        return path[:200], target
+
+    def handle_audit(self) -> None:
+        try:
+            limit = int(parse_qs(urlparse(self.path).query).get("limit", ["50"])[0])
+        except ValueError:
+            self.write_json(400, {"success": False, "error": "limit must be an integer"})
+            return
+        entries = audit_log.recent(ROOT_DIR, max(1, min(limit, audit_log.MAX_LIMIT)))
+        self.write_json(200, {"success": True, "entries": entries})
+
+    def handle_post(self) -> None:
         path = urlparse(self.path).path
 
         # Called by GitHub or a CI: the signature of the body replaces the token of a person.
@@ -205,6 +273,8 @@ class ControlPlaneHandler(BaseHTTPRequestHandler):
         """Permission for a GET route, or None when the route does not exist."""
         if path == "/v1/operations" or self.match_operation_path(path):
             return "operations:read"
+        if path == "/v1/audit":
+            return "audit:read"
         if self.match_platform_readonly_path(path):
             return "platform:read"
         app_match = self.match_app_readonly_path(path)

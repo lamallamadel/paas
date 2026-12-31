@@ -25,7 +25,7 @@ ADMIN_ROLE = "platform-admin"
 
 # Keep in sync with dashboard/src/lib/permissions.ts (checked by tests/test_auth.py).
 _VIEWER = {"apps:read", "projects:read", "platform:read", "operations:read"}
-_AUDITOR = _VIEWER | {"apps:diagnose"}
+_AUDITOR = _VIEWER | {"apps:diagnose", "audit:read"}
 _OPERATOR = _AUDITOR | {
     "apps:create", "apps:deploy", "apps:restart",
     "projects:create", "projects:deploy", "services:manage",

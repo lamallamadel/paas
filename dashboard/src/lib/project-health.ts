@@ -100,6 +100,9 @@ const OPERATION_LABELS: Record<string, string> = {
   "project.service.attach": "Rattachement d’un service",
   "project.service.detach": "Détachement d’un service",
   "project.app.addRef": "Ajout d’une application",
+  "app.contract": "Création d’un contrat",
+  "app.hook.create": "Création de l’adresse de déploiement",
+  "app.hook.remove": "Suppression de l’adresse de déploiement",
 };
 
 /** One sentence for the whole platform. `total` is the number of projects expected. */
