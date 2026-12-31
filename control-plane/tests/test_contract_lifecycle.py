@@ -87,6 +87,33 @@ class ContractLifecycle(unittest.TestCase):
         self.assertFalse(result["success"])
         self.assertTrue((self.examples / "acme.project.yaml").exists())
 
+    def delete_project(self, purge=True):
+        hooks, revisions = [], []
+        with mock.patch.object(project_operations, "run_kubectl", return_value=(0, "", "")), \
+                mock.patch.object(project_operations.app_charts, "withdraw_project"), \
+                mock.patch.object(project_operations, "delete_hook", lambda _root, app: hooks.append(app)), \
+                mock.patch.object(project_operations, "delete_revisions", lambda _root, app: revisions.append(app)):
+            result = project_operations.delete_project_json(self.root, "acme", purge=purge)
+        self.assertTrue(result["success"], result)
+        return hooks, revisions
+
+    def test_deleting_a_project_deletes_its_apps_and_no_other(self):
+        create_project_json(self.root, "shop")
+        # In the namespace of the project, but not in its list: it disappears with the namespace too.
+        self.assertTrue(create_app_contract(self.app(name="alone"), self.root, write=True).success)
+        self.assertTrue(create_app_contract(self.app(name="front", projectName="shop"), self.root, write=True).success)
+        hooks, revisions = self.delete_project()
+        self.assertEqual(sorted(hooks), ["alone", "api"])
+        self.assertEqual(sorted(revisions), ["alone", "api"])
+        self.assertEqual(sorted(path.name for path in self.examples.iterdir()), ["front.app.yaml", "shop.project.yaml"])
+        # The name can be used again.
+        self.assertFalse(project_operations.project_access.namespace_used(self.root, "project-acme"))
+
+    def test_a_project_that_keeps_its_contract_keeps_those_of_its_apps(self):
+        hooks, revisions = self.delete_project(purge=False)
+        self.assertEqual((hooks, revisions), (["api"], []))
+        self.assertTrue((self.examples / "api.app.yaml").exists())
+
     def test_an_invalid_app_leaves_no_contract_behind(self):
         result = create_app_contract(self.app(name="web", projectName="", namespace="kube-system"), self.root, write=True)
         self.assertFalse(result.success)

@@ -233,7 +233,7 @@ class Access(HttpCase):
                 mock.patch.object(project_operations, "_render_project", side_effect=lambda _r, _p, out: (out.mkdir(parents=True), (0, "", ""))[1]):
             project_operations.delete_project_json(self.root, "acme", purge=True)
         for name in ("api", "web"):
-            (self.examples / f"{name}.app.yaml").unlink()
+            self.assertFalse((self.examples / f"{name}.app.yaml").exists(), name)
         self.assertEqual(self.finish(self.ask("eve", "POST", "/v1/projects", {"name": "acme"})[1])["status"], "succeeded")
         self.assertEqual(self.status("olga", "GET", "/v1/projects/acme"), 404)
         self.assertNotIn(old, [o["operationId"] for o in self.ask("eve", "GET", "/v1/operations")[1]["operations"]])

@@ -10,9 +10,11 @@ import yaml
 from . import app_charts, file_buckets, project_access
 from ._runtime import kubeconfig, shell_env
 from .k8s_runtime import run_kubectl
-from .app_revisions import record_revision
+from .app_readonly import find_app_contract
+from .app_revisions import delete_revisions, record_revision
 from .app_secrets import forget_unused
 from .embedded_apps import find_embedded_app
+from .hook_store import delete_hook
 from .contract_registry import delete_contract_record
 from .project_readonly import find_project_contract
 from .rollout import failure_text, rendered_workloads, wait_for_rollout
@@ -177,6 +179,9 @@ def delete_project_json(root: Path, project_name: str, *, purge: bool = False) -
     project_path = find_project_contract(root, project_name)
     doc = _load_project(project_path)
     out_dir = _render_dir(root, doc)
+    # Read before the contract of the project disappears. They all live in its namespace.
+    apps = {name: find_app_contract(root, name)
+            for name in sorted(project_access.apps_of(root, {str(doc.get("name") or project_name)}))}
 
     payload = _payload(doc)
     payload["purged"] = False
@@ -203,7 +208,15 @@ def delete_project_json(root: Path, project_name: str, *, purge: bool = False) -
 
     _metrics_quietly(payload, lambda: app_charts.withdraw_project(root, str(payload["namespace"])))
 
+    # Otherwise the next push would bring an app back.
+    for name in apps:
+        delete_hook(root, name)
+
     if purge:
+        for name, path in apps.items():
+            delete_contract_record("app", name)
+            delete_revisions(root, name)
+            path.unlink(missing_ok=True)
         project_name_value = str(doc.get("name") or project_name)
         delete_contract_record("project", project_name_value)
         project_path.unlink(missing_ok=True)
