@@ -85,7 +85,7 @@ jobs:
           PAAS_ADMIN_PASSWORD="$(kubectl -n platform-shared get secret auth-secret -o jsonpath='{.data.PAAS_ADMIN_PASSWORD}' | base64 -d)"
           echo "::add-mask::$PAAS_ADMIN_PASSWORD"
           export PAAS_ADMIN_PASSWORD
-          cd dashboard && npx playwright test auth.spec.ts platform.spec.ts --workers=1 --reporter=line
+          cd dashboard && npx playwright test auth.spec.ts platform.spec.ts --workers=1 --max-failures=1 --reporter=line
 
       - name: Save the databases, lose data, restore it
         run: |

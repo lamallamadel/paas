@@ -52,6 +52,19 @@ class LoginSecurity(unittest.TestCase):
         self.assertIn("platform-admin", script())
         self.assertIn("browserFlow=", script())
 
+    def test_the_pages_reach_the_image(self):
+        # The image is built from themes/: a page changed only in generated-themes/ is lost.
+        source, generated = (ROOT / f"infra/platform-auth/{name}/platform-default/login" for name in ("themes", "generated-themes"))
+        pages = {path.name: path.read_text() for path in source.glob("*.ftl")}
+        self.assertEqual(pages, {path.name: path.read_text() for path in generated.glob("*.ftl")})
+        self.assertLessEqual({"login.ftl", "login-otp.ftl", "login-config-totp.ftl"}, set(pages))
+
+    def test_the_cluster_trial_uses_the_image_of_the_branch(self):
+        rendered = subprocess.run(["kubectl", "kustomize", str(ROOT / "infra/k3s/environments/dev/platform-shared")],
+                                  check=True, capture_output=True, text=True).stdout
+        self.assertIn("image: ghcr.io/lamallamadel/paas-keycloak:dev", rendered)
+        self.assertIn('"ghcr.io/lamallamadel/paas-keycloak:dev"', (ROOT / ".github/dev-cluster-images.hcl").read_text())
+
     def test_script_is_valid(self):
         subprocess.run(["bash", "-n"], input=script(), text=True, check=True)
 

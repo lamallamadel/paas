@@ -4,6 +4,11 @@ kind: Kustomization
 resources:
   - ../../../projects/platform-shared
 
+# The base pins the version of the staging.
+images:
+  - name: ghcr.io/lamallamadel/paas-keycloak
+    newTag: dev
+
 # up.sh loads the private images into the cluster, which has no registry access.
 patches:
   - target:
