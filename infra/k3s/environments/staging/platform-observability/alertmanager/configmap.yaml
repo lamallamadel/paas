@@ -12,7 +12,8 @@ data:
   alertmanager.yml: |
     global:
       # Without a domain of our own, Resend only writes to the owner of the account.
-      smtp_smarthost: smtp.resend.com:587
+      # OVHcloud blocks the usual ports (25, 465, 587) on the way out. This one is encrypted too.
+      smtp_smarthost: smtp.resend.com:2587
       smtp_from: PaaS staging <onboarding@resend.dev>
       smtp_auth_username: resend
       smtp_auth_password_file: /etc/alertmanager/secret/ALERT_EMAIL_PASSWORD

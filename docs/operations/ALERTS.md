@@ -24,7 +24,17 @@ après 60 jours sans activité dans le dépôt public.
 - Chaque règle a un scénario dans `infra/scripts/ci/alerts.test.yml`, vérifié par `test_alerts.py`.
 - Envoi : Resend. Sans domaine vérifié, il n’écrit qu’à l’adresse du compte. L’adresse et la clé, limitée à l’envoi,
   sont dans Infisical : `PLATFORM_ALERT_EMAIL` et `PLATFORM_ALERT_EMAIL_PASSWORD`.
+- OVHcloud bloque les ports 25, 465 et 587 en sortie : l’envoi passe par le port 2587 de Resend, chiffré lui aussi.
 - Après un changement de règle : `apply-project.sh platform-observability`, puis redémarrer Prometheus.
+
+## Essayer l’envoi
+```bash
+kubectl -n platform-observability exec deploy/alertmanager -c alertmanager -- \
+  amtool --alertmanager.url=http://127.0.0.1:9093 alert add alertname=Essai --annotation='summary="Ceci est un essai."'
+kubectl -n platform-observability logs deploy/alertmanager -c alertmanager | grep Notify
+```
+L’e-mail part après une minute. `Notify attempt failed` signale un échec ; le compteur
+`alertmanager_notifications_total` compte aussi les essais en cours, donc il ne prouve pas l’envoi.
 
 ## Non couvert
 - L’échec de l’envoi lui-même, par exemple une clé révoquée.
