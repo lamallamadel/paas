@@ -33,7 +33,7 @@ Perte maximale acceptée : 24 h. Seul PostgreSQL 16 ou antérieur est pris en ch
 - **La clé S3 du cluster peut seulement ajouter des fichiers** : ni lire, ni lister, ni supprimer.
 - **Le bucket est dans une autre région que les serveurs**, avec les versions activées et un verrou de 14 jours.
 - **La conservation est faite par le bucket** : `daily/` 14 jours, `weekly/` 56 jours.
-- **Une sauvegarde jamais restaurée ne compte pas** : lancer `restore-drill.sh` chaque mois.
+- **Une sauvegarde jamais restaurée ne compte pas** : lancer `restore-drill.sh` et `cluster-restore-drill.sh` chaque mois.
 
 ## Mise en place (une fois)
 
