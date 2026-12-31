@@ -13,6 +13,8 @@ Namespace partagé pour la couche d'observabilité native de plateforme.
 - Grafana
 - Loki
 - Alloy
+- kube-state-metrics (état des services, pour les alertes)
+- Alertmanager, en staging seulement (`docs/operations/ALERTS.md`)
 
 ## Cible day 1
 - Prometheus

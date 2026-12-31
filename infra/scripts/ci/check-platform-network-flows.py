@@ -23,6 +23,9 @@ PROMETHEUS = ("platform-observability", "prometheus")
 LOKI = ("platform-observability", "loki")
 GRAFANA = ("platform-observability", "grafana")
 ALLOY = ("platform-observability", "alloy")
+KUBE_STATE = ("platform-observability", "kube-state-metrics")
+ALERTMANAGER = ("platform-observability", "alertmanager")
+CERT_MANAGER = ("cert-manager", "cert-manager")
 TRAEFIK = ("kube-system", "traefik")
 TENANT = ("project-example", "example")
 # Pods of the image builds, which run code of the projects.
@@ -38,6 +41,8 @@ REQUIRED = [
     (CONTROL_PLANE, PROMETHEUS, 9090),
     (WORKER, POSTGRES, 5432),
     (ALLOY, LOKI, 3100),
+    (PROMETHEUS, KUBE_STATE, 8080),
+    (PROMETHEUS, CERT_MANAGER, 9402),
     (BUILD, "140.82.121.3", 443),
     (BUILD, "151.101.2.132", 80),
 ]
@@ -46,7 +51,17 @@ REQUIRED_DEV = [
     (GRAFANA, PROMETHEUS, 9090),
     (GRAFANA, LOKI, 3100),
 ]
+# The alerts leave by e-mail, from the staging only.
+REQUIRED_STAGING = [
+    (PROMETHEUS, ALERTMANAGER, 9093),
+    (ALERTMANAGER, "44.208.1.1", 587),
+]
 FORBIDDEN = [
+    (TENANT, ALERTMANAGER, 9093),
+    (TENANT, KUBE_STATE, 8080),
+    (ALERTMANAGER, "10.30.0.10", 6443),
+    (ALERTMANAGER, POSTGRES, 587),
+    (KUBE_STATE, "140.82.121.3", 443),
     (ALLOY, PROMETHEUS, 9090),
     (TENANT, ALLOY, 12345),
     (TENANT, CONTROL_PLANE, 8787),
@@ -67,7 +82,7 @@ FORBIDDEN = [
 def api_flows(address):
     # Service IP, then the address behind it: policies may be evaluated after DNAT.
     api = (("10.43.0.1", 443), (address, 6443))
-    return ([(src, ip, port) for src in (CONTROL_PLANE, WORKER, ALLOY, PROMETHEUS) for ip, port in api]
+    return ([(src, ip, port) for src in (CONTROL_PLANE, WORKER, ALLOY, PROMETHEUS, KUBE_STATE) for ip, port in api]
             + [(PROMETHEUS, address, 10250)],
             [(src, ip, port) for src in (DASHBOARD, BUILD) for ip, port in api if (src, port) != (DASHBOARD, 443)]
             + [(src, address, 10250) for src in (ALLOY, LOKI, BUILD)])
@@ -145,13 +160,13 @@ def check(environment, root):
     policies, workloads = load(root)
     address = yaml.safe_load((ROOT / f"infra/environments/{environment}.yaml").read_text())["kubeApiAddress"]
     api_required, api_forbidden = api_flows(address)
-    required = REQUIRED + api_required + (REQUIRED_DEV if environment == "dev" else [])
+    required = REQUIRED + api_required + (REQUIRED_DEV if environment == "dev" else REQUIRED_STAGING)
     forbidden = FORBIDDEN + api_forbidden
 
     def labels(endpoint):
         if endpoint in workloads:
             return workloads[endpoint]
-        if endpoint in (TRAEFIK, TENANT, BUILD):
+        if endpoint in (TRAEFIK, TENANT, BUILD, CERT_MANAGER, ALERTMANAGER):
             return {"app.kubernetes.io/name": endpoint[1]}
         raise KeyError(f"workload not found in rendered manifests: {endpoint}")
 

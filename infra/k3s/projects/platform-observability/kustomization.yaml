@@ -11,10 +11,15 @@ resources:
   - networkpolicy-allow-kube-api.yaml
   - prometheus/rbac.yaml
   - prometheus/networkpolicy-allow-kubelets.yaml
+  - prometheus/networkpolicy-allow-alerting.yaml
   - prometheus/configmap.yaml
   - prometheus/pvc.yaml
   - prometheus/service.yaml
   - prometheus/deployment.yaml
+  - kube-state-metrics/rbac.yaml
+  - kube-state-metrics/networkpolicy.yaml
+  - kube-state-metrics/service.yaml
+  - kube-state-metrics/deployment.yaml
   - grafana/configmap.yaml
   - grafana/admin-secret.yaml
   - grafana/pvc.yaml

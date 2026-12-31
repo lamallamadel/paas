@@ -1,0 +1,105 @@
+# Outages that must raise an alert, and normal situations that must not. Run by test_alerts.py.
+rule_files: [rules.yml]
+evaluation_interval: 1m
+tests:
+  - name: a server that stops answering
+    interval: 1m
+    input_series:
+      - {series: 'kube_node_status_condition{node="worker-1",condition="Ready",status="true"}', values: '1x5 0x20'}
+      - {series: 'kube_node_status_condition{node="worker-2",condition="Ready",status="true"}', values: '1x25'}
+    alert_rule_test:
+      - {eval_time: 5m, alertname: ServeurEnPanne, exp_alerts: []}
+      - eval_time: 15m
+        alertname: ServeurEnPanne
+        exp_alerts:
+          - exp_labels: {node: worker-1}
+            exp_annotations: {summary: Le serveur worker-1 ne répond plus.}
+
+  - name: a service without all its instances, but not one stopped on purpose or restarting
+    interval: 1m
+    input_series:
+      - {series: 'kube_deployment_spec_replicas{namespace="project-a",deployment="api"}', values: '1x30'}
+      - {series: 'kube_deployment_status_replicas_available{namespace="project-a",deployment="api"}', values: '0x30'}
+      - {series: 'kube_deployment_spec_replicas{namespace="project-a",deployment="stopped"}', values: '0x30'}
+      - {series: 'kube_deployment_status_replicas_available{namespace="project-a",deployment="stopped"}', values: '0x30'}
+      - {series: 'kube_deployment_spec_replicas{namespace="project-a",deployment="restarted"}', values: '1x30'}
+      - {series: 'kube_deployment_status_replicas_available{namespace="project-a",deployment="restarted"}', values: '1x5 0x5 1x20'}
+      - {series: 'kube_statefulset_replicas{namespace="project-a",statefulset="a-postgres"}', values: '1x30'}
+      - {series: 'kube_statefulset_status_replicas_ready{namespace="project-a",statefulset="a-postgres"}', values: '0x30'}
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: ServiceIndisponible
+        exp_alerts:
+          - exp_labels: {namespace: project-a, name: api}
+            exp_annotations: {summary: api (project-a) n’a pas toutes ses instances depuis 10 minutes.}
+          - exp_labels: {namespace: project-a, name: a-postgres}
+            exp_annotations: {summary: a-postgres (project-a) n’a pas toutes ses instances depuis 10 minutes.}
+
+  - name: a container that keeps restarting, but not a single restart
+    interval: 1m
+    input_series:
+      - {series: 'kube_pod_container_status_restarts_total{namespace="project-a",pod="api-1",container="app"}', values: '0+1x30'}
+      - {series: 'kube_pod_container_status_restarts_total{namespace="project-a",pod="web-1",container="app"}', values: '0x10 1x20'}
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: RedemarragesEnBoucle
+        exp_alerts:
+          - exp_labels: {namespace: project-a, pod: api-1}
+            exp_annotations: {summary: api-1 (project-a) redémarre en boucle.}
+
+  - name: a disk almost full
+    interval: 1m
+    input_series:
+      - {series: 'container_fs_usage_bytes{instance="server-1",device="/dev/sdb",id="/"}', values: '90x30'}
+      - {series: 'container_fs_limit_bytes{instance="server-1",device="/dev/sdb",id="/"}', values: '100x30'}
+      - {series: 'container_fs_usage_bytes{instance="server-1",device="/dev/sda1",id="/"}', values: '50x30'}
+      - {series: 'container_fs_limit_bytes{instance="server-1",device="/dev/sda1",id="/"}', values: '100x30'}
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: DisquePresquePlein
+        exp_alerts:
+          - exp_labels: {instance: server-1, device: /dev/sdb}
+            exp_annotations: {summary: Le disque /dev/sdb de server-1 est plein à 90 %.}
+
+  - name: a late backup, one that never worked, a recent one and a new one
+    interval: 1h
+    input_series:
+      - {series: 'kube_cronjob_created{namespace="project-a",cronjob="late-backup"}', values: '0x40'}
+      - {series: 'kube_cronjob_status_last_successful_time{namespace="project-a",cronjob="late-backup"}', values: '3600x40'}
+      - {series: 'kube_cronjob_created{namespace="project-a",cronjob="never-backup"}', values: '0x40'}
+      - {series: 'kube_cronjob_created{namespace="project-a",cronjob="good-backup"}', values: '0x40'}
+      - {series: 'kube_cronjob_status_last_successful_time{namespace="project-a",cronjob="good-backup"}', values: '72000x40'}
+      - {series: 'kube_cronjob_created{namespace="project-a",cronjob="new-backup"}', values: '100000x40'}
+    alert_rule_test:
+      - {eval_time: 20h, alertname: SauvegardeEnRetard, exp_alerts: []}
+      - eval_time: 30h
+        alertname: SauvegardeEnRetard
+        exp_alerts:
+          - exp_labels: {namespace: project-a, cronjob: late-backup}
+            exp_annotations: {summary: La sauvegarde late-backup (project-a) n’a pas réussi depuis plus de 26 heures.}
+          - exp_labels: {namespace: project-a, cronjob: never-backup}
+            exp_annotations: {summary: La sauvegarde never-backup (project-a) n’a pas réussi depuis plus de 26 heures.}
+
+  - name: a certificate that was not renewed
+    interval: 1m
+    input_series:
+      - {series: 'certmanager_certificate_expiration_timestamp_seconds{namespace="project-a",name="web-tls"}', values: '864000x200'}
+      - {series: 'certmanager_certificate_expiration_timestamp_seconds{namespace="project-a",name="ok-tls"}', values: '5184000x200'}
+    alert_rule_test:
+      - eval_time: 3h
+        alertname: CertificatBientotExpire
+        exp_alerts:
+          - exp_labels: {namespace: project-a, name: web-tls}
+            exp_annotations: {summary: Le certificat web-tls (project-a) expire dans moins de 14 jours.}
+
+  - name: the measures themselves stop
+    interval: 1m
+    input_series:
+      - {series: 'up{job="kube-state-metrics",instance="k"}', values: '0x20'}
+      - {series: 'up{job="containers",instance="server-1"}', values: '1x20'}
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: MesureEnPanne
+        exp_alerts:
+          - exp_labels: {job: kube-state-metrics, instance: k}
+            exp_annotations: {summary: Prometheus ne lit plus kube-state-metrics (k) ; d’autres alertes peuvent manquer.}
