@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
-from .k8s_runtime import try_kubectl_json
+from .k8s_runtime import shared_kubectl_json
 
 
 SHARED_NAMESPACE = "platform-shared"
@@ -99,6 +99,20 @@ def _component_status(pods: list[dict[str, Any]], pods_error: str | None) -> str
     return "ok" if ready == len(pods) else "warn"
 
 
+def _label(item: dict[str, Any]) -> str | None:
+    return ((item.get("metadata") or {}).get("labels") or {}).get("app.kubernetes.io/name")
+
+
+def _namespace_objects(root: Path, namespace: str) -> tuple[dict[str, list[dict[str, Any]]], str | None]:
+    """The pods, services and volumes of a namespace, by kind."""
+    raw, error = shared_kubectl_json(root, ["get", "pods,svc,pvc", "-n", namespace, "-o", "json"])
+    found: dict[str, list[dict[str, Any]]] = {"Pod": [], "Service": [], "PersistentVolumeClaim": []}
+    for item in (raw or {}).get("items") or []:
+        if item.get("kind") in found:
+            found[item["kind"]].append(item)
+    return found, error
+
+
 def _shared_component_json(
     root: Path,
     *,
@@ -107,43 +121,31 @@ def _shared_component_json(
     label_name: str,
     include_configmap: str | None = None,
 ) -> dict[str, Any]:
-    warnings: list[str] = []
+    # The same question for every shared component: the home page shows them all at once.
+    found, error = _namespace_objects(root, SHARED_NAMESPACE)
+    warnings = [f"resources: {error}"] if error else []
+    named = {
+        kind: {"items": [item for item in items if _label(item) == label_name]}
+        for kind, items in found.items()
+    }
+    service = next((item for item in found["Service"] if item["metadata"].get("name") == service_name), None)
+    if not error and service is None:
+        warnings.append(f"service: {service_name} not found")
 
-    pods_raw, pods_error = try_kubectl_json(
-        root,
-        ["get", "pods", "-n", SHARED_NAMESPACE, "-l", f"app.kubernetes.io/name={label_name}", "-o", "json"],
-    )
-    if pods_error:
-        warnings.append(f"pods: {pods_error}")
-
-    svc_raw, svc_error = try_kubectl_json(
-        root,
-        ["get", "svc", service_name, "-n", SHARED_NAMESPACE, "-o", "json"],
-    )
-    if svc_error:
-        warnings.append(f"service: {svc_error}")
-
-    pvc_raw, pvc_error = try_kubectl_json(
-        root,
-        ["get", "pvc", "-n", SHARED_NAMESPACE, "-l", f"app.kubernetes.io/name={label_name}", "-o", "json"],
-    )
-    if pvc_error:
-        warnings.append(f"pvc: {pvc_error}")
-
-    pods = _pods_payload(pods_raw)
+    pods = _pods_payload(named["Pod"])
     payload: dict[str, Any] = {
         "component": component,
-        "status": _component_status(pods, pods_error),
+        "status": _component_status(pods, error),
         "pods": pods,
-        "service": _service_payload(svc_raw, service_name),
-        "pvc": _pvc_payload(pvc_raw),
+        "service": _service_payload(service, service_name),
+        "pvc": _pvc_payload(named["PersistentVolumeClaim"]),
     }
 
     if warnings:
         payload["warnings"] = warnings
 
     if include_configmap:
-        config_raw, config_error = try_kubectl_json(
+        config_raw, config_error = shared_kubectl_json(
             root,
             ["get", "configmap", include_configmap, "-n", SHARED_NAMESPACE, "-o", "json"],
         )
@@ -191,7 +193,7 @@ def platform_database_json(root: Path) -> dict[str, Any]:
 
 def platform_backups_json(root: Path) -> dict[str, Any]:
     """The nightly copies of the databases and of the files of the apps."""
-    raw, error = try_kubectl_json(
+    raw, error = shared_kubectl_json(
         root, ["get", "cronjobs", "-A", "-l", "app.kubernetes.io/component=backup", "-o", "json"])
     if raw is None:
         return {"component": "backups", "status": "unknown", "backups": None, "warnings": [f"backups: {error}"]}
@@ -220,12 +222,12 @@ def platform_messaging_json(root: Path) -> dict[str, Any]:
 
 def platform_edge_json(root: Path) -> dict[str, Any]:
     warnings: list[str] = []
-    pods_raw, pods_error = try_kubectl_json(root, ["get", "pods", "-A", "-l", INGRESS_SELECTOR, "-o", "json"])
+    pods_raw, pods_error = shared_kubectl_json(root, ["get", "pods", "-A", "-l", INGRESS_SELECTOR, "-o", "json"])
     if pods_error:
         warnings.append(f"pods: {pods_error}")
     pods = _pods_payload(pods_raw)
 
-    raw, error = try_kubectl_json(root, ["get", "ingress", "-A", "-o", "json"])
+    raw, error = shared_kubectl_json(root, ["get", "ingress", "-A", "-o", "json"])
     if error:
         warnings.append(f"ingress: {error}")
 
@@ -276,35 +278,21 @@ def platform_edge_json(root: Path) -> dict[str, Any]:
 
 
 def platform_observability_json(root: Path) -> dict[str, Any]:
-    warnings: list[str] = []
-    pods_raw, pods_error = try_kubectl_json(root, ["get", "pods", "-n", OBSERVABILITY_NAMESPACE, "-o", "json"])
-    if pods_error:
-        warnings.append(f"pods: {pods_error}")
-
-    services_raw, services_error = try_kubectl_json(root, ["get", "svc", "-n", OBSERVABILITY_NAMESPACE, "-o", "json"])
-    if services_error:
-        warnings.append(f"services: {services_error}")
-
-    pvc_raw, pvc_error = try_kubectl_json(root, ["get", "pvc", "-n", OBSERVABILITY_NAMESPACE, "-o", "json"])
-    if pvc_error:
-        warnings.append(f"pvc: {pvc_error}")
-
-    pods = _pods_payload(pods_raw)
-    services = []
-    for service in (services_raw or {}).get("items") or []:
-        metadata = service.get("metadata") or {}
-        services.append({**_service_payload(service, "unknown"), "namespace": metadata.get("namespace")})
-
+    found, error = _namespace_objects(root, OBSERVABILITY_NAMESPACE)
+    pods = _pods_payload({"items": found["Pod"]})
     payload: dict[str, Any] = {
         "component": "observability",
-        "status": _component_status(pods, pods_error),
+        "status": _component_status(pods, error),
         "namespaces": [OBSERVABILITY_NAMESPACE],
         "pods": pods,
-        "services": services,
-        "pvc": _pvc_payload(pvc_raw),
+        "services": [
+            {**_service_payload(service, "unknown"), "namespace": OBSERVABILITY_NAMESPACE}
+            for service in found["Service"]
+        ],
+        "pvc": _pvc_payload({"items": found["PersistentVolumeClaim"]}),
     }
-    if warnings:
-        payload["warnings"] = warnings
+    if error:
+        payload["warnings"] = [f"resources: {error}"]
     return payload
 
 

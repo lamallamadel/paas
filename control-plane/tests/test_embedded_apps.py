@@ -67,7 +67,7 @@ class EmbeddedApps(unittest.TestCase):
             return action(), applied
 
     def test_it_is_found_with_the_namespace_of_its_project(self):
-        with mock.patch.object(app_readonly, "try_kubectl_json", lambda *_a, **_k: ({"items": []}, None)):
+        with mock.patch.object(app_readonly, "shared_kubectl_json", lambda *_a, **_k: ({"items": []}, None)):
             info = app_readonly.app_info_json(self.root, "aether-server")
             listed = [item["name"] for item in app_readonly.list_apps_json(self.root)["items"]]
         self.assertEqual((info["name"], info["namespace"]), ("aether-server", "project-aether"))

@@ -15,7 +15,9 @@ from paas_control_plane import platform_actions, platform_readonly  # noqa: E402
 def pod(name, ready=True, waiting=None, phase="Running", namespace="platform-shared", **metadata):
     state = {"waiting": {"reason": waiting}} if waiting else {"running": {}}
     return {
-        "metadata": {"name": name, "namespace": namespace, **metadata},
+        "kind": "Pod",
+        "metadata": {"name": name, "namespace": namespace,
+                     "labels": {"app.kubernetes.io/name": name.rpartition("-")[0]}, **metadata},
         "spec": {"nodeName": "worker-1", "containers": [{"name": "main"}]},
         "status": {
             "phase": phase,
@@ -26,10 +28,13 @@ def pod(name, ready=True, waiting=None, phase="Running", namespace="platform-sha
 
 class Status(unittest.TestCase):
     def module(self, name, pods=(), ingresses=(), error=None):
+        asked = self.asked = []
+
         def kubectl(_root, args, **_options):
             if error:
                 return None, error
-            if args[1] == "pods":
+            asked.append(args[1])
+            if args[1].startswith("pods"):
                 namespace = args[args.index("-n") + 1] if "-n" in args else None
                 items = [item for item in pods if namespace in (None, item["metadata"]["namespace"])]
                 return {"items": items}, None
@@ -38,7 +43,7 @@ class Status(unittest.TestCase):
                 return {"items": [{"metadata": {"name": "backup", "creationTimestamp": now}}]}, None
             return {"items": list(ingresses) if args[1] == "ingress" else []}, None
 
-        with mock.patch.object(platform_readonly, "try_kubectl_json", kubectl):
+        with mock.patch.object(platform_readonly, "shared_kubectl_json", kubectl):
             return platform_readonly.platform_module_json(ROOT, name)
 
     def test_ready_pod_is_ok(self):
@@ -48,6 +53,18 @@ class Status(unittest.TestCase):
             {key: result["pods"][0][key] for key in ("readyContainers", "totalContainers", "restartCount")},
             {"readyContainers": 1, "totalContainers": 1, "restartCount": 7},
         )
+
+    def test_a_component_is_read_in_one_question(self):
+        # Each question starts a kubectl, and the home page shows every component at once.
+        for name, questions in (("database", 1), ("auth", 1), ("messaging", 1), ("observability", 1), ("cache", 2)):
+            with self.subTest(module=name):
+                self.module(name, [pod("postgres-1")])
+                self.assertEqual(len(self.asked), questions, self.asked)
+
+    def test_a_component_does_not_show_the_pods_of_its_neighbours(self):
+        result = self.module("database", [pod("postgres-1"), pod("redis-1", ready=False)])
+        self.assertEqual([item["name"] for item in result["pods"]], ["postgres-1"])
+        self.assertEqual(result["status"], "ok")
 
     def test_crash_loop_is_an_error_although_the_phase_is_running(self):
         result = self.module("database", [pod("postgres-1", ready=False, waiting="CrashLoopBackOff")])

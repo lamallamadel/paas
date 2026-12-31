@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import threading
+from concurrent.futures import Future
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,9 @@ from ._runtime import kubeconfig, shell_env
 # Each kubectl takes about 50 MB, and one page asks several questions: the others wait for their turn.
 MAX_KUBECTL = 6
 _kubectl_slots = threading.BoundedSemaphore(MAX_KUBECTL)
+
+_shared_lock = threading.Lock()
+_shared_reads: dict[tuple[str, ...], Future] = {}
 
 NO_CLUSTER = "No cluster selected, set KUBECONFIG to its kubeconfig file"
 
@@ -84,3 +88,27 @@ def try_kubectl_json(
         return None, "kubectl JSON output must be an object"
 
     return payload, None
+
+
+def shared_kubectl_json(root: Path, args: list[str]) -> tuple[dict[str, Any] | None, str | None]:
+    """Like try_kubectl_json, but the same question asked at the same time reaches the cluster once.
+
+    For screens only: the answer may have been requested just before a change.
+    Nothing is kept once it is there. Callers must not modify it.
+    """
+    key = (str(root), *args)
+    with _shared_lock:
+        pending = _shared_reads.get(key)
+        first = pending is None
+        if first:
+            pending = _shared_reads[key] = Future()
+    if first:
+        try:
+            pending.set_result(try_kubectl_json(root, args))
+        except BaseException as exc:
+            pending.set_exception(exc)
+            raise
+        finally:
+            with _shared_lock:
+                del _shared_reads[key]
+    return pending.result()

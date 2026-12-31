@@ -165,15 +165,16 @@ class Storage(unittest.TestCase):
 
 class Status(unittest.TestCase):
     def read(self, module, *cronjobs, error=None):
-        pod = {"metadata": {"name": "postgres-1", "namespace": "platform-shared"}, "spec": {"containers": [{}]},
+        pod = {"kind": "Pod", "metadata": {"name": "postgres-1", "namespace": "platform-shared",
+                                            "labels": {"app.kubernetes.io/name": "postgres"}}, "spec": {"containers": [{}]},
                "status": {"phase": "Running", "containerStatuses": [{"ready": True}]}}
 
         def kubectl(_root, args, **_options):
             if args[1] == "cronjobs":
                 return (None, error) if error else ({"items": list(cronjobs)}, None)
-            return {"items": [pod] if args[1] == "pods" else []}, None
+            return {"items": [pod] if args[1].startswith("pods") else []}, None
 
-        with mock.patch.object(platform_readonly, "try_kubectl_json", kubectl):
+        with mock.patch.object(platform_readonly, "shared_kubectl_json", kubectl):
             return platform_readonly.platform_module_json(ROOT, module)
 
     def cronjob(self, *, created, success=None):
