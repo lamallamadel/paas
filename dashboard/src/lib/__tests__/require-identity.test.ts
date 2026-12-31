@@ -56,6 +56,7 @@ describe("requireIdentity", () => {
   it("identifies user via next-auth cookie", async () => {
     mockAuthEnabled = true;
     vi.mocked(getToken).mockResolvedValue({
+      loginAt: Math.floor(Date.now() / 1000),
       name: "Test User",
       email: "test@example.com",
       sub: "123",

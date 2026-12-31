@@ -12,13 +12,12 @@ spec:
         - name: provision
           image: quay.io/keycloak/keycloak:26.1.4
           command:
-            - /bin/sh
+            - /bin/bash
             - -c
             - |
-              set -e
+              set -euo pipefail
               KCADM=/opt/keycloak/bin/kcadm.sh
               KCADM_CONFIG=/tmp/kcadm.config
-              RENDERED_REALM=/tmp/realm-paas.rendered.json
 
               echo "== wait keycloak =="
               until "$KCADM" config credentials \
@@ -39,30 +38,84 @@ spec:
                 --password "$KEYCLOAK_ADMIN_PASSWORD"
 
               echo "== render realm template =="
-              sed \
-                -e "s|__PAAS_ADMIN_PASSWORD__|$PAAS_ADMIN_PASSWORD|g" \
-                -e "s|__PAAS_OPERATOR_PASSWORD__|$PAAS_OPERATOR_PASSWORD|g" \
-                -e "s|__PAAS_AUDITOR_PASSWORD__|$PAAS_AUDITOR_PASSWORD|g" \
-                -e "s|__PAAS_VIEWER_PASSWORD__|$PAAS_VIEWER_PASSWORD|g" \
-                -e "s|__PAAS_DASHBOARD_CLIENT_SECRET__|$PAAS_DASHBOARD_CLIENT_SECRET|g" \
-                -e "s|__PAAS_DASHBOARD_URL__|$PAAS_DASHBOARD_URL|g" \
-                -e "s|__PAAS_LOCAL_DASHBOARD_URL__|$PAAS_LOCAL_DASHBOARD_URL|g" \
-                /config/realm-paas.json > "$RENDERED_REALM"
+              for file in realm-paas.json clients-paas.json; do
+                sed \
+                  -e "s|__PAAS_ADMIN_PASSWORD__|$PAAS_ADMIN_PASSWORD|g" \
+                  -e "s|__PAAS_OPERATOR_PASSWORD__|$PAAS_OPERATOR_PASSWORD|g" \
+                  -e "s|__PAAS_AUDITOR_PASSWORD__|$PAAS_AUDITOR_PASSWORD|g" \
+                  -e "s|__PAAS_VIEWER_PASSWORD__|$PAAS_VIEWER_PASSWORD|g" \
+                  -e "s|__PAAS_DASHBOARD_CLIENT_SECRET__|$PAAS_DASHBOARD_CLIENT_SECRET|g" \
+                  -e "s|__PAAS_DASHBOARD_URL__|$PAAS_DASHBOARD_URL|g" \
+                  -e "s|__PAAS_LOCAL_DASHBOARD_URL__|$PAAS_LOCAL_DASHBOARD_URL|g" \
+                  "/config/$file" > "/tmp/$file"
+              done
 
-              echo "== check realm =="
-              if "$KCADM" get realms/paas --config "$KCADM_CONFIG" >/dev/null 2>&1; then
-                echo "realm exists -> partialImport (overwrite) and update realm settings"
-                "$KCADM" update realms/paas \
-                  --config "$KCADM_CONFIG" \
-                  -f "$RENDERED_REALM"
-                "$KCADM" create partialImport -r paas \
-                  --config "$KCADM_CONFIG" \
-                  -s ifResourceExists=OVERWRITE \
-                  -f "$RENDERED_REALM"
+              kc() { local action="$1"; shift; "$KCADM" "$action" "$@" --config "$KCADM_CONFIG"; }
+
+              echo "== realm, clients and accounts =="
+              if kc get realms/paas >/dev/null 2>&1; then
+                kc update realms/paas -f /tmp/realm-paas.json
               else
-                echo "create realm"
-                "$KCADM" create realms --config "$KCADM_CONFIG" -f "$RENDERED_REALM"
+                kc create realms -f /tmp/realm-paas.json
               fi
+              kc create partialImport -r paas -s ifResourceExists=OVERWRITE -f /tmp/clients-paas.json
+              # Never OVERWRITE here: it would delete the second factor of the accounts.
+              kc create partialImport -r paas -s ifResourceExists=SKIP -f /tmp/realm-paas.json
+              kc set-password -r paas --username paas-admin --new-password "$PAAS_ADMIN_PASSWORD"
+              kc set-password -r paas --username paas-operator --new-password "$PAAS_OPERATOR_PASSWORD"
+              kc set-password -r paas --username paas-auditor --new-password "$PAAS_AUDITOR_PASSWORD"
+              kc set-password -r paas --username paas-viewer --new-password "$PAAS_VIEWER_PASSWORD"
+
+              # The flow of Keycloak asks for the second factor of those who have one. This one
+              # also makes the administrators set it up. To change it, change its name.
+              FLOW=paas-browser-v1
+              path() { printf 'authentication/flows/%s' "${1// /%20}"; }
+              flow_field() { # <column> <column to match> <value>: first match in the flow
+                local id name provider
+                kc get "$(path "$FLOW")/executions" -r paas --format csv --noquotes --fields id,displayName,providerId |
+                  while IFS=, read -r id name provider; do
+                    if [[ "${!2}" == "$3" ]]; then echo "${!1}"; break; fi
+                  done
+              }
+              require() { # <execution> <requirement> <priority>
+                kc update "$(path "$FLOW")/executions" -r paas -n -b "{\"id\":\"$1\",\"requirement\":\"$2\",\"priority\":$3}"
+              }
+
+              if [[ "$(kc get realms/paas --fields browserFlow --format csv --noquotes)" != "$FLOW" ]]; then
+                echo "== second factor of the administrators =="
+                # An interrupted attempt may have left half of it.
+                kc get authentication/flows -r paas --format csv --noquotes --fields id,alias |
+                  while IFS=, read -r id alias; do
+                    if [[ "$alias" == "$FLOW" ]]; then kc delete "authentication/flows/$id" -r paas; fi
+                  done
+                kc create authentication/flows/browser/copy -r paas -s "newName=$FLOW"
+                otp="$(kc get "$(path "$FLOW")/executions" -r paas --format csv --noquotes --fields displayName |
+                  while read -r name; do case "$name" in *"Conditional OTP"*|*"Conditional 2FA"*) echo "$name"; break;; esac; done)"
+                test -n "$otp"
+                admins="$FLOW administrators"
+                kc create "$(path "$FLOW forms")/executions/flow" -r paas \
+                  -b "{\"alias\":\"$admins\",\"type\":\"basic-flow\",\"provider\":\"registration-page-form\",\"description\":\"Second factor set up at the first login\"}"
+                require "$(flow_field id name "$admins")" CONDITIONAL 100
+                add() { # <provider>: prints the id of the new execution
+                  kc create "$(path "$admins")/executions/execution" -r paas -b "{\"provider\":\"$1\"}" -i
+                }
+                role="$(add conditional-user-role)"
+                unasked="$(add conditional-sub-flow-executed)"
+                form="$(add auth-otp-form)"
+                test -n "$role" && test -n "$unasked" && test -n "$form"
+                require "$role" REQUIRED 10
+                require "$unasked" REQUIRED 20
+                require "$form" REQUIRED 30
+                kc create "authentication/executions/$role/config" -r paas \
+                  -b '{"alias":"paas-administrators","config":{"condUserRole":"platform-admin","negate":"false"}}'
+                kc create "authentication/executions/$unasked/config" -r paas \
+                  -b "{\"alias\":\"paas-second-factor-not-asked\",\"config\":{\"flow_to_check\":\"$otp\",\"check_result\":\"not-executed\"}}"
+                # Last: until here the previous flow stays in use.
+                kc update realms/paas -s "browserFlow=$FLOW"
+                # The sessions already open did not need the second factor.
+                kc create logout-all -r paas -b '{}'
+              fi
+              echo "== done =="
 
           env:
             - name: HOME

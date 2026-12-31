@@ -4,6 +4,7 @@ import { getToken } from "next-auth/jwt";
 import { authEnabled } from "@/lib/auth-enabled";
 import { getPermissionsForRoles, normalizeRoles, type PlatformRole, type PlatformPermission } from "@/lib/permissions";
 import { getKeycloakBearerIdentity } from "@/lib/keycloak-bearer";
+import { sessionExpired } from "@/lib/session-age";
 
 export interface IdentityContext {
   authenticated: boolean;
@@ -127,7 +128,7 @@ export async function requireIdentity(
       secret: process.env.NEXTAUTH_SECRET,
     });
 
-    if (token) {
+    if (token && !sessionExpired(token)) {
       const roles = normalizeRoles(token.roles);
       const permissions = getPermissionsForRoles(roles);
 

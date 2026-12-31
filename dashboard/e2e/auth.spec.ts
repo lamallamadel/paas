@@ -6,6 +6,8 @@ test.describe("Authentication flow", () => {
   const baseURL = process.env.BASE_URL || "http://dashboard.dev.local";
 
   test("should successfully login via Keycloak and logout", async ({ page }) => {
+    // The code of the second factor may have to be the next one.
+    test.setTimeout(90_000);
     // 0. Ensure we are logged out first
     await page.goto(baseURL + "/api/auth/federated-logout");
     

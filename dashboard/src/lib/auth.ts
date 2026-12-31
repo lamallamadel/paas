@@ -1,6 +1,7 @@
 import type { NextAuthOptions, Session } from "next-auth";
 import type { JWT } from "next-auth/jwt";
 import { authEnabled } from "./auth-enabled";
+import { SESSION_MAX_AGE } from "./session-age";
 
 type KeycloakToken = {
   realm_access?: {
@@ -12,6 +13,7 @@ type KeycloakToken = {
 type RoleJWT = JWT & {
   roles?: string[];
   idToken?: string;
+  loginAt?: number;
 };
 
 type RoleSession = Session & {
@@ -104,6 +106,7 @@ export const authOptions: NextAuthOptions = {
 
   session: {
     strategy: "jwt",
+    maxAge: SESSION_MAX_AGE,
   },
 
   callbacks: {
@@ -111,6 +114,7 @@ export const authOptions: NextAuthOptions = {
       const roleToken = token as RoleJWT;
 
       if (account) {
+        roleToken.loginAt = Math.floor(Date.now() / 1000);
         // Try profile (userinfo) first, then fall back to decoded ID token
         const kc = profile as KeycloakToken | undefined;
         let realmRoles = kc?.realm_access?.roles ?? [];

@@ -20,6 +20,7 @@ describe("controlPlaneAuthHeaders", () => {
 
   it("signs a short-lived token carrying the verified identity", async () => {
     vi.mocked(getToken).mockResolvedValue({
+      loginAt: Math.floor(Date.now() / 1000),
       name: "Test User",
       sub: "user-1",
       roles: ["operator", "not-a-platform-role"],
