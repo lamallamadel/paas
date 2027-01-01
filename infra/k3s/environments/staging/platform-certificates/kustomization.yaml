@@ -5,3 +5,4 @@ kind: Kustomization
 resources:
   - clusterissuers.yaml
   - traefik-https.yaml
+  - coredns.yaml

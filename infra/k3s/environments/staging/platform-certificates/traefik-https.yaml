@@ -1,4 +1,4 @@
-# Every visit over HTTP is sent to HTTPS.
+# Every visit over HTTP is sent to HTTPS. Two instances on two servers: losing one does not close every site.
 apiVersion: helm.cattle.io/v1
 kind: HelmChartConfig
 metadata:
@@ -6,6 +6,18 @@ metadata:
   namespace: kube-system
 spec:
   valuesContent: |-
+    deployment:
+      replicas: 2
+    topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: DoNotSchedule
+        labelSelector:
+          matchLabels:
+            app.kubernetes.io/name: traefik
+    podDisruptionBudget:
+      enabled: true
+      minAvailable: 1
     ports:
       web:
         http:

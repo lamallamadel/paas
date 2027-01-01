@@ -78,7 +78,7 @@ for doc in yaml.safe_load_all(sys.stdin):
     if doc["kind"] == "ClusterIssuer":
         doc["spec"]["acme"].update(server="https://pebble.pebble.svc.cluster.local:14000/dir", skipTLSVerify=True)
     print("---")
-    print(yaml.safe_dump(doc))' | kubectl apply -f -
+    print(yaml.safe_dump(doc))' | kubectl apply --server-side --force-conflicts -f -
 kubectl wait --for=condition=Ready clusterissuer/letsencrypt --timeout=60s
 
 echo "==> An app asks for its certificate"

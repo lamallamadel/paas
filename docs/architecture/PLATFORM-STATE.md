@@ -22,7 +22,7 @@ quand un composant change, corriger ce fichier dans la même pull request.
 | Réseau privé et pare-feu | ✅ | une règle sur chaque serveur |
 | HTTPS | ✅ | cert-manager et Let’s Encrypt |
 | Isolation des projets | ✅ | namespace, quotas, réseau fermé, Pod Security |
-| Haute disponibilité | ❌ | un seul serveur de contrôle, une instance par service, volumes liés à un serveur |
+| Haute disponibilité | ❌ | un seul serveur de contrôle, une instance par service (sauf Traefik et le DNS interne, en double), volumes liés à un serveur |
 | Pods sans root | 🟡 | non imposé à PostgreSQL, Redis, Keycloak et NATS de la plateforme |
 | Sondes de santé | 🟡 | pas de sonde de vie sur Alloy ni sur les workers |
 

@@ -1,0 +1,9 @@
+# The DNS of the cluster belongs to K3s, which already puts its instances on different servers and does not fix
+# their number. This is not a full Deployment: it only works with a server-side apply, on the existing one.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: coredns
+  namespace: kube-system
+spec:
+  replicas: 2
