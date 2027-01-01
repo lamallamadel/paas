@@ -93,7 +93,17 @@ jobs:
             echo "::add-mask::$password"
             export "PAAS_${account}_PASSWORD=$password"
           done
-          cd dashboard && npx playwright test auth.spec.ts platform.spec.ts --workers=1 --max-failures=1 --reporter=line
+          # As on the staging: what one control plane changes, the other one shows.
+          kubectl -n platform-dashboard scale deployment/paas-control-plane --replicas=2
+          kubectl -n platform-dashboard rollout status deployment/paas-control-plane --timeout=120s
+          (cd dashboard && npx playwright test auth.spec.ts platform.spec.ts --workers=1 --max-failures=1 --reporter=line)
+          answered=0
+          for pod in $(kubectl -n platform-dashboard get pods -l app.kubernetes.io/name=paas-control-plane -o name); do
+            changes="$(kubectl -n platform-dashboard logs "$pod" -c paas-control-plane | grep -cE '"(POST|PUT|PATCH|DELETE) /v1/' || true)"
+            echo "$pod received $changes changes"
+            if [ "$changes" -gt 0 ]; then answered=$((answered + 1)); fi
+          done
+          [ "$answered" -eq 2 ] || { echo "both control planes should have received changes"; exit 1; }
 
       - name: Use the CLI without any access to the cluster
         run: |
