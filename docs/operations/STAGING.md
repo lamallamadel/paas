@@ -189,8 +189,9 @@ KUBECONFIG=.kube/paas-staging.yaml bash infra/scripts/backup/cluster-restore-dri
 4. **Restaurer les données** (`docs/data/BACKUP-POLICY.md`) : la base `platform` d'abord, puis chaque base et chaque
    application listées à l'étape 3. Redis, Prometheus et Loki repartent vides.
 
-Ne pas lancer l'étape 3 si le disque existe encore : le rattacher suffit. `check-server-loss.sh` rejoue la perte du
-serveur de contrôle sur des serveurs jetables, à chaque modification des sauvegardes (`server-loss.yml`).
+Ne pas lancer l'étape 3 si le disque existe encore : le rattacher suffit. `check-server-loss.sh server` et
+`check-server-loss.sh worker` rejouent la perte du serveur de contrôle et celle d'un worker sur des serveurs jetables,
+à chaque modification des sauvegardes (`server-loss.yml`).
 
 ## Limites
 

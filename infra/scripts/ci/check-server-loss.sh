@@ -1,9 +1,16 @@
 #!/usr/bin/env bash
-# The control server and its disk disappear. With the last snapshot and the last backups, a new empty
-# server takes its place: the apps and their data come back, and the other server loses nothing.
+#   check-server-loss.sh server|worker
+# The control server, or a worker, disappears with its disk. With the last snapshot and the last backups, a new
+# empty one takes its place: the apps and their data come back, and the other server loses nothing.
 # Throwaway K3s servers in Docker, set up like the staging. The storage is outside of the cluster.
 set -euo pipefail
 
+ROLE="${1:-}"
+case "$ROLE" in
+  server) LOST=server-1 OTHER=worker-1 ;;
+  worker) LOST=worker-1 OTHER=server-1 ;;
+  *) echo "usage: $0 server|worker" >&2; exit 2 ;;
+esac
 cd "$(dirname "${BASH_SOURCE[0]}")/../../.."
 export BACKUP_IMAGE=ghcr.io/lamallamadel/paas-backup:dev PAAS_ENV=dev
 APP_IMAGE=ghcr.io/lamallamadel/paas-control-plane:dev
@@ -125,19 +132,24 @@ spec:
 YAML
 
 # A volume stays on the server that its app first ran on.
-kubectl cordon worker-1
+kubectl cordon "$OTHER"
 kubectl apply -k "$WORK/out"
 kubectl -n "$NS" scale deployment/kept --replicas=0
 kubectl -n "$NS" rollout status statefulset/drill-postgres --timeout=180s
 kubectl -n "$NS" rollout status deployment/notes --timeout=120s
-kubectl uncordon worker-1; kubectl cordon server-1
+# The DNS of the cluster has one instance: it is lost with the server, as it could be on the staging.
+kubectl -n kube-system rollout restart deployment/coredns
+kubectl -n kube-system rollout status deployment/coredns --timeout=120s
+kubectl uncordon "$OTHER"; kubectl cordon "$LOST"
 kubectl -n "$NS" wait --for=delete pod -l app.kubernetes.io/name=kept --timeout=90s
-if [[ "$(kubectl -n "$NS" get pvc kept-data -o jsonpath='{.metadata.annotations.volume\.kubernetes\.io/selected-node}')" == server-1 ]]; then
+if [[ "$(kubectl -n "$NS" get pvc kept-data -o jsonpath='{.metadata.annotations.volume\.kubernetes\.io/selected-node}')" == "$LOST" ]]; then
   kubectl -n "$NS" delete pvc kept-data; kubectl apply -f "$WORK/out/kept/pvc-data.yaml"
 fi
 kubectl -n "$NS" scale deployment/kept --replicas=1
 kubectl -n "$NS" rollout status deployment/kept --timeout=120s
-kubectl uncordon server-1
+kubectl uncordon "$LOST"
+[[ "$(kubectl -n "$NS" get pods -o jsonpath='{range .items[*]}{.metadata.labels.app\.kubernetes\.io/name}={.spec.nodeName}{"\n"}{end}' | sort -u | grep -c "=$LOST$")" == 2 ]] \
+  || { kubectl -n "$NS" get pods -o wide; echo "ERROR: the apps are not where this trial needs them" >&2; exit 1; }
 
 sql() { kubectl -n "$NS" exec drill-postgres-0 -- psql -XAtq -v ON_ERROR_STOP=1 -U app -d app -c "$1"; }
 sql "CREATE TABLE orders (v text); INSERT INTO orders VALUES ('precious')"
@@ -156,21 +168,7 @@ docker exec "$RUN-server" k3s etcd-snapshot save --config /etc/rancher/k3s-confi
 docker exec "$RUN-server" sh -c 'cat /var/lib/rancher/k3s/server/db/snapshots/night*' > "$WORK/server/snapshot"
 [[ -s "$WORK/server/snapshot" ]]
 
-echo "==> The server and its disk are lost"
-started=$SECONDS
-docker rm -fv "$RUN-server" >/dev/null
-docker volume rm "$RUN-server" >/dev/null
-
-echo "==> A new server: the installer starts it empty, then the snapshot is restored"
-machine server "$SERVER" -d -p 127.0.0.1:16444:6443 -- server >/dev/null
-wait_api
-! kubectl get namespace "$NS" >/dev/null 2>&1 || { echo "ERROR: the state was never lost, this trial proves nothing" >&2; exit 1; }
-docker stop "$RUN-server" >/dev/null; docker rm "$RUN-server" >/dev/null
-machine server "$SERVER" --rm -- server --cluster-reset --cluster-reset-restore-path=/etc/rancher/k3s-config/snapshot > "$WORK/reset.log" 2>&1 || true
-grep -q 'has been reset' "$WORK/reset.log" || { tail -n 15 "$WORK/reset.log" | cut -c1-300 >&2; exit 1; }
-machine server "$SERVER" -d -p 127.0.0.1:16444:6443 -- server >/dev/null
-wait_api
-# The snapshot says that both servers are ready: only a new sign of life proves it.
+# The cluster remembers that a lost server was ready: only a new sign of life proves it.
 sign() { timeout 10 kubectl -n kube-node-lease get lease "$1" -o jsonpath='{.spec.renewTime}' || true; }
 alive() { # node, sign of life before
   for _ in $(seq 60); do
@@ -180,15 +178,42 @@ alive() { # node, sign of life before
   done
   echo "ERROR: $1 did not come back" >&2; return 1
 }
-# K3s refuses a new server with the name of an old one, until its old password is forgotten. Never delete the
-# node itself: K3s would try to remove the only member of its own database, and the deletion would never end.
-before="$(sign server-1)"
-kubectl -n kube-system delete secret server-1.node-password.k3s --timeout=60s
-alive server-1 "$before"; ready server-1
-before="$(sign worker-1)"
-timeout 60 docker restart "$RUN-worker" >/dev/null
-alive worker-1 "$before"; ready worker-1
-load_images server
+kept_pod() { kubectl -n "$NS" get pod -l app.kubernetes.io/name=kept -o jsonpath='{.items[*].metadata.uid} {.items[*].status.containerStatuses[*].restartCount}'; }
+kept_before="$(kept_pod)"
+
+echo "==> $LOST and its disk are lost"
+started=$SECONDS
+docker rm -fv "$RUN-$ROLE" >/dev/null
+docker volume rm "$RUN-$ROLE" >/dev/null
+
+if [[ "$ROLE" == server ]]; then
+  echo "==> A new server: the installer starts it empty, then the snapshot is restored"
+  machine server "$SERVER" -d -p 127.0.0.1:16444:6443 -- server >/dev/null
+  wait_api
+  ! kubectl get namespace "$NS" >/dev/null 2>&1 || { echo "ERROR: the state was never lost, this trial proves nothing" >&2; exit 1; }
+  docker stop "$RUN-server" >/dev/null; docker rm "$RUN-server" >/dev/null
+  machine server "$SERVER" --rm -- server --cluster-reset --cluster-reset-restore-path=/etc/rancher/k3s-config/snapshot > "$WORK/reset.log" 2>&1 || true
+  grep -q 'has been reset' "$WORK/reset.log" || { tail -n 15 "$WORK/reset.log" | cut -c1-300 >&2; exit 1; }
+  machine server "$SERVER" -d -p 127.0.0.1:16444:6443 -- server >/dev/null
+  wait_api
+  # K3s refuses a new server with the name of an old one, until its old password is forgotten. Never delete the
+  # node itself: K3s would try to remove the only member of its own database, and the deletion would never end.
+  before="$(sign server-1)"
+  kubectl -n kube-system delete secret server-1.node-password.k3s --timeout=60s
+  alive server-1 "$before"; ready server-1
+  before="$(sign worker-1)"
+  # The worker still trusts the old server.
+  timeout 60 docker restart "$RUN-worker" >/dev/null
+  alive worker-1 "$before"; ready worker-1
+else
+  echo "==> A new worker: the old one is removed first, or K3s refuses another one with its name"
+  before="$(sign worker-1)"
+  kubectl delete node worker-1 --timeout=90s
+  machine worker "$WORKER" -d -- agent >/dev/null
+  alive worker-1 "$before"; ready worker-1
+  kubectl -n kube-system rollout status deployment/coredns --timeout=120s
+fi
+load_images "$ROLE"
 kept() {
   for _ in $(seq 30); do
     [[ "$(timeout 10 kubectl -n "$NS" exec deployment/kept -- cat /data/file 2>/dev/null)" != kept-precious ]] || return 0
@@ -200,7 +225,7 @@ kept
 echo "the other server kept its data"
 
 echo "==> Empty volumes, then the data"
-python3 infra/scripts/backup/replace-lost-volumes.py server-1 --confirm server-1 | tee "$WORK/replaced"
+python3 infra/scripts/backup/replace-lost-volumes.py "$LOST" --confirm "$LOST" | tee "$WORK/replaced"
 ! grep -q 'kept' "$WORK/replaced" || { echo "ERROR: a volume of the other server was replaced" >&2; exit 1; }
 kubectl -n "$NS" rollout status statefulset/drill-postgres --timeout=180s
 kubectl -n "$NS" rollout status deployment/notes --timeout=120s
@@ -211,4 +236,6 @@ kubectl -n "$NS" rollout status deployment/notes --timeout=120s
 [[ "$(sql 'SELECT v FROM orders')" == precious ]] || { echo "ERROR: the database was not restored" >&2; exit 1; }
 [[ "$(kubectl -n "$NS" exec deployment/notes -- cat /data/file)" == notes-precious ]] || { echo "ERROR: the files were not restored" >&2; exit 1; }
 kept
-echo "OK: state and data are back $((SECONDS - started)) s after the loss of the server and its disk"
+# A lost worker must not even restart the apps of the others.
+[[ "$ROLE" == server || "$(kept_pod)" == "$kept_before" ]] || { echo "ERROR: an app of the other server was restarted" >&2; exit 1; }
+echo "OK: state and data are back $((SECONDS - started)) s after the loss of $LOST and its disk"
