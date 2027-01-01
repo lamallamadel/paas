@@ -13,9 +13,9 @@ labels:
 # Fixed versions: "dev" follows master.
 images:
   - name: ghcr.io/lamallamadel/paas-dashboard
-    newTag: sha-49f3ae8
+    newTag: sha-8184c13
   - name: ghcr.io/lamallamadel/paas-control-plane
-    newTag: sha-a39371f
+    newTag: sha-8184c13
 
 patches:
   - patch: |
