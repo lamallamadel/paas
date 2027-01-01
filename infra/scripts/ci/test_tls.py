@@ -78,6 +78,18 @@ class Tls(unittest.TestCase):
         self.assertEqual(issuers, {"letsencrypt": "https://acme-v02.api.letsencrypt.org/directory",
                                    "letsencrypt-test": "https://acme-staging-v02.api.letsencrypt.org/directory"})
 
+    def test_the_entry_survives_the_loss_of_a_server(self):
+        docs = build("platform-certificates")
+        traefik, = [yaml.safe_load(d["spec"]["valuesContent"]) for d in docs if d["kind"] == "HelmChartConfig"]
+        self.assertEqual(traefik["deployment"]["replicas"], 2)
+        spread, = traefik["topologySpreadConstraints"]
+        self.assertEqual((spread["topologyKey"], spread["whenUnsatisfiable"], spread["labelSelector"]["matchLabels"]),
+                         ("kubernetes.io/hostname", "DoNotSchedule", {"app.kubernetes.io/name": "traefik"}))
+        self.assertEqual(traefik["podDisruptionBudget"], {"enabled": True, "minAvailable": 1})
+        # K3s keeps the rest of its own DNS, and already spreads it: only the number is ours.
+        dns, = [d for d in docs if d["kind"] == "Deployment"]
+        self.assertEqual((dns["metadata"]["name"], dns["metadata"]["namespace"], dns["spec"]), ("coredns", "kube-system", {"replicas": 2}))
+
     def test_links_use_https(self):
         contract = ROOT / "infra/platform-contract/examples/project-pilot.app.yaml"
         host = yaml.safe_load(contract.read_text())["ingress"]["host"]
