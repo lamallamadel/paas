@@ -9,3 +9,14 @@ spec:
   selector:
     matchLabels:
       app.kubernetes.io/name: paas-dashboard
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: paas-control-plane
+  namespace: platform-dashboard
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: paas-control-plane

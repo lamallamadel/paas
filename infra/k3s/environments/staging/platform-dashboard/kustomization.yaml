@@ -37,6 +37,24 @@ patches:
                   matchLabels:
                     app.kubernetes.io/name: paas-dashboard
   - patch: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: paas-control-plane
+        namespace: platform-dashboard
+      spec:
+        # Everything that they must share is in PostgreSQL: their files are only copies.
+        replicas: 2
+        template:
+          spec:
+            topologySpreadConstraints:
+              - maxSkew: 1
+                topologyKey: kubernetes.io/hostname
+                whenUnsatisfiable: DoNotSchedule
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: paas-control-plane
+  - patch: |
       apiVersion: v1
       kind: ConfigMap
       metadata:

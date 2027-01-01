@@ -92,7 +92,7 @@ class Tls(unittest.TestCase):
 
     def test_the_login_and_the_dashboard_survive_the_loss_of_a_server(self):
         everything = build("platform-shared") + build("platform-dashboard")
-        for name in ("paas-dashboard", "auth"):
+        for name in ("paas-dashboard", "paas-control-plane", "auth"):
             with self.subTest(name):
                 app, = [d for d in everything if d["kind"] == "Deployment" and d["metadata"]["name"] == name]
                 docs = [d for d in everything if d["metadata"].get("namespace") == app["metadata"]["namespace"]]
@@ -105,8 +105,19 @@ class Tls(unittest.TestCase):
                 spread, = pod["topologySpreadConstraints"]
                 self.assertEqual((spread["topologyKey"], spread["whenUnsatisfiable"], spread["labelSelector"]["matchLabels"]),
                                  ("kubernetes.io/hostname", "DoNotSchedule", labels))
-                budget, = [d for d in docs if d["kind"] == "PodDisruptionBudget"]
+                budget, = [d for d in docs if d["kind"] == "PodDisruptionBudget" and d["metadata"]["name"] == name]
                 self.assertEqual((budget["spec"]["minAvailable"], budget["spec"]["selector"]["matchLabels"]), (1, labels))
+
+    def test_everything_can_be_updated_at_the_same_time(self):
+        # An update adds an instance of each: beyond the quota, it would wait.
+        docs = build("platform-dashboard")
+        quota, = [d["spec"]["hard"] for d in docs if d["kind"] == "ResourceQuota"]
+        cpu = 0
+        for spec in (d["spec"] for d in docs if d["kind"] == "Deployment"):
+            instances = spec["replicas"] + spec["strategy"].get("rollingUpdate", {}).get("maxSurge", 0)
+            limits = [str(c["resources"]["limits"]["cpu"]) for c in spec["template"]["spec"]["containers"]]
+            cpu += instances * sum(int(v[:-1]) if v.endswith("m") else int(v) * 1000 for v in limits)
+        self.assertLessEqual(cpu, int(quota["limits.cpu"]) * 1000)
 
     def test_keycloak_leaves_database_connections_to_the_others(self):
         # PostgreSQL accepts 100 connections, and three Keycloak run during an update.
