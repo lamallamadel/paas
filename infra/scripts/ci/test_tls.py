@@ -90,6 +90,30 @@ class Tls(unittest.TestCase):
         dns, = [d for d in docs if d["kind"] == "Deployment"]
         self.assertEqual((dns["metadata"]["name"], dns["metadata"]["namespace"], dns["spec"]), ("coredns", "kube-system", {"replicas": 2}))
 
+    def test_the_login_and_the_dashboard_survive_the_loss_of_a_server(self):
+        everything = build("platform-shared") + build("platform-dashboard")
+        for name in ("paas-dashboard", "auth"):
+            with self.subTest(name):
+                app, = [d for d in everything if d["kind"] == "Deployment" and d["metadata"]["name"] == name]
+                docs = [d for d in everything if d["metadata"].get("namespace") == app["metadata"]["namespace"]]
+                labels = {"app.kubernetes.io/name": name}
+                self.assertEqual(app["spec"]["replicas"], 2)
+                # An instance only leaves once its replacement answers, and after the last visits were sent to it.
+                self.assertEqual(app["spec"]["strategy"], {"type": "RollingUpdate", "rollingUpdate": {"maxUnavailable": 0, "maxSurge": 1}})
+                pod = app["spec"]["template"]["spec"]
+                self.assertGreaterEqual(pod["containers"][0]["lifecycle"]["preStop"]["sleep"]["seconds"], 5)
+                spread, = pod["topologySpreadConstraints"]
+                self.assertEqual((spread["topologyKey"], spread["whenUnsatisfiable"], spread["labelSelector"]["matchLabels"]),
+                                 ("kubernetes.io/hostname", "DoNotSchedule", labels))
+                budget, = [d for d in docs if d["kind"] == "PodDisruptionBudget"]
+                self.assertEqual((budget["spec"]["minAvailable"], budget["spec"]["selector"]["matchLabels"]), (1, labels))
+
+    def test_keycloak_leaves_database_connections_to_the_others(self):
+        # PostgreSQL accepts 100 connections, and three Keycloak run during an update.
+        app, = [d for d in build("platform-shared") if d["kind"] == "Deployment" and d["metadata"]["name"] == "auth"]
+        env = {e["name"]: e.get("value") for e in app["spec"]["template"]["spec"]["containers"][0]["env"]}
+        self.assertLessEqual(3 * int(env["KC_DB_POOL_MAX_SIZE"]), 70)
+
     def test_links_use_https(self):
         contract = ROOT / "infra/platform-contract/examples/project-pilot.app.yaml"
         host = yaml.safe_load(contract.read_text())["ingress"]["host"]

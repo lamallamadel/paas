@@ -7,6 +7,11 @@ metadata:
     app.kubernetes.io/name: auth
 spec:
   replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
   selector:
     matchLabels:
       app.kubernetes.io/name: auth
@@ -23,6 +28,11 @@ spec:
           image: ghcr.io/lamallamadel/paas-keycloak:sha-4bbab67
           imagePullPolicy: Always
           args: ["start"]
+          lifecycle:
+            preStop:
+              # Traefik still sends visits for a moment to an instance that stops.
+              sleep:
+                seconds: 5
           ports:
             - containerPort: 8080
               name: http
@@ -54,6 +64,9 @@ spec:
               value: "5432"
             - name: KC_DB_URL_DATABASE
               value: app
+            # 100 by default, as much as PostgreSQL accepts for everyone.
+            - name: KC_DB_POOL_MAX_SIZE
+              value: "20"
             - name: KC_DB_USERNAME
               valueFrom:
                 secretKeyRef:
