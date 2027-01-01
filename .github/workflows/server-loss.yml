@@ -1,6 +1,6 @@
 name: server-loss
 
-# Loses the control server with its disk, then rebuilds it from the snapshot and the backups.
+# Loses the control server, then a worker, each with its disk, and rebuilds them from the snapshot and the backups.
 on:
   pull_request:
     paths:
@@ -17,6 +17,10 @@ permissions:
 
 jobs:
   rebuild:
+    strategy:
+      fail-fast: false
+      matrix:
+        lost: [server, worker]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -38,5 +42,5 @@ jobs:
           load: true
           provenance: false
 
-      - name: Lose the server and rebuild it
-        run: timeout --kill-after=60 840 bash infra/scripts/ci/check-server-loss.sh
+      - name: Lose the ${{ matrix.lost }} and rebuild it
+        run: timeout --kill-after=60 840 bash infra/scripts/ci/check-server-loss.sh ${{ matrix.lost }}
