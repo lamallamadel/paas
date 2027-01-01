@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
   - ../../../projects/platform-dashboard
   - networkpolicy-allow-acme-solver.yaml
+  - two-instances.yaml
 
 labels:
   - pairs:
@@ -18,6 +19,23 @@ images:
     newTag: sha-8184c13
 
 patches:
+  - patch: |
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: paas-dashboard
+        namespace: platform-dashboard
+      spec:
+        replicas: 2
+        template:
+          spec:
+            topologySpreadConstraints:
+              - maxSkew: 1
+                topologyKey: kubernetes.io/hostname
+                whenUnsatisfiable: DoNotSchedule
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: paas-dashboard
   - patch: |
       apiVersion: v1
       kind: ConfigMap

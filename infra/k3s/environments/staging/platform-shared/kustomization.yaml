@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
   - ../../../projects/platform-shared
   - networkpolicy-allow-acme-solver.yaml
+  - two-instances.yaml
 
 labels:
   - pairs:
@@ -23,8 +24,17 @@ patches:
         name: auth
         namespace: platform-shared
       spec:
+        # They find each other through the database, and share the logins in progress.
+        replicas: 2
         template:
           spec:
+            topologySpreadConstraints:
+              - maxSkew: 1
+                topologyKey: kubernetes.io/hostname
+                whenUnsatisfiable: DoNotSchedule
+                labelSelector:
+                  matchLabels:
+                    app.kubernetes.io/name: auth
             containers:
               - name: keycloak
                 env:

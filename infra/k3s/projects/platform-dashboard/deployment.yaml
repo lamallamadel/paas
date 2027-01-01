@@ -14,7 +14,10 @@ metadata:
 spec:
   replicas: 1
   strategy:
-    type: Recreate
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
   selector:
     matchLabels:
       app.kubernetes.io/name: paas-dashboard
@@ -48,6 +51,11 @@ spec:
         command:
         - sh
         - /app/scripts/start-dashboard.sh
+        lifecycle:
+          preStop:
+            # Traefik still sends visits for a moment to an instance that stops.
+            sleep:
+              seconds: 5
         ports:
         - name: http
           containerPort: 3000
