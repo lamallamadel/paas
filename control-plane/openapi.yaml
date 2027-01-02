@@ -214,11 +214,11 @@ paths:
 
   /v1/platform/backups:
     get:
-      summary: Get the state of the nightly backups
+      summary: Get the state of the backups
       operationId: getPlatformBackups
       responses:
         "200":
-          description: State of the nightly backups
+          description: State of the backups
 
   /v1/platform/cache:
     get:

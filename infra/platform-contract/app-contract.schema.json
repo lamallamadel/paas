@@ -87,7 +87,7 @@
           "backup": {
             "type": "boolean",
             "default": true,
-            "description": "Saved every night, for the apps of a project"
+            "description": "Saved every six hours, for the apps of a project"
           }
         }
       }

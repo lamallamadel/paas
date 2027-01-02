@@ -50,7 +50,7 @@ export const PLATFORM_MODULES = [
   { name: "messaging", label: "Messagerie", description: "NATS de la plateforme" },
   { name: "edge", label: "Entrée réseau", description: "Traefik, qui dirige les visiteurs vers les applications" },
   { name: "observability", label: "Observabilité", description: "Collecte des logs et des mesures" },
-  { name: "backups", label: "Sauvegardes", description: "Copies chiffrées, faites chaque nuit et gardées hors du cluster" },
+  { name: "backups", label: "Sauvegardes", description: "Copies chiffrées, faites toutes les 6 heures et gardées hors du cluster" },
 ] as const;
 
 export type PlatformModuleName = (typeof PLATFORM_MODULES)[number]["name"];

@@ -137,7 +137,7 @@ if mode == "dedicated":
         "kind": "CronJob",
         "metadata": {"name": f"{project_name}-postgres-backup", "namespace": namespace, "labels": backup_labels},
         "spec": {
-            "schedule": f"{minute % 60} {2 + minute // 60} * * *",
+            "schedule": f"{minute % 60} {2 + minute // 60}-23/6 * * *",
             "timeZone": "Etc/UTC",
             "concurrencyPolicy": "Forbid",
             "startingDeadlineSeconds": 21600,

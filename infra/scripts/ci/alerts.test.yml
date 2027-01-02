@@ -68,17 +68,17 @@ tests:
       - {series: 'kube_cronjob_status_last_successful_time{namespace="project-a",cronjob="late-backup"}', values: '3600x40'}
       - {series: 'kube_cronjob_created{namespace="project-a",cronjob="never-backup"}', values: '0x40'}
       - {series: 'kube_cronjob_created{namespace="project-a",cronjob="good-backup"}', values: '0x40'}
-      - {series: 'kube_cronjob_status_last_successful_time{namespace="project-a",cronjob="good-backup"}', values: '72000x40'}
-      - {series: 'kube_cronjob_created{namespace="project-a",cronjob="new-backup"}', values: '100000x40'}
+      - {series: 'kube_cronjob_status_last_successful_time{namespace="project-a",cronjob="good-backup"}', values: '18000x40'}
+      - {series: 'kube_cronjob_created{namespace="project-a",cronjob="new-backup"}', values: '30000x40'}
     alert_rule_test:
-      - {eval_time: 20h, alertname: SauvegardeEnRetard, exp_alerts: []}
-      - eval_time: 30h
+      - {eval_time: 7h, alertname: SauvegardeEnRetard, exp_alerts: []}
+      - eval_time: 12h
         alertname: SauvegardeEnRetard
         exp_alerts:
           - exp_labels: {namespace: project-a, cronjob: late-backup}
-            exp_annotations: {summary: La sauvegarde late-backup (project-a) n’a pas réussi depuis plus de 26 heures.}
+            exp_annotations: {summary: La sauvegarde late-backup (project-a) n’a pas réussi depuis plus de 8 heures.}
           - exp_labels: {namespace: project-a, cronjob: never-backup}
-            exp_annotations: {summary: La sauvegarde never-backup (project-a) n’a pas réussi depuis plus de 26 heures.}
+            exp_annotations: {summary: La sauvegarde never-backup (project-a) n’a pas réussi depuis plus de 8 heures.}
 
   - name: a certificate that was not renewed
     interval: 1m

@@ -163,8 +163,8 @@ def _shared_component_json(
     return payload
 
 
-# Saved every night, plus the time of a slow or repeated backup.
-BACKUP_MAX_AGE = timedelta(hours=26)
+# Saved every six hours, plus the time of a slow or repeated backup.
+BACKUP_MAX_AGE = timedelta(hours=8)
 
 
 def _backup_payload(cronjob: dict[str, Any]) -> dict[str, Any]:
@@ -192,7 +192,7 @@ def platform_database_json(root: Path) -> dict[str, Any]:
 
 
 def platform_backups_json(root: Path) -> dict[str, Any]:
-    """The nightly copies of the databases and of the files of the apps."""
+    """The regular copies of the databases and of the files of the apps."""
     raw, error = shared_kubectl_json(
         root, ["get", "cronjobs", "-A", "-l", "app.kubernetes.io/component=backup", "-o", "json"])
     if raw is None:

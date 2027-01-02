@@ -344,7 +344,7 @@ déjà présente dans le cluster.
           - ReadWriteOnce
         mountPath: /data
 
-Les volumes des applications d'un projet sont sauvegardés chaque nuit (`docs/data/BACKUP-POLICY.md`).
+Les volumes des applications d'un projet sont sauvegardés toutes les 6 heures (`docs/data/BACKUP-POLICY.md`).
 Ajouter `backup: false` à ceux qui peuvent être perdus, comme un cache.
 
 Le bundle généré produit un fichier PVC par claim :
