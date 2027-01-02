@@ -10,7 +10,7 @@ metadata:
     app.kubernetes.io/component: backup
     platform.scope: shared
 spec:
-  schedule: 30 1 * * *
+  schedule: 30 1-23/6 * * *
   timeZone: Etc/UTC
   concurrencyPolicy: Forbid
   startingDeadlineSeconds: 21600

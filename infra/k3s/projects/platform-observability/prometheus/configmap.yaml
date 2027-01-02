@@ -125,9 +125,9 @@ data:
           - alert: SauvegardeEnRetard
             expr: >-
               time() - (kube_cronjob_status_last_successful_time{cronjob=~".*-backup"}
-              or on(namespace, cronjob) kube_cronjob_created{cronjob=~".*-backup"}) > 26 * 3600
+              or on(namespace, cronjob) kube_cronjob_created{cronjob=~".*-backup"}) > 8 * 3600
             annotations:
-              summary: La sauvegarde {{ $labels.cronjob }} ({{ $labels.namespace }}) n’a pas réussi depuis plus de 26 heures.
+              summary: La sauvegarde {{ $labels.cronjob }} ({{ $labels.namespace }}) n’a pas réussi depuis plus de 8 heures.
 
           # cert-manager renews 30 days before the end.
           - alert: CertificatBientotExpire

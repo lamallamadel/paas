@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Every database is saved each night, without giving projects the means to touch the backups."""
+"""Every database is saved every six hours, without giving projects the means to touch the backups."""
 import datetime
 import os
 import subprocess
@@ -54,11 +54,11 @@ def platform_docs():
 
 
 class Manifests(unittest.TestCase):
-    def test_each_server_is_saved_every_night(self):
+    def test_each_server_is_saved_every_six_hours(self):
         for docs, name, host, secret in ((project_docs(), "project-acme", "acme-postgres", "acme-db-credentials"),
                                          (platform_docs(), "platform", "postgres", "postgres-secret")):
             job, = [d for d in docs if d["kind"] == "CronJob"]
-            self.assertRegex(job["spec"]["schedule"], r"^\d+ [1-4] \* \* \*$")
+            self.assertRegex(job["spec"]["schedule"], r"^\d+ [0-5]-23/6 \* \* \*$")
             self.assertEqual(job["spec"]["concurrencyPolicy"], "Forbid")
             # A finished pod is not a stopped application.
             self.assertEqual(job["spec"]["successfulJobsHistoryLimit"], 0)
@@ -76,11 +76,11 @@ class Manifests(unittest.TestCase):
             for other in (d for d in docs if d["kind"] in ("Deployment", "StatefulSet")):
                 self.assertFalse(selector.items() <= other["spec"]["template"]["metadata"]["labels"].items())
 
-    def test_the_volumes_of_an_app_are_saved_every_night(self):
+    def test_the_volumes_of_an_app_are_saved_every_six_hours(self):
         docs = app_docs(pvcMounts=[VOLUME, {**VOLUME, "name": "cache", "claimName": "api-cache", "backup": False}])
         job, = [d for d in docs if d["kind"] == "CronJob"]
         app, = [d for d in docs if d["kind"] == "Deployment"]
-        self.assertRegex(job["spec"]["schedule"], r"^\d+ [1-4] \* \* \*$")
+        self.assertRegex(job["spec"]["schedule"], r"^\d+ [0-5]-23/6 \* \* \*$")
         template = job["spec"]["jobTemplate"]["spec"]["template"]
         container, = template["spec"]["containers"]
         self.assertEqual(container["command"], ["paas-backup-files"])
@@ -183,9 +183,9 @@ class Status(unittest.TestCase):
                 "status": {"lastSuccessfulTime": at(success)} if success is not None else {}}
 
     def test_an_old_or_missing_backup_is_a_problem(self):
-        for job, state, status in ((self.cronjob(created=90, success=20), "ok", "ok"),
-                                   (self.cronjob(created=90, success=27), "late", "warn"),
-                                   (self.cronjob(created=27), "late", "warn"),
+        for job, state, status in ((self.cronjob(created=90, success=7), "ok", "ok"),
+                                   (self.cronjob(created=90, success=9), "late", "warn"),
+                                   (self.cronjob(created=9), "late", "warn"),
                                    (self.cronjob(created=2), "waiting", "ok")):
             result = self.read("backups", job)
             self.assertEqual((result["backups"][0]["state"], result["status"]), (state, status))

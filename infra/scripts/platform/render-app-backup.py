@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Save the volumes of a project's app every night, unless they say backup: false."""
+"""Save the volumes of a project's app every six hours, unless they say backup: false."""
 import os
 import sys
 import zlib
@@ -32,7 +32,7 @@ cronjob = {
     "kind": "CronJob",
     "metadata": {"name": job, "namespace": namespace, "labels": {**labels, "paas.dev/app": name}},
     "spec": {
-        "schedule": f"{minute % 60} {2 + minute // 60} * * *",
+        "schedule": f"{minute % 60} {2 + minute // 60}-23/6 * * *",
         "timeZone": "Etc/UTC",
         "concurrencyPolicy": "Forbid",
         "startingDeadlineSeconds": 21600,

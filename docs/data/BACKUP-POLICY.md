@@ -4,14 +4,14 @@
 
 | Donnée | Sauvegarde |
 |---|---|
-| PostgreSQL de la plateforme : Keycloak, contrats, versions, opérations | chaque nuit, `daily/platform/` |
-| PostgreSQL dédié d'un projet | chaque nuit, `daily/project-<nom>/` |
-| Volumes des applications d'un projet (`pvcMounts`) | chaque nuit, `daily/project-<nom>.<application>/`, sauf ceux marqués `backup: false` |
+| PostgreSQL de la plateforme : Keycloak, contrats, versions, opérations | toutes les 6 h, `daily/platform/` |
+| PostgreSQL dédié d'un projet | toutes les 6 h, `daily/project-<nom>/` |
+| Volumes des applications d'un projet (`pvcMounts`) | toutes les 6 h, `daily/project-<nom>.<application>/`, sauf ceux marqués `backup: false` |
 | Fichiers des projets (service `s3`) | versions du bucket : un fichier supprimé ou remplacé reste récupérable 30 jours. **Pas de copie ailleurs** |
 | État de K3s (etcd) | toutes les 6 h, bucket `…-etcd` ; restauration dans `docs/operations/STAGING.md` |
 | Redis, NATS, Prometheus, Loki | non, leurs données sont considérées comme reconstructibles |
 
-Perte maximale acceptée : 24 h. Seul PostgreSQL 16 ou antérieur est pris en charge.
+Perte maximale acceptée : 6 h, plus la durée de la sauvegarde. Seul PostgreSQL 16 ou antérieur est pris en charge.
 
 ## Fonctionnement
 
@@ -20,8 +20,8 @@ Perte maximale acceptée : 24 h. Seul PostgreSQL 16 ou antérieur est pris en ch
    quels et les bases SQLite par SQLite lui-même, donc toujours cohérentes. Les fichiers écrits pendant la copie
    peuvent être incomplets.
 2. Le résultat est chiffré avec une **clé publique** `age`, puis envoyé. Rien n'est envoyé si un export échoue.
-3. Le dimanche, une copie est aussi rangée dans `weekly/<nom>/`.
-4. « Infrastructure » affiche la dernière sauvegarde de chaque base et de chaque application, en erreur après 26 h.
+3. Le dimanche, chaque sauvegarde est aussi rangée dans `weekly/<nom>/`.
+4. « Infrastructure » affiche la dernière sauvegarde de chaque base et de chaque application, en erreur après 8 h.
 
 ## Règles
 

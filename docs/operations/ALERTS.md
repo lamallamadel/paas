@@ -8,7 +8,7 @@ Prometheus vérifie les règles, Alertmanager envoie un e-mail en staging. En de
 | `ServiceIndisponible` | il manque une instance depuis 10 minutes |
 | `RedemarragesEnBoucle` | plus de 3 redémarrages en 30 minutes |
 | `DisquePresquePlein` | disque d’un serveur rempli à plus de 85 % |
-| `SauvegardeEnRetard` | aucune sauvegarde réussie depuis 26 heures |
+| `SauvegardeEnRetard` | aucune sauvegarde réussie depuis 8 heures |
 | `CertificatBientotExpire` | moins de 14 jours, alors qu’il est renouvelé à 30 |
 | `MesureEnPanne` | Prometheus ne peut plus lire une source, ou les mesures d’une application |
 | `ConfigurationPrometheusRefusee` | Prometheus garde une ancienne configuration depuis 10 minutes |
